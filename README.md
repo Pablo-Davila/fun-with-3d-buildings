@@ -11,18 +11,34 @@ Three.js eases the scene toward the answers. It works like [jev-face](https://gi
 - Everything the app uses: [docs/ASSETS.md](docs/ASSETS.md)
 - How it decides and what each answer controls: [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md)
 
-## Run
+## Run (local only for now)
 
-Requires Node 22.12+.
+There is no hosted version yet. The app needs its Node server, which holds the Jev API key, so GitHub Pages alone can't run it. To use it, run it on your own machine with your own key:
+
+1. Install Node 22.12 or later.
+2. Get a TypeSafe API key at [typesafe.ai](https://typesafe.ai) (Jev is a paid API; each update costs about $0.0013).
+3. In the repo folder:
 
 ```
 npm ci
-cp .env.example .env      # set TYPESAFE_API_KEY
-npm run assets            # download and compress the catalog into assets/ (skips files already there)
-npm start                 # http://127.0.0.1:4173 (PORT=… to change)
+cp .env.example .env
 ```
 
-The TypeSafe key is read only by the Node server and is never sent to the browser. `.env` is gitignored, so never commit it. `npm test` runs offline. `npm run docs` regenerates docs/ASSETS.md from the catalog. `npm run probe -- "two foxes run through a forest"` prints what Jev decides for a sentence.
+4. Open `.env` and put your key after `TYPESAFE_API_KEY=`.
+5. Start the server, then open http://127.0.0.1:4173 (set `PORT=…` to use another port):
+
+```
+npm start
+```
+
+The models and panoramas are already in `assets/`. `npm run assets` re-downloads anything missing.
+
+The key is read only by the Node server and is never sent to the browser. `.env` is gitignored: never commit it or share it.
+
+Other commands:
+- `npm test` runs offline.
+- `npm run docs` regenerates docs/ASSETS.md from the catalog.
+- `npm run probe -- "two foxes run through a forest"` prints what Jev decides for a sentence.
 
 ## Layout
 
