@@ -1,21 +1,37 @@
-# Fun with 3D Buildings
+# jev-and-3d
 
-Grimes (Level 1) from 360° photos → Gaussian splat.
+A 3D scene that builds itself as you type. While you type, [Jev](https://typesafe.ai) answers typed questions about the text:
+- the setting
+- who and what is in it
+- what each subject is doing, how fast, and where
+- the light, wind, weather and camera
 
-- `navigation/`: navigation graph + viewer. Live: https://yoonoolee.github.io/fun-with-3d-buildings/
-- `graffiti/`: draw on the walls of the 3D model, live with others. Live: https://yoonoolee.github.io/fun-with-3d-buildings/graffiti/
+Three.js eases the scene toward the answers. It works like [jev-face](https://github.com/Imjungjuna/jev-face) applied to a whole catalog of moving characters, animals, vehicles, plants and objects.
 
-## Setup
-```bash
-python3 -m venv .venv && .venv/bin/pip install -r navigation/requirements.txt
-bash navigation/scripts/download_data.sh   # needs navigation/data/drive_ids.txt (ask a teammate)
+- Everything the app uses: [docs/ASSETS.md](docs/ASSETS.md)
+- How it decides and what each answer controls: [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md)
+
+## Run
+
+Requires Node 22.12+.
+
+```
+npm ci
+cp .env.example .env      # set TYPESAFE_API_KEY
+npm run assets            # download and compress the catalog into assets/ (skips files already there)
+npm start                 # http://127.0.0.1:4173 (PORT=… to change)
 ```
 
-## Navigation
-```bash
-.venv/bin/python navigation/scripts/build_graph.py   # -> navigation/data/L1/graph_L1.json
-python3 -m http.server 8765                          # then open http://localhost:8765/navigation/viewer/
-```
+The TypeSafe key is read only by the Node server and is never sent to the browser. `.env` is gitignored, so never commit it. `npm test` runs offline. `npm run docs` regenerates docs/ASSETS.md from the catalog. `npm run probe -- "two foxes run through a forest"` prints what Jev decides for a sentence.
 
-## Graffiti
-Run `python3 graffiti/serve.py`. See `graffiti/README.txt`.
+## Layout
+
+```
+shared/catalog/  every asset, by category (animals, people, plants, vehicles, objects, settings)
+shared/          questions.js (Jev questions), interpret.js (answers → scene targets)
+server/          index.js (static files + /api/scene), scene-decision.js (request plan), jev.js
+client/scene/    app, stage, subject, retarget (humanoid animation), effects, panel
+assets/          models/<category>/…, hdri/, textures/, CREDITS.md (built by npm run assets)
+scripts/         fetch-assets.js, probe.js
+archive/         earlier projects, no longer used (see archive/README.md)
+```

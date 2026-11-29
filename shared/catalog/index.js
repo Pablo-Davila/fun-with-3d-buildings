@@ -1,0 +1,88 @@
+/*
+ * The catalog: everything the composer can show, organised by category path
+ * ("animals/mammals", "objects/furniture/seating"). Category modules hold pure
+ * data; this index flattens them, derives file paths from the category, gives
+ * human characters the shared action library, and names the generic word each
+ * category answers to ("a chair" → objects/furniture/seating).
+ *
+ * Subject fields
+ *   label     short noun phrase used inside Jev questions
+ *   describe  what the model is and how it can move (Jev reads this); leave out
+ *             states Jev controls (mood, color), or matching requests score lower
+ *   look      'photoreal' | 'stylized' (low-poly or cartoon); stated to Jev
+ *   source    where scripts/fetch-assets.js downloads it (see sources.js)
+ *   size      longest real-world dimension in metres (omit when the file is metric)
+ *   place     'ground' (default) | 'air' (flies) | 'hang' (wall/ceiling height)
+ *   elevation metres above the ground, overriding the height `place` implies
+ *   yaw       radians that turn the model to face the camera
+ *   clips     animations Jev blends by probability: { describe, speed (m/s at normal pace), once }
+ *   actions   'humanoid': also every clip of the humanoid library, retargeted
+ *   rig, rest skeleton convention ('mixamo' | 'ue' | 'quaternius' | 'vrm') and T-pose clip
+ *   gestures  additive animations layered on the clips
+ *   travel    'line' | 'circle': moves through the scene; `speed` m/s when no clip sets it
+ *   colors    material-name prefixes Jev may tint
+ *   variants  KHR_materials_variants names with descriptions
+ *   forms     { name: { source, describe } }: one subject in different states, a file each
+ *   toggle    { clip, ask }: an authored animation scrubbed open/closed by a yes/no answer
+ *   spin      { nodes, axis, ask, rps }: parts that spin while the answer is yes
+ *   rock      { axis, degrees, period, ask }: the whole subject rocks while the answer is yes
+ *   bob       floats: bobs and rolls gently (boats)
+ *   wheels    { prefix, axis, radius }: nodes that roll with travel speed
+ *   clock     { hour, minute, second, axis, up }: hands that show the real time; axis
+ *             is the dial's facing direction and up its 12 o'clock, in model space
+ *   glass     material names to render as clear glass (sources that ship it opaque)
+ *   sway      wind bends the mesh (plants); higher stiffness bends less
+ *   swim      the body undulates like a fish
+ *   emotions  emotion -> { morph or VRM expression: weight }; Jev's emotion distribution blends them
+ *   reacts    also shown for a personal message, wearing its recipient's reaction
+ *   blink     expression or morph names pulsed every few seconds
+ *   vrm       a VRM humanoid (three-vrm): expressions, spring bones; one instance
+ *   single    at most one on stage
+ *   keep      node names kept from a multi-model source file
+ *   patch     plants scattered per counted patch (ground cover)
+ */
+import settingGroups from './settings.js';
+import animals from './animals.js';
+import people from './people.js';
+import plants from './plants.js';
+import vehicles from './vehicles.js';
+import objects from './objects.js';
+import { HUMANOID_ACTIONS, HUMANOID_SOURCES } from './actions.js';
+
+export { HUMANOID_ACTIONS, HUMANOID_SOURCES };
+
+// The generic word for each category, used when the text names no specific model.
+export const CATEGORIES = {
+  'animals/mammals': 'animal (mammal)', 'animals/dinosaurs': 'dinosaur',
+  'animals/critters': 'small creature (frog, rat, snake, spider or insect)', 'animals/birds': 'bird',
+  'animals/sea': 'fish or sea creature', people: 'person or character',
+  'plants/houseplants': 'houseplant or potted plant', 'plants/garden': 'outdoor plant, bush, grass or flowers', 'plants/trees': 'tree',
+  'vehicles/cars': 'car or truck', 'vehicles/boats': 'boat or ship',
+  'objects/furniture/seating': 'chair, sofa or other seat', 'objects/furniture/tables': 'table or desk',
+  'objects/furniture/storage': 'cabinet, shelf or nightstand', 'objects/furniture/beds': 'bed',
+  'objects/lighting': 'lamp or light', 'objects/timepieces': 'clock or watch', 'objects/appliances': 'appliance or machine',
+  'objects/electronics': 'electronic device', 'objects/kitchen': 'kitchenware or dish', 'objects/food': 'food',
+  'objects/decor': 'decoration, ornament or statue', 'objects/tools': 'tool', 'objects/containers': 'box, barrel, crate or basket',
+  'objects/street': 'street or outdoor object', 'objects/nature': 'rock, stone or log',
+};
+
+export const settings = Object.entries(settingGroups).flatMap(([category, list]) => list.map(s => ({ ...s, category })));
+
+const library = Object.fromEntries(Object.entries(HUMANOID_ACTIONS).map(([key, spec]) => [key, { ...spec, library: 'humanoid' }]));
+export const subjects = [animals, people, plants, vehicles, objects].flatMap(module => Object.entries(module).flatMap(([category, list]) =>
+  list.map(def => ({
+    ...def, category, group: list.length > 1 ? category : undefined,
+    file: def.forms ? undefined : `${category}/${def.id}.${def.vrm ? 'vrm' : 'glb'}`,
+    forms: def.forms && Object.fromEntries(Object.entries(def.forms).map(([form, spec]) => [form, { ...spec, file: `${category}/${def.id}.${form}.glb` }])),
+    clips: def.actions === 'humanoid' ? { ...library, ...def.clips } : def.clips,
+  }))));
+
+// Every downloadable model file: subjects, each form, and animation sources.
+export const modelFiles = [
+  ...subjects.flatMap(s => s.forms ? Object.values(s.forms).map(f => ({ subject: s, file: f.file, source: f.source })) : [{ subject: s, file: s.file, source: s.source }]),
+  ...Object.values(HUMANOID_SOURCES).filter(s => s.file).map(s => ({ library: s, file: s.file, source: s.source })),
+];
+
+export const textures = { waternormals: { file: 'waternormals.jpg', url: 'https://raw.githubusercontent.com/mrdoob/three.js/r180/examples/textures/waternormals.jpg', credit: 'three.js examples' } };
+
+export const byId = new Map([...settings, ...subjects].map(item => [item.id, item]));

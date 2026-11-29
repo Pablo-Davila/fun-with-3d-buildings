@@ -1,0 +1,1212 @@
+{
+ "hdri/approaching_storm.hdr": {
+  "label": "open field before a storm",
+  "credit": "Poly Haven, CC0. Authors: Greg Zaal",
+  "page": "https://polyhaven.com/a/approaching_storm"
+ },
+ "hdri/art_studio.hdr": {
+  "label": "art studio",
+  "credit": "Poly Haven, CC0. Authors: Oliksiy Yakovlyev",
+  "page": "https://polyhaven.com/a/art_studio"
+ },
+ "hdri/autoshop_01.hdr": {
+  "label": "car garage",
+  "credit": "Poly Haven, CC0. Authors: Oliksiy Yakovlyev",
+  "page": "https://polyhaven.com/a/autoshop_01"
+ },
+ "hdri/autumn_forest_02.hdr": {
+  "label": "autumn forest",
+  "credit": "Poly Haven, CC0. Authors: Andreas Mischok",
+  "page": "https://polyhaven.com/a/autumn_forest_02"
+ },
+ "hdri/ballroom.hdr": {
+  "label": "ballroom",
+  "credit": "Poly Haven, CC0. Authors: Sergej Majboroda",
+  "page": "https://polyhaven.com/a/ballroom"
+ },
+ "hdri/cobblestone_street_night.hdr": {
+  "label": "city street at night",
+  "credit": "Poly Haven, CC0. Authors: Greg Zaal, Jenelle van Heerden",
+  "page": "https://polyhaven.com/a/cobblestone_street_night"
+ },
+ "hdri/comfy_cafe.hdr": {
+  "label": "cafe",
+  "credit": "Poly Haven, CC0. Authors: Sergej Majboroda",
+  "page": "https://polyhaven.com/a/comfy_cafe"
+ },
+ "hdri/drakensberg_solitary_mountain.hdr": {
+  "label": "mountain plateau",
+  "credit": "Poly Haven, CC0. Authors: Dimitrios Savva, Jarod Guest",
+  "page": "https://polyhaven.com/a/drakensberg_solitary_mountain"
+ },
+ "hdri/dresden_station_night.hdr": {
+  "label": "train station",
+  "credit": "Poly Haven, CC0. Authors: Greg Zaal",
+  "page": "https://polyhaven.com/a/dresden_station_night"
+ },
+ "hdri/empty_warehouse_01.hdr": {
+  "label": "warehouse",
+  "credit": "Poly Haven, CC0. Authors: Sergej Majboroda",
+  "page": "https://polyhaven.com/a/empty_warehouse_01"
+ },
+ "hdri/fireplace.hdr": {
+  "label": "fireplace lounge",
+  "credit": "Poly Haven, CC0. Authors: Greg Zaal",
+  "page": "https://polyhaven.com/a/fireplace"
+ },
+ "hdri/forest_cave.hdr": {
+  "label": "cave",
+  "credit": "Poly Haven, CC0. Authors: Andreas Mischok",
+  "page": "https://polyhaven.com/a/forest_cave"
+ },
+ "hdri/lakeside_dawn.hdr": {
+  "label": "lakeside at dawn",
+  "credit": "Poly Haven, CC0. Authors: Greg Zaal, Jarod Guest",
+  "page": "https://polyhaven.com/a/lakeside_dawn"
+ },
+ "hdri/lythwood_room.hdr": {
+  "label": "hotel room",
+  "credit": "Poly Haven, CC0. Authors: Greg Zaal",
+  "page": "https://polyhaven.com/a/lythwood_room"
+ },
+ "hdri/meadow_2.hdr": {
+  "label": "green grass meadow",
+  "credit": "Poly Haven, CC0. Authors: Sergej Majboroda",
+  "page": "https://polyhaven.com/a/meadow_2"
+ },
+ "hdri/secluded_beach.hdr": {
+  "label": "beach",
+  "credit": "Poly Haven, CC0. Authors: Greg Zaal, Rico Cilliers",
+  "page": "https://polyhaven.com/a/secluded_beach"
+ },
+ "hdri/snow_field.hdr": {
+  "label": "snowy field",
+  "credit": "Poly Haven, CC0. Authors: Sergej Majboroda",
+  "page": "https://polyhaven.com/a/snow_field"
+ },
+ "hdri/studio_small_08.hdr": {
+  "label": "photo studio",
+  "credit": "Poly Haven, CC0. Authors: Sergej Majboroda",
+  "page": "https://polyhaven.com/a/studio_small_08"
+ },
+ "hdri/sunset_meadow_path.hdr": {
+  "label": "country path at sunset",
+  "credit": "Poly Haven, CC0. Authors: Elvis Posa",
+  "page": "https://polyhaven.com/a/sunset_meadow_path"
+ },
+ "hdri/urban_courtyard.hdr": {
+  "label": "city courtyard",
+  "credit": "Poly Haven, CC0. Authors: Greg Zaal, Rico Cilliers",
+  "page": "https://polyhaven.com/a/urban_courtyard"
+ },
+ "models/animals/birds/flamingo.glb": {
+  "label": "flamingo",
+  "credit": "mirada for ro.me, as redistributed in the three.js examples",
+  "page": "https://github.com/mrdoob/three.js/tree/r180/examples/models/gltf"
+ },
+ "models/animals/birds/parrot.glb": {
+  "label": "parrot",
+  "credit": "mirada for ro.me, as redistributed in the three.js examples",
+  "page": "https://github.com/mrdoob/three.js/tree/r180/examples/models/gltf"
+ },
+ "models/animals/birds/stork.glb": {
+  "label": "stork",
+  "credit": "mirada for ro.me, as redistributed in the three.js examples",
+  "page": "https://github.com/mrdoob/three.js/tree/r180/examples/models/gltf"
+ },
+ "models/animals/critters/frog.glb": {
+  "label": "green frog",
+  "credit": "Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://quaternius.com"
+ },
+ "models/animals/critters/rat.glb": {
+  "label": "rat",
+  "credit": "Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://quaternius.com"
+ },
+ "models/animals/critters/snake.glb": {
+  "label": "snake",
+  "credit": "Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://quaternius.com"
+ },
+ "models/animals/critters/spider.glb": {
+  "label": "big spider",
+  "credit": "Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://quaternius.com"
+ },
+ "models/animals/critters/wasp.glb": {
+  "label": "wasp",
+  "credit": "Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://quaternius.com"
+ },
+ "models/animals/dinosaurs/apatosaurus.glb": {
+  "label": "long-necked apatosaurus (brontosaurus)",
+  "credit": "Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://quaternius.com"
+ },
+ "models/animals/dinosaurs/parasaurolophus.glb": {
+  "label": "crested parasaurolophus",
+  "credit": "Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://quaternius.com"
+ },
+ "models/animals/dinosaurs/stegosaurus.glb": {
+  "label": "stegosaurus",
+  "credit": "Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://quaternius.com"
+ },
+ "models/animals/dinosaurs/trex.glb": {
+  "label": "Tyrannosaurus rex",
+  "credit": "Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://quaternius.com"
+ },
+ "models/animals/dinosaurs/triceratops.glb": {
+  "label": "triceratops",
+  "credit": "Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://quaternius.com"
+ },
+ "models/animals/dinosaurs/velociraptor.glb": {
+  "label": "velociraptor",
+  "credit": "Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://quaternius.com"
+ },
+ "models/animals/mammals/alpaca.glb": {
+  "label": "alpaca",
+  "credit": "Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://quaternius.com"
+ },
+ "models/animals/mammals/bull.glb": {
+  "label": "bull with horns",
+  "credit": "Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://quaternius.com"
+ },
+ "models/animals/mammals/cow.glb": {
+  "label": "brown and white cow",
+  "credit": "Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://quaternius.com"
+ },
+ "models/animals/mammals/deer.glb": {
+  "label": "deer (doe)",
+  "credit": "Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://quaternius.com"
+ },
+ "models/animals/mammals/donkey.glb": {
+  "label": "donkey",
+  "credit": "Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://quaternius.com"
+ },
+ "models/animals/mammals/fox.glb": {
+  "label": "red fox",
+  "credit": "Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://quaternius.com"
+ },
+ "models/animals/mammals/horse.glb": {
+  "label": "brown horse",
+  "credit": "Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://quaternius.com"
+ },
+ "models/animals/mammals/husky.glb": {
+  "label": "husky dog",
+  "credit": "Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://quaternius.com"
+ },
+ "models/animals/mammals/shiba.glb": {
+  "label": "shiba inu dog",
+  "credit": "Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://quaternius.com"
+ },
+ "models/animals/mammals/stag.glb": {
+  "label": "stag with antlers",
+  "credit": "Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://quaternius.com"
+ },
+ "models/animals/mammals/wolf.glb": {
+  "label": "grey wolf",
+  "credit": "Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://quaternius.com"
+ },
+ "models/animals/sea/anemone.glb": {
+  "label": "sea anemone",
+  "credit": "© 2026 Eric Chadwick, CC-BY-4.0 (Everything)",
+  "page": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/ScatterAnemone"
+ },
+ "models/animals/sea/barramundi.glb": {
+  "label": "barramundi fish",
+  "credit": "© 2017 Public, CC0-1.0 (Everything)",
+  "page": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/BarramundiFish"
+ },
+ "models/animals/sea/clownfish.glb": {
+  "label": "clownfish",
+  "credit": "Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://quaternius.com"
+ },
+ "models/animals/sea/dolphin.glb": {
+  "label": "dolphin",
+  "credit": "Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://quaternius.com"
+ },
+ "models/animals/sea/goldfish.glb": {
+  "label": "goldfish",
+  "credit": "Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://quaternius.com"
+ },
+ "models/animals/sea/koi.glb": {
+  "label": "koi carp",
+  "credit": "Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://quaternius.com"
+ },
+ "models/animals/sea/manta_ray.glb": {
+  "label": "manta ray",
+  "credit": "Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://quaternius.com"
+ },
+ "models/animals/sea/pufferfish.glb": {
+  "label": "pufferfish",
+  "credit": "Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://quaternius.com"
+ },
+ "models/animals/sea/shark.glb": {
+  "label": "shark",
+  "credit": "Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://quaternius.com"
+ },
+ "models/animals/sea/swordfish.glb": {
+  "label": "swordfish",
+  "credit": "Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://quaternius.com"
+ },
+ "models/animals/sea/whale.glb": {
+  "label": "whale",
+  "credit": "Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://quaternius.com"
+ },
+ "models/animations/humanoid_ual1.glb": {
+  "label": "humanoid animation library",
+  "credit": "Quaternius Universal Animation Library, CC0 1.0",
+  "page": "https://quaternius.com/packs/universalanimationlibrary.html"
+ },
+ "models/animations/humanoid_ual2.glb": {
+  "label": "humanoid animation library",
+  "credit": "Quaternius Universal Animation Library, CC0 1.0",
+  "page": "https://quaternius.com/packs/universalanimationlibrary.html"
+ },
+ "models/objects/appliances/cash_register.glb": {
+  "label": "cash register",
+  "credit": "Poly Haven, CC0. Authors: Joe Seabuhr",
+  "page": "https://polyhaven.com/a/CashRegister_01"
+ },
+ "models/objects/appliances/ceiling_fan.glb": {
+  "label": "ceiling fan",
+  "credit": "Poly Haven, CC0. Authors: Ulan Cabanilla",
+  "page": "https://polyhaven.com/a/ceiling_fan"
+ },
+ "models/objects/appliances/coffee_cart.glb": {
+  "label": "coffee cart",
+  "credit": "Poly Haven, CC0. Authors: Joe Seabuhr",
+  "page": "https://polyhaven.com/a/CoffeeCart_01"
+ },
+ "models/objects/appliances/kettle.glb": {
+  "label": "electric kettle",
+  "credit": "Poly Haven, CC0. Authors: SV Garip",
+  "page": "https://polyhaven.com/a/vintage_electric_kettle"
+ },
+ "models/objects/appliances/microwave.glb": {
+  "label": "microwave",
+  "credit": "Poly Haven, CC0. Authors: Adam Nekola",
+  "page": "https://polyhaven.com/a/vintage_microwave"
+ },
+ "models/objects/appliances/refrigerator.glb": {
+  "label": "drinks refrigerator",
+  "credit": "© 2025 Darmstadt Graphics Group GmbH, CC-BY-4.0 (Model and textures and all images in the README.md); © 2025 Sean Thomas, CC-BY-4.0 (This work is based on 'Commercial Fridge' (https://sketchfab.com/3d-models/commercial-fridge-2174e1e4f1f24f1a95aa110ee060f473) by Sean Thomas (https://sketchfab.com/foon.) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/))",
+  "page": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CommercialRefrigerator"
+ },
+ "models/objects/containers/barrel.glb": {
+  "label": "barrel",
+  "credit": "Poly Haven, CC0. Authors: Jorge Camacho",
+  "page": "https://polyhaven.com/a/Barrel_01"
+ },
+ "models/objects/containers/basket.glb": {
+  "label": "basket",
+  "credit": "Poly Haven, CC0. Authors: Kuutti Siitonen",
+  "page": "https://polyhaven.com/a/wicker_basket_01"
+ },
+ "models/objects/containers/cardboard_box.glb": {
+  "label": "cardboard box",
+  "credit": "Poly Haven, CC0. Authors: Rahul Chaudhary",
+  "page": "https://polyhaven.com/a/cardboard_box_01"
+ },
+ "models/objects/containers/plastic_crate.glb": {
+  "label": "plastic crate",
+  "credit": "Poly Haven, CC0. Authors: PierreB3D",
+  "page": "https://polyhaven.com/a/plastic_crate_01"
+ },
+ "models/objects/containers/trash_can.glb": {
+  "label": "trash cans",
+  "credit": "Poly Haven, CC0. Authors: GurJas Studios",
+  "page": "https://polyhaven.com/a/metal_trash_can"
+ },
+ "models/objects/containers/treasure_chest.glb": {
+  "label": "treasure chest",
+  "credit": "Poly Haven, CC0. Authors: Rico Cilliers",
+  "page": "https://polyhaven.com/a/treasure_chest"
+ },
+ "models/objects/containers/wine_barrel.glb": {
+  "label": "wooden barrel",
+  "credit": "Poly Haven, CC0. Authors: James Ray Cock",
+  "page": "https://polyhaven.com/a/wine_barrel_01"
+ },
+ "models/objects/containers/wooden_crate.glb": {
+  "label": "wooden crate",
+  "credit": "Poly Haven, CC0. Authors: James Ray Cock",
+  "page": "https://polyhaven.com/a/wooden_crate_01"
+ },
+ "models/objects/decor/books.glb": {
+  "label": "books",
+  "credit": "Poly Haven, CC0. Authors: John Malcolm",
+  "page": "https://polyhaven.com/a/book_encyclopedia_set_01"
+ },
+ "models/objects/decor/brass_vase.glb": {
+  "label": "brass vase",
+  "credit": "Poly Haven, CC0. Authors: Rico Cilliers",
+  "page": "https://polyhaven.com/a/brass_vase_01"
+ },
+ "models/objects/decor/cat_statue.glb": {
+  "label": "cat statue",
+  "credit": "Poly Haven, CC0. Authors: Rico Cilliers, Riley Queen",
+  "page": "https://polyhaven.com/a/concrete_cat_statue"
+ },
+ "models/objects/decor/ceramic_vase.glb": {
+  "label": "ceramic vase",
+  "credit": "Poly Haven, CC0. Authors: James Ray Cock",
+  "page": "https://polyhaven.com/a/ceramic_vase_01"
+ },
+ "models/objects/decor/chalkboard.glb": {
+  "label": "chalkboard",
+  "credit": "Poly Haven, CC0. Authors: ParzivalCG",
+  "page": "https://polyhaven.com/a/standing_chalkboard_01"
+ },
+ "models/objects/decor/chess_set.glb": {
+  "label": "chess set",
+  "credit": "Poly Haven, CC0. Authors: Riley Queen",
+  "page": "https://polyhaven.com/a/chess_set"
+ },
+ "models/objects/decor/dartboard.glb": {
+  "label": "dartboard",
+  "credit": "Poly Haven, CC0. Authors: Satyaki Mandal",
+  "page": "https://polyhaven.com/a/dartboard"
+ },
+ "models/objects/decor/elephant_figurine.glb": {
+  "label": "wooden elephant",
+  "credit": "Poly Haven, CC0. Authors: Greg Zaal",
+  "page": "https://polyhaven.com/a/carved_wooden_elephant"
+ },
+ "models/objects/decor/garden_gnome.glb": {
+  "label": "garden gnome",
+  "credit": "Poly Haven, CC0. Authors: Bhargav Kubal",
+  "page": "https://polyhaven.com/a/garden_gnome"
+ },
+ "models/objects/decor/horse_statue.glb": {
+  "label": "horse statue",
+  "credit": "Poly Haven, CC0. Authors: Rico Cilliers",
+  "page": "https://polyhaven.com/a/horse_statue_01"
+ },
+ "models/objects/decor/marble_bust.glb": {
+  "label": "marble bust",
+  "credit": "Poly Haven, CC0. Authors: Rico Cilliers",
+  "page": "https://polyhaven.com/a/marble_bust_01"
+ },
+ "models/objects/decor/mirror.glb": {
+  "label": "mirror",
+  "credit": "Poly Haven, CC0. Authors: James Ray Cock",
+  "page": "https://polyhaven.com/a/ornate_mirror_01"
+ },
+ "models/objects/decor/picture_frame.glb": {
+  "label": "picture frame",
+  "credit": "Poly Haven, CC0. Authors: Rob Tuytel, Rico Cilliers",
+  "page": "https://polyhaven.com/a/fancy_picture_frame_01"
+ },
+ "models/objects/decor/pillows.glb": {
+  "label": "throw pillows",
+  "credit": "Poly Haven, CC0. Authors: Serhii Khromov",
+  "page": "https://polyhaven.com/a/throw_pillows_01"
+ },
+ "models/objects/decor/rubber_duck.glb": {
+  "label": "rubber duck",
+  "credit": "Poly Haven, CC0. Authors: Plat251",
+  "page": "https://polyhaven.com/a/rubber_duck_toy"
+ },
+ "models/objects/decor/suitcase.glb": {
+  "label": "suitcase",
+  "credit": "Poly Haven, CC0. Authors: Maximilian Schuster",
+  "page": "https://polyhaven.com/a/vintage_suitcase"
+ },
+ "models/objects/decor/ukulele.glb": {
+  "label": "ukulele",
+  "credit": "Poly Haven, CC0. Authors: Joseph Burgan",
+  "page": "https://polyhaven.com/a/Ukulele_01"
+ },
+ "models/objects/decor/whale_statue.glb": {
+  "label": "whale statue",
+  "credit": "Poly Haven, CC0. Authors: Tina",
+  "page": "https://polyhaven.com/a/bronze_whale_statue"
+ },
+ "models/objects/electronics/boombox.glb": {
+  "label": "boombox",
+  "credit": "Poly Haven, CC0. Authors: Thomas Paul Mouilleron",
+  "page": "https://polyhaven.com/a/boombox"
+ },
+ "models/objects/electronics/camera.glb": {
+  "label": "camera",
+  "credit": "Poly Haven, CC0. Authors: Rajil Jose Macatangay",
+  "page": "https://polyhaven.com/a/Camera_01"
+ },
+ "models/objects/electronics/cassette_player.glb": {
+  "label": "cassette player",
+  "credit": "Poly Haven, CC0. Authors: Oday Abuzaeed",
+  "page": "https://polyhaven.com/a/cassette_player"
+ },
+ "models/objects/electronics/game_console.glb": {
+  "label": "game console",
+  "credit": "Poly Haven, CC0. Authors: Sean Buckley",
+  "page": "https://polyhaven.com/a/gaming_console"
+ },
+ "models/objects/electronics/laptop.glb": {
+  "label": "laptop",
+  "credit": "Poly Haven, CC0. Authors: Arrangemonk",
+  "page": "https://polyhaven.com/a/classic_laptop"
+ },
+ "models/objects/electronics/megaphone.glb": {
+  "label": "megaphone",
+  "credit": "Poly Haven, CC0. Authors: Ethan Simon-Law",
+  "page": "https://polyhaven.com/a/Megaphone_01"
+ },
+ "models/objects/electronics/television.glb": {
+  "label": "television",
+  "credit": "Poly Haven, CC0. Authors: Gabriel Radić",
+  "page": "https://polyhaven.com/a/Television_01"
+ },
+ "models/objects/electronics/video_camera.glb": {
+  "label": "video camera",
+  "credit": "Poly Haven, CC0. Authors: James Ray Cock, Jenelle van Heerden",
+  "page": "https://polyhaven.com/a/vintage_video_camera"
+ },
+ "models/objects/food/apple.glb": {
+  "label": "apple",
+  "credit": "Poly Haven, CC0. Authors: Oliver Harries",
+  "page": "https://polyhaven.com/a/food_apple_01"
+ },
+ "models/objects/food/avocado.glb": {
+  "label": "avocado",
+  "credit": "Poly Haven, CC0. Authors: Oliver Harries",
+  "page": "https://polyhaven.com/a/food_avocado_01"
+ },
+ "models/objects/food/bananas.glb": {
+  "label": "bananas",
+  "credit": "Poly Haven, CC0. Authors: Alexander Shulha",
+  "page": "https://polyhaven.com/a/bananas"
+ },
+ "models/objects/food/burger_buns.glb": {
+  "label": "bread buns",
+  "credit": "Poly Haven, CC0. Authors: Alexander Shulha",
+  "page": "https://polyhaven.com/a/hamburger_buns"
+ },
+ "models/objects/food/carrot_cake.glb": {
+  "label": "carrot cake",
+  "credit": "Poly Haven, CC0. Authors: Greg Zaal, James Ray Cock",
+  "page": "https://polyhaven.com/a/carrot_cake"
+ },
+ "models/objects/food/chocolate_cake.glb": {
+  "label": "chocolate cake",
+  "credit": "Poly Haven, CC0. Authors: Kuutti Siitonen",
+  "page": "https://polyhaven.com/a/strawberry_chocolate_cake"
+ },
+ "models/objects/food/croissant.glb": {
+  "label": "croissant",
+  "credit": "Poly Haven, CC0. Authors: Greg Zaal, Dario Barresi",
+  "page": "https://polyhaven.com/a/croissant"
+ },
+ "models/objects/food/kiwi.glb": {
+  "label": "kiwi fruit",
+  "credit": "Poly Haven, CC0. Authors: Oliver Harries",
+  "page": "https://polyhaven.com/a/food_kiwi_01"
+ },
+ "models/objects/food/lemon.glb": {
+  "label": "lemon",
+  "credit": "Poly Haven, CC0. Authors: Kuutti Siitonen",
+  "page": "https://polyhaven.com/a/lemon"
+ },
+ "models/objects/food/onion.glb": {
+  "label": "onion",
+  "credit": "Poly Haven, CC0. Authors: Kuutti Siitonen",
+  "page": "https://polyhaven.com/a/yellow_onion"
+ },
+ "models/objects/food/pomegranate.glb": {
+  "label": "pomegranate",
+  "credit": "Poly Haven, CC0. Authors: Oliver Harries",
+  "page": "https://polyhaven.com/a/food_pomegranate_01"
+ },
+ "models/objects/food/sweet_potato.glb": {
+  "label": "sweet potato",
+  "credit": "Poly Haven, CC0. Authors: Jan Martens",
+  "page": "https://polyhaven.com/a/sweet_potato"
+ },
+ "models/objects/furniture/beds/canopy_bed.glb": {
+  "label": "ornate bed",
+  "credit": "Poly Haven, CC0. Authors: Kirill Sannikov",
+  "page": "https://polyhaven.com/a/GothicBed_01"
+ },
+ "models/objects/furniture/beds/iron_bed.glb": {
+  "label": "old iron bed",
+  "credit": "Poly Haven, CC0. Authors: Luca B",
+  "page": "https://polyhaven.com/a/old_bed_frame"
+ },
+ "models/objects/furniture/seating/armchair.glb": {
+  "label": "armchair",
+  "credit": "Poly Haven, CC0. Authors: Kirill Sannikov",
+  "page": "https://polyhaven.com/a/ArmChair_01"
+ },
+ "models/objects/furniture/seating/bar_stool.glb": {
+  "label": "bar stool",
+  "credit": "Poly Haven, CC0. Authors: Dairon Sanchez",
+  "page": "https://polyhaven.com/a/bar_chair_round_01"
+ },
+ "models/objects/furniture/seating/barber_chair.glb": {
+  "label": "barber chair",
+  "credit": "Poly Haven, CC0. Authors: Fernando Quinn",
+  "page": "https://polyhaven.com/a/BarberShopChair_01"
+ },
+ "models/objects/furniture/seating/bench.glb": {
+  "label": "wooden bench",
+  "credit": "Poly Haven, CC0. Authors: Kirill Sannikov",
+  "page": "https://polyhaven.com/a/painted_wooden_bench"
+ },
+ "models/objects/furniture/seating/dining_chair.glb": {
+  "label": "dining chair",
+  "credit": "Poly Haven, CC0. Authors: Kirill Sannikov",
+  "page": "https://polyhaven.com/a/GreenChair_01"
+ },
+ "models/objects/furniture/seating/lounge_chair.glb": {
+  "label": "lounge chair",
+  "credit": "Poly Haven, CC0. Authors: Kuutti Siitonen",
+  "page": "https://polyhaven.com/a/mid_century_lounge_chair"
+ },
+ "models/objects/furniture/seating/ottoman.glb": {
+  "label": "ottoman",
+  "credit": "Poly Haven, CC0. Authors: Caspian Fortune",
+  "page": "https://polyhaven.com/a/Ottoman_01"
+ },
+ "models/objects/furniture/seating/plastic_chair.glb": {
+  "label": "plastic garden chair",
+  "credit": "Poly Haven, CC0. Authors: Kuutti Siitonen",
+  "page": "https://polyhaven.com/a/plastic_monobloc_chair_01"
+ },
+ "models/objects/furniture/seating/rocking_chair.glb": {
+  "label": "rocking chair",
+  "credit": "Poly Haven, CC0. Authors: Jorge Camacho",
+  "page": "https://polyhaven.com/a/Rockingchair_01"
+ },
+ "models/objects/furniture/seating/school_chair.glb": {
+  "label": "school chair",
+  "credit": "Poly Haven, CC0. Authors: Ethan Place",
+  "page": "https://polyhaven.com/a/SchoolChair_01"
+ },
+ "models/objects/furniture/seating/sofa.glb": {
+  "label": "sofa",
+  "credit": "Poly Haven, CC0. Authors: Kirill Sannikov",
+  "page": "https://polyhaven.com/a/Sofa_01"
+ },
+ "models/objects/furniture/storage/cabinet.glb": {
+  "label": "low cabinet",
+  "credit": "Poly Haven, CC0. Authors: Patrik Pangerl",
+  "page": "https://polyhaven.com/a/modern_wooden_cabinet"
+ },
+ "models/objects/furniture/storage/nightstand.glb": {
+  "label": "nightstand",
+  "credit": "Poly Haven, CC0. Authors: Kirill Sannikov",
+  "page": "https://polyhaven.com/a/ClassicNightstand_01"
+ },
+ "models/objects/furniture/storage/shelves.glb": {
+  "label": "metal shelves",
+  "credit": "Poly Haven, CC0. Authors: James Ray Cock",
+  "page": "https://polyhaven.com/a/steel_frame_shelves_01"
+ },
+ "models/objects/furniture/tables/coffee_table.glb": {
+  "label": "coffee table",
+  "credit": "Poly Haven, CC0. Authors: Fernando Quinn",
+  "page": "https://polyhaven.com/a/CoffeeTable_01"
+ },
+ "models/objects/furniture/tables/dining_table.glb": {
+  "label": "dining table",
+  "credit": "Poly Haven, CC0. Authors: Aron Łyczek",
+  "page": "https://polyhaven.com/a/dining_table"
+ },
+ "models/objects/furniture/tables/office_desk.glb": {
+  "label": "office desk",
+  "credit": "Poly Haven, CC0. Authors: Ulan Cabanilla",
+  "page": "https://polyhaven.com/a/metal_office_desk"
+ },
+ "models/objects/furniture/tables/picnic_table.glb": {
+  "label": "picnic table",
+  "credit": "Poly Haven, CC0. Authors: Ulan Cabanilla",
+  "page": "https://polyhaven.com/a/wooden_picnic_table"
+ },
+ "models/objects/furniture/tables/round_table.glb": {
+  "label": "round table",
+  "credit": "Poly Haven, CC0. Authors: Ulan Cabanilla",
+  "page": "https://polyhaven.com/a/round_wooden_table_01"
+ },
+ "models/objects/furniture/tables/side_table.glb": {
+  "label": "side table",
+  "credit": "Poly Haven, CC0. Authors: James Ray Cock",
+  "page": "https://polyhaven.com/a/side_table_01"
+ },
+ "models/objects/kitchen/cooking_pot.glb": {
+  "label": "cooking pot",
+  "credit": "Poly Haven, CC0. Authors: Aron Łyczek",
+  "page": "https://polyhaven.com/a/ceramic_pot"
+ },
+ "models/objects/kitchen/cutting_board.glb": {
+  "label": "cutting board",
+  "credit": "Poly Haven, CC0. Authors: Kuutti Siitonen",
+  "page": "https://polyhaven.com/a/wooden_cutting_board"
+ },
+ "models/objects/kitchen/frying_pan.glb": {
+  "label": "pan",
+  "credit": "Poly Haven, CC0. Authors: Rico Cilliers",
+  "page": "https://polyhaven.com/a/brass_pan_01"
+ },
+ "models/objects/kitchen/jug.glb": {
+  "label": "jug",
+  "credit": "Poly Haven, CC0. Authors: Kuutti Siitonen",
+  "page": "https://polyhaven.com/a/jug_01"
+ },
+ "models/objects/kitchen/olive_dish.glb": {
+  "label": "dish of olives",
+  "credit": "© 2020 Wayfair, LLC, CC-BY-4.0 (Everything)",
+  "page": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/IridescentDishWithOlives"
+ },
+ "models/objects/kitchen/tea_set.glb": {
+  "label": "tea set",
+  "credit": "Poly Haven, CC0. Authors: James Ray Cock, Rico Cilliers, Jurita Burger",
+  "page": "https://polyhaven.com/a/tea_set_01"
+ },
+ "models/objects/kitchen/wine_bottles.glb": {
+  "label": "wine bottles",
+  "credit": "Poly Haven, CC0. Authors: Rico Cilliers, Jurita Burger",
+  "page": "https://polyhaven.com/a/wine_bottles_01"
+ },
+ "models/objects/kitchen/wooden_bowl.glb": {
+  "label": "wooden bowl",
+  "credit": "Poly Haven, CC0. Authors: Oliver Harries",
+  "page": "https://polyhaven.com/a/wooden_bowl_01"
+ },
+ "models/objects/lighting/chandelier.glb": {
+  "label": "chandelier",
+  "credit": "Poly Haven, CC0. Authors: Kirill Sannikov",
+  "page": "https://polyhaven.com/a/Chandelier_01"
+ },
+ "models/objects/lighting/desk_lamp.glb": {
+  "label": "desk lamp",
+  "credit": "Poly Haven, CC0. Authors: Yann Kervran, Kuutti Siitonen",
+  "page": "https://polyhaven.com/a/desk_lamp_arm_01"
+ },
+ "models/objects/lighting/floor_lamp.glb": {
+  "label": "modern lamp",
+  "credit": "Poly Haven, CC0. Authors: James Ray Cock",
+  "page": "https://polyhaven.com/a/modern_ceiling_lamp_01"
+ },
+ "models/objects/lighting/lantern.glb": {
+  "label": "lantern",
+  "credit": "Poly Haven, CC0. Authors: Rajil Jose Macatangay",
+  "page": "https://polyhaven.com/a/Lantern_01"
+ },
+ "models/objects/lighting/oil_lamp.glb": {
+  "label": "oil lamp",
+  "credit": "Poly Haven, CC0. Authors: Monsta3D",
+  "page": "https://polyhaven.com/a/vintage_oil_lamp"
+ },
+ "models/objects/lighting/pipe_lamp.glb": {
+  "label": "industrial lamp",
+  "credit": "Poly Haven, CC0. Authors: Mateusz Sadek",
+  "page": "https://polyhaven.com/a/industrial_pipe_lamp"
+ },
+ "models/objects/lighting/street_lamp.glb": {
+  "label": "street lamp",
+  "credit": "Poly Haven, CC0. Authors: Josh Dean",
+  "page": "https://polyhaven.com/a/street_lamp_01"
+ },
+ "models/objects/nature/boulder.glb": {
+  "label": "boulder",
+  "credit": "Poly Haven, CC0. Authors: Rico Cilliers",
+  "page": "https://polyhaven.com/a/boulder_01"
+ },
+ "models/objects/nature/log.glb": {
+  "label": "fallen log",
+  "credit": "Poly Haven, CC0. Authors: Rob Tuytel",
+  "page": "https://polyhaven.com/a/dead_tree_trunk"
+ },
+ "models/objects/nature/rock.glb": {
+  "label": "rock",
+  "credit": "Poly Haven, CC0. Authors: Jenelle van Heerden",
+  "page": "https://polyhaven.com/a/rock_07"
+ },
+ "models/objects/nature/stone.glb": {
+  "label": "small stone",
+  "credit": "Poly Haven, CC0. Authors: Dario Barresi, Rico Cilliers",
+  "page": "https://polyhaven.com/a/stone_01"
+ },
+ "models/objects/nature/tree_stump.glb": {
+  "label": "tree stump",
+  "credit": "Poly Haven, CC0. Authors: Rob Tuytel",
+  "page": "https://polyhaven.com/a/tree_stump_01"
+ },
+ "models/objects/street/fire_hydrant.glb": {
+  "label": "fire hydrant",
+  "credit": "Poly Haven, CC0. Authors: Gonçalo Felício",
+  "page": "https://polyhaven.com/a/fire_hydrant"
+ },
+ "models/objects/street/fire_pit.glb": {
+  "label": "fire pit",
+  "credit": "Poly Haven, CC0. Authors: Sebastian Platen",
+  "page": "https://polyhaven.com/a/stone_fire_pit"
+ },
+ "models/objects/street/lifebuoy.glb": {
+  "label": "lifebuoy",
+  "credit": "Poly Haven, CC0. Authors: Hank Kaamura",
+  "page": "https://polyhaven.com/a/lifebuoy"
+ },
+ "models/objects/street/propane_tank.glb": {
+  "label": "gas tank",
+  "credit": "Poly Haven, CC0. Authors: Slinc",
+  "page": "https://polyhaven.com/a/propane_tank"
+ },
+ "models/objects/street/tyre.glb": {
+  "label": "old tyre",
+  "credit": "Poly Haven, CC0. Authors: MP",
+  "page": "https://polyhaven.com/a/old_tyre"
+ },
+ "models/objects/street/utility_box.glb": {
+  "label": "utility box",
+  "credit": "Poly Haven, CC0. Authors: James Ray Cock",
+  "page": "https://polyhaven.com/a/utility_box_01"
+ },
+ "models/objects/street/wet_floor_sign.glb": {
+  "label": "wet floor sign",
+  "credit": "Poly Haven, CC0. Authors: Fran Calvente",
+  "page": "https://polyhaven.com/a/WetFloorSign_01"
+ },
+ "models/objects/timepieces/alarm_clock.glb": {
+  "label": "alarm clock",
+  "credit": "Poly Haven, CC0. Authors: Yann Kervran, James Ray Cock",
+  "page": "https://polyhaven.com/a/alarm_clock_01"
+ },
+ "models/objects/timepieces/chronograph.glb": {
+  "label": "sport chronograph watch",
+  "credit": "© 2025 Darmstadt Graphics Group GmbH, CC-BY-4.0 (Model and textures); © 2015 Khronos Group, LicenseRef-LegalMark-Khronos (Khronos logo); © 2017 Khronos Group, LicenseRef-LegalMark-Khronos (3D Commerce logo); © 2020 Darmstadt Graphics Group GmbH, LicenseRef-LegalMark-DGG (DGG logo)",
+  "page": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/ChronographWatch"
+ },
+ "models/objects/timepieces/grandfather_clock.glb": {
+  "label": "grandfather clock",
+  "credit": "Poly Haven, CC0. Authors: Yann Kervran, James Ray Cock",
+  "page": "https://polyhaven.com/a/vintage_grandfather_clock_01"
+ },
+ "models/objects/timepieces/wall_clock.glb": {
+  "label": "wall clock",
+  "credit": "Poly Haven, CC0. Authors: PierreB3D",
+  "page": "https://polyhaven.com/a/wall_clock"
+ },
+ "models/objects/timepieces/wristwatch.glb": {
+  "label": "luxury wristwatch",
+  "credit": "three.js webgl_watch example",
+  "page": "https://github.com/mrdoob/three.js/tree/r180/examples/models/gltf"
+ },
+ "models/objects/tools/axe.glb": {
+  "label": "axe",
+  "credit": "Poly Haven, CC0. Authors: Ulan Cabanilla",
+  "page": "https://polyhaven.com/a/wooden_axe_03"
+ },
+ "models/objects/tools/binoculars.glb": {
+  "label": "binoculars",
+  "credit": "Poly Haven, CC0. Authors: Derek Wight",
+  "page": "https://polyhaven.com/a/binoculars"
+ },
+ "models/objects/tools/broom.glb": {
+  "label": "broom",
+  "credit": "Poly Haven, CC0. Authors: L",
+  "page": "https://polyhaven.com/a/plastic_broom"
+ },
+ "models/objects/tools/drill.glb": {
+  "label": "power drill",
+  "credit": "Poly Haven, CC0. Authors: Fernando Quinn",
+  "page": "https://polyhaven.com/a/Drill_01"
+ },
+ "models/objects/tools/flashlight.glb": {
+  "label": "flashlight",
+  "credit": "Poly Haven, CC0. Authors: Omar M. El-Safy",
+  "page": "https://polyhaven.com/a/vintage_flashlight"
+ },
+ "models/objects/tools/hammer.glb": {
+  "label": "hammer",
+  "credit": "Poly Haven, CC0. Authors: James Ray Cock",
+  "page": "https://polyhaven.com/a/wooden_hammer_01"
+ },
+ "models/objects/tools/hand_truck.glb": {
+  "label": "hand truck",
+  "credit": "Poly Haven, CC0. Authors: Mutanzom3D",
+  "page": "https://polyhaven.com/a/hand_truck"
+ },
+ "models/objects/tools/ladder.glb": {
+  "label": "ladder",
+  "credit": "Poly Haven, CC0. Authors: Miroslav Turura",
+  "page": "https://polyhaven.com/a/wooden_ladder"
+ },
+ "models/objects/tools/magnifying_glass.glb": {
+  "label": "magnifying glass",
+  "credit": "Poly Haven, CC0. Authors: Nazar Borodavka",
+  "page": "https://polyhaven.com/a/magnifying_glass_01"
+ },
+ "models/objects/tools/sledgehammer.glb": {
+  "label": "sledgehammer",
+  "credit": "Poly Haven, CC0. Authors: Dylan Guzman",
+  "page": "https://polyhaven.com/a/sledgehammer_01"
+ },
+ "models/objects/tools/toolbox.glb": {
+  "label": "toolbox",
+  "credit": "Poly Haven, CC0. Authors: Mateusz Sadek",
+  "page": "https://polyhaven.com/a/metal_toolbox"
+ },
+ "models/objects/tools/watering_can.glb": {
+  "label": "watering can",
+  "credit": "Poly Haven, CC0. Authors: Charles Nderitu",
+  "page": "https://polyhaven.com/a/watering_can_metal_01"
+ },
+ "models/objects/tools/wrench.glb": {
+  "label": "wrench",
+  "credit": "Poly Haven, CC0. Authors: Will Evarts",
+  "page": "https://polyhaven.com/a/pipe_wrench"
+ },
+ "models/people/anime_girl.vrm": {
+  "label": "anime-style girl",
+  "credit": "© 2022 pixiv Inc., VRM Public License 1.0 (redistribution and modification allowed, credit not required)",
+  "page": "https://github.com/pixiv/three-vrm"
+ },
+ "models/people/astronaut.glb": {
+  "label": "astronaut",
+  "credit": "Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://quaternius.com"
+ },
+ "models/people/businessman.glb": {
+  "label": "man in a suit",
+  "credit": "Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://quaternius.com"
+ },
+ "models/people/businesswoman.glb": {
+  "label": "woman in a suit",
+  "credit": "Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://quaternius.com"
+ },
+ "models/people/casual_man.glb": {
+  "label": "man in casual clothes",
+  "credit": "Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://quaternius.com"
+ },
+ "models/people/casual_woman.glb": {
+  "label": "woman in casual clothes",
+  "credit": "Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://quaternius.com"
+ },
+ "models/people/construction_worker.glb": {
+  "label": "construction worker",
+  "credit": "Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://quaternius.com"
+ },
+ "models/people/dancer.glb": {
+  "label": "young woman",
+  "credit": "Mixamo (mixamo.com), as redistributed in the three.js examples",
+  "page": "https://github.com/mrdoob/three.js/tree/r180/examples/models/gltf"
+ },
+ "models/people/explorer.glb": {
+  "label": "explorer",
+  "credit": "Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://quaternius.com"
+ },
+ "models/people/farmer.glb": {
+  "label": "farmer",
+  "credit": "Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://quaternius.com"
+ },
+ "models/people/female_soldier.glb": {
+  "label": "female soldier",
+  "credit": "Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://quaternius.com"
+ },
+ "models/people/king.glb": {
+  "label": "king",
+  "credit": "Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://quaternius.com"
+ },
+ "models/people/mannequin.glb": {
+  "label": "mannequin figure",
+  "credit": "Mixamo (mixamo.com), as redistributed in the three.js examples",
+  "page": "https://github.com/mrdoob/three.js/tree/r180/examples/models/gltf"
+ },
+ "models/people/noblewoman.glb": {
+  "label": "medieval woman",
+  "credit": "Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://quaternius.com"
+ },
+ "models/people/police_officer.glb": {
+  "label": "SWAT police officer",
+  "credit": "Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://quaternius.com"
+ },
+ "models/people/robot.glb": {
+  "label": "cartoon robot",
+  "credit": "Tomás Laulhé (CC0), modifications by Don McCurdy (CC0)",
+  "page": "https://github.com/mrdoob/three.js/tree/r180/examples/models/gltf"
+ },
+ "models/people/scifi_woman.glb": {
+  "label": "sci-fi woman",
+  "credit": "Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://quaternius.com"
+ },
+ "models/people/soldier.glb": {
+  "label": "man in tactical gear",
+  "credit": "Mixamo (mixamo.com), as redistributed in the three.js examples",
+  "page": "https://github.com/mrdoob/three.js/tree/r180/examples/models/gltf"
+ },
+ "models/people/witch.glb": {
+  "label": "witch",
+  "credit": "Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://quaternius.com"
+ },
+ "models/plants/garden/berry_bush.glb": {
+  "label": "berry bush",
+  "credit": "Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://quaternius.com"
+ },
+ "models/plants/garden/bush.snow.glb": {
+  "label": "round leafy bush",
+  "credit": "Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://quaternius.com"
+ },
+ "models/plants/garden/bush.summer.glb": {
+  "label": "round leafy bush",
+  "credit": "Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://quaternius.com"
+ },
+ "models/plants/garden/cactus.flowering.glb": {
+  "label": "cactus",
+  "credit": "Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://quaternius.com"
+ },
+ "models/plants/garden/cactus.plain.glb": {
+  "label": "cactus",
+  "credit": "Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://quaternius.com"
+ },
+ "models/plants/garden/dandelions.glb": {
+  "label": "dandelions",
+  "credit": "Poly Haven, CC0. Authors: Rob Tuytel, Rico Cilliers",
+  "page": "https://polyhaven.com/a/dandelion_01"
+ },
+ "models/plants/garden/fern.glb": {
+  "label": "fern",
+  "credit": "Poly Haven, CC0. Authors: Rob Tuytel, Rico Cilliers",
+  "page": "https://polyhaven.com/a/fern_02"
+ },
+ "models/plants/garden/grass.glb": {
+  "label": "grass tufts",
+  "credit": "Poly Haven, CC0. Authors: Rico Cilliers",
+  "page": "https://polyhaven.com/a/grass_bermuda_01"
+ },
+ "models/plants/garden/shrub.glb": {
+  "label": "wild bush",
+  "credit": "Poly Haven, CC0. Authors: Rico Cilliers",
+  "page": "https://polyhaven.com/a/shrub_02"
+ },
+ "models/plants/garden/wildflowers.glb": {
+  "label": "patch of wildflowers",
+  "credit": "Poly Haven, CC0. Authors: James Ray Cock, Jenelle van Heerden",
+  "page": "https://polyhaven.com/a/flower_gazania"
+ },
+ "models/plants/houseplants/anthurium.glb": {
+  "label": "anthurium",
+  "credit": "Poly Haven, CC0. Authors: Rob Tuytel, Rico Cilliers",
+  "page": "https://polyhaven.com/a/anthurium_botany_01"
+ },
+ "models/plants/houseplants/bushy_houseplant.glb": {
+  "label": "bushy potted plant",
+  "credit": "Poly Haven, CC0. Authors: Rico Cilliers",
+  "page": "https://polyhaven.com/a/potted_plant_02"
+ },
+ "models/plants/houseplants/caladium.glb": {
+  "label": "caladium plant",
+  "credit": "© 2024 Darmstadt Graphics Group GmbH, CC-BY-4.0 (Materials and animation); © 2021 Public domain, CC0-1.0 (Original asset)",
+  "page": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/DiffuseTransmissionPlant"
+ },
+ "models/plants/houseplants/calathea.glb": {
+  "label": "calathea plant",
+  "credit": "Poly Haven, CC0. Authors: Rob Tuytel, Rico Cilliers",
+  "page": "https://polyhaven.com/a/calathea_orbifolia_01"
+ },
+ "models/plants/houseplants/money_tree.glb": {
+  "label": "money tree",
+  "credit": "Poly Haven, CC0. Authors: Rob Tuytel, Rico Cilliers",
+  "page": "https://polyhaven.com/a/pachira_aquatica_01"
+ },
+ "models/plants/houseplants/small_potted_plant.glb": {
+  "label": "small potted succulent",
+  "credit": "Poly Haven, CC0. Authors: James Ray Cock",
+  "page": "https://polyhaven.com/a/potted_plant_04"
+ },
+ "models/plants/houseplants/tall_houseplant.glb": {
+  "label": "tall potted houseplant",
+  "credit": "Poly Haven, CC0. Authors: Rico Cilliers",
+  "page": "https://polyhaven.com/a/potted_plant_01"
+ },
+ "models/plants/houseplants/vase_flowers.glb": {
+  "label": "flowers in a glass vase",
+  "credit": "© 2023 Public, CC0-1.0 (Glass vase); © 2023 Public, CC0-1.0 (Flowers)",
+  "page": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/GlassVaseFlowers"
+ },
+ "models/plants/trees/birch_tree.autumn.glb": {
+  "label": "birch tree",
+  "credit": "Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://quaternius.com"
+ },
+ "models/plants/trees/birch_tree.dead.glb": {
+  "label": "birch tree",
+  "credit": "Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://quaternius.com"
+ },
+ "models/plants/trees/birch_tree.snow.glb": {
+  "label": "birch tree",
+  "credit": "Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://quaternius.com"
+ },
+ "models/plants/trees/birch_tree.summer.glb": {
+  "label": "birch tree",
+  "credit": "Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://quaternius.com"
+ },
+ "models/plants/trees/oak_tree.autumn.glb": {
+  "label": "leafy broadleaf tree",
+  "credit": "Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://quaternius.com"
+ },
+ "models/plants/trees/oak_tree.dead.glb": {
+  "label": "leafy broadleaf tree",
+  "credit": "Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://quaternius.com"
+ },
+ "models/plants/trees/oak_tree.snow.glb": {
+  "label": "leafy broadleaf tree",
+  "credit": "Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://quaternius.com"
+ },
+ "models/plants/trees/oak_tree.summer.glb": {
+  "label": "leafy broadleaf tree",
+  "credit": "Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://quaternius.com"
+ },
+ "models/plants/trees/palm_tree.glb": {
+  "label": "palm tree",
+  "credit": "Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://quaternius.com"
+ },
+ "models/plants/trees/pine_tree.autumn.glb": {
+  "label": "pine tree",
+  "credit": "Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://quaternius.com"
+ },
+ "models/plants/trees/pine_tree.snow.glb": {
+  "label": "pine tree",
+  "credit": "Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://quaternius.com"
+ },
+ "models/plants/trees/pine_tree.summer.glb": {
+  "label": "pine tree",
+  "credit": "Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://quaternius.com"
+ },
+ "models/vehicles/boats/cruise_ship.glb": {
+  "label": "cruise ship",
+  "credit": "Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://quaternius.com"
+ },
+ "models/vehicles/boats/sailboat.glb": {
+  "label": "small sailboat",
+  "credit": "Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://quaternius.com"
+ },
+ "models/vehicles/boats/sailing_ship.glb": {
+  "label": "old wooden sailing ship (pirate ship)",
+  "credit": "Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://quaternius.com"
+ },
+ "models/vehicles/boats/viking_ship.glb": {
+  "label": "viking longship",
+  "credit": "Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://quaternius.com"
+ },
+ "models/vehicles/cars/ambulance.glb": {
+  "label": "ambulance",
+  "credit": "Kenney (kenney.nl), CC0 1.0, via the pmndrs market",
+  "page": "https://kenney.nl"
+ },
+ "models/vehicles/cars/covered_car.glb": {
+  "label": "car under a cover",
+  "credit": "Poly Haven, CC0. Authors: MP",
+  "page": "https://polyhaven.com/a/covered_car"
+ },
+ "models/vehicles/cars/delivery_truck.glb": {
+  "label": "delivery truck",
+  "credit": "Kenney (kenney.nl), CC0 1.0, via the pmndrs market",
+  "page": "https://kenney.nl"
+ },
+ "models/vehicles/cars/fire_truck.glb": {
+  "label": "red fire truck",
+  "credit": "Kenney (kenney.nl), CC0 1.0, via the pmndrs market",
+  "page": "https://kenney.nl"
+ },
+ "models/vehicles/cars/police_car.glb": {
+  "label": "police car",
+  "credit": "Kenney (kenney.nl), CC0 1.0, via the pmndrs market",
+  "page": "https://kenney.nl"
+ },
+ "models/vehicles/cars/race_car.glb": {
+  "label": "race car",
+  "credit": "Kenney (kenney.nl), CC0 1.0, via the pmndrs market",
+  "page": "https://kenney.nl"
+ },
+ "models/vehicles/cars/sedan.glb": {
+  "label": "family sedan car",
+  "credit": "Kenney (kenney.nl), CC0 1.0, via the pmndrs market",
+  "page": "https://kenney.nl"
+ },
+ "models/vehicles/cars/sports_car.glb": {
+  "label": "sports car",
+  "credit": "Ferrari 458 Italia by vicent091036 (CC-BY-4.0), as in the three.js car example",
+  "page": "https://github.com/mrdoob/three.js/tree/r180/examples/models/gltf"
+ },
+ "models/vehicles/cars/suv.glb": {
+  "label": "SUV",
+  "credit": "Kenney (kenney.nl), CC0 1.0, via the pmndrs market",
+  "page": "https://kenney.nl"
+ },
+ "models/vehicles/cars/taxi.glb": {
+  "label": "yellow taxi cab",
+  "credit": "Kenney (kenney.nl), CC0 1.0, via the pmndrs market",
+  "page": "https://kenney.nl"
+ },
+ "models/vehicles/cars/tractor.glb": {
+  "label": "farm tractor",
+  "credit": "Kenney (kenney.nl), CC0 1.0, via the pmndrs market",
+  "page": "https://kenney.nl"
+ },
+ "textures/waternormals.jpg": {
+  "label": "waternormals.jpg",
+  "credit": "three.js examples",
+  "page": "https://raw.githubusercontent.com/mrdoob/three.js/r180/examples/textures/waternormals.jpg"
+ }
+}

@@ -1,0 +1,145 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile, access } from 'node:fs/promises';
+import { settings, subjects, HUMANOID_ACTIONS, HUMANOID_SOURCES } from '../shared/catalog/index.js';
+import { RIGS } from '../client/scene/retarget.js';
+import { sceneQuestions, presenceQuestions, detailQuestions, SLOTS } from '../shared/questions.js';
+import { interpret, selectSubjects, blendPose, THRESHOLDS } from '../shared/interpret.js';
+import { decideScene } from '../server/scene-decision.js';
+
+const asset = path => new URL('../assets/' + path, import.meta.url);
+async function gltfJson(file) {
+  const bytes = await readFile(asset('models/' + file));
+  assert.equal(bytes.toString('ascii', 0, 4), 'glTF', file);
+  return JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)).toString());
+}
+
+test('every catalog asset is installed and references parts that exist in its file', async () => {
+  const ids = [...settings, ...subjects].map(item => item.id);
+  assert.equal(new Set(ids).size, ids.length, 'ids are unique');
+  for (const s of settings.filter(s => s.hdri)) await access(asset('hdri/' + s.hdri + '.hdr'));
+  // three.js names unnamed clips "animation_<index>".
+  const clipsOf = json => (json.animations ?? []).map((a, i) => a.name || 'animation_' + i);
+  const libraries = {};
+  for (const [key, source] of Object.entries(HUMANOID_SOURCES))
+    libraries[key] = clipsOf(await gltfJson(source.file ?? subjects.find(d => d.id === source.subject).file));
+  for (const [key, action] of Object.entries(HUMANOID_ACTIONS)) assert.ok(libraries[action.from].includes(action.clip), `humanoid ${key}: ${action.clip}`);
+  for (const s of subjects) {
+    for (const file of s.forms ? Object.values(s.forms).map(f => f.file) : [s.file]) {
+      const gltf = await gltfJson(file);
+      const own = [...Object.entries(s.clips ?? {}).filter(([, c]) => !c.library).map(([name]) => name), ...Object.keys(s.gestures ?? {}), ...(s.toggle ? [s.toggle.clip] : [])];
+      for (const name of own) assert.ok(clipsOf(gltf).includes(name), `${s.id}: clip ${name}`);
+      if (s.actions) assert.ok(s.rig && gltf.nodes.some(n => n.name.replace(/[.:]/g, '') === RIGS[s.rig]?.hips || s.vrm), `${s.id}: ${s.rig} skeleton`);
+      if (s.vrm) for (const name of [...new Set(Object.values(s.emotions).flatMap(Object.keys)), ...(s.blink ?? [])])
+        assert.ok(gltf.extensions.VRMC_vrm.expressions.preset[name], `${s.id}: expression ${name}`);
+      const nodes = gltf.nodes.map(n => n.name);
+      const hands = [s.clock?.hour, s.clock?.minute, s.clock?.second].filter(Boolean);
+      for (const name of [...hands, ...(s.spin?.nodes ?? []), ...(s.keep ?? [])]) assert.ok(nodes.includes(name), `${s.id}: node ${name}`);
+      if (s.wheels) assert.ok(nodes.filter(n => n.startsWith(s.wheels.prefix)).length >= 2, `${s.id}: wheels`);
+      const materials = (gltf.materials ?? []).map(m => m.name);
+      for (const prefix of [...(s.colors ?? []), ...(s.glass ?? [])]) assert.ok(materials.some(m => m.startsWith(prefix)), `${s.id}: material ${prefix}`);
+      for (const variant of Object.keys(s.variants ?? {}))
+        assert.ok(gltf.extensions.KHR_materials_variants.variants.some(v => v.name === variant), `${s.id}: variant ${variant}`);
+    }
+  }
+});
+
+test('questions are well-formed and the always-asked request stays within Jev limits', () => {
+  const all = { ...sceneQuestions(), ...presenceQuestions(), ...Object.assign({}, ...subjects.map(detailQuestions)) };
+  for (const [key, q] of Object.entries(all)) {
+    assert.ok(typeof q.instructions === 'string' && q.instructions.length > 10, key);
+    if (q.type === 'choice') assert.ok(Object.keys(q.criteria).length >= 2 && Object.keys(q.criteria).length <= 255, key);
+    else if (q.type === 'score') assert.ok(q.criteria.length >= 2 && q.criteria.length <= 10, key);
+    else assert.equal(q.type, 'noul', key);
+  }
+  // Asked on every update; details are added only for subjects on stage. Jev rejected
+  // ~1,500 small questions (too many tokens) and accepted 800; keep well under.
+  const always = Object.keys({ ...sceneQuestions(), ...presenceQuestions() }).length;
+  assert.ok(always < 400, `${always} questions asked on every update`);
+  for (const s of subjects) assert.ok(Object.keys(detailQuestions(s)).length <= 20, s.id);
+});
+
+const noul = p => ({ type: 'noul', noul: p });
+const choice = (probabilities) => ({ type: 'choice', choice: Object.entries(probabilities).sort((a, b) => b[1] - a[1])[0][0], probabilities });
+const score = s => ({ type: 'score', score: s });
+const slots = (...picks) => Object.fromEntries(picks.map(([id, p], i) => ['scene.slot' + (i + 1), choice({ [id]: p, fox: 1 - p })]));
+
+test('selection: generic group words show one member, explicit requests show several', () => {
+  // "a bird": every bird is plausible, no slot is confident → only the best bird.
+  const birds = { 'flamingo.present': noul(.71), 'parrot.present': noul(.6), 'stork.present': noul(.8) };
+  assert.deepEqual([...selectSubjects(birds)], ['stork']);
+  // A confident casting slot with some presence support wins over the group's best.
+  assert.deepEqual([...selectSubjects({ ...birds, ...slots(['parrot', .9]) })], ['parrot']);
+  // "a fern and a money tree": both explicit.
+  assert.deepEqual([...selectSubjects({ 'fern.present': noul(.94), 'money_tree.present': noul(.95) })].sort(), ['fern', 'money_tree']);
+  // "a happy anime girl dances": the dancer is re-cast by a later slot but was not named.
+  assert.deepEqual([...selectSubjects({ 'anime_girl.present': noul(.98), 'dancer.present': noul(.72), ...slots(['anime_girl', .98], ['dancer', .59]) })], ['anime_girl']);
+  // "an angry robot and a sad anime girl": the robot's presence is moderate but its casting is certain.
+  assert.deepEqual([...selectSubjects({ 'anime_girl.present': noul(.98), 'robot.present': noul(.75), ...slots(['robot', 1], ['anime_girl', 1]) })].sort(), ['anime_girl', 'robot']);
+  // A slot pick without presence support (a cat cast as a fox) is rejected.
+  assert.deepEqual([...selectSubjects({ ...slots(['fox', .96]), 'fox.present': noul(.05) })], []);
+  // "a person walking": no person model is a strong match, but a person is wanted → best cast.
+  assert.deepEqual([...selectSubjects({ 'group.people.present': noul(.99), 'soldier.present': noul(.26), 'mannequin.present': noul(.2), ...slots(['mannequin', .76]) })], ['mannequin']);
+  // Groups overlap: "a bird" makes "any animal" true, but the fox has no evidence of its own.
+  assert.deepEqual([...selectSubjects({ 'group.animals/mammals.present': noul(.9), 'fox.present': noul(.07) })], []);
+  // Hysteresis: a subject on stage stays at a lower presence than it needs to appear.
+  const fading = { 'sports_car.present': noul(THRESHOLDS.show - .05) };
+  assert.equal(selectSubjects(fading).size, 0);
+  assert.equal(selectSubjects(fading, new Set(['sports_car'])).size, 1);
+});
+
+test('interpret blends distributions into continuous targets', () => {
+  const plan = interpret({
+    'scene.place': noul(.95), 'scene.setting': choice({ meadow: .8, beach: .2 }),
+    'scene.light': choice({ daylight: .25, golden: .75 }), 'scene.wind': score(2),
+    'scene.weather': choice({ clear: .5, rain: .5 }), 'scene.precipitation': score(4),
+    'fox.present': noul(.97), 'fox.side': choice({ left: .5, center: .25, unspecified: .25 }),
+    'fox.size': score(4), 'fox.facing': choice({ left: .5, viewer: .5 }), 'fox.pace': score(4),
+    'fox.motion': choice({ 'AnimalArmature|Idle': .1, 'AnimalArmature|Walk': .3, 'AnimalArmature|Gallop': .6 }), 'fox.count': choice({ 2: .9, 1: .1 }),
+  });
+  assert.equal(plan.setting, 'meadow');
+  assert.deepEqual(plan.light, { daylight: .25, golden: .75, overcast: 0, night: 0, dramatic: 0 });
+  assert.equal(plan.wind, .5);
+  assert.equal(plan.rain, .5);
+  const fox = plan.subjects[0];
+  assert.equal(fox.count, 2);
+  assert.ok(Math.abs(fox.side.value - (-.5 / .75)) < 1e-9 && Math.abs(fox.side.weight - .75) < 1e-9);
+  assert.ok(Math.abs(fox.scale - 2 ** 1.5) < 1e-9);
+  assert.ok(Math.abs(fox.facing.yaw - -Math.PI / 4) < 1e-9, 'halfway between viewer and left');
+  assert.ok(Math.abs(fox.pace - 1.6) < 1e-9);
+  assert.equal(fox.clips['AnimalArmature|Gallop'], .6);
+  assert.equal(fox.clips['AnimalArmature|Eating'], 0);
+  // The setting holds unless another one clearly overtakes it.
+  assert.equal(interpret({ 'scene.place': noul(.9), 'scene.setting': choice({ beach: .55, meadow: .45 }) }, { setting: 'meadow' }).setting, 'meadow');
+});
+
+test('expressions blend every emotion by probability, scaled by intensity', () => {
+  const poses = { happy: { smile: 1 }, sad: { frown: 1, brows: .5 } };
+  const weights = blendPose({ happy: .75, sad: .25 }, 4, poses);
+  assert.deepEqual(weights, { smile: .75, frown: .25, brows: .125 });
+  assert.ok(Math.abs(blendPose({ happy: 1 }, 0, poses).smile - .35) < 1e-9, 'a calm reading keeps a trace of the feeling');
+});
+
+test('one request while typing about subjects on stage; one follow-up only for arriving subjects', async () => {
+  const requests = [];
+  const answer = (questions, present) => Object.fromEntries(Object.entries(questions).map(([key, q]) => [key,
+    q.type === 'noul' ? noul(key.endsWith('.present') ? (present.includes(key.split('.')[0]) ? .97 : .02) : .5)
+      : q.type === 'score' ? score(2) : choice({ [Object.keys(q.criteria)[0]]: 1 })]));
+  const jev = present => async (url, options) => {
+    const { questions } = JSON.parse(options.body);
+    requests.push(Object.keys(questions));
+    return Response.json({ answers: answer(questions, present), usage: { input_tokens: 10 } });
+  };
+  const [status, body] = await decideScene('Two foxes run.', [], 'key', jev(['fox']));
+  assert.equal(status, 200);
+  assert.equal(requests.length, 2);
+  assert.ok(requests[0].includes('fox.present') && !requests[0].includes('fox.motion'));
+  assert.deepEqual(requests[1].sort(), Object.keys(detailQuestions(subjects.find(s => s.id === 'fox'))).sort());
+  assert.equal(body.calls.length, 2);
+  assert.equal(Object.keys(body.answers).filter(k => k.startsWith('scene.slot')).length, SLOTS);
+
+  requests.length = 0;
+  await decideScene('Two foxes run fast.', ['fox'], 'key', jev(['fox']));
+  assert.equal(requests.length, 1, 'details for on-stage subjects ride along in the first request');
+  assert.ok(requests[0].includes('fox.motion'));
+});
