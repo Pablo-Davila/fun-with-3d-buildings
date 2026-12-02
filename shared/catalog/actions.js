@@ -59,6 +59,20 @@ const FISH = {
 };
 export const fishClips = size => family(FISH, 'Fish_Armature|', Object.keys(FISH), size);
 
+// Quaternius animated characters and monsters: clips are "<Armature>|<name>", with
+// shared names across the packs (the two spellings of the hit reaction included).
+const CREATURE = {
+  Idle: { describe: 'standing idle' }, Walk: { describe: 'walking', speed: .8 }, Run: { describe: 'running', speed: 2.5 },
+  Flying: { describe: 'flying', speed: 3 }, Jump: { describe: 'jumping' }, Dance: { describe: 'dancing' },
+  Wave: { describe: 'waving hello' }, Yes: { describe: 'nodding yes' }, No: { describe: 'shaking its head no' },
+  Punch: { describe: 'punching' }, Duck: { describe: 'ducking down' }, Bite_Front: { describe: 'biting, attacking' },
+  HitReact: { describe: 'flinching as if hit' }, HitRecieve: { describe: 'flinching as if hit' },
+  Death: { describe: 'collapsing, falling down', once: true },
+  Idle_swordRight: { describe: 'standing ready with a sword' }, Run_swordAttack: { describe: 'charging with a sword', speed: 2 },
+  swordAttackJump: { describe: 'leaping into a sword attack' },
+};
+export const creatureClips = (armature, names, size) => Object.fromEntries(names.map(name => [`${armature}|${name}`, sized(CREATURE[name], size)]));
+
 /*
  * Humanoid action library: every human character (any supported rig) can do
  * all of these; clips are retargeted from their source rig at load time.

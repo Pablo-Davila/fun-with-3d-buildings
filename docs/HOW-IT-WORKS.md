@@ -12,7 +12,7 @@ text ──► request 1: scene questions, casting slots, one "any …?" per cat
 answers ──► plan (targets) ──► three.js eases toward them
 ```
 
-With 209 subjects, an update asks about 250 questions (about 32k input tokens, roughly $0.0013, 230–350 ms). When a new subject appears there is a second request of about 10–30 questions (about 70 ms). Guidance shared by all presence questions sits once in the request's state (`STATE_TASK`) rather than in each question. `npm run probe -- "text"` prints the plan for any text.
+With 194 subjects, an update asks about 234 questions (about 24k input tokens, roughly $0.001, 250–400 ms). When a new subject appears there is a second request of about 10–30 questions (about 100 ms). Guidance shared by all presence questions sits once in the request's state (`STATE_TASK`) rather than in each question. `npm run probe -- "text"` prints the plan for any text.
 
 ## Who is on stage
 
@@ -50,13 +50,13 @@ Distributions are blended rather than snapped to the top answer, as jev-face doe
 | `pace` (score) | anything that moves | Playback and travel speed 0.4× … 1.6× |
 | `travel` (yes/no) | walkers and drivers | Moves along its heading in a front lane, wrapping at the edges. The wheels roll with the speed. |
 | `gesture` (choice) | mannequin | Additive clip weights |
-| `color` (choice) / `variant` (choice) | car, fridge / chronograph | Linear blend of palette colours / KHR_materials_variants swap |
-| `toggle` (yes/no) | fridge | Scrubs the door clip toward its most-open keyframe |
+| `color` (choice) / `variant` (choice) | subjects with `colors` / `variants` (none in the current catalog) | Linear blend of palette colours / KHR_materials_variants swap |
+| `toggle` (yes/no) | subjects with `toggle` (none in the current catalog) | Scrubs an authored clip (a door) toward its most-open keyframe |
 | `spin` (yes/no) | ceiling fan | Blade speed |
 | `rock` (yes/no) | rocking chair | How far it rocks back and forth |
 | `emotion` (choice) + `intensity` (score) | robot, anime girl | Probability-weighted blend of each character's expressions (robot: 3 morphs; VRM: happy, sad, angry, surprised, relaxed). A character with `reacts` also appears for a personal message and shows its recipient's reaction. |
 
-Some motion needs no question: boats bob and roll (`bob`), plants sway with `scene.wind`, clocks show the real time.
+Some motion needs no question: boats bob and roll (`bob`), plants sway with `scene.wind`, the wall clock shows the real time.
 
 ## One model, many abilities
 
@@ -67,18 +67,8 @@ The catalog prefers one model that can do many things over several that each do 
 
 ## How Jev tells similar models apart
 
-Every presence question includes the model's `describe` text and its `look`: `photoreal`, or `stylized` for low-poly or cartoon models. Casting slots list every model by label and look, and prefer photoreal models unless the text asks for a cartoon look. Free animated animals and characters mostly exist only as low-poly models, so they are tagged `stylized`.
+Every presence question includes the model's `describe` text, so `describe` is what separates similar models ("plain layered cake" vs "birthday cake with candles"). Casting slots list every model by label only, to keep the request small. When two models keep being picked for the same thing, make them one subject with `forms` (see the cake).
 
 ## Adding an asset
 
-1. Add an entry under its category in the matching `shared/catalog/` module, with its source, label, description, look, size and how it moves. The field reference is at the top of `shared/catalog/index.js`; a new category also needs its generic word in `CATEGORIES`.
-2. Run `npm run assets`. It downloads, compresses and credits only the missing files (into `assets/models/<category>/`), then regenerates `docs/ASSETS.md`.
-3. Run `npm test`. It checks that every clip, node, material and variant the entry names exists in the file.
-4. Run `npm run probe -- "a sentence using it"` and adjust the description until Jev picks the asset reliably.
-
-**Asset pipeline (`scripts/fetch-assets.js`):**
-- **Textures** are converted to WebP at ≤ 2048 px.
-- **Geometry** uses Meshopt. Models with rotating parts (clock hands, wheels, fan blades) use Draco instead, because Meshopt quantization moves part pivots.
-- **Poly Haven alpha maps** are merged into plant colour textures, so leaves and blades have shape.
-- **Animation libraries** are trimmed to the clips the catalog uses (body rotations and hip motion only): about 0.7 MB instead of 42 MB.
-- **Credits** are written to `assets/CREDITS.md` and `assets/credits.json`.
+What an asset must be (stylized, animated, licensed for redistribution) and the steps to add one are in [ADDING-ASSETS.md](ADDING-ASSETS.md).

@@ -9,7 +9,6 @@
  *   label     short noun phrase used inside Jev questions
  *   describe  what the model is and how it can move (Jev reads this); leave out
  *             states Jev controls (mood, color), or matching requests score lower
- *   look      'photoreal' | 'stylized' (low-poly or cartoon); stated to Jev
  *   source    where scripts/fetch-assets.js downloads it (see sources.js)
  *   size      longest real-world dimension in metres (omit when the file is metric)
  *   place     'ground' (default) | 'air' (flies) | 'hang' (wall/ceiling height)
@@ -54,7 +53,7 @@ export { HUMANOID_ACTIONS, HUMANOID_SOURCES };
 // The generic word for each category, used when the text names no specific model.
 export const CATEGORIES = {
   'animals/mammals': 'animal (mammal)', 'animals/dinosaurs': 'dinosaur',
-  'animals/critters': 'small creature (frog, rat, snake, spider or insect)', 'animals/birds': 'bird',
+  'animals/critters': 'small creature (frog, rat, crab, snake, spider or insect)', 'animals/birds': 'bird',
   'animals/sea': 'fish or sea creature', people: 'person or character',
   'plants/houseplants': 'houseplant or potted plant', 'plants/garden': 'outdoor plant, bush, grass or flowers', 'plants/trees': 'tree',
   'vehicles/cars': 'car or truck', 'vehicles/boats': 'boat or ship',

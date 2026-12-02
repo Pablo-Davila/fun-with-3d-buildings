@@ -41,11 +41,11 @@ for (const category of Object.keys(CATEGORIES)) {
   const parts = category.split('/');
   parts.forEach((part, depth) => { if (previous[depth] !== part) { lines.push(`${'#'.repeat(depth + 2)} ${part}`, ''); previous = parts.slice(0, depth + 1); } });
   previous = parts;
-  lines.push(`Generic word: "${CATEGORIES[category]}".`, '', '| id | what | look | can do | source | MB |', '|---|---|---|---|---|---|');
+  lines.push(`Generic word: "${CATEGORIES[category]}".`, '', '| id | what | can do | source | MB |', '|---|---|---|---|---|');
   for (const s of subjects.filter(s => s.category === category)) {
     const files = s.forms ? Object.values(s.forms).map(f => f.file) : [s.file];
     const mb = (await Promise.all(files.map(f => megabytes('models/' + f)))).reduce((a, b) => a + b, 0);
-    lines.push(`| \`${s.id}\` | ${s.label} | ${s.look} | ${abilities(s)} | ${short(credits['models/' + files[0]]?.credit ?? '')} | ${mb.toFixed(1)} |`);
+    lines.push(`| \`${s.id}\` | ${s.label} | ${abilities(s)} | ${short(credits['models/' + files[0]]?.credit ?? '')} | ${mb.toFixed(1)} |`);
   }
   lines.push('');
 }

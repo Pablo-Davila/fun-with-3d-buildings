@@ -7,7 +7,7 @@ const DEBOUNCE_MS = 250;
 const EXAMPLES = [
   'A farmer chops wood under an autumn oak tree while two dogs play nearby',
   'A T-rex chases a running horse across the mountain plateau',
-  'A red sports car drives down a city street at night in the rain',
+  'A sports car drives down a city street at night in the rain',
   'In a cozy cafe, a king sits eating chocolate cake while a witch casts a spell',
   'A pirate ship sails past a dolphin on choppy open water at sunset',
   'I can\'t believe you forgot my birthday again.',

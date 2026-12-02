@@ -92,16 +92,16 @@ const ORDINALS = ['1st', '2nd', '3rd', '4th', '5th'];
 function slotQuestions() {
   // Labels only: descriptions are already in each presence question, and the
   // slots list every subject, so they dominate the request size.
-  const cast = Object.fromEntries(subjects.map(s => [s.id, `${s.label} (${s.look})`]));
+  const cast = Object.fromEntries(subjects.map(s => [s.id, s.label]));
   return Object.fromEntries(ORDINALS.slice(0, SLOTS).map((ordinal, i) => ['scene.slot' + (i + 1), choice(
     `Only these 3D models can be shown. Which model best depicts the ${ordinal} kind of visible thing in the final scene, in the order the text mentions them? ` +
-    'Choose the closest available model even when details differ (breed, clothing, species); prefer photoreal models unless the text asks for a cartoon or stylized look.', cast)]));
+    'Choose the closest available model even when details differ (breed, clothing, species).', cast)]));
 }
 
 // Generic words ("a chair") are resolved by the casting slots and group questions,
 // so each presence question judges only its own model and stays short.
 export function presenceQuestion(subject) {
-  let text = `Does the final scene include the ${subject.label} (${subject.look} model: ${subject.describe})?`;
+  let text = `Does the final scene include the ${subject.label} (model: ${subject.describe})?`;
   if (subject.reacts) text += ` Also yes when the text is a personal message to someone; the ${subject.label} then shows its recipient's reaction.`;
   return { [subject.id + '.present']: noul(text) };
 }

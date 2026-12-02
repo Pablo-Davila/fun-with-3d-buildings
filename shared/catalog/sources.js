@@ -16,4 +16,7 @@ export const polyhaven = (id, res = '1k') => ({ polyhaven: id, res, page: 'https
 export const quaternius = path => ({ url: QUATERNIUS + path, page: 'https://quaternius.com', credit: 'Quaternius (quaternius.com), CC0 1.0' });
 export const kenney = name => ({ url: PMNDRS + name + '/model.gltf', page: 'https://kenney.nl', credit: 'Kenney (kenney.nl), CC0 1.0, via the pmndrs market' });
 export const ual = path => ({ url: TILAK + path, page: 'https://quaternius.com/packs/universalanimationlibrary.html', credit: 'Quaternius Universal Animation Library, CC0 1.0' });
+// Poly Pizza hosts single models from many authors; `page` is the model's id on poly.pizza, `file` its static .glb id.
+export const polypizza = (page, file, author, licence = 'CC0 1.0') =>
+  ({ url: `https://static.poly.pizza/${file}.glb`, page: 'https://poly.pizza/m/' + page, credit: `${author}, ${licence}, via Poly Pizza` });
 export const pixiv = file => ({ url: PIXIV + file, page: 'https://github.com/pixiv/three-vrm', credit: '© 2022 pixiv Inc., VRM Public License 1.0 (redistribution and modification allowed, credit not required)' });

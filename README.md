@@ -1,6 +1,6 @@
 # jev-and-3d
 
-A 3D scene that builds itself as you type. While you type, [Jev](https://typesafe.ai) answers typed questions about the text:
+A children's-book play screen: as you type a story, a 3D scene builds itself and its characters act it out. While you type, [Jev](https://typesafe.ai) answers typed questions about the text:
 - the setting
 - who and what is in it
 - what each subject is doing, how fast, and where
@@ -10,13 +10,14 @@ Three.js eases the scene toward the answers. It works like [jev-face](https://gi
 
 - Everything the app uses: [docs/ASSETS.md](docs/ASSETS.md)
 - How it decides and what each answer controls: [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md)
+- What a new asset must be, and how to add it: [docs/ADDING-ASSETS.md](docs/ADDING-ASSETS.md)
 
 ## Run (local only for now)
 
 There is no hosted version yet. The app needs its Node server, which holds the Jev API key, so GitHub Pages alone can't run it. To use it, run it on your own machine with your own key:
 
 1. Install Node 22.12 or later.
-2. Get a TypeSafe API key at [typesafe.ai](https://typesafe.ai) (Jev is a paid API; each update costs about $0.0013).
+2. Get a TypeSafe API key at [typesafe.ai](https://typesafe.ai) (Jev is a paid API; each update costs about $0.001).
 3. In the repo folder:
 
 ```

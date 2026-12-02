@@ -1,36 +1,29 @@
-import { khronos, polyhaven, quaternius } from './sources.js';
+import { quaternius, polypizza } from './sources.js';
 
 // Plants bend in the wind (`sway`; stiffer bends less). `forms` are one plant in
 // different states (seasons); Jev picks the form, and each form is its own file.
-const ph = (id, source, label, describe, more = {}) => ({ id, source, look: 'photoreal', label, describe: 'realistic ' + describe, sway: { stiffness: 1 }, ...more });
+const potted = (id, file, label, describe, size, stiffness = 1.2) =>
+  ({ id, source: quaternius(`house_interior_pack/${file}.glb`), label, describe: 'low-poly ' + describe, size, sway: { stiffness } });
 const tree = (id, label, file, forms, size, stiffness = 2.5) => {
   const list = Object.entries(forms).map(([form, [suffix, describe]]) => [form, { source: quaternius(`nature_pack/${file}${suffix}.glb`), describe }]);
   return list.length > 1
-    ? { id, look: 'stylized', label, size, sway: { stiffness }, describe: `low-poly ${label}; ${Object.keys(forms).join(', ')} versions`, forms: Object.fromEntries(list) }
-    : { id, look: 'stylized', label, size, sway: { stiffness }, describe: `low-poly ${label}, ${list[0][1].describe}`, source: list[0][1].source };
+    ? { id, label, size, sway: { stiffness }, describe: `low-poly ${label}; ${Object.keys(forms).join(', ')} versions`, forms: Object.fromEntries(list) }
+    : { id, label, size, sway: { stiffness }, describe: `low-poly ${label}, ${list[0][1].describe}`, source: list[0][1].source };
 };
 const SEASONS = { summer: ['_1', 'green summer leaves'], autumn: ['_Autumn_1', 'orange autumn leaves'], snow: ['_Snow_1', 'covered in snow'] };
 
 export default {
   'plants/houseplants': [
-    ph('tall_houseplant', polyhaven('potted_plant_01'), 'tall potted houseplant', 'tall leafy houseplant in a pot with pebbles', { size: 1.35 }),
-    ph('bushy_houseplant', polyhaven('potted_plant_02'), 'bushy potted plant', 'bushy green plant in a round pot', { size: .84, sway: { stiffness: 1.2 } }),
-    ph('small_potted_plant', polyhaven('potted_plant_04'), 'small potted succulent', 'small tabletop succulent in a little pot', { size: .27, sway: { stiffness: 2 } }),
-    ph('calathea', polyhaven('calathea_orbifolia_01'), 'calathea plant', 'calathea plant with large round striped leaves', { keep: ['calathea_orbifolia_01_a'] }),
-    ph('anthurium', polyhaven('anthurium_botany_01'), 'anthurium', 'anthurium plant with glossy heart-shaped leaves and red flowers', { keep: ['anthurium_botany_01_a'] }),
-    ph('money_tree', polyhaven('pachira_aquatica_01'), 'money tree', 'small indoor tree with a braided trunk and palm-like leaves',
-      { keep: ['pachira_aquatica_01_bark_a', 'pachira_aquatica_01_leaves_a'], sway: { stiffness: .9 } }),
-    ph('vase_flowers', khronos('GlassVaseFlowers'), 'flowers in a glass vase', 'bouquet of flowers in a clear glass vase', { size: .45, sway: { stiffness: 1.5 } }),
-    { id: 'caladium', source: khronos('DiffuseTransmissionPlant'), look: 'photoreal', label: 'caladium plant', size: .75,
-      describe: 'realistic caladium with pink-veined heart-shaped leaves in a round terracotta pot, visited by a fluttering moth',
-      clips: { animation_0: { describe: 'moth fluttering' } } },
+    potted('snake_plant', 'Houseplant_4', 'snake plant', 'snake plant with tall upright leaves in a black pot', .9, 2),
+    potted('leafy_houseplant', 'Houseplant_5', 'leafy houseplant', 'bushy leafy houseplant in a black pot', .8),
+    potted('potted_cactus', 'Houseplant_2', 'potted cactus', 'round cactus in a black pot', .5, 4),
+    potted('monstera', 'Houseplant_7', 'monstera', 'monstera plant with big split leaves in a pot', .9),
+    potted('indoor_tree', 'Houseplant_8', 'small indoor tree', 'small bare indoor tree in a pot', 1.4, 2),
   ],
   'plants/garden': [
-    ph('fern', polyhaven('fern_02'), 'fern', 'wild green fern with long fronds', { keep: ['fern_02_a'], sway: { stiffness: .7 } }),
-    ph('shrub', polyhaven('shrub_02'), 'wild bush', 'wild bush with thin branches and small leaves', { keep: ['shrub_02_a'], sway: { stiffness: 1.3 } }),
-    ph('wildflowers', polyhaven('flower_gazania'), 'patch of wildflowers', 'cluster of orange and yellow daisy-like gazania flowers', { patch: 4, sway: { stiffness: .6 } }),
-    ph('dandelions', polyhaven('dandelion_01'), 'dandelions', 'dandelion plants with yellow flowers and fluffy seed heads', { patch: 3, sway: { stiffness: .5 } }),
-    ph('grass', polyhaven('grass_bermuda_01'), 'grass tufts', 'tufts of green and dry grass', { keep: ['grass_bermuda_01_medium_a'], patch: 14, sway: { stiffness: .5 } }),
+    { id: 'fern', source: polypizza('jqcanvH7D6', 'f94d836f-4eb4-4db0-aa53-3ecdddffa527', 'Quaternius'), label: 'fern', describe: 'low-poly green fern', size: .8, sway: { stiffness: .7 } },
+    { id: 'flowers', source: quaternius('nature_pack/Flowers.glb'), label: 'flowers', describe: 'low-poly blue flowers on tall stems', size: .6, patch: 4, sway: { stiffness: .6 } },
+    { id: 'grass', source: quaternius('nature_pack/Grass.glb'), label: 'grass tufts', describe: 'low-poly tufts of tall green grass', size: .6, patch: 14, sway: { stiffness: .5 } },
     tree('bush', 'round leafy bush', 'Bush', { summer: ['_1', 'green leaves'], snow: ['_Snow_1', 'covered in snow'] }, 1.6, 1.5),
     tree('berry_bush', 'berry bush', 'BushBerries', { summer: ['_1', 'with red berries'] }, 1.4, 1.5),
     tree('cactus', 'cactus', 'Cactus', { plain: ['_1', 'plain green cactus'], flowering: ['Flowers_2', 'cactus in flower'] }, 2, 6),

@@ -17,19 +17,20 @@
 </button>
 
 <aside id="panel" aria-label="Jev readings">
-  <h2>scene</h2><div id="scene-answers"></div>
-  <h2>presence</h2><div id="cast"></div>
-  <div id="subject-answers"></div>
-  <h2>meta</h2>
-  <dl>
-    <dt>latency</dt><dd id="m-latency">—</dd>
-    <dt>questions</dt><dd id="m-calls">—</dd>
-    <dt>input tokens</dt><dd id="m-tokens">—</dd>
-    <dt>requests</dt><dd id="m-requests">0</dd>
-    <dt>failures</dt><dd id="m-failures">0</dd>
-    <dt>model</dt><dd id="m-model">—</dd>
-  </dl>
-  <details><summary>raw response JSON</summary><pre id="raw-json">—</pre></details>
+  <details class="section" open><summary>scene</summary><div id="scene-answers"></div></details>
+  <details class="section" open><summary>presence</summary><div id="cast"></div></details>
+  <details class="section" open><summary>subjects</summary><div id="subject-answers"></div></details>
+  <details class="section" open><summary>meta</summary>
+    <dl>
+      <dt>latency</dt><dd id="m-latency">—</dd>
+      <dt>questions</dt><dd id="m-calls">—</dd>
+      <dt>input tokens</dt><dd id="m-tokens">—</dd>
+      <dt>requests</dt><dd id="m-requests">0</dd>
+      <dt>failures</dt><dd id="m-failures">0</dd>
+      <dt>model</dt><dd id="m-model">—</dd>
+    </dl>
+    <details class="raw"><summary>raw response JSON</summary><pre id="raw-json">—</pre></details>
+  </details>
 </aside>
 
 <div id="composer">

@@ -1,4 +1,5 @@
-import { three, quaternius, pixiv, MIXAMO } from './sources.js';
+import { three, quaternius, pixiv, polypizza, MIXAMO } from './sources.js';
+import { creatureClips } from './actions.js';
 
 /*
  * Every human character uses the shared humanoid action library (`actions`), so
@@ -7,25 +8,25 @@ import { three, quaternius, pixiv, MIXAMO } from './sources.js';
  * file's own bind pose is not one.
  */
 const outfit = (id, file, label, describe, size = 1.75) => ({
-  id, source: quaternius(file), look: 'stylized', rig: 'quaternius', actions: 'humanoid', size, travel: 'line',
+  id, source: quaternius(file), rig: 'quaternius', actions: 'humanoid', size, travel: 'line',
   label, describe: `low-poly ${describe}`,
 });
 
 export default {
   people: [
-    { id: 'anime_girl', source: pixiv('VRM1_Constraint_Twist_Sample.vrm'), look: 'stylized', vrm: true, rig: 'vrm', single: true, reacts: true,
+    { id: 'anime_girl', source: pixiv('VRM1_Constraint_Twist_Sample.vrm'), vrm: true, rig: 'vrm', single: true, reacts: true,
       actions: 'humanoid', size: 1.6, travel: 'line',
       label: 'anime-style girl', describe: 'anime-style young woman with long brown hair and an expressive face (happy, sad, angry, surprised…)',
       emotions: { happy: { happy: 1 }, sad: { sad: 1 }, angry: { angry: 1 }, surprised: { surprised: 1 }, fear: { surprised: .5, sad: .6 }, disgust: { angry: .6, sad: .3 }, contempt: { angry: .35, relaxed: .5 } },
       blink: ['blink'] },
-    { id: 'soldier', source: three('Soldier.glb', MIXAMO), look: 'photoreal', rig: 'mixamo', rest: 'TPose', actions: 'humanoid', yaw: Math.PI,
-      label: 'man in tactical gear', describe: 'realistic adult man in a dark tactical soldier outfit with a helmet visor', size: 1.8, travel: 'line' },
-    { id: 'dancer', source: three('Michelle.glb', MIXAMO), look: 'photoreal', rig: 'mixamo', rest: 'TPose', actions: 'humanoid',
-      label: 'young woman', describe: 'realistic young woman in casual clothes, a crop top and yellow pants', size: 1.7, travel: 'line' },
-    { id: 'mannequin', source: three('Xbot.glb', MIXAMO), look: 'stylized', rig: 'mixamo', actions: 'humanoid', size: 1.8, travel: 'line',
+    { id: 'soldier', source: polypizza('PpLF4rt4ah', '1083c1d3-d1d4-4682-adf6-bc516d06ac84', 'Quaternius'), rig: 'quaternius', actions: 'humanoid',
+      label: 'soldier', describe: 'cartoon soldier in a helmet and green uniform', size: 2.1, travel: 'line' },
+    { id: 'dancer', source: three('Michelle.glb', MIXAMO), rig: 'mixamo', rest: 'TPose', actions: 'humanoid',
+      label: 'young woman', describe: 'cartoon young woman with headphones, a crop top and yellow pants', size: 1.7, travel: 'line' },
+    { id: 'mannequin', source: three('Xbot.glb', MIXAMO), rig: 'mixamo', actions: 'humanoid', size: 1.8, travel: 'line',
       label: 'mannequin figure', describe: 'smooth pale pink faceless humanoid mannequin or test dummy',
       gestures: { agree: 'nodding yes', headShake: 'shaking its head no', sad_pose: 'slumped, sad posture', sneak_pose: 'crouched, sneaking' } },
-    { id: 'robot', source: three('RobotExpressive/RobotExpressive.glb', 'Tomás Laulhé (CC0), modifications by Don McCurdy (CC0)'), look: 'stylized',
+    { id: 'robot', source: three('RobotExpressive/RobotExpressive.glb', 'Tomás Laulhé (CC0), modifications by Don McCurdy (CC0)'),
       label: 'cartoon robot', describe: 'cartoon robot whose face shows emotions', size: 1.5, travel: 'line',
       clips: {
         Idle: { describe: 'standing idle' }, Walking: { describe: 'walking', speed: 1.3 }, Running: { describe: 'running', speed: 3.5 },
@@ -34,6 +35,12 @@ export default {
         ThumbsUp: { describe: 'giving a thumbs up' }, Death: { describe: 'collapsing, falling down dead', once: true },
       },
       emotions: { angry: { Angry: 1 }, surprised: { Surprised: 1 }, fear: { Surprised: .6, Sad: .4 }, sad: { Sad: 1 }, disgust: { Angry: .5, Sad: .3 }, contempt: { Angry: .4 } } },
+    { id: 'knight', source: quaternius('single_knight_pack/KnightCharacter.glb'), rig: 'quaternius', actions: 'humanoid', size: 2.2, travel: 'line',
+      label: 'knight', describe: 'low-poly knight who can also fight with a sword',
+      clips: creatureClips('HumanArmature', ['Idle_swordRight', 'Run_swordAttack', 'swordAttackJump'], 1.8) },
+    { id: 'bunny_kid', source: quaternius('platformer_game_pack/Character.glb'), size: 1, travel: 'line',
+      label: 'kid in a bunny suit', describe: 'cute cartoon child in a blue bunny costume',
+      clips: creatureClips('CharacterArmature', ['Idle', 'Walk', 'Run', 'Jump', 'Wave', 'Yes', 'No', 'Punch', 'Duck', 'HitReact', 'Death'], 1) },
     outfit('casual_man', 'modular_men/Casual.glb', 'man in casual clothes', 'man in a t-shirt and jeans'),
     outfit('businessman', 'modular_men/Suit.glb', 'man in a suit', 'businessman in a suit and tie'),
     outfit('farmer', 'modular_men/Farmer.glb', 'farmer', 'farmer in overalls and a straw hat'),

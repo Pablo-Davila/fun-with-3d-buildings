@@ -31,11 +31,19 @@ function bar(parent, key, label, value, lead) {
   row.classList.toggle('lead', Boolean(lead));
 }
 
+// A collapsible block: a <summary> heading over a body. Keyed reuse keeps its open state across updates.
+function collapsible(className, bodyClass) {
+  const block = el('details', className);
+  block.open = true;
+  block.append(el('summary'), el('div', bodyClass));
+  return block;
+}
+
 // One block per answer: choice → option bars, score → level bars + value, noul → one bar.
 function answerBlock(parent, key, answer) {
   const question = QUESTIONS[key];
   const name = key.split('.').slice(1).join('.');
-  const block = keyed(parent, key, () => { const b = el('div', 'answer'); b.append(el('div', 'title'), el('div', 'bars')); return b; });
+  const block = keyed(parent, key, () => collapsible('answer', 'bars'));
   const [title, bars] = block.children;
   const shown = new Set();
   if (answer.type === 'noul') {
@@ -81,7 +89,7 @@ export function createPanel(root) {
       prune(sections.cast, new Set([...groups.map(([k]) => k), ...present.map(([id]) => id)]));
 
       for (const s of plan.subjects) {
-        const group = keyed(sections.subjects, s.id, () => { const g = el('section', 'subject'); g.append(el('h3'), el('div', 'answers')); return g; });
+        const group = keyed(sections.subjects, s.id, () => collapsible('subject', 'answers'));
         group.firstChild.textContent = byId.get(s.id).label;
         const keys = new Set(Object.keys(answers).filter(k => k.startsWith(s.id + '.') && !k.endsWith('.present')));
         for (const key of keys) answerBlock(group.lastChild, key, answers[key]);

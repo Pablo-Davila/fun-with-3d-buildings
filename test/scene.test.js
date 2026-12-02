@@ -70,8 +70,8 @@ test('selection: generic group words show one member, explicit requests show sev
   assert.deepEqual([...selectSubjects(birds)], ['stork']);
   // A confident casting slot with some presence support wins over the group's best.
   assert.deepEqual([...selectSubjects({ ...birds, ...slots(['parrot', .9]) })], ['parrot']);
-  // "a fern and a money tree": both explicit.
-  assert.deepEqual([...selectSubjects({ 'fern.present': noul(.94), 'money_tree.present': noul(.95) })].sort(), ['fern', 'money_tree']);
+  // "a fern and a snake plant": both explicit.
+  assert.deepEqual([...selectSubjects({ 'fern.present': noul(.94), 'snake_plant.present': noul(.95) })].sort(), ['fern', 'snake_plant']);
   // "a happy anime girl dances": the dancer is re-cast by a later slot but was not named.
   assert.deepEqual([...selectSubjects({ 'anime_girl.present': noul(.98), 'dancer.present': noul(.72), ...slots(['anime_girl', .98], ['dancer', .59]) })], ['anime_girl']);
   // "an angry robot and a sad anime girl": the robot's presence is moderate but its casting is certain.
