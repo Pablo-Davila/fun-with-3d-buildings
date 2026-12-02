@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile, access } from 'node:fs/promises';
 import { settings, subjects, HUMANOID_ACTIONS, HUMANOID_SOURCES } from '../shared/catalog/index.js';
 import { RIGS } from '../client/scene/retarget.js';
-import { sceneQuestions, presenceQuestions, detailQuestions, SLOTS } from '../shared/questions.js';
+import { sceneQuestions, presenceQuestions, detailQuestions, SLOTS, STORY_CHARS, recentPages } from '../shared/questions.js';
 import { interpret, selectSubjects, blendPose, THRESHOLDS } from '../shared/interpret.js';
 import { decideScene } from '../server/scene-decision.js';
 
@@ -130,7 +130,7 @@ test('one request while typing about subjects on stage; one follow-up only for a
     requests.push(Object.keys(questions));
     return Response.json({ answers: answer(questions, present), usage: { input_tokens: 10 } });
   };
-  const [status, body] = await decideScene('Two foxes run.', [], 'key', jev(['fox']));
+  const [status, body] = await decideScene({ page: 'Two foxes run.' }, 'key', jev(['fox']));
   assert.equal(status, 200);
   assert.equal(requests.length, 2);
   assert.ok(requests[0].includes('fox.present') && !requests[0].includes('fox.motion'));
@@ -139,7 +139,39 @@ test('one request while typing about subjects on stage; one follow-up only for a
   assert.equal(Object.keys(body.answers).filter(k => k.startsWith('scene.slot')).length, SLOTS);
 
   requests.length = 0;
-  await decideScene('Two foxes run fast.', ['fox'], 'key', jev(['fox']));
+  await decideScene({ page: 'Two foxes run fast.', active: ['fox'] }, 'key', jev(['fox']));
   assert.equal(requests.length, 1, 'details for on-stage subjects ride along in the first request');
   assert.ok(requests[0].includes('fox.motion'));
+});
+
+test('earlier pages reach Jev as context; the page being drawn is sent separately', async () => {
+  const states = [];
+  const jev = async (url, options) => {
+    const { state, questions } = JSON.parse(options.body);
+    states.push(state);
+    return Response.json({ answers: Object.fromEntries(Object.entries(questions).map(([key, q]) =>
+      [key, q.type === 'noul' ? noul(.02) : q.type === 'score' ? score(2) : choice({ [Object.keys(q.criteria)[0]]: 1 })])) });
+  };
+  await decideScene({ page: 'She falls asleep.' }, 'key', jev);
+  assert.equal(states[0].page, 'She falls asleep.');
+  assert.ok(!('story' in states[0]), 'the first page has no story context');
+
+  states.length = 0;
+  await decideScene({ page: 'She falls asleep.', story: ['A girl walks her dog.', 'They reach the beach.'] }, 'key', jev);
+  assert.equal(states[0].page, 'She falls asleep.');
+  assert.match(states[0].story, /A girl walks her dog\.[\s\S]*They reach the beach\./);
+  assert.ok(!states[0].story.includes('She falls asleep'));
+
+  assert.equal((await decideScene({ page: 'x', story: 'not a list' }, 'key', jev))[0], 400);
+  assert.equal((await decideScene({ page: 'x', story: ['y'.repeat(1501)] }, 'key', jev))[0], 400);
+  assert.equal((await decideScene({ page: '' }, 'key', jev))[0], 400);
+});
+
+test('long stories keep only their most recent pages as context', () => {
+  const pages = Array.from({ length: 20 }, (_, i) => `Page ${i} `.padEnd(600, '.'));
+  const kept = recentPages(pages);
+  assert.ok(kept.length > 0 && kept.length < pages.length);
+  assert.equal(kept.at(-1), pages.at(-1));
+  assert.ok(kept.join('\n').length <= STORY_CHARS);
+  assert.deepEqual(recentPages(['short']), ['short']);
 });

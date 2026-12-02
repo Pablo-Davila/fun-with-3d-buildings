@@ -1,0 +1,10 @@
+[build]
+  command = "mkdir -p dist/vendor && cp -r client shared assets dist/ && cp client/scene/index.html dist/index.html && cp -r node_modules/three dist/vendor/three && cp -r node_modules/@pixiv/three-vrm dist/vendor/three-vrm"
+  publish = "dist"
+
+# Same URLs as the local Node server (server/index.js). The home page is
+# dist/index.html, a copy of client/scene/index.html made during the build.
+[[redirects]]
+  from = "/credits"
+  to = "/assets/CREDITS.md"
+  status = 200

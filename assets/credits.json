@@ -1129,6 +1129,11 @@
   "credit": "Quaternius (quaternius.com), CC0 1.0",
   "page": "https://quaternius.com"
  },
+ "models/ui/storybook.glb": {
+  "label": "Open storybook (start screen)",
+  "credit": "Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://quaternius.com"
+ },
  "models/vehicles/boats/cruise_ship.glb": {
   "label": "cruise ship",
   "credit": "Quaternius (quaternius.com), CC0 1.0",

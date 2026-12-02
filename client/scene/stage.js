@@ -8,6 +8,7 @@ import { Sky } from 'three/addons/objects/Sky.js';
 import { byId } from '/shared/catalog/index.js';
 import { Subject, setupLoader, prefetch } from './subject.js';
 import { LIGHT_PRESETS, SHOT_PRESETS, blendPresets, motionUniforms, createWeather } from './effects.js';
+import { createIntro, INTRO_VIEW, CLOSE_VIEW } from './intro.js';
 
 const damp = THREE.MathUtils.damp;
 const STUDIO_BACKDROP = new THREE.Color(0x3b424b);
@@ -57,6 +58,7 @@ export function createStage(canvas) {
   scene.add(ground);
   const weather = createWeather();
   scene.add(...weather.objects);
+  const intro = createIntro(scene);
 
   // Settings: photographed HDR panoramas projected onto the ground, or open water under a physical sky.
   const hdr = new HDRLoader();
@@ -261,6 +263,16 @@ export function createStage(canvas) {
       goal.position.addScaledVector(position, w); goal.target.addScaledVector(look, w); total += w;
     }
     goal.position.divideScalar(total || 1); goal.target.divideScalar(total || 1);
+    // The start screen frames its floating book.
+    // The start screen frames its floating book, stepping back on narrow screens so it keeps about 2 m of width in view.
+    // While writing the first page it moves in close on the pages, and stays there while diving through them.
+    const close = intro.close;
+    if (intro.active || close > 0) {
+      const visibleWidth = 2 * INTRO_VIEW.position.distanceTo(INTRO_VIEW.target) * tan * (view.width - view.right) / Math.max(1, view.height);
+      goal.target.copy(INTRO_VIEW.target).lerp(CLOSE_VIEW.target, close);
+      goal.position.copy(INTRO_VIEW.position).sub(INTRO_VIEW.target).multiplyScalar(Math.max(1, 2 / visibleWidth)).add(INTRO_VIEW.target)
+        .lerp(CLOSE_VIEW.position, close);
+    }
     return box;
   }
 
@@ -309,7 +321,9 @@ export function createStage(canvas) {
       if (setting.opacity > .5) scene.environment = setting.environment ?? studio;
     } else scene.environment = studio;
     scene.background = setting && setting.opacity > .99 && !setting.skybox ? null : STUDIO_BACKDROP.clone().multiply(tint);
-    ground.visible = setting !== ocean;
+    // The start screen's sky sits in front of the backdrop; the floating book casts no ground shadow.
+    intro.update(dt, time, camera, view, scene.background ?? STUDIO_BACKDROP, view.height * renderer.getPixelRatio() / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))));
+    ground.visible = setting !== ocean && intro.weight < .5;
     for (const old of fadingOut) {
       old.opacity = damp(old.opacity, 0, 4, dt);
       if (old.skybox) old.skybox.material.opacity = old.opacity;
@@ -339,6 +353,10 @@ export function createStage(canvas) {
 
   return {
     apply,
+    // Shows or hides the start screen (the floating book and its sky).
+    setIntro: on => intro.setActive(on),
+    // Moves the start screen's camera into the book's pages (the first page is being written) or back out.
+    zoomIntro: on => intro.setZoom(on),
     // Pixels covered on the right (panel) and bottom (composer); the view centres on the rest.
     setInsets(right, bottom) {
       Object.assign(view, { right, bottom });

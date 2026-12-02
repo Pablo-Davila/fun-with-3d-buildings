@@ -1,18 +1,37 @@
 # How jev-and-3d works: questions and mappings
 
-Each asset is a data entry in `shared/catalog/`, filed under a category path such as `animals/mammals` or `objects/furniture/seating`. The modules are `animals.js`, `people.js`, `plants.js`, `vehicles.js`, `objects.js` and `settings.js`, with shared action vocabularies in `actions.js`; everything is listed in [ASSETS.md](ASSETS.md). The questions for it are built from that entry (`shared/questions.js`), and Jev's answers are mapped to render targets (`shared/interpret.js`). The browser then eases every target each frame (`client/scene/`).
+The app draws one page of a children's story at a time. Each asset is a data entry in `shared/catalog/`, filed under a category path such as `animals/mammals` or `objects/furniture/seating`. The modules are `animals.js`, `people.js`, `plants.js`, `vehicles.js`, `objects.js` and `settings.js`, with shared action vocabularies in `actions.js`; everything is listed in [ASSETS.md](ASSETS.md). The questions for it are built from that entry (`shared/questions.js`), and Jev's answers are mapped to render targets (`shared/interpret.js`). The browser then eases every target each frame (`client/scene/`).
 
 ## One update
 
 ```
-text ──► request 1: scene questions, casting slots, one "any …?" per category,
+page being typed + earlier pages (context)
+     ──► request 1: scene questions, casting slots, one "any …?" per category,
               presence of every subject, and details of subjects on stage
               │ interpret: who is on stage now?
               └─► request 2 (only if a subject just appeared): its detail questions
 answers ──► plan (targets) ──► three.js eases toward them
 ```
 
-With 209 subjects, an update asks about 250 questions (about 32k input tokens, roughly $0.0013, 230–350 ms). When a new subject appears there is a second request of about 10–30 questions (about 70 ms). Guidance shared by all presence questions sits once in the request's state (`STATE_TASK`) rather than in each question. `npm run probe -- "text"` prints the plan for any text.
+With 209 subjects, an update asks about 250 questions (about 32k input tokens, roughly $0.0013, 230–350 ms). Earlier pages add up to about 1,500 tokens. When a new subject appears there is a second request of about 10–30 questions (about 70 ms). Guidance shared by all presence questions sits once in the request's state (`STATE_TASK`) rather than in each question. `npm run probe -- "text"` prints the plan for any text; `npm run probe -- --story "page 1" "page 2"` draws pages in sequence.
+
+## Story pages
+
+A story is a list of pages. The request state holds the page being drawn (`page`) and the earlier pages (`story`, the most recent ones that fit in `STORY_CHARS`, 6,000 characters). `STATE_TASK` tells Jev to draw only the page, using the earlier pages to resolve who "she" or "the dog" is and to keep the place, time and weather unless the page changes them. A character from earlier pages appears only if the page includes or implies it. Each page is cast afresh, so a generic character ("a girl") can be drawn with a different model on a later page.
+
+Enter adds the draft as a page. Each page keeps the plan it was drawn with, so the pager shows earlier scenes without asking Jev again. Stories are saved in the browser's localStorage (`client/scene/stories.js`) as `{ id, created, updated, pages: [{ text, plan }] }`. Each visit starts on a new story; saved ones open from **Stories**. Because saved pages hold plans, a change to the shape `interpret()` returns must keep older saved plans loadable.
+
+Requests run one at a time. While one is in flight, the queue keeps the latest draft plus any added page still waiting for its scene, so a page added mid-request is always drawn. Answers that arrive for a page no longer on stage are stored with that page but not shown, and answers from a story that has since been closed are dropped.
+
+## Start screen
+
+Before a story has any pages, the stage shows a start screen (`client/scene/intro.js`). An open storybook (Quaternius, CC0, listed in `UI_MODELS` so Jev is never asked about it) floats and sways while sparkles rise from its pages, in front of an animated night sky drawn by a shader: drifting clouds, aurora ribbons, twinkling stars and a glow behind the book. Typing the first page eases the camera down into the book's pages (and back out if the box is cleared). When the first scene arrives, the book grows past the camera as it fades, so the scene appears from inside it; clearing the box on an empty story brings the start screen back. The exit runs on a fixed clock (0.6 s, or 1.1 s for the dive) and fades the book fully out before the camera turns to the scene.
+
+## Debug panel and model gallery
+
+Two buttons sit at the top right. The bug opens the debug panel (`client/scene/panel.js`): every answer from the last update with its probabilities, the cast, latency, token count and the raw response.
+
+The cube opens the model gallery (`client/scene/gallery.js`), which needs no Jev request. It lists every subject in the catalog, grouped by category, with search and category filters. Thumbnails are drawn one at a time, only for cards scrolled into view, by a separate offscreen renderer. Each model loads through `Subject` in `client/scene/subject.js`, so the stage reuses files the gallery has already downloaded. Opening a card shows a live viewer you can orbit, with the model's description, look, size and credit. It starts on the model's idle clip, and buttons play its other clips or switch its forms. The gallery shows each model still and on its own: travelling, elevation and ground-cover patches are turned off, and models are framed from the size measured when they are loaded.
 
 ## Who is on stage
 
@@ -75,6 +94,9 @@ Every presence question includes the model's `describe` text and its `look`: `ph
 2. Run `npm run assets`. It downloads, compresses and credits only the missing files (into `assets/models/<category>/`), then regenerates `docs/ASSETS.md`.
 3. Run `npm test`. It checks that every clip, node, material and variant the entry names exists in the file.
 4. Run `npm run probe -- "a sentence using it"` and adjust the description until Jev picks the asset reliably.
+5. Open it in the model gallery to check its size, framing, clips and forms.
+
+A model the interface shows by itself, such as the start screen's book, goes in `UI_MODELS` in `shared/catalog/index.js` instead. The pipeline downloads and credits it the same way, but Jev is never asked about it.
 
 **Asset pipeline (`scripts/fetch-assets.js`):**
 - **Textures** are converted to WebP at ≤ 2048 px.
