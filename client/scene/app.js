@@ -1,25 +1,31 @@
 import { subjects } from '/shared/catalog/index.js';
 import { interpret, activeIds } from '/shared/interpret.js';
+import { recentPages } from '/shared/questions.js';
 import { createStage } from './stage.js';
 import { createPanel } from './panel.js';
+import { createGallery } from './gallery.js';
+import { loadStories, saveStory, deleteStory, newStoryId } from './stories.js';
 
 const DEBOUNCE_MS = 250;
 const EXAMPLES = [
-  'A farmer chops wood under an autumn oak tree while two dogs play nearby',
-  'A T-rex chases a running horse across the mountain plateau',
-  'A sports car drives down a city street at night in the rain',
-  'In a cozy cafe, a king sits eating chocolate cake while a witch casts a spell',
-  'A pirate ship sails past a dolphin on choppy open water at sunset',
-  'I can\'t believe you forgot my birthday again.',
-]
+  'A girl and her dog walked along the beach at sunset',
+  'On a sunny farm, a brown horse ate grass while the farmer chopped wood',
+  'A pirate ship sailed across the stormy sea',
+  'One rainy night, a lonely robot sat under a street lamp',
+];
 const EMPTY_PLAN = interpret({});
 
 const input = document.querySelector('#input');
+const send = document.querySelector('#send');
 const status = document.querySelector('#status');
+const examples = document.querySelector('#examples');
+const strip = document.querySelector('#story');
+const library = document.querySelector('#library');
 const panelElement = document.querySelector('#panel');
 const toggle = document.querySelector('#panel-toggle');
 const stage = createStage(document.querySelector('#stage'));
 const panel = createPanel(panelElement);
+createGallery(document.querySelector('#gallery'));
 
 function setStatus(state, text) {
   status.className = state;
@@ -38,71 +44,244 @@ function setPanel(open) {
 }
 toggle.addEventListener('click', () => setPanel(panelElement.classList.contains('hidden')));
 addEventListener('resize', updateInsets);
-setPanel(innerWidth > 800);
+setPanel(false);
 
+/*
+ * A story is a list of pages. The draft in the box is drawn as it is typed,
+ * with the earlier pages sent as context; Enter or Send adds it as a page and
+ * starts the next one. Each page keeps the plan it was drawn with, so any page
+ * can be shown again, and every story is saved in this browser (stories.js).
+ */
+let story = { id: null, created: 0, pages: [] };   // pages: { text, plan }
+let viewing = null;   // index of a page picked with the pager, or null to follow the draft / latest page
+let generation = 0;   // bumped when another story opens, so late answers about the old one are dropped
 // The previous plan feeds hysteresis (who stays on stage, which setting holds).
 let previous = { active: new Set(), setting: null };
-let inFlight = false, queued = null, debounce, prefetch;
+// The queue holds at most one request per page index: the latest draft, or an added page still waiting to be drawn.
+let inFlight = false, queue = [], requested = null, drawn = null, debounce, prefetch;
 
-async function evaluate(text) {
-  if (inFlight) { queued = text; return; }
+const pages = () => story.pages;
+const draft = () => input.value.trim();
+const job = (text, index = pages().length) =>
+  ({ text, index, story: recentPages(pages().slice(0, index).map(p => p.text)), generation });
+const sameJob = (a, b) => a && b && a.text === b.text && a.index === b.index && a.generation === b.generation;
+const pageCount = n => n === 1 ? '1 page' : n + ' pages';
+// The page on stage: the one picked, else the draft while there is one, else the latest page.
+const shownIndex = () => viewing ?? (draft() ? pages().length : pages().length - 1);
+
+function show(plan) {
+  previous = { active: activeIds(plan), setting: plan.setting };
+  stage.setIntro(false);
+  stage.apply(plan);
+}
+
+function persist() {
+  if (!pages().length) return;
+  story.id ??= newStoryId();
+  story.created ||= Date.now();
+  if (!saveStory(story)) setStatus('error', 'Could not save the story: browser storage is full or disabled');
+  if (!library.classList.contains('hidden')) renderLibrary();
+}
+
+async function evaluate(next) {
+  requested = next;
+  if (inFlight) { queue = [...queue.filter(j => j.index !== next.index), next]; return; }
   inFlight = true;
   const started = performance.now();
-  setStatus('pending', 'Jev is deciding…');
+  if (next.index === shownIndex()) setStatus('pending', 'Jev is deciding…');
   try {
     const response = await fetch('/api/scene', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ draft: text, active: [...previous.active] }),
+      body: JSON.stringify({ page: next.text, story: next.story, active: [...previous.active] }),
     });
     const body = await response.json();
     if (!response.ok) throw new Error(body.error ?? response.statusText);
-    if (!input.value.trim()) return;
+    if (next.generation !== generation) return;
     const plan = interpret(body.answers, previous);
-    previous = { active: activeIds(plan), setting: plan.setting };
-    stage.apply(plan);
+    const page = pages()[next.index];
+    if (page?.text === next.text) { page.plan = plan; persist(); }
+    drawn = { ...next, plan };
+    // Only the page on stage is drawn: not a draft erased meanwhile, nor a page the pager moved away from.
+    if (next.index !== shownIndex()) return;
+    show(plan);
     panel.render(body, plan, performance.now() - started);
     prefetch ??= stage.prefetch(subjects);
+    const ms = Math.round(performance.now() - started);
     const missing = plan.unlisted > .8 ? ' · part of that isn\'t in the catalog' : '';
-    setStatus('done', `responded ${Math.round(performance.now() - started)} ms${missing}`);
+    setStatus('done', (page && !draft() ? `page ${next.index + 1} drawn in ${ms} ms · write what happens next` : `responded ${ms} ms`) + missing);
   } catch (error) {
+    if (next.generation !== generation) return;
     panel.fail(String(error.message));
     setStatus('error', error.message);
   } finally {
     inFlight = false;
-    const next = queued;
-    queued = null;
-    if (next) evaluate(next);
+    queue = queue.filter(j => j.generation === generation);
+    if (queue.length) evaluate(queue.shift());
   }
+}
+
+// Shows a page that was already added; one drawn before (or saved) needs no request.
+function showPage(index) {
+  const page = pages()[index];
+  if (!page) return;
+  if (page.plan) {
+    show(page.plan);
+    const last = index === pages().length - 1;
+    setStatus('done', `page ${index + 1} of ${pages().length}` + (last && !draft() ? ' · write what happens next' : ''));
+  } else {
+    const redraw = job(page.text, index);
+    if (!sameJob(requested, redraw)) evaluate(redraw);
+    setStatus('pending', 'Jev is deciding…');
+  }
+}
+
+function renderStrip() {
+  const count = pages().length, shown = shownIndex();
+  strip.hidden = !count;
+  const list = strip.querySelector('#pages');
+  list.replaceChildren(...pages().map((page, i) => {
+    const item = document.createElement('li');
+    const button = Object.assign(document.createElement('button'), { type: 'button', textContent: page.text, title: 'Show page ' + (i + 1) });
+    button.addEventListener('click', () => goTo(i));
+    if (i === shown) { item.className = 'shown'; item.setAttribute('aria-current', 'page'); }
+    item.append(button);
+    return item;
+  }));
+  const item = list.querySelector('.shown');
+  list.scrollTop = item ? item.offsetTop - (list.clientHeight - item.offsetHeight) / 2 : list.scrollHeight;
+  strip.querySelector('#page-label').textContent = shown >= count ? `Draft · page ${count + 1}` : `Page ${shown + 1} of ${count}`;
+  strip.querySelector('#prev').disabled = shown <= 0;
+  strip.querySelector('#next').disabled = shown >= count - (draft() ? 0 : 1);
+  input.placeholder = count ? `Page ${count + 1}: what happens next?` : 'Once upon a time… write the first page';
+}
+
+// Pager: moves the stage to page `index`; past the last page it returns to the draft.
+function goTo(index) {
+  const count = pages().length;
+  if (index < 0 || index > count || (index === count && !draft())) return;
+  clearTimeout(debounce);
+  viewing = index < count && !(index === count - 1 && !draft()) ? index : null;
+  if (index < count) showPage(index);
+  else drawDraft();
+  renderStrip();
+}
+
+function drawDraft() {
+  const current = job(draft());
+  if (sameJob(drawn, current)) { show(drawn.plan); setStatus('done', 'draft · page ' + (current.index + 1)); }
+  else { setStatus('pending', 'Jev is deciding…'); debounce = setTimeout(() => evaluate(job(draft())), DEBOUNCE_MS); }
 }
 
 function onInput() {
   clearTimeout(debounce);
-  const text = input.value.trim();
-  document.querySelector('#examples').hidden = Boolean(text);
-  updateInsets();
-  if (!text) {
-    queued = null;
-    previous = { active: new Set(), setting: null };
-    stage.apply(EMPTY_PLAN);
-    panel.clear();
-    setStatus('', 'waiting for input');
-    return;
+  const text = draft();
+  send.disabled = !text;
+  examples.hidden = Boolean(text) || pages().length > 0;
+  stage.zoomIntro(Boolean(text));
+  // Typing returns the stage to the draft, continuing from the latest page.
+  if (viewing !== null) {
+    viewing = null;
+    const latest = pages().at(-1)?.plan;
+    if (latest) previous = { active: activeIds(latest), setting: latest.setting };
   }
-  setStatus('pending', 'Jev is deciding…');
-  debounce = setTimeout(() => evaluate(text), DEBOUNCE_MS);
+  renderStrip();
+  if (text) return drawDraft();
+  queue = queue.filter(j => j.index < pages().length);
+  if (pages().length) return showPage(pages().length - 1);
+  previous = { active: new Set(), setting: null };
+  stage.apply(EMPTY_PLAN);
+  stage.setIntro(true);
+  panel.clear();
+  setStatus('', 'waiting for the first page');
 }
+
+// Adds the draft as a page. Its scene stays on stage until the next page is typed.
+function addPage() {
+  const text = draft();
+  if (!text || input.disabled) return;
+  clearTimeout(debounce);
+  const current = job(text);
+  if (!sameJob(requested, current)) evaluate(current);
+  pages().push({ text, plan: sameJob(drawn, current) ? drawn.plan : null });
+  persist();
+  input.value = '';
+  onInput();
+}
+
+// Opens a saved story at its latest page, or a blank one.
+function openStory(saved) {
+  generation++;
+  queue = [];
+  requested = drawn = null;
+  viewing = null;
+  story = saved ? structuredClone(saved) : { id: null, created: 0, pages: [] };
+  input.value = '';
+  onInput();
+  setLibrary(false);
+  input.focus();
+}
+
+function renderLibrary() {
+  const stories = loadStories();
+  const list = library.querySelector('#stories');
+  library.querySelector('#no-stories').hidden = stories.length > 0;
+  list.replaceChildren(...stories.map(saved => {
+    const item = document.createElement('li');
+    if (saved.id === story.id) item.className = 'current';
+    item.style.setProperty('--hue', [...saved.id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 0));
+    const open = Object.assign(document.createElement('button'), { type: 'button', className: 'open' });
+    const when = new Date(saved.updated).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+    open.append(Object.assign(document.createElement('span'), { className: 'title', textContent: saved.pages[0]?.text ?? 'Untitled' }),
+      Object.assign(document.createElement('span'), { className: 'meta', textContent: `${pageCount(saved.pages.length)} · ${when}` }));
+    open.addEventListener('click', () => openStory(saved));
+    const remove = Object.assign(document.createElement('button'), { type: 'button', className: 'delete', textContent: '×', title: 'Delete this story' });
+    remove.setAttribute('aria-label', 'Delete story: ' + (saved.pages[0]?.text ?? 'Untitled'));
+    remove.addEventListener('click', () => {
+      if (!confirm(`Delete this story (${pageCount(saved.pages.length)})? This cannot be undone.`)) return;
+      deleteStory(saved.id);
+      if (saved.id === story.id) openStory(null);
+      setLibrary(true);
+    });
+    item.append(open, remove);
+    return item;
+  }));
+}
+
+function setLibrary(open) {
+  if (open) renderLibrary();
+  library.classList.toggle('hidden', !open);
+  document.querySelector('#library-toggle').setAttribute('aria-expanded', open);
+}
+
 input.addEventListener('input', onInput);
+input.addEventListener('keydown', event => {
+  if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); addPage(); }
+});
+document.querySelector('#field').addEventListener('submit', event => { event.preventDefault(); addPage(); input.focus(); });
+document.querySelector('#prev').addEventListener('click', () => goTo(shownIndex() - 1));
+document.querySelector('#next').addEventListener('click', () => goTo(shownIndex() + 1));
+for (const button of document.querySelectorAll('.new-story')) button.addEventListener('click', () => openStory(null));
+document.querySelector('#library-toggle').addEventListener('click', () => setLibrary(library.classList.contains('hidden')));
+document.querySelector('#library-close').addEventListener('click', () => setLibrary(false));
+addEventListener('keydown', event => { if (event.key === 'Escape') setLibrary(false); });
+// A press anywhere outside the drawer (other than its own toggle) closes it.
+addEventListener('pointerdown', event => {
+  if (!library.classList.contains('hidden') && !event.target.closest('#library, #library-toggle')) setLibrary(false);
+});
+new ResizeObserver(updateInsets).observe(document.querySelector('#composer'));
 
 for (const example of EXAMPLES) {
   const button = Object.assign(document.createElement('button'), { type: 'button', textContent: example });
   button.addEventListener('click', () => { input.value = example; onInput(); input.focus(); });
-  document.querySelector('#examples').append(button);
+  examples.append(button);
 }
 
 stage.apply(EMPTY_PLAN);
+// Every visit starts on a new story (the start screen); saved stories open from Stories.
+onInput();
 try {
   const { configured } = await (await fetch('/api/status')).json();
-  setStatus('', configured ? 'waiting for input' : 'add TYPESAFE_API_KEY to .env for live scenes');
+  if (!configured) setStatus('', 'add TYPESAFE_API_KEY to .env for live scenes');
 } catch { setStatus('error', 'server unavailable, reload to reconnect'); }
 input.disabled = false;
 input.focus();

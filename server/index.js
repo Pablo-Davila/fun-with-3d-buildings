@@ -33,7 +33,7 @@ async function readJson(req) {
   let size = 0;
   const chunks = [];
   for await (const chunk of req) {
-    if ((size += chunk.length) > 12000) return [413, { error: 'Description too long.' }];
+    if ((size += chunk.length) > 64000) return [413, { error: 'Story too long.' }];
     chunks.push(chunk);
   }
   try { return [200, JSON.parse(Buffer.concat(chunks).toString())]; }
@@ -48,7 +48,7 @@ const server = http.createServer(async (req, res) => {
     if (pathname === '/api/scene' && req.method === 'POST') {
       const [status, body] = await readJson(req);
       if (status !== 200) return json(status, body);
-      return json(...await decideScene(body?.draft, body?.active, await typeSafeKey()));
+      return json(...await decideScene(body ?? {}, await typeSafeKey()));
     }
     const file = req.method === 'GET' && resolve(pathname);
     if (!file) return res.writeHead(404).end();

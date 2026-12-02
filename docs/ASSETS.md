@@ -434,9 +434,19 @@ Every character with `actions: 'humanoid'` can do these, retargeted onto its own
 |---|---|---|---|
 | `open_water` | open ocean or lake surface with moving waves, seen from just above the water | generated: three.js Water + Sky | — |
 
+## interface
+
+Shown by the app itself, never offered to Jev.
+
+| file | what | source | MB |
+|---|---|---|---|
+| `ui/storybook.glb` | Open storybook (start screen) | Quaternius (quaternius.com), CC0 1.0 | 0.01 |
+
 ## generated effects and software
 
 - **Effects** (`client/scene/effects.js`): wind sway and fish-swim vertex shaders, rain and snow particles, five blended light presets, fog.
+- **Start screen** (`client/scene/intro.js`): the floating book, its rising sparkles and the animated night sky behind it are shaders.
+- **Model gallery** (`client/scene/gallery.js`): thumbnails and the preview are rendered live from the catalog models; nothing is pre-rendered.
 - **three.js 0.180** (MIT): rendering, glTF/Draco/Meshopt/KTX2 loaders, HDR loader, Water, Sky, GroundedSkybox, OrbitControls.
 - **@pixiv/three-vrm 3.6** (MIT): VRM characters (expressions, spring bones); retargeting follows its humanoid animation example.
 - **TypeSafe Jev** (`jev-latest`, paid API): answers every question; the key stays in the server's `.env`.

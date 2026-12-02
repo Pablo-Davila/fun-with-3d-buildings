@@ -1,5 +1,7 @@
 // Runs the real Jev pipeline on each argument and prints the resulting plan.
 // Usage: npm run probe -- "two foxes run through a forest" "a plant"
+// With --story, the arguments are consecutive pages of one story: each is drawn with the earlier ones as context.
+//        npm run probe -- --story "A girl walks her dog on the beach" "At night, she falls asleep"
 import { readFile } from 'node:fs/promises';
 import { parseEnv } from 'node:util';
 import { decideScene } from '../server/scene-decision.js';
@@ -9,8 +11,10 @@ const key = process.env.TYPESAFE_API_KEY ?? parseEnv(await readFile(new URL('../
 const top = (weights, n = 2) => Object.entries(weights).sort((a, b) => b[1] - a[1]).slice(0, n).filter(([, w]) => w >= .05).map(([k, w]) => k + ' ' + w.toFixed(2)).join(', ');
 const f = x => x.toFixed(2);
 
-for (const text of process.argv.slice(2)) {
-  const [status, body] = await decideScene(text, [], key);
+const asStory = process.argv[2] === '--story';
+const texts = process.argv.slice(asStory ? 3 : 2);
+for (const [i, text] of texts.entries()) {
+  const [status, body] = await decideScene({ page: text, story: asStory ? texts.slice(0, i) : [] }, key);
   if (status !== 200) { console.log(text, '→', body.error); continue; }
   const plan = interpret(body.answers);
   console.log(`\n"${text}"  ${body.calls.map(c => `${c.questions}q/${c.tokens}tok/${c.ms}ms`).join(' + ')}`);

@@ -14,8 +14,21 @@ const choice = (instructions, criteria) => ({ type: 'choice', instructions, crit
 const score = (instructions, criteria) => ({ type: 'score', instructions, criteria });
 
 // Sent once per request as part of the state, so guidance shared by many questions is not repeated in each.
-export const STATE_TASK = 'A live 3D scene is drawn from this text while it is typed, using only a catalog of 3D models. Judge the final scene the whole text asks for: later words can revise, replace or remove earlier ones. ' +
+export const STATE_TASK = 'A live 3D scene illustrates one page of a children\'s storybook while it is typed, using only a catalog of 3D models. ' +
+  '"page" is the page being drawn; "story" holds the earlier pages, as context only. Questions about "the text" or "the final scene" mean this page\'s scene. ' +
+  'Use the earlier pages to resolve what the page refers to (who "she" or "the dog" is, their colors) and keep the place, time and weather unless the page changes them. ' +
+  'A character from earlier pages is in this scene only if the page includes or implies it. Later words can revise, replace or remove earlier ones. ' +
   'When asked whether the scene includes a model, answer no if it is absent, removed, negated, only a metaphor, or a different kind of thing was asked for.';
+
+// Jev sees the most recent earlier pages that fit in STORY_CHARS; the browser sends only those.
+export const PAGE_CHARS = 1500;
+export const STORY_CHARS = 6000;
+export function recentPages(pages) {
+  let used = 0, start = pages.length;
+  while (start > 0 && (used += pages[start - 1].length + 1) <= STORY_CHARS) start--;
+  return pages.slice(start);
+}
+export const storyContext = pages => recentPages(pages).map(page => '- ' + page).join('\n');
 
 export const EMOTIONS = {
   neutral: 'Flat, calm or matter-of-fact; no emotional charge.',

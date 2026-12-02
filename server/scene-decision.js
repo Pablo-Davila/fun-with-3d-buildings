@@ -1,21 +1,24 @@
 import { subjects, byId } from '../shared/catalog/index.js';
-import { STATE_TASK, sceneQuestions, presenceQuestions, detailQuestions } from '../shared/questions.js';
+import { STATE_TASK, PAGE_CHARS, storyContext, sceneQuestions, presenceQuestions, detailQuestions } from '../shared/questions.js';
 import { selectSubjects } from '../shared/interpret.js';
 import { askJev } from './jev.js';
 
 const details = ids => Object.assign({}, ...ids.map(id => detailQuestions(byId.get(id))));
 
 /*
- * draft: the whole current text. active: subject ids on stage in the browser.
+ * page: the text of the page being drawn. story: the earlier pages, oldest
+ * first, sent to Jev as context. active: subject ids on stage in the browser.
  * The first request asks the scene and presence questions plus the details of
  * subjects already on stage, so steady typing costs one round trip. Subjects
  * that newly qualify get their details in one follow-up request.
  */
-export async function decideScene(draft, active, key, request = fetch) {
-  if (typeof draft !== 'string' || !draft.trim() || draft.length > 1500) return [400, { error: 'Enter 1–1,500 characters.' }];
+export async function decideScene({ page, story = [], active = [] } = {}, key, request = fetch) {
+  if (typeof page !== 'string' || !page.trim() || page.length > PAGE_CHARS) return [400, { error: `Enter 1–${PAGE_CHARS.toLocaleString('en')} characters.` }];
+  if (!Array.isArray(story) || !story.every(p => typeof p === 'string' && p.length <= PAGE_CHARS)) return [400, { error: 'Invalid story pages.' }];
   if (!key) return [503, { error: 'Add TYPESAFE_API_KEY to .env to enable live scenes.' }];
   const onStage = (Array.isArray(active) ? active : []).filter(id => subjects.some(s => s.id === id));
-  const state = { text: draft, task: STATE_TASK };
+  const context = storyContext(story.map(p => p.trim()).filter(Boolean));
+  const state = { task: STATE_TASK, ...(context && { story: context }), page };
   const calls = [];
   const ask = async questions => {
     const result = await askJev(state, questions, key, request);

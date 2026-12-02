@@ -47,6 +47,7 @@ import plants from './plants.js';
 import vehicles from './vehicles.js';
 import objects from './objects.js';
 import { HUMANOID_ACTIONS, HUMANOID_SOURCES } from './actions.js';
+import { quaternius } from './sources.js';
 
 export { HUMANOID_ACTIONS, HUMANOID_SOURCES };
 
@@ -76,9 +77,15 @@ export const subjects = [animals, people, plants, vehicles, objects].flatMap(mod
     clips: def.actions === 'humanoid' ? { ...library, ...def.clips } : def.clips,
   }))));
 
-// Every downloadable model file: subjects, each form, and animation sources.
+// Models the interface shows by itself, never offered to Jev: the start screen's book.
+export const UI_MODELS = {
+  storybook: { label: 'Open storybook (start screen)', file: 'ui/storybook.glb', source: quaternius('rpg_items_pack/Book2_Open.glb') },
+};
+
+// Every downloadable model file: subjects, each form, interface models and animation sources.
 export const modelFiles = [
   ...subjects.flatMap(s => s.forms ? Object.values(s.forms).map(f => ({ subject: s, file: f.file, source: f.source })) : [{ subject: s, file: s.file, source: s.source }]),
+  ...Object.values(UI_MODELS).map(m => ({ subject: m, file: m.file, source: m.source })),
   ...Object.values(HUMANOID_SOURCES).filter(s => s.file).map(s => ({ library: s, file: s.file, source: s.source })),
 ];
 

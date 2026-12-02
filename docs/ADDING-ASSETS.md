@@ -40,6 +40,9 @@ jev-and-3d is a children's-book play screen: as you type a story, its characters
 2. Run `npm run assets`. It downloads, compresses and credits only missing files (into `assets/models/<category>/`), then regenerates [ASSETS.md](ASSETS.md).
 3. Run `npm test`. It checks that every clip, node, material and variant the entry names exists in the file.
 4. Run `npm run probe -- "a sentence using it"` and adjust `describe` until Jev picks it reliably.
+5. Open it in the model gallery (cube button) to check its size, framing, clips and forms.
+
+A model the interface shows by itself, such as the start screen's book, goes in `UI_MODELS` in `shared/catalog/index.js` instead. The pipeline downloads and credits it the same way, but Jev is never asked about it.
 
 ## Pipeline notes (`scripts/fetch-assets.js`)
 
