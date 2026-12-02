@@ -37,7 +37,7 @@ jev-and-3d is a children's-book play screen: as you type a story, its characters
 
 ## Steps
 
-1. Add an entry under its category in `shared/catalog/` (field reference at the top of `shared/catalog/index.js`). A new category also needs its generic word in `CATEGORIES`. Models the scenery shows but Jev never casts (clouds, moons, mountains, falling leaves) go in `scenery.js`.
+1. Add an entry under its category in `shared/catalog/` (field reference at the top of `shared/catalog/index.js`). A new category also needs its generic word in `CATEGORIES`. Models the scenery shows but Jev never casts (moons, a rainbow, falling leaves) go in `scenery.js`.
 2. Run `npm run assets`. It downloads, compresses and credits only missing files (into `assets/models/<category>/`), then regenerates [ASSETS.md](ASSETS.md).
 3. Run `npm test`. It checks that every clip, node, material and variant the entry names exists in the file.
 4. Run `npm run probe -- "a sentence using it"` and adjust `describe` until Jev picks it reliably.

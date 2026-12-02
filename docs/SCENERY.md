@@ -12,7 +12,8 @@ Everything in a scene besides its subjects. Each section's Jev questions are key
 ### Camera · `scene.camera.*`
 - [x] `shot` (wide, medium, close, extreme close, low, high, ground), `side` (front, left, right, behind, over the shoulder), `lens`, `tilt`
 - [x] `move`: follow, push in, pull back, orbit, pan, handheld
-- [x] Main subject from `<id>.focus`; shots keep it a minimum size; anything blocking it turns see-through
+- [x] `main` subject chosen among the cast; shots keep it a minimum size; anything blocking it turns see-through
+- [x] Steadiness: a new page cuts once its cast has loaded; small changes ease, large ones cut
 - [ ] Camera among dense patches, e.g. a forest (see [TODO.md](TODO.md))
 
 ### Look · `scene.look.*`
@@ -22,10 +23,10 @@ Everything in a scene besides its subjects. Each section's Jev questions are key
 ## Part 2: Atmosphere
 
 ### Fog · `scene.fog.*`
-- [x] `density`, `ground` mist, `color`
+- [x] `density` (haze), `ground` mist (height fog), `color`
 
 ### Sky · `scene.sky.*`
-- [x] `clouds`, `moon`, `stars`, `shooting_stars`, `rainbow`
+- [x] `clouds` (the sky's own), `moon`, `stars`, `shooting_stars`, `rainbow`
 - [ ] Aurora; time of day on a continuous scale
 
 ### Precipitation · `scene.precipitation.*`
@@ -37,17 +38,17 @@ Everything in a scene besides its subjects. Each section's Jev questions are key
 ### Particles · `scene.particles.*`
 - [x] Ambient: fireflies, leaves, petals, bubbles, dust, sparkles, confetti
 - [x] From subjects: `<id>.emit` (smoke, sparks, steam, sparkles, bubbles)
-- [ ] Needs the Kenney Particle Pack sprites (`npm run assets` explains), then tuning by eye
+- [ ] Tuning by eye (Kenney Particle Pack sprites are in place)
 
 ## Part 3: Setting
 
 ### Place · `scene.place.*`
 - [x] `present`, `setting`, `skyline` (how high the surroundings are)
-- [ ] Photo panoramas are off for now (`PHOTO_SETTINGS` in `client/scene/stage.js`). Decide the background style: photos, or places built from stylized models with a computed sky and ground.
+- [x] Built places: `indoor` (enclosed: floor and walls) and `walls`, or a computed sky over procedural terrain. Photo panoramas are off (`PHOTO_SETTINGS` in `client/scene/stage.js`).
 
 ### Ground · `scene.ground.*`
-- [x] `snow` cover, `puddles`, `water` (pond, river), `mountains` in the distance
-- [ ] A ground surface per place (grass, sand, path), hills
+- [x] `snow` cover, `puddles` (both on the terrain), `water` (pond, river, sea), `mountains` (terrain far off)
+- [x] `surface` (grass, sand, snow, pavement…) and `hills`
 
 ### Dressing · `scene.dressing.*`
 - [x] Three slots asked when the place changes; their probabilities mix into 8 background spots beyond the cast, opposite the camera

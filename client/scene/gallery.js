@@ -1,4 +1,4 @@
-import * as THREE from 'three';
+import * as THREE from 'three/webgpu';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { subjects } from '/shared/catalog/index.js';
@@ -40,8 +40,9 @@ async function showSubject(def, form, clip) {
   return subject;
 }
 
-function makeRenderer(options) {
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, ...options });
+async function makeRenderer(options) {
+  const renderer = new THREE.WebGPURenderer({ antialias: true, alpha: true, ...options });
+  await renderer.init();
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   const scene = new THREE.Scene();
   scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), .04).texture;
@@ -82,7 +83,7 @@ export function createGallery(root) {
   async function renderThumbs() {
     if (working) return;
     working = true;
-    thumbs ??= makeRenderer({ preserveDrawingBuffer: false });
+    thumbs ??= await makeRenderer();
     thumbs.renderer.setSize(THUMB, THUMB, false);
     for (let card; (card = [...queue].find(c => visible.has(c)));) {
       queue.delete(card);
@@ -161,9 +162,9 @@ export function createGallery(root) {
   search.addEventListener('input', applyFilter);
 
   // The viewer: a live, orbitable preview of one subject.
-  let view, current = null, token = 0, frameId = 0, last = 0;
-  function setupViewer() {
-    view = makeRenderer({ canvas: viewer.querySelector('canvas') });
+  let view, viewerReady, current = null, token = 0, frameId = 0, last = 0;
+  async function setupViewer() {
+    view = await makeRenderer({ canvas: viewer.querySelector('canvas') });
     view.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     view.orbit = new OrbitControls(view.camera, view.renderer.domElement);
     view.orbit.enableDamping = true;
@@ -188,7 +189,8 @@ export function createGallery(root) {
   }
 
   async function open(def, card, form = def.forms ? Object.keys(def.forms)[0] : null, clip = restingClip(def)) {
-    if (!view) setupViewer();
+    viewerReady ??= setupViewer();
+    await viewerReady;
     for (const c of grid.querySelectorAll('.card.selected')) c.classList.remove('selected');
     card?.classList.add('selected');
     root.classList.add('viewing');

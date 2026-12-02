@@ -56,19 +56,21 @@ Distributions are blended rather than snapped to the top answer, as jev-face doe
 
 | Question (type) | Asked for | Mapping |
 |---|---|---|
-| `scene.place.present` (yes/no) + `scene.place.setting` (choice) | always | The place. It changes only when another overtakes the current one by 0.15; below 0.5 there is none. Photo panoramas are off for now (`PHOTO_SETTINGS` in `stage.js`), so only computed open water shows. |
-| `scene.place.skyline` (score) | always | Height of what surrounds the place, which sets how high clouds, moon and rainbow sit |
+| `scene.place.present` (yes/no) + `scene.place.setting` (choice) | always | The place. It changes only when another overtakes the current one by 0.15; below 0.5 there is none. Places are built (below); photo panoramas are off (`PHOTO_SETTINGS` in `stage.js`), and open-water settings show computed sea. |
+| `scene.place.indoor` (yes/no), `walls` (choice), `scene.ground.surface` (choice), `hills` (score) | when the place changes | The built place (`place.js`): enclosed places get a floor and three walls behind the stage, coloured by the walls answer; open places a computed sky (three.js SkyMesh, sun from the light preset) over one procedural terrain: the surface answer's colour in natural patches, rock on steep slopes, raised by the hills answer |
+| `scene.place.skyline` (score) | always | Height of what surrounds the place, which sets how high the moon and rainbow sit |
 | `scene.dressing.slot1–3` (choice of model or form) | when the place changes | Background models: the slots' probabilities summed into a mix, each model getting its share of 8 spots in a ring beyond the cast, opposite the camera |
 | `scene.lighting.mood` (choice) | always | Blends 10 presets: sun colour, height and intensity; fill; exposure; environment strength; tint; fog colour; ocean sun |
 | `scene.lighting.direction` (choice) / `rim` (score) / `spotlight` (yes/no) | always | Sun direction relative to the camera; backlight as a share of the sun; a spot on the main subject that dims the rest |
+| `scene.camera.main` (choice among the cast) | when two or more subjects are cast | The main subject: what close shots frame, the camera follows and occluders fade for |
 | `scene.camera.shot` / `side` / `move` (choice), `lens` (score), `tilt` (yes/no) | always | Blended framings (each keeps the main subject at least a set share of the frame), circular mean of the sides, over the shoulder, follow / push in / pull back / orbit / pan / handheld, field of view, Dutch angle |
 | `scene.look.glow` / `vignette` / `blur` (score), `grade` (choice), `miniature` (yes/no) | always | Bloom, dark edges, background blur on the main subject, colour grade, tilt-shift |
-| `scene.fog.density` / `ground` (score), `color` (choice) | always | Fog density, low mist particles, fog tint |
-| `scene.sky.clouds` (score), `moon` (choice), `stars` / `shooting_stars` / `rainbow` (yes/no) | always | Cloud models, moon model, star particles, rainbow model |
+| `scene.fog.density` / `ground` (score), `color` (choice) | always | One fog: haze that thickens with distance, mist lying low over the ground, its tint |
+| `scene.sky.clouds` (score), `moon` (choice), `stars` / `shooting_stars` / `rainbow` (yes/no) | always | The sky's own clouds (cover and density; drift with the wind), moon model, star particles, rainbow model |
 | `scene.precipitation.type` (choice) × `amount` (score), `lightning` (yes/no) | always | Rain streaks, snowflakes or hail; lightning flashes |
 | `scene.wind.strength` (score) | always | Plant sway, waves, rain slant, snow drift, gusts, particle drift |
 | `scene.particles.*` (yes/no each) | always | Fireflies, falling leaves or petals, bubbles, dust, sparkles, confetti |
-| `scene.ground.snow` / `puddles` (score), `water` (choice), `mountains` (yes/no) | always | Snow cover, puddles, a pond or river, distant mountains |
+| `scene.ground.snow` / `puddles` (score), `water` (choice), `mountains` (yes/no) | always | On the terrain: snow lying in patches that join up as it grows, darker wet ground with puddles, a mountain range far off (snow on its peaks); a pond, river or sea (open water beyond the background models) |
 | `cast.unlisted` (yes/no) | always | "Part of that isn't in the catalog" status |
 | `cast.slot1–5` (choice of model) + `group.*.present` (yes/no) | always | Casting (see above) |
 | `<id>.present` (yes/no) | every subject | On stage or not; shown in the panel |
@@ -85,7 +87,6 @@ Distributions are blended rather than snapped to the top answer, as jev-face doe
 | `toggle` (yes/no) | subjects with `toggle` (none in the current catalog) | Scrubs an authored clip (a door) toward its most-open keyframe |
 | `spin` (yes/no) | ceiling fan | Blade speed |
 | `rock` (yes/no) | rocking chair | How far it rocks back and forth |
-| `focus` (yes/no) | details | The main subject: what close shots frame, the camera follows and occluders fade for |
 | `light` / `emit` (choice) | details | Glow and a point light in the chosen colour (fire flickers); smoke, sparks, steam, sparkles or bubbles from it |
 | `emotion` (choice) + `intensity` (score) | robot | Probability-weighted blend of the character's expression morphs |
 

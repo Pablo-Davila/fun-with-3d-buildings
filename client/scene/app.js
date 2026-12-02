@@ -23,7 +23,7 @@ const strip = document.querySelector('#story');
 const library = document.querySelector('#library');
 const panelElement = document.querySelector('#panel');
 const toggle = document.querySelector('#panel-toggle');
-const stage = createStage(document.querySelector('#stage'));
+const stage = await createStage(document.querySelector('#stage'));
 const panel = createPanel(panelElement);
 createGallery(document.querySelector('#gallery'));
 

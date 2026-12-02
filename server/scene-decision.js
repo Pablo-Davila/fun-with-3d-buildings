@@ -1,5 +1,5 @@
 import { subjects, byId } from '../shared/catalog/index.js';
-import { STATE_TASK, PAGE_CHARS, storyContext, sceneQuestions, presenceQuestions, detailQuestions, dressingQuestions } from '../shared/questions.js';
+import { STATE_TASK, PAGE_CHARS, storyContext, sceneQuestions, presenceQuestions, detailQuestions, placeQuestions, mainQuestion } from '../shared/questions.js';
 import { selectSubjects, chooseSetting } from '../shared/interpret.js';
 import { askJev } from './jev.js';
 
@@ -10,9 +10,10 @@ const details = ids => Object.assign({}, ...ids.map(id => detailQuestions(byId.g
  * first, sent to Jev as context. active: subject ids on stage in the browser.
  * setting: the place shown in the browser (null for none).
  * The first request asks the scene and presence questions plus the details of
- * subjects already on stage, so steady typing costs one round trip. Subjects
- * that newly qualify get their details, and a newly chosen place its background
- * models, in one follow-up request.
+ * subjects already on stage (and which of them is the main one), so steady typing
+ * costs one round trip. Subjects
+ * that newly qualify get their details, and a newly chosen place what it is built
+ * from (ground, walls, background models), in one follow-up request.
  */
 export async function decideScene({ page, story = [], active = [], setting = null } = {}, key, request = fetch) {
   if (typeof page !== 'string' || !page.trim() || page.length > PAGE_CHARS) return [400, { error: `Enter 1–${PAGE_CHARS.toLocaleString('en')} characters.` }];
@@ -27,14 +28,16 @@ export async function decideScene({ page, story = [], active = [], setting = nul
     if (result[0] === 200) calls.push({ questions: Object.keys(questions).length, tokens: result[1].tokens, ms: result[1].ms });
     return result;
   };
-  const first = await ask({ ...sceneQuestions(), ...presenceQuestions(), ...details(onStage) });
+  const first = await ask({ ...sceneQuestions(), ...presenceQuestions(), ...details(onStage), ...mainQuestion(onStage) });
   if (first[0] !== 200) return first;
   const answers = { ...first[1].answers };
-  const arriving = [...selectSubjects(answers, new Set(onStage))].filter(id => !onStage.includes(id));
+  const cast = [...selectSubjects(answers, new Set(onStage))];
+  const arriving = cast.filter(id => !onStage.includes(id));
   const place = chooseSetting(answers, typeof setting === 'string' ? setting : null);
-  const background = place && place !== setting ? dressingQuestions() : {};
+  const build = place && place !== setting ? placeQuestions() : {};
   if (arriving.length || place && place !== setting) {
-    const second = await ask({ ...details(arriving), ...background });
+    // A new arrival may be the main subject, so the choice is asked again over the whole cast.
+    const second = await ask({ ...details(arriving), ...(arriving.length && mainQuestion(cast)), ...build });
     if (second[0] !== 200) return second;
     Object.assign(answers, second[1].answers);
   }

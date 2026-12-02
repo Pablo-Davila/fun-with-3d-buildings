@@ -1,8 +1,8 @@
 import { subjects, byId } from '/shared/catalog/index.js';
-import { sceneQuestions, presenceQuestions, detailQuestions, dressingQuestions } from '/shared/questions.js';
+import { sceneQuestions, presenceQuestions, detailQuestions, placeQuestions, mainQuestion } from '/shared/questions.js';
 
 // Every question the server can ask, so any answer can be labelled.
-const QUESTIONS = { ...sceneQuestions(), ...presenceQuestions(), ...dressingQuestions(), ...Object.assign({}, ...subjects.map(detailQuestions)) };
+const QUESTIONS = { ...sceneQuestions(), ...presenceQuestions(), ...placeQuestions(), ...Object.assign({}, ...subjects.map(detailQuestions)) };
 const PRICE_PER_TOKEN = .042 / 1e6; // TypeSafe jev-1.14 input price, USD
 const MAX_OPTIONS = 5;
 
@@ -42,7 +42,8 @@ function collapsible(className, bodyClass, open = true) {
 // One block per answer, titled with its result ("mood → night"); its probability bars start
 // collapsed: choice → option bars, score → level bars + value, noul → one bar.
 function answerBlock(parent, key, answer) {
-  const question = QUESTIONS[key];
+  // The main-subject choice's options are the page's cast.
+  const question = QUESTIONS[key] ?? mainQuestion(Object.keys(answer.probabilities ?? {}).filter(id => byId.has(id)))[key];
   const name = key.split('.').at(-1);
   const block = keyed(parent, key, () => collapsible('answer', 'bars', false));
   const [title, bars] = block.children;

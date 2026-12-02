@@ -1,4 +1,5 @@
-import * as THREE from 'three';
+import * as THREE from 'three/webgpu';
+import { Fn, uniform, attribute, float, vec2, vec3, vec4, dot, sin, normalize, smoothstep, hash, uv, instanceIndex, positionLocal, modelWorldMatrix, modelWorldMatrixInverse } from 'three/tsl';
 
 /*
  * What Jev's answers look like. Each light preset sets the key (sun) light, fill,
@@ -37,6 +38,9 @@ export const LENS_FOV = [70, 52, 38, 24, 15];
 export const GRADE_TINTS = { neutral: 0xffffff, warm: 0xfff0dc, cool: 0xe6eeff, green: 0xe6ffe9, pink: 0xfff0f6, purple: 0xf2e8ff };
 export const SUBJECT_LIGHT_COLORS = { fire: 0xff8a3a, warm: 0xffb36b, white: 0xfff4e0, cool: 0x8fb8ff, magic: 0xd36bff };
 // Fog colours other than "natural"; natural keeps the light preset's.
+// What built places are made of: ground and floor surfaces, and room walls.
+export const SURFACE_COLORS = { grass: 0x6f9e4c, dirt: 0x8a6a48, sand: 0xe0cb94, snow: 0xeef2f6, rock: 0x878b90, pavement: 0x6b6e73, wood: 0x9c6b3e, tiles: 0xd6d0c2, carpet: 0x96585a };
+export const WALL_COLORS = { plaster: 0xece6da, beige: 0xd7c19c, wood: 0x8f6340, stone: 0x97958c, brick: 0x9c513d, blue: 0xa7c1d8, pink: 0xe3b6c0, green: 0xa9c79f, dark: 0x3b3a44 };
 export const FOG_TINTS = { green: 0x3f7a4a, purple: 0x5a3a7a, pink: 0xe6a5c8, yellow: 0xc9a86a, blue: 0x5a7ab0 };
 export const PALETTE = {
   white: 0xf2f2f2, black: 0x111111, red: 0xb3121b, orange: 0xe8701a, yellow: 0xf2c014, green: 0x1f8a3a,
@@ -45,6 +49,13 @@ export const PALETTE = {
 
 const COLOR_FIELDS = new Set(['key', 'tint', 'fogColor']);
 // Weighted average of numeric fields and hex colors across presets.
+// A colour table blended by an answer's probabilities.
+export function blendColors(table, weights) {
+  const out = new THREE.Color(0, 0, 0);
+  for (const [name, w] of Object.entries(weights)) if (w && table[name] !== undefined) out.add(new THREE.Color(table[name]).multiplyScalar(w));
+  return out;
+}
+
 export function blendPresets(presets, weights) {
   const out = {};
   for (const [name, w] of Object.entries(weights)) {
@@ -60,36 +71,31 @@ export function blendPresets(presets, weights) {
   return out;
 }
 
-// Uniforms shared by every swaying or swimming material.
-export const motionUniforms = { uTime: { value: 0 }, uWind: { value: 0 } };
+// Uniforms shared by every swaying or swimming material and the weather.
+export const motionUniforms = { uTime: uniform(0), uWind: uniform(0) };
 
 /*
  * Wind sway: bends vertices in world space by their height above the ground,
  * so the base stays put and the top moves, with a faster flutter on leaves.
- * Works for any node transform and instance; `height` is the plant's world height.
+ * Works for any node transform and instance; `height` is a uniform holding the
+ * plant's world height.
  */
 export function addSway(material, height, stiffness) {
-  const uniforms = { uSwayHeight: height, uStiffness: { value: stiffness } };
-  material.onBeforeCompile = shader => {
-    Object.assign(shader.uniforms, motionUniforms, uniforms);
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform float uTime, uWind, uSwayHeight, uStiffness;')
-      .replace('#include <project_vertex>', `
-        vec4 swayWorld = modelMatrix * vec4(transformed, 1.0);
-        #ifdef USE_INSTANCING
-          swayWorld = modelMatrix * instanceMatrix * vec4(transformed, 1.0);
-        #endif
-        float swayH = clamp(swayWorld.y / max(uSwayHeight, 0.01), 0.0, 1.0);
-        float phase = dot(swayWorld.xz, vec2(0.7, 0.4));
-        float gust = 0.55 + 0.45 * sin(uTime * 0.7 + phase * 0.3);
-        float bend = uWind * gust * swayH * swayH / uStiffness;
-        swayWorld.x += uSwayHeight * (0.16 * bend + 0.03 * bend * sin(uTime * 2.1 + phase));
-        swayWorld.z += uSwayHeight * 0.05 * bend * sin(uTime * 1.6 + phase * 1.3);
-        swayWorld.xyz += 0.012 * uSwayHeight * (0.15 + uWind) * swayH * sin(uTime * 9.0 + swayWorld.x * 13.0 + swayWorld.z * 11.0) / uStiffness;
-        vec4 mvPosition = viewMatrix * swayWorld;
-        gl_Position = projectionMatrix * mvPosition;`);
-  };
-  material.customProgramCacheKey = () => 'sway';
+  const { uTime: time, uWind: wind } = motionUniforms;
+  material.positionNode = Fn(() => {
+    const world = modelWorldMatrix.mul(vec4(positionLocal, 1)).xyz;
+    const h = world.y.div(height.max(.01)).clamp(0, 1);
+    const phase = dot(world.xz, vec2(.7, .4));
+    const gust = sin(time.mul(.7).add(phase.mul(.3))).mul(.45).add(.55);
+    const bend = wind.mul(gust).mul(h).mul(h).div(stiffness);
+    const flutter = sin(time.mul(9).add(world.x.mul(13)).add(world.z.mul(11))).mul(height).mul(.012).mul(wind.add(.15)).mul(h).div(stiffness);
+    const offset = vec3(
+      height.mul(bend.mul(.16).add(bend.mul(.03).mul(sin(time.mul(2.1).add(phase))))),
+      0,
+      height.mul(.05).mul(bend).mul(sin(time.mul(1.6).add(phase.mul(1.3)))),
+    ).add(flutter);
+    return positionLocal.add(modelWorldMatrixInverse.mul(vec4(offset, 0)).xyz);
+  })();
   material.needsUpdate = true;
 }
 
@@ -98,41 +104,35 @@ export function addSwim(material, geometry, pace) {
   geometry.computeBoundingBox();
   const { min, max } = geometry.boundingBox;
   const size = new THREE.Vector3().subVectors(max, min);
-  const axis = size.x >= size.z ? 0 : 2;
-  const uniforms = { uSwimMin: { value: axis === 0 ? min.x : min.z }, uSwimLength: { value: Math.max(size.x, size.z) }, uSwimPace: pace };
-  material.onBeforeCompile = shader => {
-    Object.assign(shader.uniforms, motionUniforms, uniforms);
-    const along = axis === 0 ? 'x' : 'z', across = axis === 0 ? 'z' : 'x';
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform float uTime, uSwimMin, uSwimLength, uSwimPace;')
-      .replace('#include <begin_vertex>', `#include <begin_vertex>
-        float swimS = clamp((transformed.${along} - uSwimMin) / uSwimLength, 0.0, 1.0);
-        float tail = pow(1.0 - swimS, 1.6);
-        transformed.${across} += 0.09 * uSwimLength * tail * sin(swimS * 6.2832 + uTime * 5.0 * uSwimPace);`);
-  };
-  material.customProgramCacheKey = () => 'swim';
+  const alongX = size.x >= size.z, start = alongX ? min.x : min.z, length = Math.max(size.x, size.z);
+  material.positionNode = Fn(() => {
+    const s = (alongX ? positionLocal.x : positionLocal.z).sub(start).div(length).clamp(0, 1);
+    const sideways = s.oneMinus().pow(1.6).mul(.09 * length).mul(sin(s.mul(6.2832).add(motionUniforms.uTime.mul(5).mul(pace))));
+    return positionLocal.add(alongX ? vec3(0, 0, sideways) : vec3(sideways, 0, 0));
+  })();
   material.needsUpdate = true;
 }
 
 /*
  * Rain (streaks), snow (soft drifting flakes) and hail (small fast pellets),
- * animated entirely in the vertex shader inside a box that follows the camera
- * target. Each amount (0–1) sets how many particles draw; wind slants and drifts them.
+ * animated entirely on the GPU inside a box that follows the camera target. Each
+ * amount (0–1) sets how many particles draw; wind slants and drifts them.
  */
 export function createWeather() {
   const COUNT = 9000, BOX = new THREE.Vector3(36, 18, 36);
-  const seeds = new Float32Array(COUNT * 3).map(() => Math.random());
-  const common = { uTime: motionUniforms.uTime, uWind: motionUniforms.uWind, uCenter: { value: new THREE.Vector3() }, uBox: { value: BOX } };
-  const wrap = `
-    uniform float uTime, uWind; uniform vec3 uCenter, uBox; attribute vec3 seed;
-    vec3 place(float fall, float drift) {
-      vec3 p = seed * uBox;
-      p.y = mod(p.y - uTime * fall, uBox.y);
-      p.x = mod(p.x + uTime * drift, uBox.x);
-      return p - vec3(uBox.x, 0.0, uBox.z) * 0.5 + vec3(uCenter.x, 0.0, uCenter.z);
-    }`;
+  const { uTime: time, uWind: wind } = motionUniforms;
+  const center = uniform(new THREE.Vector3()), box = uniform(BOX);
+  // Where a particle with this seed (0–1 per axis) is now, falling at `fall` and drifting at `drift` m/s.
+  const place = (seed, fall, drift) => {
+    const p = seed.mul(box).toVar();
+    p.y.assign(p.y.sub(time.mul(fall)).mod(box.y));
+    p.x.assign(p.x.add(time.mul(drift)).mod(box.x));
+    return p.sub(vec3(box.x, 0, box.z).mul(.5)).add(vec3(center.x, 0, center.z));
+  };
 
+  // Rain: line segments, each a seed and an end (0 top, 1 bottom) per vertex.
   const rainGeometry = new THREE.BufferGeometry();
+  const seeds = new Float32Array(COUNT * 3).map(() => Math.random());
   const rainSeeds = new Float32Array(COUNT * 6), ends = new Float32Array(COUNT * 2);
   for (let i = 0; i < COUNT; i++) {
     rainSeeds.set(seeds.subarray(i * 3, i * 3 + 3), i * 6);
@@ -142,48 +142,45 @@ export function createWeather() {
   rainGeometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(COUNT * 6), 3));
   rainGeometry.setAttribute('seed', new THREE.BufferAttribute(rainSeeds, 3));
   rainGeometry.setAttribute('end', new THREE.BufferAttribute(ends, 1));
-  const rain = new THREE.LineSegments(rainGeometry, new THREE.ShaderMaterial({
-    uniforms: { ...common, uColor: { value: new THREE.Color(0xaebfd0) } },
-    transparent: true, depthWrite: false,
-    vertexShader: wrap + `attribute float end;
-      void main() {
-        float fall = 14.0, drift = uWind * 9.0;
-        vec3 p = place(fall, drift) - end * normalize(vec3(drift, -fall, 0.0)) * 0.55;
-        gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
-      }`,
-    fragmentShader: 'uniform vec3 uColor; void main() { gl_FragColor = vec4(uColor, 0.38); }',
-  }));
+  const rainMaterial = new THREE.LineBasicNodeMaterial({ color: 0xaebfd0, transparent: true, opacity: .38, depthWrite: false });
+  rainMaterial.positionNode = Fn(() => {
+    const fall = float(14), drift = wind.mul(9);
+    return place(attribute('seed', 'vec3'), fall, drift).sub(attribute('end', 'float').mul(normalize(vec3(drift, fall.negate(), 0))).mul(.55));
+  })();
+  const rain = new THREE.LineSegments(rainGeometry, rainMaterial);
 
-  // Round points: `fall` and `drift` in GLSL (m/s), `flutter` sideways sway, `size` in metres.
-  const points = (fall, drift, flutter, size, alpha) => {
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(COUNT * 3), 3));
-    geometry.setAttribute('seed', new THREE.BufferAttribute(seeds, 3));
-    return new THREE.Points(geometry, new THREE.ShaderMaterial({
-      uniforms: { ...common },
-      transparent: true, depthWrite: false,
-      vertexShader: wrap + `
-        void main() {
-          vec3 p = place(${fall}, ${drift});
-          p.x += sin(uTime * 0.9 + seed.y * 40.0) * ${flutter};
-          vec4 mv = viewMatrix * vec4(p, 1.0);
-          gl_PointSize = (${size} + seed.x * ${size} * 0.8) * 900.0 / -mv.z;
-          gl_Position = projectionMatrix * mv;
-        }`,
-      fragmentShader: `void main() { float d = length(gl_PointCoord - 0.5); if (d > 0.5) discard; gl_FragColor = vec4(1.0, 1.0, 1.0, ${alpha} * smoothstep(0.5, 0.1, d)); }`,
-    }));
+  // Snow and hail: round soft sprites, one instance per particle. `size` in metres.
+  const flakes = ({ fall, drift, flutter, size, alpha }) => {
+    const material = new THREE.PointsNodeMaterial({ transparent: true, depthWrite: false });
+    const seed = vec3(hash(instanceIndex), hash(instanceIndex.add(9001)), hash(instanceIndex.add(27011)));
+    material.positionNode = Fn(() => {
+      const p = place(seed, fall(seed), drift).toVar();
+      p.x.addAssign(sin(time.mul(.9).add(seed.y.mul(40))).mul(flutter));
+      return p;
+    })();
+    material.sizeNode = seed.x.mul(.8).add(1).mul(size * 2.2);
+    material.colorNode = vec3(1);
+    material.opacityNode = smoothstep(.5, .1, uv().sub(.5).length()).mul(alpha);
+    const sprite = new THREE.Sprite(material);
+    sprite.count = 0;
+    return sprite;
   };
-  const snow = points('0.9 + seed.z * 0.5', 'uWind * 4.0 + 0.3', '0.35', '0.06', '0.85');
-  const hail = points('11.0 + seed.z * 3.0', 'uWind * 6.0', '0.0', '0.03', '0.95');
+  const snow = flakes({ fall: seed => seed.z.mul(.5).add(.9), drift: wind.mul(4).add(.3), flutter: .35, size: .06, alpha: .85 });
+  const hail = flakes({ fall: seed => seed.z.mul(3).add(11), drift: wind.mul(6), flutter: 0, size: .03, alpha: .95 });
   const kinds = { rain, snow, hail };
-  for (const mesh of Object.values(kinds)) { mesh.frustumCulled = false; mesh.geometry.setDrawRange(0, 0); }
+  for (const mesh of Object.values(kinds)) mesh.frustumCulled = false;
+  rain.geometry.setDrawRange(0, 0);
 
   return {
     objects: Object.values(kinds),
     // amounts: { rain, snow, hail }, each 0–1.
-    update(center, amounts) {
-      common.uCenter.value.copy(center);
-      for (const [kind, mesh] of Object.entries(kinds)) mesh.geometry.setDrawRange(0, Math.round((amounts[kind] ?? 0) * COUNT) * (kind === 'rain' ? 2 : 1));
+    update(at, amounts) {
+      center.value.copy(at);
+      rain.geometry.setDrawRange(0, Math.round((amounts.rain ?? 0) * COUNT) * 2);
+      for (const kind of ['snow', 'hail']) {
+        kinds[kind].count = Math.round((amounts[kind] ?? 0) * COUNT);
+        kinds[kind].visible = kinds[kind].count > 0;
+      }
     },
   };
 }

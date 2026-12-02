@@ -36,9 +36,6 @@ export default {
     mammal('bull', 'Bull', 'bull with horns', 2.6, grazerClips),
     mammal('alpaca', 'Alpaca', 'alpaca', 1.6, grazerClips),
     mammal('donkey', 'Donkey', 'donkey', 1.9, grazerClips),
-    { id: 'cat', source: polypizza('2f54vbV0In', '7ccb71fe-dabb-4a6f-a98a-8992bb5e6bc7', 'Quaternius'), label: 'cat', size: .6, travel: 'line',
-      describe: 'cute cartoon cat that can stand, walk, jump, dance, nod, shake its head, bite, flinch or collapse',
-      clips: creatureClips('CharacterArmature', ['Idle', 'Walk', 'Jump', 'Dance', 'Yes', 'No', 'Bite_Front', 'HitRecieve', 'Death'], .6) },
   ],
   'animals/dinosaurs': [
     dinosaur('trex', 'Trex', 'TRex', 'Tyrannosaurus rex', 9),

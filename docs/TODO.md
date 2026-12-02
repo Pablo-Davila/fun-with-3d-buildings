@@ -14,7 +14,14 @@ Limits: it needs parts that are separate in the file (single-mesh models would f
 
 "A fox runs through the autumn forest" gives a grey, hazy view with the fox out of sight. Jev casts a patch of 8 oak trees that spreads about ±12 m, the running fox gets a lane in front of it, and a close, low camera from behind ends up among the trunks. Fading what blocks the view (per instance) and placing the background beyond the cast didn't fix it. To look at: where the camera ends up relative to the patch, and whether the fog or background blur is causing the haze. Possible fixes: keep patches out of the space between camera and subject, or choose the camera from a render of the scene.
 
+## Campfire friends (open)
+
+"Three friends sit around a campfire" casts `casual_man` ×3 only weakly (presence 0.37), so Jev features the campfire; over the shoulder, the camera then sits inside the cluster of men, who blow out in the firelight and strong glow. To look at: the people entries' `describe` for words like "friends", the over-the-shoulder position for a group, and subjects arranged around a centre ("sit around").
+
 ## Smaller items
+
+- Background boats stand on the sand at the beach; things that float could sit on the sea when there is one (asset data, e.g. `floats`).
+- Background models stay round the stage centre, so a walker followed by the camera walks away from them.
 
 - The wristwatch has separate hands (`Hour_hand1`, `Minute_hand1`, `Second_hand1`): give it a `clock` entry so it shows the real time like the wall clock.
 - No asset uses `toggle`, `colors`, `variants`, `glass`, `swim`, `reacts` or VRM characters (`vrm`, `@pixiv/three-vrm`) any more, nor the Poly Haven and Khronos model downloads. Decide whether to keep that code for future assets or delete it.

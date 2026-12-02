@@ -194,11 +194,6 @@
   "credit": "Quaternius (quaternius.com), CC0 1.0",
   "page": "https://quaternius.com"
  },
- "models/animals/mammals/cat.glb": {
-  "label": "cat",
-  "credit": "Quaternius, CC0 1.0, via Poly Pizza",
-  "page": "https://poly.pizza/m/2f54vbV0In"
- },
  "models/animals/mammals/cow.glb": {
   "label": "brown and white cow",
   "credit": "Quaternius (quaternius.com), CC0 1.0",
@@ -1069,16 +1064,6 @@
   "credit": "Quaternius, CC0 1.0, via Poly Pizza",
   "page": "https://poly.pizza/m/HifQHnKf4h"
  },
- "models/scenery/cloud_flat.glb": {
-  "label": "flat cloud",
-  "credit": "Quaternius, CC0 1.0, via Poly Pizza",
-  "page": "https://poly.pizza/m/KdFNOVn1Gf"
- },
- "models/scenery/cloud_puffy.glb": {
-  "label": "puffy cloud",
-  "credit": "Quaternius, CC0 1.0, via Poly Pizza",
-  "page": "https://poly.pizza/m/P1cMV8qtN2"
- },
  "models/scenery/leaf.glb": {
   "label": "falling leaf",
   "credit": "jeremy, CC-BY 3.0, via Poly Pizza",
@@ -1093,16 +1078,6 @@
   "label": "full moon",
   "credit": "Poly by Google, CC-BY 3.0, via Poly Pizza",
   "page": "https://poly.pizza/m/exMi1Wb_iEU"
- },
- "models/scenery/mountain_group.glb": {
-  "label": "mountains",
-  "credit": "Quaternius, CC0 1.0, via Poly Pizza",
-  "page": "https://poly.pizza/m/a52gSEEq8X"
- },
- "models/scenery/mountains.glb": {
-  "label": "mountain range",
-  "credit": "Quaternius, CC0 1.0, via Poly Pizza",
-  "page": "https://poly.pizza/m/w9VBrh7Nz0"
  },
  "models/scenery/rainbow.glb": {
   "label": "rainbow",

@@ -7,7 +7,7 @@
  * follows the three-vrm humanoidAnimation example (pixiv/three-vrm, MIT),
  * generalised from Mixamo→VRM to any pair of rigs.
  */
-import * as THREE from 'three';
+import * as THREE from 'three/webgpu';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 
 const FINGERS = ['Thumb', 'Index', 'Middle', 'Ring', 'Little'];

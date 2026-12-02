@@ -11,7 +11,7 @@
  * stage or has just been detected, and the background slots only when the place
  * changes (see server/scene-decision.js).
  */
-import { settings, subjects, CATEGORIES } from './catalog/index.js';
+import { settings, subjects, byId, CATEGORIES } from './catalog/index.js';
 
 const noul = (instructions, criteria) => ({ type: 'noul', instructions, ...(criteria && { criteria }) });
 const choice = (instructions, criteria) => ({ type: 'choice', instructions, criteria });
@@ -88,7 +88,7 @@ export const GRADES = { neutral: 'Natural colours', warm: 'Warm, golden', cool: 
 export const FOG_COLORS = { natural: 'Natural for the light', green: 'Eerie green', purple: 'Purple', pink: 'Pink, dreamy', yellow: 'Dusty yellow or sandy', blue: 'Cold blue' };
 export const MOONS = { none: 'No moon', full: 'Full moon', crescent: 'Crescent moon' };
 export const PRECIPITATION = { clear: 'Nothing: dry weather', rain: 'Rain', snow: 'Snow', hail: 'Hail' };
-export const WATERS = { none: 'No pond or river', pond: 'A small pond', river: 'A river or stream' };
+export const WATERS = { none: 'No water nearby', pond: 'A small pond', river: 'A river or stream', sea: 'The sea or a lake beside the land (shore, beach, harbour)' };
 // Ambient particles, each its own yes/no so several can show at once.
 export const PARTICLES = {
   fireflies: 'glowing fireflies in the air', leaves: 'falling or blowing leaves', petals: 'falling flower petals or blossoms',
@@ -100,6 +100,15 @@ export const SUBJECT_LIGHTS = {
   white: 'Bright white light', cool: 'Cool blue light (screen, moonlight)', magic: 'Coloured or magical glow',
 };
 export const SUBJECT_EMISSIONS = { none: 'Nothing', smoke: 'Smoke', sparks: 'Sparks', steam: 'Steam', sparkles: 'Magic sparkles', bubbles: 'Bubbles' };
+// What the place is built from: its ground and, indoors, its walls.
+export const SURFACES = {
+  grass: 'Grass or meadow', dirt: 'Bare earth or a dirt path', sand: 'Sand', snow: 'Snow', rock: 'Rock or stone',
+  pavement: 'Pavement, cobbles or road', wood: 'Wooden floor', tiles: 'Tiled floor', carpet: 'Carpet or rug',
+};
+export const WALLS = {
+  plaster: 'Plain white or cream walls', beige: 'Warm beige walls', wood: 'Wooden walls', stone: 'Stone walls', brick: 'Brick walls',
+  blue: 'Pale blue walls', pink: 'Pale pink walls', green: 'Pale green walls', dark: 'Dark walls',
+};
 // Surroundings height score → metres where the place's sky begins.
 export const SKYLINE = [1, 4, 10, 18, 30];
 // Background slots: models that fill in the place around the action, each in one of its forms.
@@ -157,7 +166,7 @@ export function sceneQuestions() {
     ...Object.fromEntries(Object.entries(PARTICLES).map(([name, what]) => ['scene.particles.' + name, noul(`Should this scene show ${what}?`)])),
     'scene.ground.snow': score('How much snow should lie on the ground?', ['None', 'A light dusting', 'Patchy snow', 'Snow-covered', 'Deep snow']),
     'scene.ground.puddles': score('How wet should the ground be?', ['Dry', 'Damp', 'A few puddles', 'Many puddles', 'Flooded']),
-    'scene.ground.water': choice('Should there be a pond or river?', WATERS),
+    'scene.ground.water': choice('Is there water in the place?', WATERS),
     'scene.ground.mountains': noul('Should hills or mountains show in the distance?'),
     'cast.unlisted': noul('Does the text ask to show something visible that is NOT one of these: ' +
       subjects.map(s => s.label).join(', ') + ', or a place or weather?'),
@@ -166,12 +175,27 @@ export function sceneQuestions() {
   };
 }
 
-// Background slots: "which model would best fill in this place?". They choose from the
-// whole catalog (in each model's forms), so a forest gets trees and a street gets lamps
-// because Jev judges they belong there. Asked only when the place changes.
-export function dressingQuestions() {
-  return Object.fromEntries(ORDINALS.slice(0, DRESSING_SLOTS).map((ordinal, i) => ['scene.dressing.slot' + (i + 1), choice(
-    `Besides what the text names, which catalog model would ${ordinal === '1st' ? 'best' : `next best (the ${ordinal} choice, different from the ones before)`} fill in the background of this place?`, DRESSING)]));
+/*
+ * What the place is built from, asked only when the place changes: indoors or out,
+ * its ground, hills and walls, and background slots ("which model would best fill in
+ * this place?"). The slots choose from the whole catalog (in each model's forms), so a
+ * forest gets trees and a street gets lamps because Jev judges they belong there.
+ */
+// The main subject, chosen among the cast (catalog ids) when there is more than one.
+export function mainQuestion(ids) {
+  if (ids.length < 2) return {};
+  return { 'scene.camera.main': choice('Each option is a model standing in for someone or something in the text. Which one is the story about at this moment, the character the camera should feature?', Object.fromEntries(ids.map(id => [id, 'the ' + byId.get(id).label]))) };
+}
+
+export function placeQuestions() {
+  return {
+    'scene.place.indoor': noul('Is this place enclosed, with walls and a roof or rock all round (a room, building, cave or tunnel)?'),
+    'scene.place.walls': choice('If enclosed, what would the walls look like?', WALLS),
+    'scene.ground.surface': choice('What is the ground or floor made of?', SURFACES),
+    'scene.ground.hills': score('How hilly is the land around the scene?', ['Flat', 'Gently rolling', 'Hilly', 'Steep hills', 'Mountainous']),
+    ...Object.fromEntries(ORDINALS.slice(0, DRESSING_SLOTS).map((ordinal, i) => ['scene.dressing.slot' + (i + 1), choice(
+      `Besides what the text names, which catalog model would ${ordinal === '1st' ? 'best' : `next best (the ${ordinal} choice, different from the ones before)`} fill in the background of this place?`, DRESSING)])),
+  };
 }
 
 // "Is there any bird / person / plant…?": lets a generic word pick its best model
@@ -229,7 +253,6 @@ export function detailQuestions(subject) {
   if (subject.colors) q[id + '.color'] = choice(`What color does the text ask for ${name}? Use original when no color is stated for this ${subject.label}, even if other things have colors.`, COLORS);
   if (subject.variants) q[id + '.variant'] = choice(`Which color scheme fits ${name}?`, subject.variants);
   if (subject.toggle) q[id + '.toggle'] = noul(subject.toggle.ask);
-  q[id + '.focus'] = noul(`Is ${name} the main subject of this moment: who or what the story is about, which the camera should feature?`);
   q[id + '.light'] = choice(`Does ${name} give off light (lit, switched on, burning, glowing)?`, SUBJECT_LIGHTS);
   q[id + '.emit'] = choice(`Does ${name} give anything off?`, SUBJECT_EMISSIONS);
   if (subject.spin) q[id + '.spin'] = noul(subject.spin.ask);

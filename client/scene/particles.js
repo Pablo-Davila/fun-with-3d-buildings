@@ -1,5 +1,5 @@
-import * as THREE from 'three';
-import * as Q from 'three.quarks';
+import * as THREE from 'three/webgpu';
+import * as Q from 'three.quarks/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { scenery } from '/shared/catalog/index.js';
 import { loadFile } from './subject.js';
@@ -30,7 +30,6 @@ export const PRESETS = {
   dust: { sprite: 'smoke_08', rate: 30, life: [3, 5], size: [1, 3], speed: [0, .3], colors: [0xc9a86a, 0xe0c895], alpha: .25, shape: 'area', width: 24, height: .2, wind: 6, wander: .8 },
   sparkles: { sprite: 'star_06', additive: true, rate: 20, life: [1, 2.5], size: [.1, .3], speed: [0, .2], colors: [0xfff1a8, 0xffffff], shape: 'sphere', radius: 4, height: 1.5, twinkle: true },
   confetti: { sprite: null, rate: 60, life: [4, 6], size: [.05, .09], speed: [0, 0], colors: [0xff4f7a, 0x4fc3ff], shape: 'area', width: 12, height: 7, gravity: .8, wind: 1, wander: 1, spin: 6 },
-  mist: { sprite: 'smoke_01', rate: 6, life: [8, 12], size: [5, 9], speed: [0, .1], colors: [0xffffff, 0xe8eef2], alpha: .22, shape: 'area', width: 22, height: .4, wind: 1 },
   stars: { sprite: 'star_08', additive: true, rate: 40, life: [4, 8], size: [.3, .7], speed: [0, 0], colors: [0xffffff, 0xcfe0ff], shape: 'sky', radius: 32, twinkle: true },
   shootingStars: { sprite: 'trace_01', additive: true, rate: .5, life: [.6, 1], size: [.3, .5], speed: [25, 35], colors: [0xffffff, 0xcfe0ff], shape: 'sky', radius: 30, stretch: true },
   smoke: { sprite: 'smoke_01', rate: 6, life: [3, 5], size: [.4, 1.6], speed: [.6, 1], colors: [0x6b6b6b, 0x9a9a9a], alpha: .45, shape: 'up', wind: 1.2, wander: .3 },
@@ -55,7 +54,7 @@ function shapeOf(preset) {
 function build(preset, map, geometry) {
   const additive = preset.additive;
   const material = geometry
-    ? new Q.ParticleMeshStandardMaterial({ side: THREE.DoubleSide })
+    ? new THREE.MeshStandardMaterial({ side: THREE.DoubleSide })
     : new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending, side: THREE.DoubleSide });
   const rate = new Q.ConstantValue(0), wind = new Q.ConstantValue(0);
   const peak = preset.alpha ?? 1;

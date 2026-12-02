@@ -6,15 +6,17 @@
  * against the previous plan to stop flicker while typing.
  */
 import { settings, subjects } from './catalog/index.js';
-import { SLOTS, GROUPS, COLORS, LIGHTS, LIGHT_DIRECTIONS, SHOTS, CAMERA_SIDES, CAMERA_MOVES, GRADES, FOG_COLORS, MOONS, PRECIPITATION, WATERS, PARTICLES, SUBJECT_LIGHTS, SUBJECT_EMISSIONS, SKYLINE, DRESSING_SLOTS } from './questions.js';
+import { SLOTS, GROUPS, COLORS, LIGHTS, LIGHT_DIRECTIONS, SHOTS, CAMERA_SIDES, CAMERA_MOVES, GRADES, FOG_COLORS, MOONS, PRECIPITATION, WATERS, PARTICLES, SUBJECT_LIGHTS, SUBJECT_EMISSIONS, SKYLINE, DRESSING_SLOTS, SURFACES, WALLS } from './questions.js';
 
 // Presence thresholds. "keep" values apply to subjects already on stage.
 export const THRESHOLDS = { show: .5, keep: .35, strong: .85, keepStrong: .7, slot: .5, keepSlot: .35, namedSlot: .9, support: .3, groupSupport: .15, groupSlot: .25 };
 
 const presence = (answers, id) => answers[id + '.present']?.noul ?? 0;
-// A yes/no that switches something on: 0 below 0.35, 1 above 0.75, eased between,
-// so a hesitant answer doesn't leave a half-visible rainbow.
-const likely = answer => { const t = Math.min(1, Math.max(0, ((answer?.noul ?? 0) - .35) / .4)); return t * t * (3 - 2 * t); };
+// How strongly to show something Jev gives this chance (a yes/no, or one option of a
+// choice): 0 below 0.35, 1 above 0.75, eased between, so a hesitant answer doesn't
+// leave a half-visible rainbow or a few stray raindrops.
+const sure = chance => { const t = Math.min(1, Math.max(0, (chance - .35) / .4)); return t * t * (3 - 2 * t); };
+const likely = answer => sure(answer?.noul ?? 0);
 
 // Probability-weighted mean of the numeric values assigned to options.
 function expectation(answer, values) {
@@ -127,7 +129,7 @@ function subjectPlan(subject, answers) {
   if (subject.colors) plan.color = distribution(a('color'), Object.keys(COLORS), 'original');
   if (subject.variants) plan.variant = a('variant')?.choice ?? null;
   if (subject.toggle) plan.toggle = a('toggle')?.noul ?? 0;
-  plan.focus = a('focus')?.noul ?? 0;
+  plan.focus = answers['scene.camera.main']?.probabilities?.[subject.id] ?? (answers['scene.camera.main']?.choice === subject.id ? 1 : 0);
   plan.light = distribution(a('light'), Object.keys(SUBJECT_LIGHTS), 'none');
   plan.emit = distribution(a('emit'), Object.keys(SUBJECT_EMISSIONS), 'none');
   if (subject.spin) plan.spin = a('spin')?.noul ?? 1;
@@ -156,7 +158,7 @@ export function blendPose(probabilities, intensity, poses) {
 }
 
 /*
- * previous: { active: Set of subject ids, setting: id | null, dressing } from the last plan.
+ * previous: { active: Set of subject ids, setting: id | null, build, dressing } from the last plan.
  * Returns everything the renderer needs; all weights are 0–1.
  */
 export function interpret(answers, previous = {}) {
@@ -194,7 +196,7 @@ export function interpret(answers, previous = {}) {
       stars: likely(scene('sky.stars')), shootingStars: likely(scene('sky.shooting_stars')), rainbow: likely(scene('sky.rainbow')),
     },
     precipitation: Object.fromEntries([
-      ...Object.keys(PRECIPITATION).filter(k => k !== 'clear').map(k => [k, (falling[k] ?? 0) * amount]),
+      ...Object.keys(PRECIPITATION).filter(k => k !== 'clear').map(k => [k, sure(falling[k] ?? 0) * amount]),
       ['lightning', likely(scene('precipitation.lightning'))],
     ]),
     wind: level('wind.strength', 1),
@@ -203,7 +205,14 @@ export function interpret(answers, previous = {}) {
       snow: level('ground.snow'), puddles: level('ground.puddles'),
       water: distribution(scene('ground.water'), Object.keys(WATERS), 'none'), mountains: likely(scene('ground.mountains')),
     },
-    // Background models are answered when the place changes and kept while it stays.
+    // What the place is built from, and its background models, are answered when the
+    // place changes and kept while it stays.
+    build: answers['scene.place.indoor'] ? {
+      indoor: likely(scene('place.indoor')),
+      surface: distribution(scene('ground.surface'), Object.keys(SURFACES), 'grass'),
+      walls: distribution(scene('place.walls'), Object.keys(WALLS), 'plaster'),
+      hills: level('ground.hills'),
+    } : setting ? previous.build ?? null : null,
     dressing: answers['scene.dressing.slot1'] ? dressing(answers) : setting ? previous.dressing ?? [] : [],
     unlisted: answers['cast.unlisted']?.noul ?? 0,
     subjects: subjects.filter(s => active.has(s.id)).map(s => subjectPlan(s, answers)),
@@ -236,7 +245,7 @@ function interpolate(stops, t) {
 
 export const activeIds = plan => new Set(plan.subjects.map(s => s.id));
 // What the next request carries over from a plan: hysteresis and the place's background models.
-export const remember = plan => ({ active: activeIds(plan), setting: plan.setting, dressing: plan.dressing ?? [] });
+export const remember = plan => ({ active: activeIds(plan), setting: plan.setting, build: plan.build ?? null, dressing: plan.dressing ?? [] });
 
 /*
  * Saved stories keep each page's plan. A plan saved before the scenery controls

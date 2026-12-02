@@ -1,4 +1,5 @@
-import * as THREE from 'three';
+import * as THREE from 'three/webgpu';
+import { uniform } from 'three/tsl';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
@@ -93,8 +94,8 @@ export class Subject {
     this.root = new THREE.Group();
     this.root.name = def.id;
     this.instances = [];
-    this.swayHeight = { value: 1 };
-    this.swimPace = { value: 1 };
+    this.swayHeight = uniform(1);
+    this.swimPace = uniform(1);
     this.template = this.prepare(this.vrm ? gltf.scene : cloneSkinned(gltf.scene));
     this.state = { scale: 0, x: 0, z: 0, yaw: 0, pace: 1, travel: 0, toggle: 0, spin: 0, wheel: 0, clips: {}, gestures: {}, pose: {}, color: new THREE.Color() };
     this.travelled = 0;
