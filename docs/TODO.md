@@ -1,5 +1,15 @@
 # To do
 
+## Art style: replace the blocky low-poly models (assets)
+
+Target look: medium-detail stylized models, like Quaternius's [Ultimate Stylized Nature](https://poly.pizza/bundle/Ultimate-Stylized-Nature-Pack-zyIyYd9yGr) and [Stylized Nature MegaKit](https://poly.pizza/bundle/Stylized-Nature-MegaKit-T34GZFA0fm): textured bark, leafy cut-out foliage, softer shapes. Not the flat, blocky low-poly of the old Quaternius nature pack or Kenney. Every replacement still has to meet docs/ADDING-ASSETS.md (stylized, animated or clearly needed, licensed for redistribution in this public repo). Keep the id when the meaning is the same (saved stories refer to ids), delete the old file, and retune `describe` with `npm run probe`.
+
+- **Done:** trees, bush, flowers, grass, fern, boulder, rock, stone. Files with several variants list them in `shapes`, so background copies differ; `polypizzaSet()` merges single files into one.
+- **Plants still old:** `berry_bush`, `cactus`, the houseplants, `tree_stump`, `log`. The MegaKit has mushrooms, clover and more plants not yet in the catalog. There are no snow-covered trees any more (snowy stories show green trees).
+- **People (no match found yet):** the current Quaternius people are a matching, clothed set. Searched: Sketchfab CC-BY (each character in a different style, many franchise characters), [Open Source Avatars](https://github.com/toxsam/open-source-avatars) (CC0 VRM, but novelty mascots such as a carrot or a pig lord), Quaternius [Universal Base Characters](https://quaternius.com/packs/universalbasecharacters.html) (CC0, ~13k triangles and compatible with our animation library, but unclothed bases; free outfits are fantasy only). Paid packs usually forbid publishing the files in a public repo. Options: make the main characters in VRoid Studio (free, ours to publish, VRM already supported, anime look), or base bodies plus fantasy outfits for fantasy characters only.
+- **Animals (no match found yet):** free animated sets (Quaternius included) are all the old low-poly style; medium-detail animated packs found so far are paid.
+- **Vehicles and objects:** not reviewed. The Kenney models (cars, kitchen, food, appliances) are the blockiest.
+
 ## Doors and drawers that open (generic articulation)
 
 Some props have separate moving parts but nothing moves them: the refrigerator (`doorLeft`, `doorRight`), the bookcase (`BookCase_LeftDoor`, `BookCase_RightDoor`) and the desk (`Desk_Drawer1`–`4`). Make them open with one generic mechanism rather than per-asset code:
