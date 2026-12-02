@@ -20,7 +20,7 @@ Three.js eases the scene toward the answers. It works like [jev-face](https://gi
 - The cube opens the model gallery: every model in the catalog, with search and category filters. Open one to turn it around, play its animations and see its credit.
 
 **Known limits**
-- A page can only show what the catalog has: something it lacks ("a dragon") is left out, and the status says so.
+- A page can only show what the catalog has: something it lacks ("a dragon") is left out, and a small note above the text box says so.
 - A generic character ("a girl", "her dog") is cast afresh on each page, so it can switch to a different model from one page to the next.
 - On long stories, Jev only sees the most recent 6,000 characters of earlier pages.
 

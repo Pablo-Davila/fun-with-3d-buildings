@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { Fn, uniform, float, vec3, vec4, min, mix, smoothstep, sign, cross, dot, length, varying, positionLocal, mx_noise_float } from 'three/tsl';
+import { Fn, uniform, float, vec3, vec4, min, max, mix, smoothstep, emissive, sign, cross, dot, length, varying, positionLocal, mx_noise_float } from 'three/tsl';
 import { SkyMesh } from 'three/addons/objects/SkyMesh.js';
 import { SURFACE_COLORS, WALL_COLORS, blendColors } from './effects.js';
 
@@ -10,7 +10,9 @@ const MOUNTAIN_HEIGHT = 220;  // metres of the distant range when the answer is 
 const RADIUS = 1500;          // the ground reaches almost to the horizon
 const WALL_HEIGHT = 4.5;
 const SKY_GAIN = .5;
-const SKY_PEAK = 1.2;  // bloom starts at 1: only the sun and its core may glow, not the whole sky
+const SKY_PEAK = 1.2;  // the brightest the sky is drawn: only the sun reaches above 1
+export const ROOM_MARGIN = 11;  // indoors, how far beyond the cast the walls stand (metres)
+const ROOM_LIGHT = .35;  // indoors, how brightly the walls and floor light the scene (a room is far dimmer than open sky)
 
 // A ground disc of rings that widen with distance: fine near the stage, coarse far away.
 function discGeometry() {
@@ -95,11 +97,17 @@ export function createPlace(scene, pmrem) {
   scene.add(root);
 
   // The sky is physically bright; it is drawn at the exposure three.js's sky example
-  // uses, and capped so bloom gives the sun a halo rather than whiting out the frame.
+  // uses, capped so it doesn't white out the frame. Only the sun's core, the part
+  // above 1, gives off light, so only it glows.
   const makeSky = () => {
     const mesh = new SkyMesh();
     mesh.scale.setScalar(2000);
-    mesh.material.colorNode = vec4(min(mesh.material.colorNode.rgb.mul(SKY_GAIN), SKY_PEAK), 1);
+    const physical = mesh.material.colorNode;
+    mesh.material.colorNode = Fn(() => {
+      const color = min(physical.rgb.mul(SKY_GAIN), SKY_PEAK);
+      emissive.assign(color.mul(smoothstep(1, SKY_PEAK, max(color.r, max(color.g, color.b)))));
+      return vec4(color, 1);
+    })();
     return mesh;
   };
   const sky = makeSky();
@@ -110,6 +118,14 @@ export function createPlace(scene, pmrem) {
   const lightScene = new THREE.Scene();
   lightScene.add(lightSky);
   let lit = null, litFor = null, litClouds = -1;
+  // Indoors the scene is lit by its own room instead: a box in the walls' colour
+  // with the floor's colour below.
+  const roomFaces = Array.from({ length: 6 }, () => new THREE.MeshBasicMaterial({ side: THREE.BackSide }));
+  const roomScene = new THREE.Scene();
+  roomScene.add(new THREE.Mesh(new THREE.BoxGeometry(10, 10, 10), roomFaces));
+  let roomLit = null;
+  const roomFor = { wall: new THREE.Color(-1, -1, -1), floor: new THREE.Color(-1, -1, -1) };
+  const differs = (a, b) => Math.abs(a.r - b.r) + Math.abs(a.g - b.g) + Math.abs(a.b - b.b) > .05;
 
   const u = {
     ground: uniform(new THREE.Color(SURFACE_COLORS.grass)), rock: uniform(new THREE.Color(SURFACE_COLORS.rock)),
@@ -158,15 +174,23 @@ export function createPlace(scene, pmrem) {
       land.visible = !ocean;
       walls.visible = indoor;
       if (indoor) {
-        // Walls just beyond the background models, open toward the camera.
-        const reach = extent + 11;
+        // Walls round the back and sides, open toward the camera.
+        const reach = extent + ROOM_MARGIN;
         walls.rotation.y = side;
         for (const wall of walls.children) {
           const [x, z] = wall.userData.at;
           wall.position.set(x * reach, WALL_HEIGHT / 2, z * reach - (x ? reach * .35 : 0));
           wall.scale.set(x ? reach * 1.3 : reach * 2, WALL_HEIGHT, 1);
         }
-        return { environment: null, background: background.copy(state.wall).multiplyScalar(.35) };
+        // Re-light from the room only when its colours have changed noticeably.
+        if (!roomLit || differs(roomFor.wall, state.wall) || differs(roomFor.floor, u.ground.value)) {
+          roomFor.wall.copy(state.wall);
+          roomFor.floor.copy(u.ground.value);
+          roomFaces.forEach((face, i) => face.color.copy(i === 3 ? roomFor.floor : roomFor.wall).multiplyScalar(ROOM_LIGHT));
+          roomLit?.dispose();
+          roomLit = pmrem.fromScene(roomScene);
+        }
+        return { environment: roomLit.texture, background: background.copy(state.wall).multiplyScalar(.35) };
       }
 
       // Sky: the sun from the light preset; cloud cover and drift from the answers.

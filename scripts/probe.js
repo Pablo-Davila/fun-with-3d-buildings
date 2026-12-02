@@ -29,6 +29,6 @@ for (const [i, text] of texts.entries()) {
   for (const s of plan.subjects) {
     const extras = [s.clips && Object.keys(s.clips).length > 1 && 'motion ' + top(s.clips), s.gestures && 'gesture ' + top(s.gestures), s.color && 'color ' + top(s.color),
       s.variant && 'variant ' + s.variant, s.toggle != null && 'toggle ' + f(s.toggle), s.spin != null && 'spin ' + f(s.spin), top(s.light, 1) !== '' && !s.light.none && 'light ' + top(s.light, 1), s.emit && (s.emit.none ?? 1) < .7 && 'emit ' + top(s.emit, 1), s.focus >= .5 && 'focus ' + f(s.focus), s.emotion && 'emotion ' + s.emotion].filter(Boolean);
-    console.log(`  ${s.id} p=${f(s.presence)} ×${s.count} side ${f(s.side.value)}@${f(s.side.weight)} depth ${f(s.depth.value)}@${f(s.depth.weight)} scale ${f(s.scale)} yaw ${f(s.facing.yaw)}@${f(s.facing.weight)} pace ${f(s.pace)} travel ${f(s.travel)} ${extras.join(' · ')}`);
+    console.log(`  ${s.id}${s.form ? ":" + s.form : ""} p=${f(s.presence)} ×${s.count} side ${f(s.side.value)}@${f(s.side.weight)} depth ${f(s.depth.value)}@${f(s.depth.weight)} scale ${f(s.scale)} yaw ${f(s.facing.yaw)}@${f(s.facing.weight)} pace ${f(s.pace)} travel ${f(s.travel)} ${extras.join(' · ')}`);
   }
 }

@@ -16,12 +16,13 @@ Limits: it needs parts that are separate in the file (single-mesh models would f
 
 ## Campfire friends (open)
 
-"Three friends sit around a campfire" casts `casual_man` ×3 only weakly (presence 0.37), so Jev features the campfire; over the shoulder, the camera then sits inside the cluster of men, who blow out in the firelight and strong glow. To look at: the people entries' `describe` for words like "friends", the over-the-shoulder position for a group, and subjects arranged around a centre ("sit around").
+"Three friends sit around a campfire" casts `casual_man` only weakly (presence about 0.2, count 1–3 between runs), so Jev features the campfire. The friends sit on the ground in a cluster on one side, not around the fire. To look at: the people entries' `describe` for words like "friends"; something to sit on when the action needs it (we have `log`, `tree_stump`, `bench`) and sitting on it; subjects arranged around a centre ("sit around").
 
 ## Smaller items
 
 - Background boats stand on the sand at the beach; things that float could sit on the sea when there is one (asset data, e.g. `floats`).
 - Background models stay round the stage centre, so a walker followed by the camera walks away from them.
 
+- Seated people's arms bob quickly: the library's `GroundSit_Idle_Loop` (and `Sitting_Idle_Loop`) breathe every 1.3–1.7 s; a per-clip playback rate in `actions.js` would calm them.
 - The wristwatch has separate hands (`Hour_hand1`, `Minute_hand1`, `Second_hand1`): give it a `clock` entry so it shows the real time like the wall clock.
 - No asset uses `toggle`, `colors`, `variants`, `glass`, `swim`, `reacts` or VRM characters (`vrm`, `@pixiv/three-vrm`) any more, nor the Poly Haven and Khronos model downloads. Decide whether to keep that code for future assets or delete it.

@@ -18,6 +18,11 @@ export const ual = path => ({ url: TILAK + path, page: 'https://quaternius.com/p
 // Poly Pizza hosts single models from many authors; `page` is the model's id on poly.pizza, `file` its static .glb id.
 export const polypizza = (page, file, author, licence = 'CC0 1.0') =>
   ({ url: `https://static.poly.pizza/${file}.glb`, page: 'https://poly.pizza/m/' + page, credit: `${author}, ${licence}, via Poly Pizza` });
+// Several Poly Pizza models from one bundle, merged into one file (shapes of one plant).
+export const polypizzaSet = (bundle, files, author, licence = 'CC0 1.0') => ({
+  url: `https://static.poly.pizza/${files[0]}.glb`, merge: files.slice(1).map(file => `https://static.poly.pizza/${file}.glb`),
+  page: 'https://poly.pizza/bundle/' + bundle, credit: `${author}, ${licence}, via Poly Pizza`,
+});
 // Kenney packs come as one zip from kenney.nl, downloaded by hand into assets/downloads/
 // (the site blocks scripts); scripts/fetch-assets.js extracts the files the catalog names.
 export const kenneyPack = (pack, path) => ({ zip: `kenney_${pack}.zip`, entry: path, page: 'https://kenney.nl/assets/' + pack, credit: 'Kenney (kenney.nl), CC0 1.0' });

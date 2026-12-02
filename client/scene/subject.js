@@ -7,7 +7,8 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
 import { byId, HUMANOID_SOURCES } from '/shared/catalog/index.js';
-import { addSway, addSwim, PALETTE, SUBJECT_LIGHT_COLORS } from './effects.js';
+import { sure } from '/shared/interpret.js';
+import { addSway, addSwim, addFlames, PALETTE, SUBJECT_LIGHT_COLORS } from './effects.js';
 import { describeRig, describeVrm, retarget } from './retarget.js';
 
 const damp = (current, target, lambda, dt) => THREE.MathUtils.damp(current, target, lambda, dt);
@@ -44,7 +45,8 @@ async function loadVrm(file) {
   VRMUtils.rotateVRM0(gltf.userData.vrm);
   return gltf;
 }
-const fileOf = (def, form) => def.forms ? def.forms[form ?? Object.keys(def.forms)[0]].file : def.file;
+// An unknown form (from a story saved before the catalog changed) falls back to the first.
+const fileOf = (def, form) => def.forms ? (def.forms[form] ?? Object.values(def.forms)[0]).file : def.file;
 export const prefetch = def => def.vrm ? download(def.file) : loadFile(fileOf(def));
 
 // Library sources and their rig descriptions, measured once per page.
@@ -80,12 +82,13 @@ const stripPrefix = name => name.replace(/^blendShape\d*\./, '');
  */
 export class Subject {
   // `form` picks one of the subject's forms (seasons, states); each is its own file.
-  static async create(def, form) {
+  // `shape` picks one of the file's shapes (tree variants), so copies differ.
+  static async create(def, form, shape = 0) {
     const gltf = def.vrm ? await loadVrm(def.file) : await loadFile(fileOf(def, form));
-    return new Subject(def, gltf, await libraryClips(def, gltf), form);
+    return new Subject(def, gltf, await libraryClips(def, gltf), form, shape);
   }
 
-  constructor(def, gltf, borrowed = [], form = null) {
+  constructor(def, gltf, borrowed = [], form = null, shape = 0) {
     this.def = def;
     this.gltf = gltf;
     this.form = form;
@@ -96,7 +99,8 @@ export class Subject {
     this.instances = [];
     this.swayHeight = uniform(1);
     this.swimPace = uniform(1);
-    this.template = this.prepare(this.vrm ? gltf.scene : cloneSkinned(gltf.scene));
+    this.burning = uniform(0);
+    this.template = this.prepare(this.vrm ? gltf.scene : cloneSkinned(gltf.scene), shape);
     this.state = { scale: 0, x: 0, z: 0, yaw: 0, pace: 1, travel: 0, toggle: 0, spin: 0, wheel: 0, clips: {}, gestures: {}, pose: {}, color: new THREE.Color() };
     this.travelled = 0;
     this.leaving = false;
@@ -108,8 +112,12 @@ export class Subject {
   // Scales the model to its real-world size, turns it to face +Z (the camera) and
   // stands it on the ground at the origin. Each instance later gets its own
   // copies of the materials (see ownMaterials).
-  prepare(model) {
+  prepare(model, shape = 0) {
     const def = this.def;
+    // A file holding several shapes of one model keeps only the chosen one.
+    const spec = def.forms ? def.forms[this.form] ?? Object.values(def.forms)[0] : def;
+    const shapes = (spec.shapes ?? []).map(name => model.getObjectByName(name)).filter(Boolean);
+    shapes.forEach((node, i) => { if (i !== shape % shapes.length) node.removeFromParent(); });
     model.traverse(node => {
       if (node.isLight) node.visible = false;
       if (!node.isMesh) return;
@@ -138,6 +146,8 @@ export class Subject {
       if (node.isMesh && materialsOf(node).some(material => def.glow?.includes(material.name))) glowing.union(new THREE.Box3().setFromObject(node));
     });
     this.anchor = glowing.isEmpty() ? new THREE.Vector3(0, this.size.y * .85, 0) : glowing.getCenter(new THREE.Vector3());
+    // How far the glowing part reaches from that centre.
+    this.glowRadius = glowing.isEmpty() ? 0 : glowing.getSize(new THREE.Vector3()).length() / 2;
     this.glow = new Set();
     this.editable = new Map();
     return oriented;
@@ -154,6 +164,10 @@ export class Subject {
         const material = this.vrm ? source : source.clone();
         if (def.sway) addSway(material, this.swayHeight, def.sway.stiffness);
         if (def.swim) addSwim(material, node.geometry, this.swimPace);
+        if (def.flames?.includes(material.name)) {
+          node.updateWorldMatrix(true, false);
+          addFlames(material, node.geometry, new THREE.Vector3(0, 1, 0).transformDirection(node.matrixWorld.clone().invert()), this.burning);
+        }
         if (def.glow?.includes(material.name)) this.glow.add(material);
         if (def.colors?.some(prefix => material.name.startsWith(prefix))) this.editable.set(material, material.color.clone());
         own.push({ material, opacity: material.opacity, transparent: material.transparent });
@@ -280,6 +294,17 @@ export class Subject {
     });
   }
 
+  // One copy's box in the world, from the subject's measured size: three.js's box of
+  // an animated (skinned) model is wrong when the file scales its meshes.
+  instanceBox({ pivot }, box = new THREE.Box3()) {
+    const at = pivot.getWorldPosition(new THREE.Vector3()), scale = pivot.getWorldScale(new THREE.Vector3()).y;
+    const body = this.def.actions ? Math.min(this.size.x, this.size.y * .35) : this.size.x;
+    const half = Math.max(body, this.size.z) * scale / 2;
+    box.min.set(at.x - half, at.y, at.z - half);
+    box.max.set(at.x + half, at.y + this.size.y * scale, at.z + half);
+    return box;
+  }
+
   // Ground-cover subjects (`patch`) show that many scattered plants per counted patch.
   get instanceCount() { return this.plan.count * (this.def.patch ?? 1); }
 
@@ -332,6 +357,7 @@ export class Subject {
     }
     this.swayHeight.value = this.size.y * s.scale;
     this.swimPace.value = s.pace;
+    this.burning.value = s.light;
 
     // Travel: the subject's own speed, or the clip-weighted speed, times pace.
     const clipSpeed = Object.entries(def.clips ?? {}).reduce((sum, [name, spec]) => sum + (s.clips[name] ?? 0) * (spec.speed ?? 0), 0);
@@ -413,10 +439,12 @@ export class Subject {
 
   // What each shown instance gives off — light and particle effects — and from where, in world space.
   sources() {
-    const effects = Object.entries(this.plan.emit ?? {}).filter(([effect, w]) => effect !== 'none' && w >= .3);
+    // What it gives off shows only as Jev grows sure of it (the same curve as weather).
+    const effects = Object.entries(this.plan.emit ?? {}).filter(([effect]) => effect !== 'none').map(([effect, p]) => [effect, sure(p)]).filter(([, w]) => w > .01);
     if (this.state.light < .01 && !effects.length) return [];
     return this.instances.filter(i => i.grow > .5).slice(0, 3).map((instance, i) => ({
       key: this.def.id + ':' + i, position: instance.pivot.localToWorld(this.anchor.clone()),
+      radius: this.glowRadius * instance.pivot.getWorldScale(new THREE.Vector3()).y,
       light: this.state.light * instance.grow, color: this.lightColor, flicker: this.flicker,
       emit: effects.map(([effect, w]) => ({ effect, amount: w * instance.grow })),
     }));

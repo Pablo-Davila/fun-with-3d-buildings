@@ -6,7 +6,7 @@
  * against the previous plan to stop flicker while typing.
  */
 import { settings, subjects } from './catalog/index.js';
-import { SLOTS, GROUPS, COLORS, LIGHTS, LIGHT_DIRECTIONS, SHOTS, CAMERA_SIDES, CAMERA_MOVES, GRADES, FOG_COLORS, MOONS, PRECIPITATION, WATERS, PARTICLES, SUBJECT_LIGHTS, SUBJECT_EMISSIONS, SKYLINE, DRESSING_SLOTS, SURFACES, WALLS } from './questions.js';
+import { SLOTS, GROUPS, COLORS, LIGHTS, LIGHT_DIRECTIONS, SHOTS, CAMERA_SIDES, CAMERA_MOVES, GRADES, FOG_COLORS, MOONS, PRECIPITATION, WATERS, PARTICLES, SUBJECT_LIGHTS, SUBJECT_EMISSIONS, SKYLINE, DRESSING_SLOTS, DENSITIES, SURFACES, WALLS } from './questions.js';
 
 // Presence thresholds. "keep" values apply to subjects already on stage.
 export const THRESHOLDS = { show: .5, keep: .35, strong: .85, keepStrong: .7, slot: .5, keepSlot: .35, namedSlot: .9, support: .3, groupSupport: .15, groupSlot: .25 };
@@ -15,7 +15,7 @@ const presence = (answers, id) => answers[id + '.present']?.noul ?? 0;
 // How strongly to show something Jev gives this chance (a yes/no, or one option of a
 // choice): 0 below 0.35, 1 above 0.75, eased between, so a hesitant answer doesn't
 // leave a half-visible rainbow or a few stray raindrops.
-const sure = chance => { const t = Math.min(1, Math.max(0, (chance - .35) / .4)); return t * t * (3 - 2 * t); };
+export const sure = chance => { const t = Math.min(1, Math.max(0, (chance - .35) / .4)); return t * t * (3 - 2 * t); };
 const likely = answer => sure(answer?.noul ?? 0);
 
 // Probability-weighted mean of the numeric values assigned to options.
@@ -103,6 +103,11 @@ function facing(answer) {
   return weight > 0 && Math.hypot(x, z) > 1e-3 ? { yaw: Math.atan2(x, z), weight } : { yaw: 0, weight: 0 };
 }
 
+// The option with the highest probability, or the first when unanswered.
+function likeliest(answer, options) {
+  return options.reduce((best, option) => (answer?.probabilities?.[option] ?? 0) > (answer?.probabilities?.[best] ?? 0) ? option : best, options[0]);
+}
+
 function argmaxNumber(answer, fallback) {
   const value = Number(answer?.choice);
   return Number.isFinite(value) ? value : fallback;
@@ -122,7 +127,9 @@ function subjectPlan(subject, answers) {
     facing: facing(a('facing')),
     // Score 0–4 → playback and travel speed 0.4×…1.6×.
     pace: .4 + .3 * (a('pace')?.score ?? 2),
-    clips: clips.length > 1 ? distribution(a('motion'), clips, clips[0]) : Object.fromEntries(clips.map(c => [c, 1])),
+    // A body does one thing at a time: blending actions (standing and sitting on the
+    // ground) leaves it between them, half sunk in the ground. Clips crossfade on a change.
+    clips: Object.fromEntries(clips.map(c => [c, c === likeliest(a('motion'), clips) ? 1 : 0])),
     travel: subject.travel === 'circle' ? 1 : subject.travel === 'line' ? (a('travel')?.noul ?? 0) : 0,
   };
   if (subject.gestures) plan.gestures = distribution(a('gesture'), ['none', ...Object.keys(subject.gestures)], 'none');
@@ -226,6 +233,9 @@ export function interpret(answers, previous = {}) {
  * and 'none' leaves spots empty. Shares below MIN_SHARE are dropped as noise.
  */
 const MIN_SHARE = .08;
+// Background models: the slots choose the mix of kinds, the density how many. Each
+// pick's weight is its share of the mix times the density (0–1), so the weights add
+// up to how full the place is.
 function dressing(answers) {
   const mix = new Map();
   // Later slots are "the next best"; after "nothing more" there is no next, so each
@@ -235,11 +245,16 @@ function dressing(answers) {
     const slot = answers['scene.dressing.slot' + i];
     const probabilities = slot?.probabilities ?? (slot ? { [slot.choice]: 1 } : {});
     for (const [option, p] of Object.entries(probabilities))
-      mix.set(option, (mix.get(option) ?? 0) + p * more / DRESSING_SLOTS);
+      if (option !== 'none') mix.set(option, (mix.get(option) ?? 0) + p * more);
     more *= 1 - (probabilities.none ?? 0);
   }
-  return [...mix].filter(([option, weight]) => option !== 'none' && weight >= MIN_SHARE).sort((a, b) => b[1] - a[1])
-    .map(([option, weight]) => { const [id, form] = option.split(':'); return { id, form: form ?? null, weight }; });
+  const total = [...mix.values()].reduce((a, b) => a + b, 0);
+  const kinds = [...mix].map(([option, w]) => [option, w / (total || 1)]).filter(([, share]) => share >= MIN_SHARE);
+  const kept = kinds.reduce((sum, [, share]) => sum + share, 0);
+  const density = (answers['scene.dressing.density']?.score ?? 0) / (DENSITIES.length - 1);
+  return kinds.sort((a, b) => b[1] - a[1])
+    .map(([option, share]) => { const [id, form] = option.split(':'); return { id, form: form ?? null, weight: share / kept * density }; })
+    .filter(pick => pick.weight > 0);
 }
 
 // Value at a 0–1 position along evenly spaced stops.

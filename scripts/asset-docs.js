@@ -22,7 +22,7 @@ function abilities(s) {
     s.gestures && 'gestures', s.emotions && 'facial expressions', s.reacts && 'reacts to messages',
     s.forms && 'forms: ' + Object.keys(s.forms).join('/'), s.colors && 'any colour', s.variants && 'colour schemes',
     s.toggle && 'opens', s.spin && 'spins', s.rock && 'rocks', s.bob && 'floats', s.wheels && 'wheels roll',
-    s.clock && 'shows the real time', s.sway && 'sways in wind', s.swim && 'swims', s.patch && 'scattered patches',
+    s.clock && 'shows the real time', s.sway && 'sways in wind', s.flames && 'flickering flames', s.swim && 'swims', s.patch && 'scattered patches',
   ].filter(Boolean).join('; ') || 'static';
 }
 

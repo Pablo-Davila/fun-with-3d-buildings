@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { pass, uniform, screenUV, smoothstep, vec4, dot, convertToTexture } from 'three/tsl';
+import { pass, mrt, output, emissive, uniform, screenUV, smoothstep, vec4, dot, convertToTexture } from 'three/tsl';
 import { dof } from 'three/addons/tsl/display/DepthOfFieldNode.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { hashBlur } from 'three/addons/tsl/display/hashBlur.js';
@@ -10,21 +10,26 @@ import { hashBlur } from 'three/addons/tsl/display/hashBlur.js';
  * (tilt-shift: blur toward the top and bottom of the frame), a colour grade and a
  * vignette. Effects whose amount is near zero are left out of the pipeline.
  */
+
 export function createPost(renderer, scene, camera) {
   const pipeline = new THREE.RenderPipeline(renderer);
   const scenePass = pass(scene, camera);
-  const color = scenePass.getTextureNode('output');
+  // Glow comes from the light surfaces give off (flames, bulbs, the moon, the sun),
+  // rendered alongside the picture, so brightly lit things don't glow.
+  scenePass.setMRT(mrt({ output, emissive }));
+  const color = scenePass.getTextureNode('output'), light = scenePass.getTextureNode('emissive');
   const u = {
     focus: uniform(5), focalLength: uniform(10), bokeh: uniform(1),
     miniature: uniform(0), tint: uniform(new THREE.Color(1, 1, 1)), darkness: uniform(0),
   };
   let glow = null, built = '';
 
+
   function build(on) {
     let node = color;
     glow = null;
     if (on.blur) node = dof(node, scenePass.getViewZNode(), u.focus, u.focalLength, u.bokeh);
-    if (on.glow) { glow = bloom(node, 0, .6, 1); node = node.add(glow); }
+    if (on.glow) { glow = bloom(light, 0, .6, 0); node = node.add(glow); }
     // Tilt-shift: no blur across the middle band, more toward the top and bottom edges.
     if (on.miniature) node = hashBlur(convertToTexture(node), u.miniature.mul(.025).mul(smoothstep(.1, .5, screenUV.y.sub(.5).abs())), { repeats: 30 });
     node = vec4(node.rgb.mul(u.tint), 1);

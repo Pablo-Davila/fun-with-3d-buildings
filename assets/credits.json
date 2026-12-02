@@ -696,8 +696,8 @@
  },
  "models/objects/nature/boulder.glb": {
   "label": "boulder",
-  "credit": "Quaternius (quaternius.com), CC0 1.0",
-  "page": "https://quaternius.com"
+  "credit": "Quaternius, CC0 1.0, via Poly Pizza",
+  "page": "https://poly.pizza/m/JQxF95498B"
  },
  "models/objects/nature/log.glb": {
   "label": "fallen log",
@@ -706,13 +706,13 @@
  },
  "models/objects/nature/rock.glb": {
   "label": "rock",
-  "credit": "Quaternius (quaternius.com), CC0 1.0",
-  "page": "https://quaternius.com"
+  "credit": "Quaternius, CC0 1.0, via Poly Pizza",
+  "page": "https://poly.pizza/m/KZdEP3uUpa"
  },
  "models/objects/nature/stone.glb": {
   "label": "small stone",
-  "credit": "Quaternius (quaternius.com), CC0 1.0",
-  "page": "https://quaternius.com"
+  "credit": "Quaternius, CC0 1.0, via Poly Pizza",
+  "page": "https://poly.pizza/m/icVsN3lmVy"
  },
  "models/objects/nature/tree_stump.glb": {
   "label": "tree stump",
@@ -939,15 +939,15 @@
   "credit": "Quaternius (quaternius.com), CC0 1.0",
   "page": "https://quaternius.com"
  },
- "models/plants/garden/bush.snow.glb": {
+ "models/plants/garden/bush.flowering.glb": {
   "label": "round leafy bush",
-  "credit": "Quaternius (quaternius.com), CC0 1.0",
-  "page": "https://quaternius.com"
+  "credit": "Quaternius, CC0 1.0, via Poly Pizza",
+  "page": "https://poly.pizza/m/J2h3HrO356"
  },
- "models/plants/garden/bush.summer.glb": {
+ "models/plants/garden/bush.plain.glb": {
   "label": "round leafy bush",
-  "credit": "Quaternius (quaternius.com), CC0 1.0",
-  "page": "https://quaternius.com"
+  "credit": "Quaternius, CC0 1.0, via Poly Pizza",
+  "page": "https://poly.pizza/m/J2h3HrO356"
  },
  "models/plants/garden/cactus.flowering.glb": {
   "label": "cactus",
@@ -966,13 +966,13 @@
  },
  "models/plants/garden/flowers.glb": {
   "label": "flowers",
-  "credit": "Quaternius (quaternius.com), CC0 1.0",
-  "page": "https://quaternius.com"
+  "credit": "Quaternius, CC0 1.0, via Poly Pizza",
+  "page": "https://poly.pizza/m/NBUxHir6FJ"
  },
  "models/plants/garden/grass.glb": {
   "label": "grass tufts",
-  "credit": "Quaternius (quaternius.com), CC0 1.0",
-  "page": "https://quaternius.com"
+  "credit": "Quaternius, CC0 1.0, via Poly Pizza",
+  "page": "https://poly.pizza/m/UGTOzcO3P2"
  },
  "models/plants/houseplants/indoor_tree.glb": {
   "label": "small indoor tree",
@@ -999,65 +999,35 @@
   "credit": "Quaternius (quaternius.com), CC0 1.0",
   "page": "https://quaternius.com"
  },
- "models/plants/trees/birch_tree.autumn.glb": {
+ "models/plants/trees/birch_tree.glb": {
   "label": "birch tree",
-  "credit": "Quaternius (quaternius.com), CC0 1.0",
-  "page": "https://quaternius.com"
- },
- "models/plants/trees/birch_tree.dead.glb": {
-  "label": "birch tree",
-  "credit": "Quaternius (quaternius.com), CC0 1.0",
-  "page": "https://quaternius.com"
- },
- "models/plants/trees/birch_tree.snow.glb": {
-  "label": "birch tree",
-  "credit": "Quaternius (quaternius.com), CC0 1.0",
-  "page": "https://quaternius.com"
- },
- "models/plants/trees/birch_tree.summer.glb": {
-  "label": "birch tree",
-  "credit": "Quaternius (quaternius.com), CC0 1.0",
-  "page": "https://quaternius.com"
+  "credit": "Quaternius, CC0 1.0, via Poly Pizza",
+  "page": "https://poly.pizza/m/R7qMWzb7nk"
  },
  "models/plants/trees/oak_tree.autumn.glb": {
   "label": "leafy broadleaf tree",
-  "credit": "Quaternius (quaternius.com), CC0 1.0",
-  "page": "https://quaternius.com"
+  "credit": "Quaternius, CC0 1.0, via Poly Pizza",
+  "page": "https://poly.pizza/m/iGFtQd0PJO"
  },
  "models/plants/trees/oak_tree.dead.glb": {
   "label": "leafy broadleaf tree",
-  "credit": "Quaternius (quaternius.com), CC0 1.0",
-  "page": "https://quaternius.com"
- },
- "models/plants/trees/oak_tree.snow.glb": {
-  "label": "leafy broadleaf tree",
-  "credit": "Quaternius (quaternius.com), CC0 1.0",
-  "page": "https://quaternius.com"
+  "credit": "Quaternius, CC0 1.0, via Poly Pizza",
+  "page": "https://poly.pizza/m/26H2UlEtWA"
  },
  "models/plants/trees/oak_tree.summer.glb": {
   "label": "leafy broadleaf tree",
-  "credit": "Quaternius (quaternius.com), CC0 1.0",
-  "page": "https://quaternius.com"
+  "credit": "Quaternius, CC0 1.0, via Poly Pizza",
+  "page": "https://poly.pizza/m/etFGNvsiFv"
  },
  "models/plants/trees/palm_tree.glb": {
   "label": "palm tree",
-  "credit": "Quaternius (quaternius.com), CC0 1.0",
-  "page": "https://quaternius.com"
+  "credit": "Quaternius, CC0 1.0, via Poly Pizza",
+  "page": "https://poly.pizza/m/VYslw9DEi6"
  },
- "models/plants/trees/pine_tree.autumn.glb": {
+ "models/plants/trees/pine_tree.glb": {
   "label": "pine tree",
-  "credit": "Quaternius (quaternius.com), CC0 1.0",
-  "page": "https://quaternius.com"
- },
- "models/plants/trees/pine_tree.snow.glb": {
-  "label": "pine tree",
-  "credit": "Quaternius (quaternius.com), CC0 1.0",
-  "page": "https://quaternius.com"
- },
- "models/plants/trees/pine_tree.summer.glb": {
-  "label": "pine tree",
-  "credit": "Quaternius (quaternius.com), CC0 1.0",
-  "page": "https://quaternius.com"
+  "credit": "Quaternius, CC0 1.0, via Poly Pizza",
+  "page": "https://poly.pizza/bundle/Stylized-Nature-MegaKit-T34GZFA0fm"
  },
  "models/scenery/blossom.glb": {
   "label": "falling blossom",

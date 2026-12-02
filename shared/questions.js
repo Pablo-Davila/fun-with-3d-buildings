@@ -114,6 +114,9 @@ export const WALLS = {
 export const SKYLINE = [1, 4, 10, 18, 30];
 // Background slots: models that fill in the place around the action, each in one of its forms.
 export const DRESSING_SLOTS = 3;
+// How full the background is; the slots below choose what fills it.
+export const DENSITIES = ['None: open or bare, or the story is too vague to tell what kind of place it is (is "sand" a beach or a desert?)',
+  'A few things', 'Some', 'Plenty (a park, a village street)', 'Dense (a forest, a jungle)'];
 export const DRESSING = {
   none: 'Nothing more',
   ...Object.fromEntries(subjects.flatMap(s => s.forms
@@ -164,7 +167,7 @@ export function sceneQuestions() {
     'scene.precipitation.amount': score('How heavy should the rain, snow or hail be?', ['None', 'Light', 'Moderate', 'Heavy', 'Downpour or blizzard']),
     'scene.precipitation.lightning': noul('Should there be thunder and lightning?'),
     'scene.wind.strength': score('How windy should it be?', ['Still air', 'Light breeze', 'Steady wind', 'Strong wind', 'Storm or gale']),
-    ...Object.fromEntries(Object.entries(PARTICLES).map(([name, what]) => ['scene.particles.' + name, noul(`Should this scene show ${what}?`)])),
+    ...Object.fromEntries(Object.entries(PARTICLES).map(([name, what]) => ['scene.particles.' + name, noul(`Should this scene show ${what}? No if it depends on a place the story hasn't made clear.`)])),
     'scene.ground.snow': score('How much snow should lie on the ground?', ['None', 'A light dusting', 'Patchy snow', 'Snow-covered', 'Deep snow']),
     'scene.ground.puddles': score('How wet should the ground be?', ['Dry', 'Damp', 'A few puddles', 'Many puddles', 'Flooded']),
     'scene.ground.water': choice('Is there water in the place?', WATERS),
@@ -194,8 +197,9 @@ export function placeQuestions() {
     'scene.place.walls': choice('If enclosed, what would the walls look like?', WALLS),
     'scene.ground.surface': choice('What is the ground or floor made of?', SURFACES),
     'scene.ground.hills': score('How hilly is the land around the scene?', ['Flat', 'Gently rolling', 'Hilly', 'Steep hills', 'Mountainous']),
+    'scene.dressing.density': score('Besides what the text names, how much background scenery fills this place?', DENSITIES),
     ...Object.fromEntries(ORDINALS.slice(0, DRESSING_SLOTS).map((ordinal, i) => ['scene.dressing.slot' + (i + 1), choice(
-      `Besides what the text names, which catalog model would ${ordinal === '1st' ? 'best' : `next best (the ${ordinal} choice, different from the ones before)`} fill in the background of this place? Nothing more if the story is too vague to tell what kind of place it is (is "sand" a beach or a desert?).`, DRESSING)])),
+      `Besides what the text names, which catalog model would ${ordinal === '1st' ? 'best' : `next best (the ${ordinal} choice, different from the ones before)`} fill in the background of this place? Nothing more when no other kind fits.`, DRESSING)])),
   };
 }
 

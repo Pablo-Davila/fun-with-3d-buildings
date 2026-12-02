@@ -25,6 +25,7 @@
  *   toggle    { clip, ask }: an authored animation scrubbed open/closed by a yes/no answer
  *   glow      material names that shine when Jev says the subject gives off light (bulbs,
  *             flames); without them the light shines from near the top
+ *   flames    material names of flames: they lick and flicker while the subject gives off light
  *   spin      { nodes, axis, ask, rps }: parts that spin while the answer is yes
  *   rock      { axis, degrees, period, ask }: the whole subject rocks while the answer is yes
  *   bob       floats: bobs and rolls gently (boats)
@@ -41,6 +42,8 @@
  *   vrm       a VRM humanoid (three-vrm): expressions, spring bones; one instance
  *   single    at most one on stage
  *   keep      node names kept from a multi-model source file
+ *   shapes    node names of one model's alternative shapes in its file (tree variants); each
+ *             copy shows one, so background rows vary. A form may list its own
  *   patch     plants scattered per counted patch (ground cover)
 
  */
@@ -92,7 +95,7 @@ export const scenery = Object.fromEntries(Object.entries(sceneryModels).map(([id
 
 // Every downloadable model file: subjects, each form, scenery, interface models and animation sources.
 export const modelFiles = [
-  ...subjects.flatMap(s => s.forms ? Object.values(s.forms).map(f => ({ subject: s, file: f.file, source: f.source })) : [{ subject: s, file: s.file, source: s.source }]),
+  ...subjects.flatMap(s => s.forms ? Object.values(s.forms).map(f => ({ subject: s, file: f.file, source: f.source, shapes: f.shapes })) : [{ subject: s, file: s.file, source: s.source, shapes: s.shapes }]),
   ...Object.values(scenery).map(s => ({ subject: s, file: s.file, source: s.source })),
   ...Object.values(UI_MODELS).map(m => ({ subject: m, file: m.file, source: m.source })),
   ...Object.values(HUMANOID_SOURCES).filter(s => s.file).map(s => ({ library: s, file: s.file, source: s.source })),

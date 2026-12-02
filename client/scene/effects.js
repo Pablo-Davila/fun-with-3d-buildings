@@ -99,6 +99,32 @@ export function addSway(material, height, stiffness) {
   material.needsUpdate = true;
 }
 
+/*
+ * Flames: their tips lick sideways and stretch up and down while the base stays
+ * put. `up` is the world's up direction in the mesh's own space (meshes can be
+ * rotated in their file); `amount` (a uniform, 0–1) is how strongly the fire burns.
+ */
+export function addFlames(material, geometry, up, amount) {
+  geometry.computeBoundingBox();
+  const { min, max } = geometry.boundingBox, heights = [];
+  for (const x of [min.x, max.x]) for (const y of [min.y, max.y]) for (const z of [min.z, max.z]) heights.push(up.dot(new THREE.Vector3(x, y, z)));
+  const low = Math.min(...heights), length = Math.max(...heights) - low;
+  const across = Math.abs(up.x) < .9 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, 1);
+  const a = vec3(across.cross(up).normalize()), b = vec3(up.clone().cross(across).normalize()), u = vec3(up);
+  const time = motionUniforms.uTime;
+  material.positionNode = Fn(() => {
+    const h = dot(positionLocal, u).sub(low).div(length).clamp(0, 1);
+    const tip = h.mul(h).mul(amount).mul(length);
+    // Each flame (a different place across the fire) moves out of step with the others.
+    const phase = dot(positionLocal, a).add(dot(positionLocal, b).mul(1.3)).div(length).mul(6);
+    const lick = a.mul(sin(time.mul(5.3).add(h.mul(4)).add(phase)).mul(.09))
+      .add(b.mul(sin(time.mul(4.1).add(h.mul(3)).add(phase.mul(1.7))).mul(.09)))
+      .add(u.mul(sin(time.mul(7.7).add(phase.mul(2.3))).mul(.12)));
+    return positionLocal.add(lick.mul(tip));
+  })();
+  material.needsUpdate = true;
+}
+
 // Swim: a travelling wave along the body's long axis, stronger toward the tail.
 export function addSwim(material, geometry, pace) {
   geometry.computeBoundingBox();
@@ -122,12 +148,19 @@ export function createWeather() {
   const COUNT = 9000, BOX = new THREE.Vector3(36, 18, 36);
   const { uTime: time, uWind: wind } = motionUniforms;
   const center = uniform(new THREE.Vector3()), box = uniform(BOX);
-  // Where a particle with this seed (0–1 per axis) is now, falling at `fall` and drifting at `drift` m/s.
+  // How far the wind has carried things so far (its strength added up each frame), so
+  // gusts speed the drift up and down smoothly instead of moving every particle at once.
+  const carried = uniform(0);
+  // Where a particle with this seed (0–1 per axis) is now: fallen `fall` m/s and drifted
+  // `drift` metres, wrapped into the box round the camera's aim. Particles stay put in the
+  // world as the box follows the camera; only those leaving it wrap to the other side.
   const place = (seed, fall, drift) => {
+    const corner = vec3(center.x, 0, center.z).sub(vec3(box.x, 0, box.z).mul(.5));
     const p = seed.mul(box).toVar();
     p.y.assign(p.y.sub(time.mul(fall)).mod(box.y));
-    p.x.assign(p.x.add(time.mul(drift)).mod(box.x));
-    return p.sub(vec3(box.x, 0, box.z).mul(.5)).add(vec3(center.x, 0, center.z));
+    p.x.assign(p.x.add(drift).sub(corner.x).mod(box.x));
+    p.z.assign(p.z.sub(corner.z).mod(box.z));
+    return p.add(corner);
   };
 
   // Rain: line segments, each a seed and an end (0 top, 1 bottom) per vertex.
@@ -144,8 +177,9 @@ export function createWeather() {
   rainGeometry.setAttribute('end', new THREE.BufferAttribute(ends, 1));
   const rainMaterial = new THREE.LineBasicNodeMaterial({ color: 0xaebfd0, transparent: true, opacity: .38, depthWrite: false });
   rainMaterial.positionNode = Fn(() => {
-    const fall = float(14), drift = wind.mul(9);
-    return place(attribute('seed', 'vec3'), fall, drift).sub(attribute('end', 'float').mul(normalize(vec3(drift, fall.negate(), 0))).mul(.55));
+    const fall = float(14);
+    // Each streak slants along its motion: falling, and blown at the wind's current speed.
+    return place(attribute('seed', 'vec3'), fall, carried.mul(9)).sub(attribute('end', 'float').mul(normalize(vec3(wind.mul(9), fall.negate(), 0))).mul(.55));
   })();
   const rain = new THREE.LineSegments(rainGeometry, rainMaterial);
 
@@ -165,17 +199,18 @@ export function createWeather() {
     sprite.count = 0;
     return sprite;
   };
-  const snow = flakes({ fall: seed => seed.z.mul(.5).add(.9), drift: wind.mul(4).add(.3), flutter: .35, size: .06, alpha: .85 });
-  const hail = flakes({ fall: seed => seed.z.mul(3).add(11), drift: wind.mul(6), flutter: 0, size: .03, alpha: .95 });
+  const snow = flakes({ fall: seed => seed.z.mul(.5).add(.9), drift: carried.mul(4).add(time.mul(.3)), flutter: .35, size: .06, alpha: .85 });
+  const hail = flakes({ fall: seed => seed.z.mul(3).add(11), drift: carried.mul(6), flutter: 0, size: .03, alpha: .95 });
   const kinds = { rain, snow, hail };
   for (const mesh of Object.values(kinds)) mesh.frustumCulled = false;
   rain.geometry.setDrawRange(0, 0);
 
   return {
     objects: Object.values(kinds),
-    // amounts: { rain, snow, hail }, each 0–1.
-    update(at, amounts) {
+    // amounts: { rain, snow, hail }, each 0–1; dt: seconds since the last frame.
+    update(at, amounts, dt) {
       center.value.copy(at);
+      carried.value += wind.value * dt;
       rain.geometry.setDrawRange(0, Math.round((amounts.rain ?? 0) * COUNT) * 2);
       for (const kind of ['snow', 'hail']) {
         kinds[kind].count = Math.round((amounts[kind] ?? 0) * COUNT);

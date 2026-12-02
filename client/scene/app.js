@@ -76,7 +76,7 @@ function show(saved) {
   previous = remember(plan);
   missing.hidden = plan.unlisted < UNLISTED;
   stage.setIntro(false);
-  stage.apply(plan);
+  stage.apply(plan, { story, index: shownIndex() });
 }
 
 function persist() {

@@ -12,7 +12,7 @@ import { createPost } from './post.js';
 import { createParticles } from './particles.js';
 import { createHorizon } from './horizon.js';
 import { createGround } from './ground.js';
-import { createPlace } from './place.js';
+import { createPlace, ROOM_MARGIN } from './place.js';
 import { createIntro, INTRO_VIEW, CLOSE_VIEW } from './intro.js';
 
 const damp = THREE.MathUtils.damp;
@@ -32,9 +32,11 @@ const LIGHT_AZIMUTH = { front: .45, side: Math.PI / 2, back: Math.PI, top: .64, 
 // a new page's framing waits up to CAST_WAIT seconds for its cast to load.
 const MAIN_MARGIN = .15, CUT = .12, SETTLE = .35, CAST_WAIT = 6;
 // Background models stand in a ring around the sides and back of the stage, as seen from the camera's side.
-const DRESSING_SPOTS = 8;
+const DRESSING_SPOTS = 40, DRESSING_ROW = 8;  // background models in a dense place; how many stand in each row
 const DRESSING_ARC = [115, 245];  // degrees round from the camera's side
 const GLINT = .2;  // water's sun glint per unit of key light
+// An orbit turns this far round the scene (radians, about 70°), easing in and out like the push-in.
+const ORBIT_ARC = 1.2;
 const FAR_SIGHT = 3000, NEAR_SIGHT = 12;  // metres seen through clear air and through the densest fog
 const MIST_HEIGHT = 2, MIST = .02;  // ground mist: how high it lies; its density at full mist (half-hides the ground 20 m off)
 // The circular mean of the camera side answers (0 looks from +Z, the front).
@@ -66,9 +68,9 @@ export async function createStage(canvas) {
   orbit.enableDamping = true;
   orbit.maxPolarAngle = Math.PI * .52;
   orbit.target.set(0, .9, 0);
-  let userUntil = 0;
-  orbit.addEventListener('start', () => { userUntil = Infinity; });
-  orbit.addEventListener('end', () => { userUntil = performance.now() + 6000; });
+  // A view the reader moves with the mouse (position, aim and lens) stays until a different page is shown.
+  let shown = null, held = null;
+  orbit.addEventListener('start', () => { held = shown ?? {}; });
   const post = createPost(renderer, scene, camera);
 
   const pmrem = new THREE.PMREMGenerator(renderer);
@@ -84,7 +86,8 @@ export async function createStage(canvas) {
 
   // Lights: the sun (key), sky fill, a rim light from behind, a spotlight for the
   // main subject, and a fixed pool of point lights for switched-on props (a fixed
-  // count, because adding lights recompiles every material).
+  // count, because adding lights recompiles every material); the first, the
+  // brightest prop's, casts shadows too.
   const key = new THREE.DirectionalLight(0xffffff, 2);
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
@@ -93,6 +96,8 @@ export async function createStage(canvas) {
   const rim = new THREE.DirectionalLight(0xffffff, 0);
   const spot = new THREE.SpotLight(0xfff4e0, 0, 14, .32, .6, 1.5);
   const propLights = Array.from({ length: PROP_LIGHTS }, () => new THREE.PointLight(0xffffff, 0, 7, 2));
+  propLights[0].shadow.mapSize.set(1024, 1024);
+  propLights[0].shadow.normalBias = .02;
   scene.add(key, key.target, fill, rim, rim.target, spot, spot.target, ...propLights);
   // Shadow catcher for when there is no built ground: draws only shadows and writes no depth.
   const shadowCatcher = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.ShadowMaterial({ opacity: .32, depthWrite: false }));
@@ -186,31 +191,41 @@ export async function createStage(canvas) {
   const dressing = [], backdrop = new THREE.Group();
   scene.add(backdrop);
   let dressingKey = null;
-  const dressingReach = subject => stage.extent + 3 + subject.ring.layer * 5 + Math.max(subject.size.x, subject.size.z) / 2;
-  function dress(picks, side) {
-    const key = picks.map(p => p.id + ':' + p.form).join(',');
-    if (key === dressingKey) return;
-    dressingKey = key;
-    backdrop.rotation.y = side;
-    for (const old of dressing.splice(0)) { old.leaving = true; retiring.push(old); }
+  // Outdoors, rows round the back; indoors, against the walls (a square room, so the
+  // wall is furthest at the corners), each model clear of it by its own half-size.
+  const dressingReach = subject => {
+    const half = Math.max(subject.size.x, subject.size.z) / 2, { angle, layer, wall } = subject.ring;
+    if (!wall) return stage.extent + 3 + layer * 5 + half;
+    return (stage.extent + ROOM_MARGIN) / Math.max(Math.abs(Math.sin(angle)), Math.abs(Math.cos(angle))) - half;
+  };
+  function dress(picks, side, indoor) {
     // Each pick gets spots in proportion to its weight (largest remainder), spread
     // round the ring in turn so the same model does not bunch up.
     const counts = picks.map(p => Math.floor(p.weight * DRESSING_SPOTS));
     const left = Math.round(picks.reduce((sum, p) => sum + p.weight, 0) * DRESSING_SPOTS) - counts.reduce((a, b) => a + b, 0);
     picks.map((p, i) => [p.weight * DRESSING_SPOTS - counts[i], i]).sort((a, b) => b[0] - a[0]).slice(0, Math.max(0, left)).forEach(([, i]) => counts[i]++);
+    const key = picks.map((p, i) => p.id + ':' + p.form + '×' + counts[i]).join(',') + (indoor ? ' indoors' : '');
+    if (key === dressingKey) return;
+    dressingKey = key;
+    backdrop.rotation.y = side;
+    for (const old of dressing.splice(0)) { old.leaving = true; retiring.push(old); }
     const spots = [];
     while (counts.some(c => c > 0)) picks.forEach((pick, i) => { if (counts[i]-- > 0) spots.push(pick); });
+    const rowSize = indoor ? spots.length : Math.min(DRESSING_ROW, spots.length);
     spots.forEach(({ id, form }, i) => {
       const def = byId.get(id);
-      Subject.create(def, def.forms ? form ?? Object.keys(def.forms)[0] : undefined).then(subject => {
+      Subject.create(def, def.forms ? form ?? Object.keys(def.forms)[0] : undefined, i).then(subject => {
         if (dressingKey !== key) return subject.dispose();
-        // Round the back from right to left, alternating near and far; each model stands
-        // clear of the cast by its own half-width, so large ones sit further back.
-        const ring = subject.ring = { angle: THREE.MathUtils.degToRad(DRESSING_ARC[0] + i * (DRESSING_ARC[1] - DRESSING_ARC[0]) / Math.max(1, spots.length - 1)), layer: i % 2 };
+        // Rows round the back from right to left, each row further out and shifted half a
+        // step so the rows fill each other's gaps; each model stands clear of the cast by
+        // its own half-width, so large ones sit further back.
+        const row = Math.floor(i / rowSize), along = rowSize > 1 ? (i % rowSize + (row % 2) * .5) / (rowSize - 1) : .5;
+        const ring = subject.ring = { angle: THREE.MathUtils.degToRad(THREE.MathUtils.lerp(DRESSING_ARC[0], DRESSING_ARC[1], along)), layer: row, wall: indoor };
         const reach = dressingReach(subject);
         subject.state.x = Math.sin(ring.angle) * reach;
         subject.state.z = Math.cos(ring.angle) * reach;
-        subject.heading = i * 2.1;
+        // Against a wall it faces into the room; out in the open, any way.
+        subject.heading = indoor ? ring.angle + Math.PI : i * 2.1;
         subject.setPlan({ count: 1, scale: 1, pace: 1, clips: {}, travel: 0, presence: 0, facing: { yaw: 0, weight: 0 }, side: { value: 0, weight: 0 }, depth: { value: 0, weight: 0 } });
         backdrop.add(subject.root);
         dressing.push(subject);
@@ -218,10 +233,13 @@ export async function createStage(canvas) {
     });
   }
 
-  function apply(next) {
+  // `page` identifies what is shown ({ story, index }); the reader's view holds while it stays the same.
+  function apply(next, page = null) {
     plan = next;
+    shown = page;
+    if (held && (held.story !== page?.story || held.index !== page?.index)) held = null;
     showSetting(PHOTO_SETTINGS || byId.get(next.setting)?.water ? next.setting : null);
-    dress(next.dressing, sideAzimuth(next.camera.side));
+    dress(next.dressing, sideAzimuth(next.camera.side), (next.build?.indoor ?? 0) > .5);
     target.light = blendPresets(LIGHT_PRESETS, next.lighting.mood);
     target.grade = blendColors(GRADE_TINTS, next.look.grade);
     const natural = next.fog.color.natural ?? 1;
@@ -336,7 +354,7 @@ export async function createStage(canvas) {
     const t = time - moveStarted, ease = THREE.MathUtils.smoothstep(t, 0, 12), m = cam.move;
     // Side: the circular mean of the side answers, then orbit and pan turn it over time.
     goal.side = sideAzimuth(cam.side);
-    const azimuth = goal.side + (m.orbit ?? 0) * t * .12 + (m.pan ?? 0) * .4 * Math.sin(t * .2);
+    const azimuth = goal.side + (m.orbit ?? 0) * ORBIT_ARC * ease + (m.pan ?? 0) * .4 * Math.sin(t * .2);
     const reach = 1 + (m.push_in ?? 0) * (THREE.MathUtils.lerp(1.2, .7, ease) - 1) + (m.pull_back ?? 0) * (THREE.MathUtils.lerp(.75, 1.35, ease) - 1);
 
     const aspect = (view.width - view.right) / Math.max(1, view.height - view.bottom), tan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
@@ -413,14 +431,21 @@ export async function createStage(canvas) {
   }).observe(canvas);
 
   // Gives each of the brightest light-giving subjects a pool light; the rest only glow.
+  // The brightest casts shadows, starting just outside its own glowing part (a light
+  // inside a flame or bulb would otherwise be shadowed by it).
   function lightProps(sources) {
     const lit = sources.filter(s => s.light > .01).sort((a, b) => b.light - a.light);
     propLights.forEach((light, i) => {
       const source = lit[i];
       light.intensity = source ? 6 * source.light * source.flicker : 0;
+      if (i === 0 && light.castShadow !== !!source) light.castShadow = !!source;
       if (!source) return;
       light.position.copy(source.position);
       light.color.copy(source.color);
+      if (i === 0 && Math.abs(light.shadow.camera.near - Math.max(.05, source.radius)) > 1e-3) {
+        light.shadow.camera.near = Math.max(.05, source.radius);
+        light.shadow.camera.updateProjectionMatrix();
+      }
     });
   }
 
@@ -548,16 +573,16 @@ export async function createStage(canvas) {
     // camera is inside disappears.
     if (goal.main?.instances.length) {
       // Rays to the middle and near the top of each of its first few copies.
-      const points = goal.main.instances.slice(0, 3).flatMap(({ pivot }) => {
-        const own = new THREE.Box3().setFromObject(pivot), middle = own.getCenter(new THREE.Vector3());
+      const points = goal.main.instances.slice(0, 3).flatMap(instance => {
+        const own = goal.main.instanceBox(instance), middle = own.getCenter(new THREE.Vector3());
         return own.isEmpty() ? [] : [middle, middle.clone().setY(own.max.y * .9)];
       });
       const rays = points.map(point => [new THREE.Ray(camera.position, point.clone().sub(camera.position).normalize()), camera.position.distanceTo(point), point]);
       const hit = new THREE.Vector3(), bounds = new THREE.Box3();
       for (const subject of [...subjects.values(), ...dressing]) {
         if (!subject || subject === goal.main) continue;
-        subject.updateFade(subject.instances.map(({ pivot }) => {
-          bounds.setFromObject(pivot);
+        subject.updateFade(subject.instances.map(instance => {
+          subject.instanceBox(instance, bounds);
           if (bounds.isEmpty()) return 0;
           if (bounds.containsPoint(camera.position)) return 1;
           return subject !== goal.shoulder && rays.some(([ray, far, point]) => !bounds.containsPoint(point) && ray.intersectBox(bounds, hit) && camera.position.distanceTo(hit) < far) ? .8 : 0;
@@ -572,7 +597,7 @@ export async function createStage(canvas) {
 
     // Around the stage: weather, sky and distant land, ground cover, particles.
     const floor = new THREE.Vector3(orbit.target.x, 0, orbit.target.z);
-    weather.update(orbit.target, now);
+    weather.update(orbit.target, now, dt);
     horizon.update(dt, {
       sky: p?.sky ?? { moon: {}, rainbow: 0 }, view: goal.azimuth, camera,
       distance: Math.min((setting?.radius ?? SKYBOX.radius) * .85, 34), skyline: p?.skyline ?? 3,
@@ -592,8 +617,7 @@ export async function createStage(canvas) {
     if (jump && time > easeUntil) cut.at = time + SETTLE;
     // Cut once to a new page, rather than reframing as each of its models arrives.
     const castReady = order.every(id => subjects.get(id) !== null) || time - castFrom > CAST_WAIT;
-    if (castReady && performance.now() > userUntil) {
-      userUntil = 0;
+    if (castReady && !held) {
       if (cut.at && time >= cut.at) {
         camera.position.copy(goal.position);
         orbit.target.copy(goal.target);
@@ -603,7 +627,7 @@ export async function createStage(canvas) {
         orbit.target.lerp(goal.target, 1 - Math.exp(-2 * dt));
       }
     }
-    camera.fov = now.fov;
+    if (!held) camera.fov = now.fov;
     offsetView();
     orbit.update();
     // Dutch angle: roll the camera after the controls have aimed it.

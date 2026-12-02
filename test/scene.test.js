@@ -110,8 +110,8 @@ test('interpret blends distributions into continuous targets', () => {
   assert.ok(Math.abs(fox.scale - 2 ** 1.5) < 1e-9);
   assert.ok(Math.abs(fox.facing.yaw - -Math.PI / 4) < 1e-9, 'halfway between viewer and left');
   assert.ok(Math.abs(fox.pace - 1.6) < 1e-9);
-  assert.equal(fox.clips['AnimalArmature|Gallop'], .6);
-  assert.equal(fox.clips['AnimalArmature|Eating'], 0);
+  assert.equal(fox.clips['AnimalArmature|Gallop'], 1, 'the likeliest action plays alone');
+  assert.equal(fox.clips['AnimalArmature|Walk'], 0);
   // The setting holds unless another one clearly overtakes it.
   assert.equal(interpret({ 'scene.place.present': noul(.9), 'scene.place.setting': choice({ beach: .55, meadow: .45 }) }, { setting: 'meadow' }).setting, 'meadow');
 });

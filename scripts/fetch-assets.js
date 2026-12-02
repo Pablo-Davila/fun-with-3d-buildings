@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { NodeIO, Logger } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
-import { dedup, prune, resample, textureCompress, meshopt, draco } from '@gltf-transform/functions';
+import { dedup, prune, resample, textureCompress, meshopt, draco, mergeDocuments, unpartition } from '@gltf-transform/functions';
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
 import draco3d from 'draco3dgltf';
 import sharp from 'sharp';
@@ -84,11 +84,18 @@ async function addCutout(document, alpha) {
   }
 }
 
-// Drops top-level nodes that neither are nor contain a kept node.
+// Drops every node that neither is, contains nor sits inside a kept node.
 function keepNodes(document, names) {
   const contains = node => names.includes(node.getName()) || node.listChildren().some(contains);
-  for (const scene of document.getRoot().listScenes())
-    for (const node of scene.listChildren()) if (!contains(node)) node.dispose();
+  const trim = node => { if (!contains(node)) node.dispose(); else if (!names.includes(node.getName())) node.listChildren().forEach(trim); };
+  for (const scene of document.getRoot().listScenes()) scene.listChildren().forEach(trim);
+}
+
+// Foliage drawn as blended cards sorts wrongly and casts no shadow; as cutouts
+// (alpha-tested) leaves draw in any order and cast leaf-shaped shadows.
+function cutoutFoliage(document) {
+  for (const material of document.getRoot().listMaterials())
+    if (material.getAlphaMode() === 'BLEND' && material.getBaseColorTexture()) material.setAlphaMode('MASK').setAlphaCutoff(.5);
 }
 
 // An animation library keeps only the clips the catalog uses (plus its rest pose),
@@ -109,10 +116,22 @@ function trimLibrary(document, key, rest) {
   for (const node of document.getRoot().listNodes()) node.setMesh(null).setSkin(null);
 }
 
-const readSource = (source, cutout) => source.polyhaven ? readPolyHaven(source, cutout)
-  : source.url.endsWith('.gltf') ? readGltf({ url: source.url }) : download(source.url).then(bytes => io.readBinary(bytes));
+const readOne = url => url.endsWith('.gltf') ? readGltf({ url }) : download(url).then(bytes => io.readBinary(bytes));
+// A source with `merge` files gets their models added to its own scene.
+async function readSource(source, cutout) {
+  if (source.polyhaven) return readPolyHaven(source, cutout);
+  const document = await readOne(source.url);
+  for (const url of source.merge ?? []) {
+    mergeDocuments(document, await readOne(url));
+    const [scene, ...others] = document.getRoot().listScenes();
+    for (const other of others) { other.listChildren().forEach(node => scene.addChild(node)); other.dispose(); }
+  }
+  // Each merged file brings its own buffer; a .glb holds one.
+  if (source.merge) await document.transform(unpartition());
+  return document;
+}
 
-async function buildModel({ file, source, subject = {}, library }) {
+async function buildModel({ file, source, subject = {}, library, shapes }) {
   const target = new URL('models/' + file, root);
   if (!force && await exists(target)) return;
   await mkdir(new URL('.', target), { recursive: true });
@@ -120,7 +139,9 @@ async function buildModel({ file, source, subject = {}, library }) {
   if (subject.vrm) { await writeFile(target, await download(source.url)); return console.log('model', file); }
   const document = await readSource(source, Boolean(subject.sway));
   document.setLogger(logger);
-  if (subject.keep) keepNodes(document, subject.keep);
+  // A multi-model file keeps the named nodes, or else the subject's shapes.
+  if (subject.keep ?? shapes) keepNodes(document, subject.keep ?? shapes);
+  if (subject.sway) cutoutFoliage(document);
   if (library) trimLibrary(document, Object.keys(HUMANOID_SOURCES).find(k => HUMANOID_SOURCES[k] === library), library.rest);
   // Geometry is re-encoded below, so a Draco-compressed source drops its Draco first.
   document.getRoot().listExtensionsUsed().find(e => e.extensionName === 'KHR_draco_mesh_compression')?.dispose();

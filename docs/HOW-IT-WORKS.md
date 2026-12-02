@@ -57,14 +57,14 @@ Distributions are blended rather than snapped to the top answer, as jev-face doe
 | Question (type) | Asked for | Mapping |
 |---|---|---|
 | `scene.place.present` (yes/no) + `scene.place.setting` (choice) | always | The place. It changes only when another overtakes the current one by 0.15; below 0.5 there is none. Places are built (below); photo panoramas are off (`PHOTO_SETTINGS` in `stage.js`), and open-water settings show computed sea. |
-| `scene.place.indoor` (yes/no), `walls` (choice), `scene.ground.surface` (choice), `hills` (score) | when the place changes | The built place (`place.js`): enclosed places get a floor and three walls behind the stage, coloured by the walls answer; open places a computed sky (three.js SkyMesh, sun from the light preset) over one procedural terrain: the surface answer's colour in natural patches, rock on steep slopes, raised by the hills answer |
+| `scene.place.indoor` (yes/no), `walls` (choice), `scene.ground.surface` (choice), `hills` (score) | when the place changes | The built place (`place.js`): enclosed places get a floor and three walls behind the stage, coloured by the walls answer and lighting the scene in their colour; open places a computed sky (three.js SkyMesh, sun from the light preset) over one procedural terrain: the surface answer's colour in natural patches, rock on steep slopes, raised by the hills answer |
 | `scene.place.skyline` (score) | always | Height of what surrounds the place, which sets how high the moon and rainbow sit |
 | `scene.dressing.slot1–3` (choice of model or form) | when the place changes, or while it has no background models | Background models: the slots' probabilities summed into a mix, each model getting its share of 8 spots in a ring beyond the cast, opposite the camera. "Nothing more" while the story is too vague to tell what kind of place it is; a later slot counts only as far as the earlier ones chose a model |
 | `scene.lighting.mood` (choice) | always | Blends 10 presets: sun colour, height and intensity; fill; exposure; environment strength; tint; fog colour; ocean sun |
 | `scene.lighting.direction` (choice) / `rim` (score) / `spotlight` (yes/no) | always | Sun direction relative to the camera; backlight as a share of the sun; a spot on the main subject that dims the rest |
 | `scene.camera.main` (choice among the cast) | when two or more subjects are cast | The main subject: what close shots frame, the camera follows and occluders fade for |
-| `scene.camera.shot` / `side` / `move` (choice), `lens` (score), `tilt` (yes/no) | always | Blended framings (each keeps the main subject at least a set share of the frame), circular mean of the sides, over the shoulder, follow / push in / pull back / orbit / pan / handheld, field of view, Dutch angle |
-| `scene.look.glow` / `vignette` / `blur` (score), `grade` (choice), `miniature` (yes/no) | always | Bloom, dark edges, background blur on the main subject, colour grade, tilt-shift |
+| `scene.camera.shot` / `side` / `move` (choice), `lens` (score), `tilt` (yes/no) | always | Blended framings (each keeps the main subject at least a set share of the frame), circular mean of the sides, over the shoulder, follow / push in / pull back / orbit (a partial turn that settles) / pan / handheld, field of view, Dutch angle. A view moved with the mouse stays until another page is shown |
+| `scene.look.glow` / `vignette` / `blur` (score), `grade` (choice), `miniature` (yes/no) | always | Bloom around what gives off light (flames, bulbs, the moon, the sun), dark edges, background blur on the main subject, colour grade, tilt-shift |
 | `scene.fog.density` / `ground` (score), `color` (choice) | always | One fog: haze that thickens with distance, mist lying low over the ground, its tint |
 | `scene.sky.clouds` (score), `moon` (choice), `stars` / `shooting_stars` / `rainbow` (yes/no) | always | The sky's own clouds (cover and density; drift with the wind), moon model, star particles, rainbow model |
 | `scene.precipitation.type` (choice) × `amount` (score), `lightning` (yes/no) | always | Rain streaks, snowflakes or hail; lightning flashes |
@@ -78,7 +78,7 @@ Distributions are blended rather than snapped to the top answer, as jev-face doe
 | `side` / `depth` (choice) | details | Probability-weighted position. "Unspecified" leaves the automatic row layout. |
 | `size` (score) | details | Scale 0.35× … 2.8× real size (2^((score−2)·0.75)) |
 | `facing` (choice) | details | Circular mean of the facing angles, weighted by probability |
-| `motion` (choice of clips) | animated subjects | Clip weights equal the probabilities (cross-faded). Human characters choose among 47 shared library actions (sit, dance, cry, fish, punch…). |
+| `motion` (choice of clips) | animated subjects | The likeliest clip plays (cross-faded on a change): blending different actions leaves the body between them. Human characters choose among 47 shared library actions (sit, dance, cry, fish, punch…). |
 | `form` (choice) | subjects with forms (trees, bushes, cactus) | Swaps the model for that form (summer / autumn / snow / dead; plain / flowering) |
 | `pace` (score) | anything that moves | Playback and travel speed 0.4× … 1.6× |
 | `travel` (yes/no) | walkers and drivers | Moves along its heading in a front lane, wrapping at the edges. The wheels roll with the speed. |
@@ -87,10 +87,10 @@ Distributions are blended rather than snapped to the top answer, as jev-face doe
 | `toggle` (yes/no) | subjects with `toggle` (none in the current catalog) | Scrubs an authored clip (a door) toward its most-open keyframe |
 | `spin` (yes/no) | ceiling fan | Blade speed |
 | `rock` (yes/no) | rocking chair | How far it rocks back and forth |
-| `light` / `emit` (choice) | details | Glow and a point light in the chosen colour (fire flickers); smoke, sparks, steam, sparkles or bubbles from it |
+| `light` / `emit` (choice) | details | Glow and a point light in the chosen colour (fire flickers); the brightest casts shadows; smoke, sparks, steam, sparkles or bubbles from it |
 | `emotion` (choice) + `intensity` (score) | robot | Probability-weighted blend of the character's expression morphs |
 
-Some things need no question: boats bob and roll (`bob`), plants sway with `scene.wind.strength`, butterflies flap (`flap`), the wall clock shows the real time, and anything between the camera and the main subject turns see-through.
+Some things need no question: boats bob and roll (`bob`), plants sway with `scene.wind.strength`, butterflies flap (`flap`), flames lick while a fire burns (`flames`), the wall clock shows the real time, and anything between the camera and the main subject turns see-through.
 
 ## One model, many abilities
 
