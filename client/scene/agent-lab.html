@@ -1,0 +1,15 @@
+<!doctype html><html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Live story interaction agent</title><link rel="icon" href="data:,">
+<link rel="stylesheet" href="./contact-lab.css"><style>main{max-width:1200px}textarea{width:100%;min-height:94px;padding:15px;background:#202a35;color:#edf1f6;border:1px solid #687b8e;border-radius:8px;font:16px/1.5 system-ui}#examples{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}#examples button{font-size:12px}#agent-state{color:#8adbc4;min-height:30px}#trace{padding:12px 18px;background:#1b232d;font:12px/1.6 ui-monospace,monospace;white-space:pre-wrap}.viewport{height:430px}#scene{height:100%;width:100%}.intro{line-height:1.6}.note{font-size:12px}#clear{float:right}#status{position:static;background:none;margin:0;padding:0}</style>
+<script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.min.js","three/addons/":"/vendor/three/examples/jsm/","@pixiv/three-vrm":"/vendor/three-vrm/lib/three-vrm.module.min.js"}}</script>
+</head><body><header><a href="/">← Story demo</a><a href="./profile-lab.html">Profile experiments</a><a href="./scene-eval.html">Scene evaluation</a><span>LIVE PLANNER PROTOTYPE</span></header>
+<main><h1>Type a story. Jev selects the interaction.</h1>
+<p class="intro">Jev chooses actions, participants and supported object states. Local tools fit contact or apply a state transition. One active interaction: chop, pick up fruit, sit, or tip a tree over.</p>
+<p id="status" role="status">Checking the local planner backend…</p>
+<label for="story">Story text</label><textarea id="story" maxlength="1500" disabled placeholder="A farmer picks up an apple from a wooden crate."></textarea>
+<div id="examples"></div><button id="preview-fall">Preview tree fall (offline)</button><button id="clear">Clear scene</button><p id="agent-state" role="status">Waiting for a story.</p>
+<pre id="trace">Planner → asset loading → contact fit → validation → execution</pre>
+<div class="viewport"><canvas id="scene" aria-label="Validated story interaction"></canvas></div>
+<p class="note">Live typing uses your configured Jev key and the existing debounce/request pipeline. No model call is made per animation frame. Repeated descriptions preserve the current motion; a completed pickup stays held. Editing pauses execution until the latest plan arrives. Removing an action freezes the last safe pose; clearing the scene removes it.</p>
+<p class="note">Profiles use geometric and bone proxies, not certified physical realism. Falling tips the existing tree away from the character and keeps it above the flat ground; it does not fracture wood or simulate impacts. The tree stays down on repeated updates. Unsupported actions, invalid bindings and failed fits are reported. Approach walks, occupancy inference, bystanders and general story-beat queues remain unsupported.</p>
+</main><script type="module" src="./agent-lab.js"></script></body></html>

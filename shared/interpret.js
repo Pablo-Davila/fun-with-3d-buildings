@@ -155,6 +155,29 @@ export function blendPose(probabilities, intensity, poses) {
  */
 export function interpret(answers, previous = {}) {
   const active = selectSubjects(answers, previous.active ?? new Set());
+  const plans = subjects.filter(s => active.has(s.id)).map(s => subjectPlan(s, answers));
+  // Only unambiguous single, grounded actors/targets. Ignore stale, self and cyclic links.
+  const grounded = id => {
+    const def = subjects.find(s => s.id === id);
+    return def && def.travel !== 'circle' && !def.elevation && (!def.place || def.place === 'ground');
+  };
+  for (const plan of plans) {
+    const kind = answers[plan.id + '.interaction']?.choice, target = answers[plan.id + '.target']?.choice;
+    const other = plans.find(p => p.id === target), def = subjects.find(s => s.id === plan.id);
+    if (['approach', 'follow'].includes(kind) && def.travel === 'line' && grounded(plan.id) && grounded(target) &&
+        Object.values(def.clips ?? {}).some(c => c.speed > 0) && plan.count === 1 && other?.count === 1 && target !== plan.id)
+      plan.interaction = { kind, target };
+  }
+  const cyclic = plans.filter(plan => {
+    const seen = new Set();
+    while (plan?.interaction) {
+      if (seen.has(plan.id)) return true;
+      seen.add(plan.id);
+      plan = plans.find(p => p.id === plan.interaction.target);
+    }
+    return false;
+  });
+  for (const plan of cyclic) delete plan.interaction;
   const weather = answers['scene.weather']?.probabilities ?? {};
   const amount = .15 + .85 * (answers['scene.precipitation']?.score ?? 0) / 4;
   return {
@@ -166,7 +189,7 @@ export function interpret(answers, previous = {}) {
     fog: (answers['scene.fog']?.score ?? 0) / 4,
     shot: distribution(answers['scene.shot'], Object.keys(SHOTS), 'medium'),
     unlisted: answers['scene.unlisted']?.noul ?? 0,
-    subjects: subjects.filter(s => active.has(s.id)).map(s => subjectPlan(s, answers)),
+    subjects: plans,
   };
 }
 

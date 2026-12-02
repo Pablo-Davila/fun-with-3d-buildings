@@ -8,6 +8,7 @@
  * stage or has just been detected (see server/scene-decision.js).
  */
 import { settings, subjects, CATEGORIES } from './catalog/index.js';
+import {assetStateQuestions} from './asset-state.js';
 
 const noul = (instructions, criteria) => ({ type: 'noul', instructions, ...(criteria && { criteria }) });
 const choice = (instructions, criteria) => ({ type: 'choice', instructions, criteria });
@@ -113,8 +114,9 @@ export function presenceQuestions() {
 const clipNames = subject => Object.keys(subject.clips ?? {});
 export const moves = subject => Boolean(subject.clips || subject.travel || subject.spin || subject.rock);
 
-export function detailQuestions(subject) {
+export function detailQuestions(subject, {work=false} = {}) {
   const id = subject.id, name = 'the ' + subject.label, q = {};
+  Object.assign(q,assetStateQuestions(subject,{work}));
   if (!subject.single) q[id + '.count'] = choice(`How many of ${subject.label} does the scene show? One unless the text says otherwise.`, COUNTS);
   q[id + '.side'] = choice(`Where is ${name} placed horizontally in the picture?`, SIDES);
   q[id + '.depth'] = choice(`How near or far is ${name}?`, DEPTHS);
@@ -124,14 +126,28 @@ export function detailQuestions(subject) {
     Object.fromEntries(Object.entries(subject.clips).map(([clip, spec]) => [clip, spec.describe])));
   if (moves(subject)) q[id + '.pace'] = score(`How fast or energetically does ${name} move?`, PACES);
   if (subject.travel === 'line') q[id + '.travel'] = noul(`Is ${name} moving through the scene from place to place (walking, running, driving along), rather than staying in one spot?`);
+  if (subject.travel === 'line' && Object.values(subject.clips ?? {}).some(c => c.speed > 0)) {
+    q[id + '.interaction'] = choice(`What is the current movement instruction for ${name}? Walking up to something and then stopping is approach. Following a moving target is follow. Use none if absent, negated or later cancelled.`, {
+      none: 'No approach or follow instruction', approach: 'Walk up to another object, then stop beside it', follow: 'Keep following another object as it moves',
+    });
+    q[id + '.target'] = choice(`Which object does ${name} approach or follow? Choose none if it does neither.`,
+      { none: 'No target', ...Object.fromEntries(subjects.filter(s => s.id !== id).map(s => [s.id, s.label])) });
+  }
   if (subject.gestures) q[id + '.gesture'] = choice(`Which gesture or posture does ${name} add?`, { none: 'No particular gesture', ...subject.gestures });
+  if (work && subject.actions === 'humanoid' && ['quaternius','mixamo'].includes(subject.rig)) {
+    q[id + '.work'] = choice(`Which current object interaction does ${name} perform? Later words override earlier ones. Use none for absent, negated or cancelled instructions; unsupported for a different object interaction.`, {
+      none: 'No current object interaction', chop: 'Chop a tree with an axe', pick_up: 'Pick up a small loose object', sit: 'Sit on a seat', unsupported: 'Another object interaction, such as give, hug, kick or open',
+    });
+    q[id + '.work_target'] = choice(`Which model is the target of that current object interaction by ${name}?`,
+      {none:'No target',...Object.fromEntries(subjects.filter(s=>s.id!==id).map(s=>[s.id,s.label]))});
+    q[id + '.work_support'] = choice(`Before that pickup, where does the item rest? Use ground unless a support is explicitly stated.`, {
+      ground:'On the ground, or no support stated',wooden_crate:'On top of a wooden crate',unsupported:'On another support surface',
+    });
+  }
   if (subject.colors) q[id + '.color'] = choice(`What color does the text ask for ${name}? Use original when no color is stated for this ${subject.label}, even if other things have colors.`, COLORS);
   if (subject.variants) q[id + '.variant'] = choice(`Which color scheme fits ${name}?`, subject.variants);
-  if (subject.toggle) q[id + '.toggle'] = noul(subject.toggle.ask);
   if (subject.spin) q[id + '.spin'] = noul(subject.spin.ask);
   if (subject.rock) q[id + '.rock'] = noul(subject.rock.ask);
-  if (subject.forms) q[id + '.form'] = choice(`Which version of ${name} fits the scene (season, state)?`,
-    Object.fromEntries(Object.entries(subject.forms).map(([form, spec]) => [form, spec.describe])));
   if (subject.emotions) {
     q[id + '.emotion'] = choice(`Which emotion does ${name} express?` +
       (subject.reacts ? ' If the text is a personal message to someone, the emotion its recipient would feel reading it.' : ''), EMOTIONS);

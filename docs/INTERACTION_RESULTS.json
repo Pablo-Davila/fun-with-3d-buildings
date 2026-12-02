@@ -1,0 +1,3007 @@
+{
+  "schemaVersion": 1,
+  "totalCases": 436,
+  "measuredComponents": 8,
+  "unsupportedComponents": 428,
+  "measuredFullInteractions": 0,
+  "summary": [
+    {
+      "method": "default",
+      "cases": 8,
+      "passes": 0,
+      "errors": 0,
+      "meanStrikeGapCm": 332.9540504300709
+    },
+    {
+      "method": "manual",
+      "cases": 8,
+      "passes": 2,
+      "errors": 0,
+      "meanStrikeGapCm": 59.624894338341505
+    },
+    {
+      "method": "fit",
+      "cases": 8,
+      "passes": 7,
+      "errors": 0,
+      "meanStrikeGapCm": 4.420821321717214e-14
+    }
+  ],
+  "limitations": [
+    "These results execute only final chopping placement. The other interactions need their own contact regions, active phases and controllers.",
+    "Impact time is a forward-downswing heuristic sampled at 120 times, not an independently labelled ground-truth impact.",
+    "A zero fitted strike gap is expected by construction. It does not independently validate timing or motion realism.",
+    "Cycle penetration and body clearance are proxies. Off-hand grip, whole-tool collision, walking paths and visual quality are not measured.",
+    "These visible development/validation variations are not a held-out generalisation benchmark."
+  ],
+  "results": [
+    {
+      "id": "approach/reference",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "approach/actor_swap",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "approach/target_swap",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "approach/small_actor",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "approach/large_target",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "approach/rotated_translated",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "approach/start_behind",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "approach/start_too_close",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "approach/duplicate_target",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "approach/negated",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "approach/cancelled",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "approach/target_removed",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "approach/out_of_reach",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "approach/combined",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "follow/reference",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "follow/actor_swap",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "follow/target_swap",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "follow/small_actor",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "follow/large_target",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "follow/rotated_translated",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "follow/start_behind",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "follow/start_too_close",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "follow/duplicate_target",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "follow/negated",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "follow/cancelled",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "follow/target_removed",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "follow/out_of_reach",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "follow/combined",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "detour/reference",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "detour/actor_swap",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "detour/actor_rig_swap",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "detour/target_swap",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "detour/small_actor",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "detour/large_target",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "detour/rotated_translated",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "detour/start_behind",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "detour/start_too_close",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "detour/duplicate_target",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "detour/negated",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "detour/cancelled",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "detour/target_removed",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "detour/out_of_reach",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "detour/combined",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "meet/reference",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "meet/actor_swap",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "meet/actor_rig_swap",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "meet/small_actor",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "meet/large_target",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "meet/rotated_translated",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "meet/start_behind",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "meet/start_too_close",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "meet/duplicate_target",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "meet/negated",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "meet/cancelled",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "meet/target_removed",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "meet/out_of_reach",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "meet/combined",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "canopy/reference",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "canopy/actor_swap",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "canopy/actor_rig_swap",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "canopy/target_swap",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "canopy/small_actor",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "canopy/large_target",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "canopy/rotated_translated",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "canopy/duplicate_target",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "canopy/negated",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "canopy/combined",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "on_table/reference",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "on_table/actor_swap",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "on_table/target_swap",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "on_table/small_actor",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "on_table/large_target",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "on_table/rotated_translated",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "on_table/duplicate_target",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "on_table/negated",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "on_table/combined",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "under_desk/reference",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "under_desk/actor_swap",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "under_desk/small_actor",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "under_desk/large_target",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "under_desk/rotated_translated",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "under_desk/duplicate_target",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "under_desk/negated",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "under_desk/combined",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "in_basket/reference",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "in_basket/actor_swap",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "in_basket/small_actor",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "in_basket/large_target",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "in_basket/rotated_translated",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "in_basket/duplicate_target",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "in_basket/negated",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "in_basket/combined",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "sit_dining/reference",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "sit_dining/actor_swap",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "sit_dining/actor_rig_swap",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "sit_dining/target_swap",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "sit_dining/small_actor",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "sit_dining/large_target",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "sit_dining/rotated_translated",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "sit_dining/start_behind",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "sit_dining/start_too_close",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "sit_dining/duplicate_target",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "sit_dining/negated",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "sit_dining/cancelled",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "sit_dining/target_removed",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "sit_dining/out_of_reach",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "sit_dining/seat_occupied",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "sit_dining/combined",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "sit_sofa/reference",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "sit_sofa/actor_swap",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "sit_sofa/actor_rig_swap",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "sit_sofa/target_swap",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "sit_sofa/small_actor",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "sit_sofa/large_target",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "sit_sofa/rotated_translated",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "sit_sofa/start_behind",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "sit_sofa/start_too_close",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "sit_sofa/duplicate_target",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "sit_sofa/negated",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "sit_sofa/cancelled",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "sit_sofa/target_removed",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "sit_sofa/out_of_reach",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "sit_sofa/seat_occupied",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "sit_sofa/combined",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "sit_stool/reference",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "sit_stool/actor_swap",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "sit_stool/actor_rig_swap",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "sit_stool/target_swap",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "sit_stool/small_actor",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "sit_stool/large_target",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "sit_stool/rotated_translated",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "sit_stool/start_behind",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "sit_stool/start_too_close",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "sit_stool/duplicate_target",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "sit_stool/negated",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "sit_stool/cancelled",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "sit_stool/target_removed",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "sit_stool/out_of_reach",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "sit_stool/seat_occupied",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "sit_stool/combined",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "stand_crate/reference",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "stand_crate/actor_swap",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "stand_crate/actor_rig_swap",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "stand_crate/target_swap",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "stand_crate/small_actor",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "stand_crate/large_target",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "stand_crate/rotated_translated",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "stand_crate/start_behind",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "stand_crate/start_too_close",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "stand_crate/duplicate_target",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "stand_crate/negated",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "stand_crate/cancelled",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "stand_crate/target_removed",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "stand_crate/out_of_reach",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "stand_crate/combined",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "pick_up/reference",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "pick_up/actor_swap",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "pick_up/actor_rig_swap",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "pick_up/target_swap",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "pick_up/small_actor",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "pick_up/large_target",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "pick_up/rotated_translated",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "pick_up/start_behind",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "pick_up/start_too_close",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "pick_up/duplicate_target",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "pick_up/negated",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "pick_up/cancelled",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "pick_up/target_removed",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "pick_up/out_of_reach",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "pick_up/hands_busy",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "pick_up/combined",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "carry/reference",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "carry/actor_swap",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "carry/actor_rig_swap",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "carry/small_actor",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "carry/large_target",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "carry/rotated_translated",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "carry/start_behind",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "carry/start_too_close",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "carry/duplicate_target",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "carry/negated",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "carry/cancelled",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "carry/target_removed",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "carry/combined",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "place/reference",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "place/actor_swap",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "place/actor_rig_swap",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "place/small_actor",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "place/large_target",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "place/rotated_translated",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "place/start_behind",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "place/start_too_close",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "place/duplicate_target",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "place/negated",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "place/cancelled",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "place/target_removed",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "place/combined",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "insert/reference",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "insert/actor_swap",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "insert/actor_rig_swap",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "insert/small_actor",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "insert/large_target",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "insert/rotated_translated",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "insert/start_behind",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "insert/start_too_close",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "insert/duplicate_target",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "insert/negated",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "insert/cancelled",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "insert/target_removed",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "insert/combined",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "chop/reference",
+      "fullInteraction": "unmeasured",
+      "component": "measured",
+      "scope": "Chopping final stance and axe-tip contact proxies only.",
+      "methods": [
+        {
+          "method": "default",
+          "status": "fail",
+          "strikeError": 3.115845522211729,
+          "windowRms": 3.1134245910740193,
+          "maxTipPenetration": 0,
+          "maxCycleTipPenetration": 0,
+          "bodyClearance": 3.609938363027601,
+          "obstacleCollision": false,
+          "feasible": true,
+          "strikeTime": 0.23361110438903174,
+          "clipDurationS": 0.9666666388511658,
+          "strikePhase": 0.24166666666666667
+        },
+        {
+          "method": "manual",
+          "status": "pass",
+          "strikeError": 0.033861226007272156,
+          "windowRms": 0.0023195815669074774,
+          "maxTipPenetration": 0.0025565965996404427,
+          "maxCycleTipPenetration": 0.006218514139129466,
+          "bodyClearance": 0.49450506019857937,
+          "obstacleCollision": false,
+          "feasible": true,
+          "strikeTime": 0.23361110438903174,
+          "clipDurationS": 0.9666666388511658,
+          "strikePhase": 0.24166666666666667
+        },
+        {
+          "method": "fit",
+          "status": "pass",
+          "strikeError": 2.5438405243138006e-16,
+          "windowRms": 0.0003313718823445753,
+          "maxTipPenetration": 0,
+          "maxCycleTipPenetration": 0,
+          "bodyClearance": 0.4978080730299416,
+          "obstacleCollision": false,
+          "feasible": true,
+          "strikeTime": 0.23361110438903174,
+          "clipDurationS": 0.9666666388511658,
+          "strikePhase": 0.24166666666666667
+        }
+      ]
+    },
+    {
+      "id": "chop/actor_swap",
+      "fullInteraction": "unmeasured",
+      "component": "measured",
+      "scope": "Chopping final stance and axe-tip contact proxies only.",
+      "methods": [
+        {
+          "method": "default",
+          "status": "fail",
+          "strikeError": 3.0461988523984225,
+          "windowRms": 3.043647616497383,
+          "maxTipPenetration": 0,
+          "maxCycleTipPenetration": 0,
+          "bodyClearance": 3.609938363027601,
+          "obstacleCollision": false,
+          "feasible": true,
+          "strikeTime": 0.23361110438903174,
+          "clipDurationS": 0.9666666388511658,
+          "strikePhase": 0.24166666666666667
+        },
+        {
+          "method": "manual",
+          "status": "fail",
+          "strikeError": 0.08036830987390593,
+          "windowRms": 0.07362435987405895,
+          "maxTipPenetration": 0.07521559412295321,
+          "maxCycleTipPenetration": 0.0811348495017366,
+          "bodyClearance": 0.49450506019857937,
+          "obstacleCollision": false,
+          "feasible": true,
+          "strikeTime": 0.23361110438903174,
+          "clipDurationS": 0.9666666388511658,
+          "strikePhase": 0.24166666666666667
+        },
+        {
+          "method": "fit",
+          "status": "pass",
+          "strikeError": 4.996003610813204e-16,
+          "windowRms": 0.0003311922084161424,
+          "maxTipPenetration": 0,
+          "maxCycleTipPenetration": 0,
+          "bodyClearance": 0.5680598000561361,
+          "obstacleCollision": false,
+          "feasible": true,
+          "strikeTime": 0.23361110438903174,
+          "clipDurationS": 0.9666666388511658,
+          "strikePhase": 0.24166666666666667
+        }
+      ]
+    },
+    {
+      "id": "chop/actor_rig_swap",
+      "fullInteraction": "unmeasured",
+      "component": "measured",
+      "scope": "Chopping final stance and axe-tip contact proxies only.",
+      "methods": [
+        {
+          "method": "default",
+          "status": "fail",
+          "strikeError": 3.107496722521992,
+          "windowRms": 3.3332729793562907,
+          "maxTipPenetration": 0,
+          "maxCycleTipPenetration": 0,
+          "bodyClearance": 3.6099019904022915,
+          "obstacleCollision": false,
+          "feasible": true,
+          "strikeTime": 0.1611111064751943,
+          "clipDurationS": 0.9666666388511658,
+          "strikePhase": 0.16666666666666669
+        },
+        {
+          "method": "manual",
+          "status": "fail",
+          "strikeError": 0.18213167030868385,
+          "windowRms": 0.42374336867719925,
+          "maxTipPenetration": 0.05699997695110734,
+          "maxCycleTipPenetration": 0.06370180544464629,
+          "bodyClearance": 0.4884469214008028,
+          "obstacleCollision": false,
+          "feasible": true,
+          "strikeTime": 0.1611111064751943,
+          "clipDurationS": 0.9666666388511658,
+          "strikePhase": 0.16666666666666669
+        },
+        {
+          "method": "fit",
+          "status": "pass",
+          "strikeError": 6.304854800243424e-16,
+          "windowRms": 0.395943289311231,
+          "maxTipPenetration": 2.7755575615628914e-15,
+          "maxCycleTipPenetration": 0,
+          "bodyClearance": 0.5545779781283652,
+          "obstacleCollision": false,
+          "feasible": true,
+          "strikeTime": 0.1611111064751943,
+          "clipDurationS": 0.9666666388511658,
+          "strikePhase": 0.16666666666666669
+        }
+      ]
+    },
+    {
+      "id": "chop/target_swap",
+      "fullInteraction": "unmeasured",
+      "component": "measured",
+      "scope": "Chopping final stance and axe-tip contact proxies only.",
+      "methods": [
+        {
+          "method": "default",
+          "status": "fail",
+          "strikeError": 3.348687141150234,
+          "windowRms": 3.3449363004407986,
+          "maxTipPenetration": 0,
+          "maxCycleTipPenetration": 0,
+          "bodyClearance": 3.7712432697552836,
+          "obstacleCollision": false,
+          "feasible": true,
+          "strikeTime": 0.23361110438903174,
+          "clipDurationS": 0.9666666388511658,
+          "strikePhase": 0.24166666666666667
+        },
+        {
+          "method": "manual",
+          "status": "fail",
+          "strikeError": 1.7790375507015834,
+          "windowRms": 1.6911292343746267,
+          "maxTipPenetration": 0,
+          "maxCycleTipPenetration": 0,
+          "bodyClearance": 1.7402959712957782,
+          "obstacleCollision": false,
+          "feasible": true,
+          "strikeTime": 0.23361110438903174,
+          "clipDurationS": 0.9666666388511658,
+          "strikePhase": 0.24166666666666667
+        },
+        {
+          "method": "fit",
+          "status": "pass",
+          "strikeError": 2.220446049250313e-16,
+          "windowRms": 0.0033106193309561283,
+          "maxTipPenetration": 0.005573310320541619,
+          "maxCycleTipPenetration": 0.008538524783665513,
+          "bodyClearance": 0.4895557052015362,
+          "obstacleCollision": false,
+          "feasible": true,
+          "strikeTime": 0.23361110438903174,
+          "clipDurationS": 0.9666666388511658,
+          "strikePhase": 0.24166666666666667
+        }
+      ]
+    },
+    {
+      "id": "chop/small_actor",
+      "fullInteraction": "unmeasured",
+      "component": "measured",
+      "scope": "Chopping final stance and axe-tip contact proxies only.",
+      "methods": [
+        {
+          "method": "default",
+          "status": "fail",
+          "strikeError": 3.239553133458859,
+          "windowRms": 3.236888827755775,
+          "maxTipPenetration": 0,
+          "maxCycleTipPenetration": 0,
+          "bodyClearance": 3.6104073655490847,
+          "obstacleCollision": false,
+          "feasible": true,
+          "strikeTime": 0.23361110438903174,
+          "clipDurationS": 0.9666666388511658,
+          "strikePhase": 0.24166666666666667
+        },
+        {
+          "method": "manual",
+          "status": "fail",
+          "strikeError": 0.19902106902598393,
+          "windowRms": 0.1980665876678864,
+          "maxTipPenetration": 0,
+          "maxCycleTipPenetration": 0,
+          "bodyClearance": 0.5710675601985793,
+          "obstacleCollision": false,
+          "feasible": true,
+          "strikeTime": 0.23361110438903174,
+          "clipDurationS": 0.9666666388511658,
+          "strikePhase": 0.24166666666666667
+        },
+        {
+          "method": "fit",
+          "status": "pass",
+          "strikeError": 5.551115123125783e-17,
+          "windowRms": 0.0002612771286342918,
+          "maxTipPenetration": 0,
+          "maxCycleTipPenetration": 0,
+          "bodyClearance": 0.37402718677356356,
+          "obstacleCollision": false,
+          "feasible": true,
+          "strikeTime": 0.23361110438903174,
+          "clipDurationS": 0.9666666388511658,
+          "strikePhase": 0.24166666666666667
+        }
+      ]
+    },
+    {
+      "id": "chop/large_target",
+      "fullInteraction": "unmeasured",
+      "component": "measured",
+      "scope": "Chopping final stance and axe-tip contact proxies only.",
+      "methods": [
+        {
+          "method": "default",
+          "status": "fail",
+          "strikeError": 3.7537104875570666,
+          "windowRms": 3.7493313030589728,
+          "maxTipPenetration": 0,
+          "maxCycleTipPenetration": 0,
+          "bodyClearance": 4.246541814021066,
+          "obstacleCollision": false,
+          "feasible": true,
+          "strikeTime": 0.23361110438903174,
+          "clipDurationS": 0.9666666388511658,
+          "strikePhase": 0.24166666666666667
+        },
+        {
+          "method": "manual",
+          "status": "fail",
+          "strikeError": 0.23929367823985667,
+          "windowRms": 0.23780200006852936,
+          "maxTipPenetration": 0,
+          "maxCycleTipPenetration": 0,
+          "bodyClearance": 0.7347315782581534,
+          "obstacleCollision": false,
+          "feasible": true,
+          "strikeTime": 0.23361110438903174,
+          "clipDurationS": 0.9666666388511658,
+          "strikePhase": 0.24166666666666667
+        },
+        {
+          "method": "fit",
+          "status": "pass",
+          "strikeError": 2.482534153247273e-16,
+          "windowRms": 0.00034840740471930073,
+          "maxTipPenetration": 0,
+          "maxCycleTipPenetration": 0,
+          "bodyClearance": 0.49832023045755586,
+          "obstacleCollision": false,
+          "feasible": true,
+          "strikeTime": 0.23361110438903174,
+          "clipDurationS": 0.9666666388511658,
+          "strikePhase": 0.24166666666666667
+        }
+      ]
+    },
+    {
+      "id": "chop/rotated_translated",
+      "fullInteraction": "unmeasured",
+      "component": "measured",
+      "scope": "Chopping final stance and axe-tip contact proxies only.",
+      "methods": [
+        {
+          "method": "default",
+          "status": "fail",
+          "strikeError": 3.115949094119469,
+          "windowRms": 3.113521359254872,
+          "maxTipPenetration": 0,
+          "maxCycleTipPenetration": 0,
+          "bodyClearance": 3.609871263646905,
+          "obstacleCollision": false,
+          "feasible": true,
+          "strikeTime": 0.23361110438903174,
+          "clipDurationS": 0.9666666388511658,
+          "strikePhase": 0.24166666666666667
+        },
+        {
+          "method": "manual",
+          "status": "pass",
+          "strikeError": 0.03311111055232923,
+          "windowRms": 0.0023181662758465574,
+          "maxTipPenetration": 0.002554898910937742,
+          "maxCycleTipPenetration": 0.006233879182719837,
+          "bodyClearance": 0.49435658526480647,
+          "obstacleCollision": false,
+          "feasible": true,
+          "strikeTime": 0.23361110438903174,
+          "clipDurationS": 0.9666666388511658,
+          "strikePhase": 0.24166666666666667
+        },
+        {
+          "method": "fit",
+          "status": "pass",
+          "strikeError": 2.220446049250313e-16,
+          "windowRms": 0.0003313744848277232,
+          "maxTipPenetration": 3.3306690738754696e-16,
+          "maxCycleTipPenetration": 2.7755575615628914e-17,
+          "bodyClearance": 0.4976543365237068,
+          "obstacleCollision": false,
+          "feasible": true,
+          "strikeTime": 0.23361110438903174,
+          "clipDurationS": 0.9666666388511658,
+          "strikePhase": 0.24166666666666667
+        }
+      ]
+    },
+    {
+      "id": "chop/start_behind",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Walking start states and duplicate-instance binding are outside final-placement fitting."
+    },
+    {
+      "id": "chop/start_too_close",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Walking start states and duplicate-instance binding are outside final-placement fitting."
+    },
+    {
+      "id": "chop/duplicate_target",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Walking start states and duplicate-instance binding are outside final-placement fitting."
+    },
+    {
+      "id": "chop/negated",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Chopping placement does not implement cancellation, removal or language policies."
+    },
+    {
+      "id": "chop/cancelled",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Chopping placement does not implement cancellation, removal or language policies."
+    },
+    {
+      "id": "chop/target_removed",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Chopping placement does not implement cancellation, removal or language policies."
+    },
+    {
+      "id": "chop/combined",
+      "fullInteraction": "unmeasured",
+      "component": "measured",
+      "scope": "Chopping final stance and axe-tip contact proxies only.",
+      "methods": [
+        {
+          "method": "default",
+          "status": "fail",
+          "strikeError": 3.9088830809878967,
+          "windowRms": 3.9504558120887983,
+          "maxTipPenetration": 0,
+          "maxCycleTipPenetration": 0,
+          "bodyClearance": 4.2427255647449815,
+          "obstacleCollision": false,
+          "feasible": true,
+          "strikeTime": 0.23361110438903174,
+          "clipDurationS": 0.9666666388511658,
+          "strikePhase": 0.24166666666666667
+        },
+        {
+          "method": "manual",
+          "status": "fail",
+          "strikeError": 2.2231669323577052,
+          "windowRms": 2.229792198461664,
+          "maxTipPenetration": 0,
+          "maxCycleTipPenetration": 0,
+          "bodyClearance": 2.1956532337465706,
+          "obstacleCollision": false,
+          "feasible": true,
+          "strikeTime": 0.23361110438903174,
+          "clipDurationS": 0.9666666388511658,
+          "strikePhase": 0.24166666666666667
+        },
+        {
+          "method": "fit",
+          "status": "fail",
+          "strikeError": 1.4043333874306805e-15,
+          "windowRms": 0.007772973847361188,
+          "maxTipPenetration": 0.010801998665505727,
+          "maxCycleTipPenetration": 0.07529136237477621,
+          "bodyClearance": 0.39887332467132053,
+          "obstacleCollision": false,
+          "feasible": true,
+          "strikeTime": 0.23361110438903174,
+          "clipDurationS": 0.9666666388511658,
+          "strikePhase": 0.24166666666666667
+        }
+      ]
+    },
+    {
+      "id": "hammer/reference",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "hammer/actor_swap",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "hammer/actor_rig_swap",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "hammer/small_actor",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "hammer/large_target",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "hammer/rotated_translated",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "hammer/start_behind",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "hammer/start_too_close",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "hammer/duplicate_target",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "hammer/negated",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "hammer/cancelled",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "hammer/target_removed",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "hammer/combined",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "water/reference",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "water/actor_swap",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "water/actor_rig_swap",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "water/small_actor",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "water/large_target",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "water/rotated_translated",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "water/start_behind",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "water/start_too_close",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "water/duplicate_target",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "water/negated",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "water/cancelled",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "water/target_removed",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "water/combined",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "kick/reference",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "kick/actor_swap",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "kick/actor_rig_swap",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "kick/target_swap",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "kick/small_actor",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "kick/large_target",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "kick/rotated_translated",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "kick/start_behind",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "kick/start_too_close",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "kick/duplicate_target",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "kick/negated",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "kick/cancelled",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "kick/target_removed",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "kick/out_of_reach",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "kick/combined",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "open_fridge/reference",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "open_fridge/actor_swap",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "open_fridge/actor_rig_swap",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "open_fridge/small_actor",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "open_fridge/large_target",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "open_fridge/rotated_translated",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "open_fridge/start_behind",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "open_fridge/start_too_close",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "open_fridge/duplicate_target",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "open_fridge/negated",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "open_fridge/cancelled",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "open_fridge/target_removed",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "open_fridge/out_of_reach",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "open_fridge/hands_busy",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "open_fridge/already_done",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "open_fridge/combined",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "close_fridge/reference",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "close_fridge/actor_swap",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "close_fridge/actor_rig_swap",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "close_fridge/small_actor",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "close_fridge/large_target",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "close_fridge/rotated_translated",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "close_fridge/start_behind",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "close_fridge/start_too_close",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "close_fridge/duplicate_target",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "close_fridge/negated",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "close_fridge/cancelled",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "close_fridge/target_removed",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "close_fridge/out_of_reach",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "close_fridge/hands_busy",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "close_fridge/already_done",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "close_fridge/combined",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "open_chest/reference",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "open_chest/actor_swap",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "open_chest/actor_rig_swap",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "open_chest/small_actor",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "open_chest/large_target",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "open_chest/rotated_translated",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "open_chest/start_behind",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "open_chest/start_too_close",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "open_chest/duplicate_target",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "open_chest/negated",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "open_chest/cancelled",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "open_chest/target_removed",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "open_chest/out_of_reach",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "open_chest/hands_busy",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "open_chest/already_done",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "open_chest/combined",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "open_cabinet/reference",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "open_cabinet/actor_swap",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "open_cabinet/actor_rig_swap",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "open_cabinet/small_actor",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "open_cabinet/large_target",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "open_cabinet/rotated_translated",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "open_cabinet/start_behind",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "open_cabinet/start_too_close",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "open_cabinet/duplicate_target",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "open_cabinet/negated",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "open_cabinet/cancelled",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "open_cabinet/target_removed",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "open_cabinet/out_of_reach",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "open_cabinet/hands_busy",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "open_cabinet/already_done",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "open_cabinet/combined",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "talk/reference",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "talk/actor_swap",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "talk/actor_rig_swap",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "talk/small_actor",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "talk/large_target",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "talk/rotated_translated",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "talk/start_behind",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "talk/start_too_close",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "talk/duplicate_target",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "talk/negated",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "talk/cancelled",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "talk/target_removed",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "talk/out_of_reach",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "talk/combined",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "handover/reference",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "handover/actor_swap",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "handover/actor_rig_swap",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "handover/small_actor",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "handover/large_target",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "handover/rotated_translated",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "handover/start_behind",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "handover/start_too_close",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "handover/duplicate_target",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "handover/negated",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "handover/cancelled",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "handover/target_removed",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "handover/combined",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "shared_carry/reference",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "shared_carry/actor_swap",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "shared_carry/actor_rig_swap",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "shared_carry/small_actor",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "shared_carry/large_target",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "shared_carry/rotated_translated",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "shared_carry/start_behind",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "shared_carry/start_too_close",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "shared_carry/duplicate_target",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "shared_carry/negated",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "shared_carry/cancelled",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "shared_carry/target_removed",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "shared_carry/out_of_reach",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "shared_carry/combined",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "retreat/reference",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "retreat/actor_swap",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "retreat/target_swap",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "retreat/small_actor",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "retreat/large_target",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "retreat/rotated_translated",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "retreat/start_behind",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "retreat/start_too_close",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "retreat/duplicate_target",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "retreat/negated",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "retreat/cancelled",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "retreat/target_removed",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "retreat/combined",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "walk_chop/reference",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "walk_chop/actor_swap",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "walk_chop/actor_rig_swap",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "walk_chop/small_actor",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "walk_chop/large_target",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "walk_chop/rotated_translated",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "walk_chop/start_behind",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "walk_chop/start_too_close",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "walk_chop/duplicate_target",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "walk_chop/negated",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "walk_chop/cancelled",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "walk_chop/target_removed",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "walk_chop/combined",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "pick_carry_place/reference",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "pick_carry_place/actor_swap",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "pick_carry_place/actor_rig_swap",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "pick_carry_place/small_actor",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "pick_carry_place/large_target",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "pick_carry_place/rotated_translated",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "pick_carry_place/start_behind",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "pick_carry_place/start_too_close",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "pick_carry_place/duplicate_target",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "pick_carry_place/negated",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "pick_carry_place/cancelled",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "pick_carry_place/target_removed",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "pick_carry_place/out_of_reach",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "pick_carry_place/hands_busy",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "pick_carry_place/combined",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "fridge_sequence/reference",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "fridge_sequence/actor_swap",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "fridge_sequence/actor_rig_swap",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "fridge_sequence/small_actor",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "fridge_sequence/large_target",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "fridge_sequence/rotated_translated",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "fridge_sequence/start_behind",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "fridge_sequence/start_too_close",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "fridge_sequence/duplicate_target",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "fridge_sequence/negated",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "fridge_sequence/cancelled",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "fridge_sequence/target_removed",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "fridge_sequence/combined",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "stop_follow/reference",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "stop_follow/actor_swap",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "stop_follow/small_actor",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "stop_follow/large_target",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "stop_follow/rotated_translated",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "stop_follow/start_behind",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "stop_follow/start_too_close",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "stop_follow/duplicate_target",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "stop_follow/negated",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "stop_follow/cancelled",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "stop_follow/target_removed",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    },
+    {
+      "id": "stop_follow/combined",
+      "fullInteraction": "unmeasured",
+      "component": "unsupported",
+      "reason": "Requires an interaction-specific solver or controller."
+    }
+  ]
+}

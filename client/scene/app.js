@@ -5,6 +5,8 @@ import { createPanel } from './panel.js';
 
 const DEBOUNCE_MS = 250;
 const EXAMPLES = [
+  'A fox walks up to a horse and stops beside it',
+  'A horse walks very slowly to the right. A fox follows the horse quickly',
   'A farmer chops wood under an autumn oak tree while two dogs play nearby',
   'A T-rex chases a running horse across the mountain plateau',
   'A red sports car drives down a city street at night in the rain',

@@ -4,8 +4,14 @@
   "scripts": {
     "test": "node --test test/*.test.js",
     "start": "node server/index.js",
+    "dev": "node --watch server/index.js",
     "assets": "node scripts/fetch-assets.js && node scripts/asset-docs.js",
     "probe": "node scripts/probe.js",
+    "contact:probe": "node scripts/contact-probe.js",
+    "interactions:audit": "node scripts/interaction-audit.js",
+    "interactions:evaluate": "node scripts/interaction-evaluate.js",
+    "profiles:probe": "node scripts/profile-probe.js",
+    "scenes:evaluate": "node scripts/scene-evaluate.js",
     "docs": "node scripts/asset-docs.js"
   },
   "author": "",

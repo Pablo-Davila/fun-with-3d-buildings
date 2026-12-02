@@ -1,0 +1,40 @@
+// Profile-specific contact policies. These are lab components, not a complete
+// language-to-story controller. Tolerances are development proxies, in metres.
+export const INTERACTION_PROFILES = {
+  strike: {label:'Strike · axe meets wood',action:'chop',phase:'Maximum forward downswing in a reachable height band.',contact:'Axe edge → wood surface',rootAxes:['x','z','yaw'],gapLimit:.05,
+    checks:['Strike gap','Whole-cycle tip-depth proxy','Body/obstacle stance clearance'],limitations:'Existing chopping fitter; no independent impact label, second-hand grip or full axe-volume collision.'},
+  grasp: {label:'Grasp · pick up fruit',action:'pick_up',phase:'Descending palm nearest prop height, between 20% and 60% of pickup clip.',contact:'Palm anchor proxy → prop centre',rootAxes:['x','z','yaw'],gapLimit:.03,
+    phaseRange:[.2,.6],palmBlend:.5,soleOffsetRatio:.04,groundLimit:.08,gripSizeRatio:.12,
+    checks:['Grasp gap','Hand-relative attachment drift','Foot/ground proxy'],limitations:'Palm anchor is a bone midpoint; fingers, whole-body collision and approach are not solved. Ground height is fixed.'},
+  support: {label:'Support · sit with feet on the ground',action:'sit',phase:'Stable seated loop, sampled over its full duration.',contact:'Pelvis underside proxy → upward seat patch',rootAxes:['x','y','z','yaw'],gapLimit:.03,
+    pelvisOffsetRatio:.06,soleOffsetRatio:.04,groundLimit:.08,footSupport:'ground',
+    checks:['Seat gap over loop','Both foot/ground proxies'],limitations:'Seat comes from an upward-triangle heuristic; pelvis/sole offsets are proportional proxies. Feet are checked against the ground only; stool footrests are not evaluated. No leg IK, back collision or sit-down transition.'},
+};
+
+export const PROFILE_CASES = [
+  {id:'strike-oak',profile:'strike',label:'Farmer chops oak',actorId:'farmer',targetId:'oak_tree'},
+  {id:'strike-combined',profile:'strike',label:'Explorer + birch + sizes + rotation (known cycle failure)',actorId:'explorer',targetId:'birch_tree',actorScale:.85,targetScale:1.2,yaw:-Math.PI/3,x:-1.5,z:2.3660254037844384},
+  {id:'grasp-ground',profile:'grasp',label:'Farmer picks up an apple on the ground',actorId:'farmer',targetId:'apple'},
+  {id:'grasp-crate',profile:'grasp',label:'Farmer picks up an apple from a crate',actorId:'farmer',targetId:'apple',pedestal:'wooden_crate'},
+  {id:'grasp-lemon',profile:'grasp',label:'Witch picks up a lemon from a crate',actorId:'witch',targetId:'lemon',pedestal:'wooden_crate'},
+  {id:'grasp-rig',profile:'grasp',label:'Mixamo soldier picks up an apple',actorId:'soldier',targetId:'apple',pedestal:'wooden_crate'},
+  {id:'grasp-small',profile:'grasp',label:'Smaller farmer picks up raised fruit',actorId:'farmer',targetId:'apple',pedestal:'wooden_crate',actorScale:.75},
+  {id:'grasp-transformed',profile:'grasp',label:'Pickup after scene rotation and translation',actorId:'farmer',targetId:'apple',pedestal:'wooden_crate',yaw:Math.PI/3,x:2,z:-1},
+  {id:'grasp-large',profile:'grasp',label:'Oversized apple exceeds one-hand grip proxy',actorId:'farmer',targetId:'apple',pedestal:'wooden_crate',targetScale:3,expected:'declined'},
+  {id:'grasp-busy',profile:'grasp',label:'Occupied hands: decline pickup',actorId:'farmer',targetId:'apple',pedestal:'wooden_crate',blocked:'hands_busy',expected:'declined'},
+  {id:'sit-chair',profile:'support',label:'Farmer sits on dining chair',actorId:'farmer',targetId:'dining_chair'},
+  {id:'sit-school',profile:'support',label:'Witch sits on school chair',actorId:'witch',targetId:'school_chair'},
+  {id:'sit-sofa',profile:'support',label:'Woman sits on sofa',actorId:'casual_woman',targetId:'sofa'},
+  {id:'sit-stool',profile:'support',label:'Farmer sits on high stool (check feet)',actorId:'farmer',targetId:'bar_stool'},
+  {id:'sit-rig',profile:'support',label:'Mixamo soldier sits on dining chair',actorId:'soldier',targetId:'dining_chair'},
+  {id:'sit-transformed',profile:'support',label:'Scaled actor, rotated and translated sofa',actorId:'farmer',targetId:'sofa',actorScale:.85,targetScale:1.2,yaw:-Math.PI/4,x:2,z:1},
+  {id:'sit-occupied',profile:'support',label:'Occupied seat: decline sitting',actorId:'farmer',targetId:'dining_chair',blocked:'seat_occupied',expected:'declined'},
+];
+
+export function profileFiles(c,byId,actions,sources) {
+  const actor=byId.get(c.actorId),target=byId.get(c.targetId);
+  const source=sources[actions[INTERACTION_PROFILES[c.profile].action].from];
+  const form=c.form??(target.forms?.summer?'summer':Object.keys(target.forms??{})[0]);
+  return {actor:actor.file,target:target.forms?target.forms[form].file:target.file,animations:source.file,
+    ...(c.profile==='strike'?{axe:byId.get('axe').file,idleAnimations:sources[actions.idle.from].file}:{}),...(c.pedestal?{pedestal:byId.get(c.pedestal).file}:{})};
+}
