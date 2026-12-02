@@ -25,7 +25,8 @@ export const STATE_TASK = 'A live 3D scene illustrates one page of a children\'s
   'When asked whether the scene includes a model, answer no if it is absent, removed, negated, only a metaphor, or a different kind of thing was asked for. ' +
   'Words about how the scene is filmed (the camera, lens, shot, angle, zoom) describe the view, not an object in the scene. ' +
   'For the camera, lighting, atmosphere and scenery of the place, choose what a film director would to make this moment look its best and most lively: infer from the tone, setting and action, and follow the text wherever it states them. ' +
-  'Everything chosen must be believable for this place, time of day and weather; a good director adds atmosphere, not clutter.';
+  'Everything chosen must be believable for this place, time of day and weather; a good director adds atmosphere, not clutter. ' +
+  'Add what the text does not state (background models, weather, particles, things in the sky) only once the story makes clear what kind of place and moment this is; while that is open ("sand" could be a beach or a desert), keep to what is stated.';
 
 // Jev sees the most recent earlier pages that fit in STORY_CHARS; the browser sends only those.
 export const PAGE_CHARS = 1500;
@@ -168,8 +169,8 @@ export function sceneQuestions() {
     'scene.ground.puddles': score('How wet should the ground be?', ['Dry', 'Damp', 'A few puddles', 'Many puddles', 'Flooded']),
     'scene.ground.water': choice('Is there water in the place?', WATERS),
     'scene.ground.mountains': noul('Should hills or mountains show in the distance?'),
-    'cast.unlisted': noul('Does the text ask to show something visible that is NOT one of these: ' +
-      subjects.map(s => s.label).join(', ') + ', or a place or weather?'),
+    'cast.unlisted': noul('Does the text name a person, creature or object to show that none of these models could stand for: ' +
+      subjects.map(s => s.label).join(', ') + '? The place, ground, water, sky (sun, moon, stars, clouds, rainbow), light and weather don\'t count.'),
     ...slotQuestions(),
     ...groupQuestions(),
   };
@@ -194,7 +195,7 @@ export function placeQuestions() {
     'scene.ground.surface': choice('What is the ground or floor made of?', SURFACES),
     'scene.ground.hills': score('How hilly is the land around the scene?', ['Flat', 'Gently rolling', 'Hilly', 'Steep hills', 'Mountainous']),
     ...Object.fromEntries(ORDINALS.slice(0, DRESSING_SLOTS).map((ordinal, i) => ['scene.dressing.slot' + (i + 1), choice(
-      `Besides what the text names, which catalog model would ${ordinal === '1st' ? 'best' : `next best (the ${ordinal} choice, different from the ones before)`} fill in the background of this place?`, DRESSING)])),
+      `Besides what the text names, which catalog model would ${ordinal === '1st' ? 'best' : `next best (the ${ordinal} choice, different from the ones before)`} fill in the background of this place? Nothing more if the story is too vague to tell what kind of place it is (is "sand" a beach or a desert?).`, DRESSING)])),
   };
 }
 

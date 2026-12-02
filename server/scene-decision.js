@@ -15,7 +15,7 @@ const details = ids => Object.assign({}, ...ids.map(id => detailQuestions(byId.g
  * that newly qualify get their details, and a newly chosen place what it is built
  * from (ground, walls, background models), in one follow-up request.
  */
-export async function decideScene({ page, story = [], active = [], setting = null } = {}, key, request = fetch) {
+export async function decideScene({ page, story = [], active = [], setting = null, dressed = true } = {}, key, request = fetch) {
   if (typeof page !== 'string' || !page.trim() || page.length > PAGE_CHARS) return [400, { error: `Enter 1–${PAGE_CHARS.toLocaleString('en')} characters.` }];
   if (!Array.isArray(story) || !story.every(p => typeof p === 'string' && p.length <= PAGE_CHARS)) return [400, { error: 'Invalid story pages.' }];
   if (!key) return [503, { error: 'Add TYPESAFE_API_KEY to .env to enable live scenes.' }];
@@ -34,8 +34,10 @@ export async function decideScene({ page, story = [], active = [], setting = nul
   const cast = [...selectSubjects(answers, new Set(onStage))];
   const arriving = cast.filter(id => !onStage.includes(id));
   const place = chooseSetting(answers, typeof setting === 'string' ? setting : null);
-  const build = place && place !== setting ? placeQuestions() : {};
-  if (arriving.length || place && place !== setting) {
+  // A new place is built; so is one still bare, since an early page may have been too
+  // vague to say what fills it ("sand": a beach or a desert?).
+  const build = place && (place !== setting || !dressed) ? placeQuestions() : {};
+  if (arriving.length || Object.keys(build).length) {
     // A new arrival may be the main subject, so the choice is asked again over the whole cast.
     const second = await ask({ ...details(arriving), ...(arriving.length && mainQuestion(cast)), ...build });
     if (second[0] !== 200) return second;

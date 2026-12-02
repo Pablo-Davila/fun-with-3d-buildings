@@ -228,10 +228,15 @@ export function interpret(answers, previous = {}) {
 const MIN_SHARE = .08;
 function dressing(answers) {
   const mix = new Map();
+  // Later slots are "the next best"; after "nothing more" there is no next, so each
+  // slot counts only as far as the slots before it chose a model.
+  let more = 1;
   for (let i = 1; i <= DRESSING_SLOTS; i++) {
     const slot = answers['scene.dressing.slot' + i];
-    for (const [option, p] of Object.entries(slot?.probabilities ?? (slot ? { [slot.choice]: 1 } : {})))
-      mix.set(option, (mix.get(option) ?? 0) + p / DRESSING_SLOTS);
+    const probabilities = slot?.probabilities ?? (slot ? { [slot.choice]: 1 } : {});
+    for (const [option, p] of Object.entries(probabilities))
+      mix.set(option, (mix.get(option) ?? 0) + p * more / DRESSING_SLOTS);
+    more *= 1 - (probabilities.none ?? 0);
   }
   return [...mix].filter(([option, weight]) => option !== 'none' && weight >= MIN_SHARE).sort((a, b) => b[1] - a[1])
     .map(([option, weight]) => { const [id, form] = option.split(':'); return { id, form: form ?? null, weight }; });

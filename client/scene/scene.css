@@ -45,6 +45,8 @@ a:hover { color: var(--ink); }
   transition: left .25s ease; z-index: 2; }
 body.panel-open #composer { left: calc((100vw - min(360px, 42vw)) / 2); width: min(720px, calc(100vw - min(360px, 42vw) - 40px)); }
 #field { position: relative; }
+#missing { width: fit-content; margin: 0 0 6px 6px; padding: 3px 9px; border-radius: 999px; background: #101317b3; color: var(--muted); font-size: 11px; }
+#missing[hidden] { display: none; }
 #input { display: block; width: 100%; resize: none; border: 1px solid #ffffff2a; border-radius: 14px; padding: 14px 56px 30px 16px; color: var(--ink);
   background: #101317d9; backdrop-filter: blur(10px); font-family: inherit; font-size: 16px; line-height: 1.4; outline: none; }
 #input:focus { border-color: #ffffff55; }

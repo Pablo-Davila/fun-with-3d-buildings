@@ -4,7 +4,7 @@ The app draws one page of a children's story at a time. Each asset is a data ent
 
 ## Design rule: the model decides
 
-Every choice about the scene, stated or not, is a Jev answer: who is on stage, the place and its background models, the camera, lighting, weather, particles and ground. Questions ask what a director would choose for this moment, so unstated things are inferred from tone, setting and action, while anything the text states wins. The code defines what each answer looks like ("night" is a dim blue sun) and never adds its own "if X then Y" rules about what appears. When a scene comes out wrong, change the question, `STATE_TASK`, the request plan or the order of decisions, the model, or the asset, not a special case in code.
+Every choice about the scene, stated or not, is a Jev answer: who is on stage, the place and its background models, the camera, lighting, weather, particles and ground. Questions ask what a director would choose for this moment, so unstated things are inferred from tone, setting and action, while anything the text states wins. Additions the text doesn't state (background models, weather, particles, things in the sky) wait until the story makes the place and moment clear, and show only when Jev is fairly sure (below a 35% chance, nothing), so a vague page shows just what it says. The code defines what each answer looks like ("night" is a dim blue sun) and never adds its own "if X then Y" rules about what appears. When a scene comes out wrong, change the question, `STATE_TASK`, the request plan or the order of decisions, the model, or the asset, not a special case in code.
 
 ## One update
 
@@ -48,7 +48,7 @@ Each subject is shown when any of these holds. The numbers are in `THRESHOLDS` i
 | A casting slot picked it ("which model best depicts the Nth thing mentioned?"), and its own presence is ≥ 0.3. If a sibling in its group was named outright, the slot must be ≥ 0.9, because later slots tend to re-cast the same thing ("a witch dances" would also cast the dancer at 0.6). | "an angry robot and a sad witch" |
 | Its category's "any …?" answer is yes, and it is the best-fitting member with some evidence of its own (presence ≥ 0.15 plus a casting slot ≥ 0.25, or presence ≥ 0.3). | "a person walking" → casual man |
 
-Each category is a group, and its generic word comes from `CATEGORIES` in `shared/catalog/index.js` ("a chair" → `objects/furniture/seating`). Within a group, a generic word shows only one member: "a bird" gives one bird, not three. Subjects already on stage need less to stay (hysteresis), so they don't flicker while you type. Something the catalog lacks ("a dragon") selects nothing and the status says it isn't in the catalog.
+Each category is a group, and its generic word comes from `CATEGORIES` in `shared/catalog/index.js` ("a chair" → `objects/furniture/seating`). Within a group, a generic word shows only one member: "a bird" gives one bird, not three. Subjects already on stage need less to stay (hysteresis), so they don't flicker while you type. Something the catalog lacks ("a camel") selects nothing, and a note above the text box says so.
 
 ## Questions → mappings
 
@@ -59,7 +59,7 @@ Distributions are blended rather than snapped to the top answer, as jev-face doe
 | `scene.place.present` (yes/no) + `scene.place.setting` (choice) | always | The place. It changes only when another overtakes the current one by 0.15; below 0.5 there is none. Places are built (below); photo panoramas are off (`PHOTO_SETTINGS` in `stage.js`), and open-water settings show computed sea. |
 | `scene.place.indoor` (yes/no), `walls` (choice), `scene.ground.surface` (choice), `hills` (score) | when the place changes | The built place (`place.js`): enclosed places get a floor and three walls behind the stage, coloured by the walls answer; open places a computed sky (three.js SkyMesh, sun from the light preset) over one procedural terrain: the surface answer's colour in natural patches, rock on steep slopes, raised by the hills answer |
 | `scene.place.skyline` (score) | always | Height of what surrounds the place, which sets how high the moon and rainbow sit |
-| `scene.dressing.slot1–3` (choice of model or form) | when the place changes | Background models: the slots' probabilities summed into a mix, each model getting its share of 8 spots in a ring beyond the cast, opposite the camera |
+| `scene.dressing.slot1–3` (choice of model or form) | when the place changes, or while it has no background models | Background models: the slots' probabilities summed into a mix, each model getting its share of 8 spots in a ring beyond the cast, opposite the camera. "Nothing more" while the story is too vague to tell what kind of place it is; a later slot counts only as far as the earlier ones chose a model |
 | `scene.lighting.mood` (choice) | always | Blends 10 presets: sun colour, height and intensity; fill; exposure; environment strength; tint; fog colour; ocean sun |
 | `scene.lighting.direction` (choice) / `rim` (score) / `spotlight` (yes/no) | always | Sun direction relative to the camera; backlight as a share of the sun; a spot on the main subject that dims the rest |
 | `scene.camera.main` (choice among the cast) | when two or more subjects are cast | The main subject: what close shots frame, the camera follows and occluders fade for |
@@ -71,7 +71,7 @@ Distributions are blended rather than snapped to the top answer, as jev-face doe
 | `scene.wind.strength` (score) | always | Plant sway, waves, rain slant, snow drift, gusts, particle drift |
 | `scene.particles.*` (yes/no each) | always | Fireflies, falling leaves or petals, bubbles, dust, sparkles, confetti |
 | `scene.ground.snow` / `puddles` (score), `water` (choice), `mountains` (yes/no) | always | On the terrain: snow lying in patches that join up as it grows, darker wet ground with puddles, a mountain range far off (snow on its peaks); a pond, river or sea (open water beyond the background models) |
-| `cast.unlisted` (yes/no) | always | "Part of that isn't in the catalog" status |
+| `cast.unlisted` (yes/no) | always | A note above the text box when the page names a person, creature or object no model can show (Jev at least 0.75 sure) |
 | `cast.slot1–5` (choice of model) + `group.*.present` (yes/no) | always | Casting (see above) |
 | `<id>.present` (yes/no) | every subject | On stage or not; shown in the panel |
 | `count` (choice 1/2/3/4/6/8) | details | Number of instances, in a jittered grid, or scattered patches for ground cover |

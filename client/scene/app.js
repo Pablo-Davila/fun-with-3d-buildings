@@ -18,6 +18,8 @@ const EMPTY_PLAN = interpret({});
 const input = document.querySelector('#input');
 const send = document.querySelector('#send');
 const status = document.querySelector('#status');
+// Noted when Jev is this sure the page names something no model can show.
+const missing = document.querySelector('#missing'), UNLISTED = .75;
 const examples = document.querySelector('#examples');
 const strip = document.querySelector('#story');
 const library = document.querySelector('#library');
@@ -72,6 +74,7 @@ const shownIndex = () => viewing ?? (draft() ? pages().length : pages().length -
 function show(saved) {
   const plan = upgradePlan(saved);
   previous = remember(plan);
+  missing.hidden = plan.unlisted < UNLISTED;
   stage.setIntro(false);
   stage.apply(plan);
 }
@@ -93,7 +96,7 @@ async function evaluate(next) {
   try {
     const response = await fetch('/api/scene', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ page: next.text, story: next.story, active: [...previous.active], setting: previous.setting }),
+      body: JSON.stringify({ page: next.text, story: next.story, active: [...previous.active], setting: previous.setting, dressed: previous.dressing.length > 0 }),
     });
     const body = await response.json();
     if (!response.ok) throw new Error(body.error ?? response.statusText);
@@ -108,8 +111,7 @@ async function evaluate(next) {
     panel.render(body, plan, performance.now() - started);
     prefetch ??= stage.prefetch(subjects);
     const ms = Math.round(performance.now() - started);
-    const missing = plan.unlisted > .8 ? ' · part of that isn\'t in the catalog' : '';
-    setStatus('done', (page && !draft() ? `page ${next.index + 1} drawn in ${ms} ms · write what happens next` : `responded ${ms} ms`) + missing);
+    setStatus('done', page && !draft() ? `page ${next.index + 1} drawn in ${ms} ms · write what happens next` : `responded ${ms} ms`);
   } catch (error) {
     if (next.generation !== generation) return;
     panel.fail(String(error.message));
@@ -190,6 +192,7 @@ function onInput() {
   queue = queue.filter(j => j.index < pages().length);
   if (pages().length) return showPage(pages().length - 1);
   previous = remember(EMPTY_PLAN);
+  missing.hidden = true;
   stage.apply(EMPTY_PLAN);
   stage.setIntro(true);
   panel.clear();
