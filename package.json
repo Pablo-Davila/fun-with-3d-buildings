@@ -12,6 +12,7 @@
   "license": "ISC",
   "type": "module",
   "dependencies": {
+    "@netlify/server": "^0.1.6",
     "@pixiv/three-vrm": "3.6.0",
     "three": "0.180.0"
   },
