@@ -7,16 +7,36 @@ import { Water } from 'three/addons/objects/Water.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { byId } from '/shared/catalog/index.js';
 import { Subject, setupLoader, prefetch } from './subject.js';
-import { LIGHT_PRESETS, SHOT_PRESETS, blendPresets, motionUniforms, createWeather } from './effects.js';
+import { LIGHT_PRESETS, SHOT_PRESETS, LENS_FOV, FOG_TINTS, GRADE_TINTS, blendPresets, motionUniforms, createWeather } from './effects.js';
+import { createPost } from './post.js';
+import { createParticles } from './particles.js';
+import { createHorizon } from './horizon.js';
+import { createGround } from './ground.js';
 import { createIntro, INTRO_VIEW, CLOSE_VIEW } from './intro.js';
 
 const damp = THREE.MathUtils.damp;
 const STUDIO_BACKDROP = new THREE.Color(0x3b424b);
 const SKYBOX = { height: 1.7, radius: 40 };
+// Photo panoramas are switched off until the background style is decided; Jev still
+// chooses the place, and computed places (open water) still show.
+const PHOTO_SETTINGS = false;
+const PROP_LIGHTS = 4;
+// Camera azimuth for each side (0 looks from +Z, the front); key-light azimuth relative to the camera.
+const CAMERA_AZIMUTH = { front: .18, left: -Math.PI / 2, right: Math.PI / 2, behind: Math.PI, over_shoulder: Math.PI };
+const LIGHT_AZIMUTH = { front: .45, side: Math.PI / 2, back: Math.PI, top: .64, unspecified: .64 };
+// Background models stand in a ring around the sides and back of the stage, as seen from the camera's side.
+const DRESSING_SPOTS = 8;
+// The circular mean of the camera side answers (0 looks from +Z, the front).
+function sideAzimuth(sides) {
+  let x = 0, z = 0;
+  for (const [side, w] of Object.entries(sides)) { x += w * Math.sin(CAMERA_AZIMUTH[side]); z += w * Math.cos(CAMERA_AZIMUTH[side]); }
+  return Math.atan2(x, z);
+}
 
 /*
  * The live scene. apply(plan) sets targets from interpret(); every frame the
- * lights, fog, weather, subjects and camera ease toward those targets.
+ * lights, fog, weather, sky, ground, particles, subjects and camera ease toward
+ * those targets, and the finishing effects draw the frame.
  */
 export function createStage(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -36,6 +56,7 @@ export function createStage(canvas) {
   let userUntil = 0;
   orbit.addEventListener('start', () => { userUntil = Infinity; });
   orbit.addEventListener('end', () => { userUntil = performance.now() + 6000; });
+  const post = createPost(renderer, scene, camera);
 
   const pmrem = new THREE.PMREMGenerator(renderer);
   const studio = pmrem.fromScene(new RoomEnvironment(), .04).texture;
@@ -43,22 +64,30 @@ export function createStage(canvas) {
   scene.background = STUDIO_BACKDROP.clone();
   scene.fog = new THREE.FogExp2(0xc9d3dc, 0);
 
+  // Lights: the sun (key), sky fill, a rim light from behind, a spotlight for the
+  // main subject, and a fixed pool of point lights for switched-on props (a fixed
+  // count, because adding lights recompiles every material).
   const key = new THREE.DirectionalLight(0xffffff, 2);
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
   key.shadow.normalBias = .02;
-  scene.add(key, key.target);
   const fill = new THREE.HemisphereLight(0xdde8ff, 0x3a3328, .4);
-  scene.add(fill);
+  const rim = new THREE.DirectionalLight(0xffffff, 0);
+  const spot = new THREE.SpotLight(0xfff4e0, 0, 14, .32, .6, 1.5);
+  const propLights = Array.from({ length: PROP_LIGHTS }, () => new THREE.PointLight(0xffffff, 0, 7, 2));
+  scene.add(key, key.target, fill, rim, rim.target, spot, spot.target, ...propLights);
   // Shadow catcher: draws only shadows and writes no depth, so the setting's projected floor shows through.
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.ShadowMaterial({ opacity: .32, depthWrite: false }));
-  ground.rotation.x = -Math.PI / 2;
-  ground.position.y = .001;
-  ground.receiveShadow = true;
-  scene.add(ground);
+  const shadowCatcher = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.ShadowMaterial({ opacity: .32, depthWrite: false }));
+  shadowCatcher.rotation.x = -Math.PI / 2;
+  shadowCatcher.position.y = .001;
+  shadowCatcher.receiveShadow = true;
+  scene.add(shadowCatcher);
   const weather = createWeather();
   scene.add(...weather.objects);
   const intro = createIntro(scene);
+  const particles = createParticles(scene);
+  const horizon = createHorizon(scene);
+  const ground = createGround(scene);
 
   // Settings: photographed HDR panoramas projected onto the ground, or open water under a physical sky.
   const hdr = new HDRLoader();
@@ -122,10 +151,11 @@ export function createStage(canvas) {
   }
 
   // Targets set by apply(); `now` eases toward them.
-  const target = { light: blendPresets(LIGHT_PRESETS, { daylight: 1 }), wind: .1, rain: 0, snow: 0, fog: 0, shot: { medium: 1 } };
-  const now = { ...blendPresets(LIGHT_PRESETS, { daylight: 1 }), wind: .1, rain: 0, snow: 0, fog: 0 };
+  const light = blendPresets(LIGHT_PRESETS, { daylight: 1 });
+  const target = { light, fogColor: light.fogColor.clone(), grade: new THREE.Color(1, 1, 1), fov: 38 };
+  const now = { ...blendPresets(LIGHT_PRESETS, { daylight: 1 }), grade: new THREE.Color(1, 1, 1), fov: 38, tilt: 0, spot: 0, rim: 0, glow: 0, vignette: 0, blur: 0, flash: 0, wind: .1, rain: 0, snow: 0, hail: 0, fog: 0 };
   const subjects = new Map();
-  const stage = { pathLength: 6, circleRadius: 4 };
+  const stage = { pathLength: 6, circleRadius: 4, extent: 4 };
   let plan = null, order = [];
 
   // Loads a subject (or a new form of one on stage, which then replaces the old
@@ -153,11 +183,55 @@ export function createStage(canvas) {
     } finally { loading.delete(key); }
   }
 
+  // Background models Jev chose for the place, spread over the spots around the stage.
+  // The ring turns with the camera side so the background stays behind the subjects.
+  const dressing = [], backdrop = new THREE.Group();
+  scene.add(backdrop);
+  let dressingKey = null;
+  function dress(picks, side) {
+    const key = picks.map(p => p.id + ':' + p.form).join(',');
+    if (key === dressingKey) return;
+    dressingKey = key;
+    backdrop.rotation.y = side;
+    for (const old of dressing.splice(0)) { old.leaving = true; retiring.push(old); }
+    // Each pick gets spots in proportion to its weight (largest remainder), spread
+    // round the ring in turn so the same model does not bunch up.
+    const counts = picks.map(p => Math.floor(p.weight * DRESSING_SPOTS));
+    const left = Math.round(picks.reduce((sum, p) => sum + p.weight, 0) * DRESSING_SPOTS) - counts.reduce((a, b) => a + b, 0);
+    picks.map((p, i) => [p.weight * DRESSING_SPOTS - counts[i], i]).sort((a, b) => b[0] - a[0]).slice(0, Math.max(0, left)).forEach(([, i]) => counts[i]++);
+    const spots = [];
+    while (counts.some(c => c > 0)) picks.forEach((pick, i) => { if (counts[i]-- > 0) spots.push(pick); });
+    spots.forEach(({ id, form }, i) => {
+      const def = byId.get(id);
+      Subject.create(def, def.forms ? form ?? Object.keys(def.forms)[0] : undefined).then(subject => {
+        if (dressingKey !== key) return subject.dispose();
+        // From the right side round the back to the left side, alternating near and far.
+        const ring = subject.ring = { angle: THREE.MathUtils.degToRad(100 + i * 160 / Math.max(1, spots.length - 1)), layer: i % 2 };
+        const reach = stage.extent + 3 + ring.layer * 5;
+        subject.state.x = Math.sin(ring.angle) * reach;
+        subject.state.z = Math.cos(ring.angle) * reach;
+        subject.heading = i * 2.1;
+        subject.setPlan({ count: 1, scale: 1, pace: 1, clips: {}, travel: 0, presence: 0, facing: { yaw: 0, weight: 0 }, side: { value: 0, weight: 0 }, depth: { value: 0, weight: 0 } });
+        backdrop.add(subject.root);
+        dressing.push(subject);
+      }).catch(error => console.warn('Could not load background model', id, error.message));
+    });
+  }
+
   function apply(next) {
     plan = next;
-    showSetting(next.setting);
-    target.light = blendPresets(LIGHT_PRESETS, next.light);
-    Object.assign(target, { wind: next.wind, rain: next.rain, snow: next.snow, fog: next.fog, shot: next.shot });
+    showSetting(PHOTO_SETTINGS || byId.get(next.setting)?.water ? next.setting : null);
+    dress(next.dressing, sideAzimuth(next.camera.side));
+    target.light = blendPresets(LIGHT_PRESETS, next.lighting.mood);
+    target.grade = blendPresets(Object.fromEntries(Object.entries(GRADE_TINTS).map(([k, hex]) => [k, { tint: hex }])), next.look.grade).tint;
+    const natural = next.fog.color.natural ?? 1;
+    target.fogColor = target.light.fogColor.clone().multiplyScalar(natural);
+    for (const [name, hex] of Object.entries(FOG_TINTS)) target.fogColor.add(new THREE.Color(hex).multiplyScalar(next.fog.color[name] ?? 0));
+    // Lens: the score (0–1) steps through the field-of-view table.
+    const lens = next.camera.lens * (LENS_FOV.length - 1), low = Math.floor(lens);
+    target.fov = THREE.MathUtils.lerp(LENS_FOV[low], LENS_FOV[Math.min(low + 1, LENS_FOV.length - 1)], lens - low);
+    const move = Object.entries(next.camera.move).sort((a, b) => b[1] - a[1])[0][0];
+    if (move !== target.move) { target.move = move; moveStarted = clock.getElapsed(); }
     order = next.subjects.map(s => s.id);
     for (const subjectPlan of next.subjects) {
       const subject = subjects.get(subjectPlan.id);
@@ -213,9 +287,12 @@ export function createStage(canvas) {
     }
     stage.pathLength = Math.max(half + 4, 7);
     stage.circleRadius = Math.max(half + 1, 3.5);
+    // How far the cast reaches from the centre, travellers' paths included; the background stands beyond it.
+    stage.extent = Math.max(4, ...row.map(s => s.home.length() + Math.max(s.footprint.width, s.footprint.depth) / 2 + (s.def.travel === 'line' ? stage.pathLength / 2 : 0)));
   }
 
-  // Camera: fit the subjects' layout box, blended across Jev's shot distribution.
+  // Camera: fit the subjects' layout box, blended across Jev's shot distribution,
+  // seen from the chosen side, then moved (follow, push in, orbit…) over time.
   // right/bottom: pixels covered by the readings panel and the composer.
   const view = { width: 1, height: 1, right: 0, bottom: 0 };
   function offsetView() {
@@ -223,47 +300,89 @@ export function createStage(canvas) {
     camera.setViewOffset(view.width, view.height, view.right / 2, view.bottom / 2, view.width, view.height);
     camera.updateProjectionMatrix();
   }
-  const goal = { position: new THREE.Vector3(0, 1.6, 7), target: new THREE.Vector3(0, .9, 0) };
-  function frame() {
+  const goal = { position: new THREE.Vector3(0, 1.6, 7), target: new THREE.Vector3(0, .9, 0), azimuth: .18, side: .18, main: null, focusDistance: 5 };
+  let moveStarted = 0;
+  const boxOf = s => {
+    const p = s.footprint;
+    return s.def.travel === 'circle'
+      ? new THREE.Box3(new THREE.Vector3(-stage.circleRadius * .5, 0, -stage.circleRadius * .5), new THREE.Vector3(stage.circleRadius * .5, s.elevation + p.height + .5, stage.circleRadius * .5))
+      : new THREE.Box3(new THREE.Vector3(s.home.x - p.width / 2, s.elevation, s.home.z - p.depth / 2), new THREE.Vector3(s.home.x + p.width / 2, p.height, s.home.z + p.depth / 2));
+  };
+  function frame(time) {
+    const cam = plan?.camera ?? { shot: { medium: 1 }, side: { front: 1 }, move: { still: 1 } };
     // Circling flyers pass through the shot, so they are framed only when nothing is grounded.
     const all = [...subjects.values()].filter(s => s && !s.leaving);
     const grounded = all.filter(s => s.def.travel !== 'circle');
     const live = grounded.length ? grounded : all;
-    const box = new THREE.Box3(), focus = new THREE.Box3();
-    let main = null;
+    // The main subject: the one the story is about; presence only breaks ties.
+    const rank = s => s.plan.focus + .1 * s.plan.presence;
+    const ranked = [...live].sort((a, b) => rank(b) - rank(a));
+    const main = ranked[0] ?? null;
+    const box = new THREE.Box3(), focus = main ? boxOf(main) : new THREE.Box3();
     for (const s of live) {
-      const p = s.footprint, b = s.def.travel === 'circle'
-        ? new THREE.Box3(new THREE.Vector3(-stage.circleRadius * .5, 0, -stage.circleRadius * .5), new THREE.Vector3(stage.circleRadius * .5, s.elevation + p.height + .5, stage.circleRadius * .5))
-        : new THREE.Box3(new THREE.Vector3(s.home.x - p.width / 2, s.elevation, s.home.z - p.depth / 2), new THREE.Vector3(s.home.x + p.width / 2, p.height, s.home.z + p.depth / 2));
+      const b = boxOf(s);
       // Keep part of a traveller's path in view so it runs through the frame, not out of it.
       if (s.def.travel === 'line') b.expandByVector(new THREE.Vector3(Math.abs(Math.sin(s.heading)), 0, Math.abs(Math.cos(s.heading))).multiplyScalar(stage.pathLength * .45 * s.state.travel));
       box.union(b);
-      if (!main || s.plan.presence > main.plan.presence) { main = s; focus.copy(b); }
     }
     if (box.isEmpty()) box.set(new THREE.Vector3(-1.5, 0, -1), new THREE.Vector3(1.5, 1.8, 1));
     if (focus.isEmpty()) focus.copy(box);
+
+    const t = time - moveStarted, ease = THREE.MathUtils.smoothstep(t, 0, 12), m = cam.move;
+    // Side: the circular mean of the side answers, then orbit and pan turn it over time.
+    goal.side = sideAzimuth(cam.side);
+    const azimuth = goal.side + (m.orbit ?? 0) * t * .12 + (m.pan ?? 0) * .4 * Math.sin(t * .2);
+    const reach = 1 + (m.push_in ?? 0) * (THREE.MathUtils.lerp(1.2, .7, ease) - 1) + (m.pull_back ?? 0) * (THREE.MathUtils.lerp(.75, 1.35, ease) - 1);
+
     const aspect = (view.width - view.right) / Math.max(1, view.height - view.bottom), tan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
     goal.position.set(0, 0, 0); goal.target.set(0, 0, 0);
     let total = 0;
-    for (const [name, w] of Object.entries(target.shot)) {
+    for (const [name, w] of Object.entries(cam.shot)) {
       if (w < .01) continue;
       const preset = SHOT_PRESETS[name], b = preset.focus ? focus : box;
       const size = b.getSize(new THREE.Vector3()), center = b.getCenter(new THREE.Vector3());
       const visible = 1 - view.bottom / Math.max(1, view.height);
       const fit = Math.max(size.y / 2 / (tan * visible), size.x / 2 / (tan * aspect * visible), .3) * 1.3 + size.z / 2;
-      const distance = fit * preset.distance;
-      const look = new THREE.Vector3(center.x, b.min.y + size.y * preset.height, center.z);
+      let distance = fit * preset.distance * reach;
+      const look = new THREE.Vector3(center.x, b.min.y + size.y * preset.aim, center.z);
+      // Keep the main subject large enough: when the whole stage would leave it too
+      // small, come closer and turn toward it.
+      if (preset.subject && main) {
+        const own = focus.getSize(new THREE.Vector3()), near = (own.y / (2 * tan * visible * preset.subject) + own.z / 2) * reach;
+        if (near < distance) {
+          look.lerp(focus.getCenter(new THREE.Vector3()).setY(focus.min.y + own.y * preset.aim), 1 - near / distance);
+          distance = near;
+        }
+      }
       const elevation = THREE.MathUtils.degToRad(preset.elevation);
-      const position = look.clone().add(new THREE.Vector3(Math.sin(.18) * Math.cos(elevation), Math.sin(elevation), Math.cos(.18) * Math.cos(elevation)).multiplyScalar(distance));
+      const position = look.clone().add(new THREE.Vector3(Math.sin(azimuth) * Math.cos(elevation), Math.sin(elevation), Math.cos(azimuth) * Math.cos(elevation)).multiplyScalar(distance));
       // A photographed setting is projected from roughly head height, so keep the
       // camera near that height or the ground projection smears.
-      position.y = THREE.MathUtils.clamp(position.y, .25, setting?.skybox ? Math.max(SKYBOX.height + 1.2, look.y + .5) : Infinity);
+      position.y = THREE.MathUtils.clamp(position.y, preset.floor ?? .25, setting?.skybox ? Math.max(SKYBOX.height + 1.2, look.y + .5) : Infinity);
       // ...and inside the projected room or landscape.
       if (setting?.skybox) position.setLength(Math.min(position.length(), setting.radius * .8));
       goal.position.addScaledVector(position, w); goal.target.addScaledVector(look, w); total += w;
     }
     goal.position.divideScalar(total || 1); goal.target.divideScalar(total || 1);
-    // The start screen frames its floating book.
+
+    // Over the shoulder: from just behind a second character, looking at the main one.
+    const shoulder = cam.side.over_shoulder ?? 0;
+    if (shoulder > .01 && ranked.length > 1) {
+      const other = boxOf(ranked[1]), at = other.getCenter(new THREE.Vector3()), to = focus.getCenter(new THREE.Vector3());
+      const away = at.clone().sub(to).setY(0).normalize(), across = new THREE.Vector3(-away.z, 0, away.x);
+      const position = at.clone().addScaledVector(away, 1.8 + other.getSize(new THREE.Vector3()).z / 2).addScaledVector(across, .9).setY(other.max.y);
+      goal.position.lerp(position, shoulder);
+      goal.target.lerp(to.setY(focus.min.y + focus.getSize(new THREE.Vector3()).y * .6), shoulder);
+    }
+    // Follow: aim at where the main subject actually is as it travels.
+    const follow = m.follow ?? 0;
+    if (follow > .01 && main?.instances[0]) {
+      const shift = main.instances[0].pivot.position.clone().setY(0).sub(main.home.clone().setY(0)).multiplyScalar(follow);
+      goal.position.add(shift); goal.target.add(shift);
+    }
+    // Handheld: a small wandering shake.
+    const shake = (m.handheld ?? 0) * .06;
+    goal.position.add(new THREE.Vector3(Math.sin(time * 1.7) + Math.sin(time * 3.1), Math.sin(time * 2.3), Math.cos(time * 1.9)).multiplyScalar(shake));
     // The start screen frames its floating book, stepping back on narrow screens so it keeps about 2 m of width in view.
     // While writing the first page it moves in close on the pages, and stays there while diving through them.
     const close = intro.close;
@@ -273,6 +392,9 @@ export function createStage(canvas) {
       goal.position.copy(INTRO_VIEW.position).sub(INTRO_VIEW.target).multiplyScalar(Math.max(1, 2 / visibleWidth)).add(INTRO_VIEW.target)
         .lerp(CLOSE_VIEW.position, close);
     }
+    goal.azimuth = azimuth;
+    goal.main = main;
+    goal.focusDistance = goal.position.distanceTo(focus.getCenter(new THREE.Vector3()));
     return box;
   }
 
@@ -280,50 +402,104 @@ export function createStage(canvas) {
     const { width, height } = canvas.getBoundingClientRect();
     view.width = width; view.height = height;
     renderer.setSize(width, height, false);
+    post.setSize(width, height);
     offsetView();
   }).observe(canvas);
 
-  const clock = new THREE.Clock();
+  // Gives each of the brightest light-giving subjects a pool light; the rest only glow.
+  function lightProps(sources) {
+    const lit = sources.filter(s => s.light > .01).sort((a, b) => b.light - a.light);
+    propLights.forEach((light, i) => {
+      const source = lit[i];
+      light.intensity = source ? 6 * source.light * source.flicker : 0;
+      if (!source) return;
+      light.position.copy(source.position);
+      light.color.copy(source.color);
+    });
+  }
+
+  // Lightning: bright flashes at random intervals while the answer is yes.
+  let nextFlash = 0;
+  function lightning(dt, time, amount) {
+    if (amount > .05 && time > nextFlash) {
+      now.flash = 1;
+      nextFlash = time + .15 + (Math.random() < .4 ? 0 : 2 + Math.random() * 6 / amount);
+    }
+    now.flash = damp(now.flash, 0, 9, dt);
+  }
+
+  const clock = new THREE.Timer();
+  clock.connect(document);
   const white = new THREE.Color(1, 1, 1), tint = new THREE.Color();
   renderer.setAnimationLoop(() => {
-    const dt = Math.min(clock.getDelta(), .1), time = clock.elapsedTime;
+    clock.update();
+    const dt = Math.min(clock.getDelta(), .1), time = clock.getElapsed();
+    const p = plan;
     for (const field of ['keyIntensity', 'elevation', 'fill', 'exposure', 'environment', 'skyElevation', 'turbidity']) now[field] = damp(now[field], target.light[field], 2.5, dt);
-    for (const field of ['key', 'tint', 'fogColor']) now[field].lerp(target.light[field], 1 - Math.exp(-2.5 * dt));
-    for (const field of ['wind', 'rain', 'snow', 'fog']) now[field + 'Amount'] = damp(now[field + 'Amount'] ?? 0, target[field], 2, dt);
+    for (const field of ['key', 'tint']) now[field].lerp(target.light[field], 1 - Math.exp(-2.5 * dt));
+    now.fogColor.lerp(target.fogColor, 1 - Math.exp(-2.5 * dt));
+    now.grade.lerp(target.grade, 1 - Math.exp(-2.5 * dt));
+    for (const [field, value] of Object.entries({ rim: p?.lighting.rim ?? 0, glow: p?.look.glow ?? 0, vignette: p?.look.vignette ?? 0, blur: p?.look.blur ?? 0 })) now[field] = damp(now[field], value, 2.5, dt);
+    const weatherNow = { wind: p?.wind ?? .1, rain: p?.precipitation.rain ?? 0, snow: p?.precipitation.snow ?? 0, hail: p?.precipitation.hail ?? 0, fog: p?.fog.density ?? 0 };
+    for (const [field, value] of Object.entries(weatherNow)) now[field] = damp(now[field], value, 2, dt);
+    now.fov = damp(now.fov, target.fov, 2, dt);
+    now.tilt = damp(now.tilt, p?.camera.tilt ?? 0, 2, dt);
+    now.spot = damp(now.spot, p?.lighting.spotlight ?? 0, 3, dt);
+    lightning(dt, time, p?.precipitation.lightning ?? 0);
+    // Gusts: the wind rises and falls, more strongly the windier it is.
+    const gust = 1 + now.wind * Math.max(0, Math.sin(time * .43) * Math.sin(time * 1.3 + 1)) * 1.5;
     motionUniforms.uTime.value = time;
-    motionUniforms.uWind.value = .08 + now.windAmount * 1.4;
+    motionUniforms.uWind.value = .08 + now.wind * 1.4 * gust;
 
-    const stageBox = frame();
-    const elevation = THREE.MathUtils.degToRad(now.elevation), reach = Math.max(8, stageBox.getSize(new THREE.Vector3()).length());
-    const center = stageBox.getCenter(new THREE.Vector3());
-    key.position.set(center.x + Math.cos(elevation) * reach * .6, Math.sin(elevation) * reach + 1, center.z + Math.cos(elevation) * reach * .8);
+    const stageBox = frame(time);
+    const center = stageBox.getCenter(new THREE.Vector3()), size = Math.max(8, stageBox.getSize(new THREE.Vector3()).length());
+
+    // Key light: its height from the mood, its direction relative to the camera.
+    let lx = 0, lz = 0;
+    const direction = p?.lighting.direction ?? { front: 1 };
+    for (const [name, w] of Object.entries(direction)) { lx += w * Math.sin(LIGHT_AZIMUTH[name]); lz += w * Math.cos(LIGHT_AZIMUTH[name]); }
+    const lightAzimuth = goal.azimuth + Math.atan2(lx, lz);
+    const elevation = THREE.MathUtils.degToRad(THREE.MathUtils.lerp(now.elevation, 80, direction.top ?? 0));
+    const sun = new THREE.Vector3(Math.sin(lightAzimuth) * Math.cos(elevation), Math.sin(elevation), Math.cos(lightAzimuth) * Math.cos(elevation));
+    key.position.copy(center).addScaledVector(sun, size);
     key.target.position.copy(center);
-    Object.assign(key.shadow.camera, { left: -reach * .6, right: reach * .6, top: reach * .6, bottom: -reach * .6, near: .1, far: reach * 3 });
+    Object.assign(key.shadow.camera, { left: -size * .6, right: size * .6, top: size * .6, bottom: -size * .6, near: .1, far: size * 3 });
     key.shadow.camera.updateProjectionMatrix();
+    const dim = 1 - .75 * now.spot;
     key.color.copy(now.key);
-    key.intensity = now.keyIntensity;
-    fill.intensity = now.fill;
-    renderer.toneMappingExposure = now.exposure;
-    scene.environmentIntensity = now.environment;
+    key.intensity = now.keyIntensity * dim + now.flash * 8;
+    fill.intensity = now.fill * dim + now.flash;
+    rim.color.copy(now.key);
+    rim.intensity = now.rim * 1.5 * now.keyIntensity * dim;
+    rim.position.copy(center).add(new THREE.Vector3(-Math.sin(goal.azimuth), .45, -Math.cos(goal.azimuth)).multiplyScalar(size));
+    rim.target.position.copy(center);
+    if (goal.main) {
+      const focusBox = boxOf(goal.main), top = focusBox.getCenter(new THREE.Vector3());
+      spot.target.position.copy(top);
+      spot.position.copy(top).add(new THREE.Vector3(Math.sin(goal.azimuth) * 2, focusBox.max.y + 4, Math.cos(goal.azimuth) * 2));
+    }
+    spot.intensity = now.spot * 120;
+    renderer.toneMappingExposure = now.exposure + now.flash * .5;
+    scene.environmentIntensity = now.environment * (1 - .6 * now.spot);
     scene.fog.color.copy(now.fogColor);
-    scene.fog.density = .09 * now.fogAmount ** 2;
+    scene.fog.density = .09 * now.fog ** 2;
 
     // Setting crossfade and tint (the photo dims and warms with the light preset).
-    tint.copy(white).lerp(now.tint, .7);
+    tint.copy(white).lerp(now.tint, .7).multiplyScalar(1 + now.flash);
     if (setting) {
       setting.opacity = damp(setting.opacity, 1, 3, dt);
       if (setting.skybox) { setting.skybox.material.opacity = setting.opacity; setting.skybox.material.color.copy(tint); }
       if (setting === ocean) {
         updateOceanSky(now.skyElevation, now.turbidity);
-        ocean.water.material.uniforms.time.value += dt * (.3 + now.windAmount * 1.6);
-        ocean.water.material.uniforms.distortionScale.value = .6 + now.windAmount * 7;
+        ocean.water.material.uniforms.time.value += dt * (.3 + now.wind * 1.6);
+        ocean.water.material.uniforms.distortionScale.value = .6 + now.wind * 7;
       }
       if (setting.opacity > .5) scene.environment = setting.environment ?? studio;
     } else scene.environment = studio;
     scene.background = setting && setting.opacity > .99 && !setting.skybox ? null : STUDIO_BACKDROP.clone().multiply(tint);
     // The start screen's sky sits in front of the backdrop; the floating book casts no ground shadow.
     intro.update(dt, time, camera, view, scene.background ?? STUDIO_BACKDROP, view.height * renderer.getPixelRatio() / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))));
-    ground.visible = setting !== ocean && intro.weight < .5;
+    shadowCatcher.visible = setting !== ocean && intro.weight < .5;
     for (const old of fadingOut) {
       old.opacity = damp(old.opacity, 0, 4, dt);
       if (old.skybox) old.skybox.material.opacity = old.opacity;
@@ -331,24 +507,75 @@ export function createStage(canvas) {
     }
     fadingOut = fadingOut.filter(old => old.opacity >= .01);
 
+    const sources = [];
     for (const [id, subject] of subjects) {
       if (!subject) continue;
       subject.update(dt, time, stage);
+      sources.push(...subject.sources());
       if (subject.gone) { subject.dispose(); subjects.delete(id); layout(); }
+    }
+    // A later change of camera side turns the background round slowly, the shortest way.
+    const turn = Math.atan2(Math.sin(goal.side - backdrop.rotation.y), Math.cos(goal.side - backdrop.rotation.y));
+    backdrop.rotation.y += turn * (1 - Math.exp(-.8 * dt));
+    for (const subject of dressing) {
+      const reach = stage.extent + 3 + subject.ring.layer * 5;
+      subject.home.set(Math.sin(subject.ring.angle) * reach, 0, Math.cos(subject.ring.angle) * reach);
+      subject.update(dt, time, stage);
+    }
+    // Anything standing between the camera and the main subject turns see-through,
+    // and anything the camera is inside disappears.
+    if (goal.main?.instances.length) {
+      // Rays to the middle and near the top of each of its first few copies.
+      const points = goal.main.instances.slice(0, 3).flatMap(({ pivot }) => {
+        const own = new THREE.Box3().setFromObject(pivot), middle = own.getCenter(new THREE.Vector3());
+        return own.isEmpty() ? [] : [middle, middle.clone().setY(own.max.y * .9)];
+      });
+      const rays = points.map(point => [new THREE.Ray(camera.position, point.clone().sub(camera.position).normalize()), camera.position.distanceTo(point), point]);
+      const hit = new THREE.Vector3(), bounds = new THREE.Box3();
+      for (const subject of [...subjects.values(), ...dressing]) {
+        if (!subject || subject === goal.main) continue;
+        subject.updateFade(subject.instances.map(({ pivot }) => {
+          bounds.setFromObject(pivot);
+          if (bounds.isEmpty()) return 0;
+          if (bounds.containsPoint(camera.position)) return 1;
+          return rays.some(([ray, far, point]) => !bounds.containsPoint(point) && ray.intersectBox(bounds, hit) && camera.position.distanceTo(hit) < far) ? .8 : 0;
+        }), dt);
+      }
     }
     for (const old of [...retiring]) {
       old.update(dt, time, stage);
       if (old.gone) { old.dispose(); retiring.splice(retiring.indexOf(old), 1); }
     }
-    weather.update(orbit.target, now.rainAmount, now.snowAmount);
+    lightProps(sources);
+
+    // Around the stage: weather, sky and distant land, ground cover, particles.
+    const floor = new THREE.Vector3(orbit.target.x, 0, orbit.target.z);
+    weather.update(orbit.target, now);
+    horizon.update(dt, {
+      sky: p?.sky ?? { clouds: 0, moon: {}, rainbow: 0 }, mountains: p?.ground.mountains ?? 0, view: goal.azimuth, wind: now.wind, camera,
+      distance: Math.min((setting?.radius ?? SKYBOX.radius) * .85, 34), skyline: p?.skyline ?? 3,
+    });
+    ground.update(dt, { snow: p?.ground.snow ?? 0, puddles: p?.ground.puddles ?? 0, water: p?.ground.water ?? {}, center: floor, sun, wind: now.wind, show: setting !== ocean });
+    const wanted = Object.entries(p?.particles ?? {}).map(([effect, amount]) => ({ key: effect, effect, amount, position: floor }));
+    wanted.push({ key: 'mist', effect: 'mist', amount: p?.fog.ground ?? 0, position: floor });
+    for (const effect of ['stars', 'shootingStars']) wanted.push({ key: effect, effect, amount: p?.sky[effect] ?? 0, position: floor });
+    for (const source of sources) for (const { effect, amount } of source.emit) wanted.push({ key: source.key + ':' + effect, effect, amount, position: source.position });
+    particles.update(dt, wanted, now.wind);
 
     if (performance.now() > userUntil) {
       userUntil = 0;
       camera.position.lerp(goal.position, 1 - Math.exp(-2 * dt));
       orbit.target.lerp(goal.target, 1 - Math.exp(-2 * dt));
     }
+    camera.fov = now.fov;
+    offsetView();
     orbit.update();
-    renderer.render(scene, camera);
+    // Dutch angle: roll the camera after the controls have aimed it.
+    camera.rotateZ(now.tilt * .2);
+    post.render({
+      blur: now.blur * (1 - (p?.look.miniature ?? 0)), focusDistance: goal.focusDistance,
+      bloom: now.glow * 1.5, miniature: p?.look.miniature ?? 0, tint: now.grade, darkEdges: now.vignette + .4 * now.spot,
+    });
   });
 
   return {

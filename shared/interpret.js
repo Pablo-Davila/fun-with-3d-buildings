@@ -6,12 +6,15 @@
  * against the previous plan to stop flicker while typing.
  */
 import { settings, subjects } from './catalog/index.js';
-import { SLOTS, GROUPS, COLORS, LIGHTS, SHOTS } from './questions.js';
+import { SLOTS, GROUPS, COLORS, LIGHTS, LIGHT_DIRECTIONS, SHOTS, CAMERA_SIDES, CAMERA_MOVES, GRADES, FOG_COLORS, MOONS, PRECIPITATION, WATERS, PARTICLES, SUBJECT_LIGHTS, SUBJECT_EMISSIONS, SKYLINE, DRESSING_SLOTS } from './questions.js';
 
 // Presence thresholds. "keep" values apply to subjects already on stage.
 export const THRESHOLDS = { show: .5, keep: .35, strong: .85, keepStrong: .7, slot: .5, keepSlot: .35, namedSlot: .9, support: .3, groupSupport: .15, groupSlot: .25 };
 
 const presence = (answers, id) => answers[id + '.present']?.noul ?? 0;
+// A yes/no that switches something on: 0 below 0.35, 1 above 0.75, eased between,
+// so a hesitant answer doesn't leave a half-visible rainbow.
+const likely = answer => { const t = Math.min(1, Math.max(0, ((answer?.noul ?? 0) - .35) / .4)); return t * t * (3 - 2 * t); };
 
 // Probability-weighted mean of the numeric values assigned to options.
 function expectation(answer, values) {
@@ -41,7 +44,7 @@ export function selectSubjects(answers, previous = new Set()) {
   const T = THRESHOLDS;
   const picks = new Map();
   for (let i = 1; i <= SLOTS; i++) {
-    const slot = answers['scene.slot' + i];
+    const slot = answers['cast.slot' + i];
     if (!slot) continue;
     const p = slot.probabilities?.[slot.choice] ?? 0;
     picks.set(slot.choice, Math.max(picks.get(slot.choice) ?? 0, p));
@@ -49,7 +52,7 @@ export function selectSubjects(answers, previous = new Set()) {
   const active = new Set();
   const explicit = s => presence(answers, s.id) >= (previous.has(s.id) ? T.keepStrong : T.strong);
   // When a group member is asked for by name, later slots often re-cast the same
-  // thing as a sibling with middling confidence ("an anime girl dances" → also the
+  // thing as a sibling with middling confidence ("a witch dances" → also the
   // dancer at 0.6), while a sibling that is really mentioned is cast at ≥ 0.95.
   const named = new Set(subjects.filter(s => s.group && explicit(s)).map(s => s.group));
   for (const s of subjects) {
@@ -75,11 +78,11 @@ export function selectSubjects(answers, previous = new Set()) {
   return active;
 }
 
-function chooseSetting(answers, previous) {
-  const place = answers['scene.place']?.noul ?? 0;
+export function chooseSetting(answers, previous) {
+  const place = answers['scene.place.present']?.noul ?? 0;
   if (place < (previous ? THRESHOLDS.keep : THRESHOLDS.show)) return null;
-  const probabilities = answers['scene.setting']?.probabilities ?? {};
-  const top = answers['scene.setting']?.choice;
+  const probabilities = answers['scene.place.setting']?.probabilities ?? {};
+  const top = answers['scene.place.setting']?.choice;
   // Stay on the current setting unless another one clearly overtakes it.
   if (previous && (probabilities[previous] ?? 0) >= (probabilities[top] ?? 0) - .15) return previous;
   return settings.some(s => s.id === top) ? top : null;
@@ -124,6 +127,9 @@ function subjectPlan(subject, answers) {
   if (subject.colors) plan.color = distribution(a('color'), Object.keys(COLORS), 'original');
   if (subject.variants) plan.variant = a('variant')?.choice ?? null;
   if (subject.toggle) plan.toggle = a('toggle')?.noul ?? 0;
+  plan.focus = a('focus')?.noul ?? 0;
+  plan.light = distribution(a('light'), Object.keys(SUBJECT_LIGHTS), 'none');
+  plan.emit = distribution(a('emit'), Object.keys(SUBJECT_EMISSIONS), 'none');
   if (subject.spin) plan.spin = a('spin')?.noul ?? 1;
   if (subject.rock) plan.rock = a('rock')?.noul ?? 0;
   if (subject.forms) plan.form = a('form')?.choice ?? Object.keys(subject.forms)[0];
@@ -150,24 +156,103 @@ export function blendPose(probabilities, intensity, poses) {
 }
 
 /*
- * previous: { active: Set of subject ids, setting: id | null } from the last plan.
+ * previous: { active: Set of subject ids, setting: id | null, dressing } from the last plan.
  * Returns everything the renderer needs; all weights are 0–1.
  */
 export function interpret(answers, previous = {}) {
   const active = selectSubjects(answers, previous.active ?? new Set());
-  const weather = answers['scene.weather']?.probabilities ?? {};
-  const amount = .15 + .85 * (answers['scene.precipitation']?.score ?? 0) / 4;
+  const scene = key => answers['scene.' + key];
+  const level = (key, fallback = 0) => (scene(key)?.score ?? fallback) / 4;
+  const falling = scene('precipitation.type')?.probabilities ?? {};
+  const amount = .15 + .85 * level('precipitation.amount');
+  const setting = chooseSetting(answers, previous.setting ?? null);
   return {
-    setting: chooseSetting(answers, previous.setting ?? null),
-    light: distribution(answers['scene.light'], Object.keys(LIGHTS), 'daylight'),
-    wind: (answers['scene.wind']?.score ?? 1) / 4,
-    rain: (weather.rain ?? 0) * amount,
-    snow: (weather.snow ?? 0) * amount,
-    fog: (answers['scene.fog']?.score ?? 0) / 4,
-    shot: distribution(answers['scene.shot'], Object.keys(SHOTS), 'medium'),
-    unlisted: answers['scene.unlisted']?.noul ?? 0,
+    setting,
+    // Metres where the place's sky begins, the expectation over the surroundings score.
+    skyline: interpolate(SKYLINE, level('place.skyline', 1)),
+    lighting: {
+      mood: distribution(scene('lighting.mood'), Object.keys(LIGHTS), 'daylight'),
+      direction: distribution(scene('lighting.direction'), Object.keys(LIGHT_DIRECTIONS), 'front'),
+      rim: level('lighting.rim'),
+      spotlight: likely(scene('lighting.spotlight')),
+    },
+    camera: {
+      shot: distribution(scene('camera.shot'), Object.keys(SHOTS), 'medium'),
+      side: distribution(scene('camera.side'), Object.keys(CAMERA_SIDES), 'front'),
+      lens: level('camera.lens', 2),
+      tilt: likely(scene('camera.tilt')),
+      move: distribution(scene('camera.move'), Object.keys(CAMERA_MOVES), 'still'),
+    },
+    look: {
+      glow: level('look.glow'), vignette: level('look.vignette'), blur: level('look.blur'),
+      grade: distribution(scene('look.grade'), Object.keys(GRADES), 'neutral'), miniature: likely(scene('look.miniature')),
+    },
+    fog: { density: level('fog.density'), ground: likely(scene('fog.ground')), color: distribution(scene('fog.color'), Object.keys(FOG_COLORS), 'natural') },
+    sky: {
+      clouds: level('sky.clouds'),
+      moon: distribution(scene('sky.moon'), Object.keys(MOONS), 'none'),
+      stars: likely(scene('sky.stars')), shootingStars: likely(scene('sky.shooting_stars')), rainbow: likely(scene('sky.rainbow')),
+    },
+    precipitation: Object.fromEntries([
+      ...Object.keys(PRECIPITATION).filter(k => k !== 'clear').map(k => [k, (falling[k] ?? 0) * amount]),
+      ['lightning', likely(scene('precipitation.lightning'))],
+    ]),
+    wind: level('wind.strength', 1),
+    particles: Object.fromEntries(Object.keys(PARTICLES).map(name => [name, likely(scene('particles.' + name))])),
+    ground: {
+      snow: level('ground.snow'), puddles: level('ground.puddles'),
+      water: distribution(scene('ground.water'), Object.keys(WATERS), 'none'), mountains: likely(scene('ground.mountains')),
+    },
+    // Background models are answered when the place changes and kept while it stays.
+    dressing: answers['scene.dressing.slot1'] ? dressing(answers) : setting ? previous.dressing ?? [] : [],
+    unlisted: answers['cast.unlisted']?.noul ?? 0,
     subjects: subjects.filter(s => active.has(s.id)).map(s => subjectPlan(s, answers)),
   };
 }
 
+/*
+ * Background models as a mix: [{ id, form, weight }]. Each slot's probabilities are
+ * averaged over the slots, so an uncertain answer (pine .4, lamp .5) gives a mix of
+ * both rather than one model; weight is each model's share of the background spots,
+ * and 'none' leaves spots empty. Shares below MIN_SHARE are dropped as noise.
+ */
+const MIN_SHARE = .08;
+function dressing(answers) {
+  const mix = new Map();
+  for (let i = 1; i <= DRESSING_SLOTS; i++) {
+    const slot = answers['scene.dressing.slot' + i];
+    for (const [option, p] of Object.entries(slot?.probabilities ?? (slot ? { [slot.choice]: 1 } : {})))
+      mix.set(option, (mix.get(option) ?? 0) + p / DRESSING_SLOTS);
+  }
+  return [...mix].filter(([option, weight]) => option !== 'none' && weight >= MIN_SHARE).sort((a, b) => b[1] - a[1])
+    .map(([option, weight]) => { const [id, form] = option.split(':'); return { id, form: form ?? null, weight }; });
+}
+
+// Value at a 0–1 position along evenly spaced stops.
+function interpolate(stops, t) {
+  const x = t * (stops.length - 1), i = Math.min(Math.floor(x), stops.length - 2);
+  return stops[i] + (stops[i + 1] - stops[i]) * (x - i);
+}
+
 export const activeIds = plan => new Set(plan.subjects.map(s => s.id));
+// What the next request carries over from a plan: hysteresis and the place's background models.
+export const remember = plan => ({ active: activeIds(plan), setting: plan.setting, dressing: plan.dressing ?? [] });
+
+/*
+ * Saved stories keep each page's plan. A plan saved before the scenery controls
+ * (top-level light, shot, fog, rain, snow) is converted to the current shape,
+ * with defaults for everything it lacks.
+ */
+export function upgradePlan(plan) {
+  if (plan.lighting) return plan;
+  const base = interpret({});
+  return {
+    ...base,
+    setting: plan.setting ?? null, unlisted: plan.unlisted ?? 0, wind: plan.wind ?? base.wind,
+    lighting: { ...base.lighting, mood: plan.light ?? base.lighting.mood },
+    camera: { ...base.camera, shot: plan.shot ?? base.camera.shot },
+    fog: { ...base.fog, density: plan.fog ?? 0 },
+    precipitation: { ...base.precipitation, rain: plan.rain ?? 0, snow: plan.snow ?? 0 },
+    subjects: (plan.subjects ?? []).map(s => ({ focus: 0, ...s })),
+  };
+}

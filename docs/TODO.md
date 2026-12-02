@@ -10,7 +10,11 @@ Some props have separate moving parts but nothing moves them: the refrigerator (
 
 Limits: it needs parts that are separate in the file (single-mesh models would first need automatic part segmentation, e.g. Articulate AnyMesh), and it covers opening and closing only, not actions like eating a cake slice by slice.
 
+## Camera in crowded places (open)
+
+"A fox runs through the autumn forest" gives a grey, hazy view with the fox out of sight. Jev casts a patch of 8 oak trees that spreads about ±12 m, the running fox gets a lane in front of it, and a close, low camera from behind ends up among the trunks. Fading what blocks the view (per instance) and placing the background beyond the cast didn't fix it. To look at: where the camera ends up relative to the patch, and whether the fog or background blur is causing the haze. Possible fixes: keep patches out of the space between camera and subject, or choose the camera from a render of the scene.
+
 ## Smaller items
 
 - The wristwatch has separate hands (`Hour_hand1`, `Minute_hand1`, `Second_hand1`): give it a `clock` entry so it shows the real time like the wall clock.
-- No asset uses `toggle`, `colors`, `variants`, `glass` or `swim` any more, nor the Poly Haven and Khronos model downloads. Decide whether to keep that code for future assets or delete it.
+- No asset uses `toggle`, `colors`, `variants`, `glass`, `swim`, `reacts` or VRM characters (`vrm`, `@pixiv/three-vrm`) any more, nor the Poly Haven and Khronos model downloads. Decide whether to keep that code for future assets or delete it.

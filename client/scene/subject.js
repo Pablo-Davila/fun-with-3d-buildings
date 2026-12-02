@@ -6,7 +6,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
 import { byId, HUMANOID_SOURCES } from '/shared/catalog/index.js';
-import { addSway, addSwim, PALETTE } from './effects.js';
+import { addSway, addSwim, PALETTE, SUBJECT_LIGHT_COLORS } from './effects.js';
 import { describeRig, describeVrm, retarget } from './retarget.js';
 
 const damp = (current, target, lambda, dt) => THREE.MathUtils.damp(current, target, lambda, dt);
@@ -104,17 +104,15 @@ export class Subject {
     this.setPlan({ count: 1, scale: 1, pace: 1, clips: {}, travel: 0, facing: { yaw: 0, weight: 0 }, side: { value: 0, weight: 0 }, depth: { value: 0, weight: 0 } });
   }
 
-  // Clones materials (so tints and shader patches stay on this subject; a VRM's
-  // own copy is already private and its expressions bind to its materials), scales
-  // the model to its real-world size, turns it to face +Z (the camera) and
-  // stands it on the ground at the origin.
+  // Scales the model to its real-world size, turns it to face +Z (the camera) and
+  // stands it on the ground at the origin. Each instance later gets its own
+  // copies of the materials (see ownMaterials).
   prepare(model) {
     const def = this.def;
     model.traverse(node => {
       if (node.isLight) node.visible = false;
       if (!node.isMesh) return;
       node.castShadow = node.receiveShadow = true;
-      if (!this.vrm) node.material = Array.isArray(node.material) ? node.material.map(m => m.clone()) : node.material.clone();
       // Some sources ship glass as an opaque texture; replace it with clear glass.
       if (def.glass?.includes(node.material.name)) node.material = new THREE.MeshPhysicalMaterial({ name: node.material.name, roughness: .05, transparent: true, opacity: .12, depthWrite: false });
       if (node.morphTargetInfluences) node.morphTargetInfluences.fill(0);
@@ -133,15 +131,36 @@ export class Subject {
     oriented.rotation.y = def.yaw ?? 0;
     oriented.updateMatrixWorld(true);
     this.size = new THREE.Box3().setFromObject(oriented, true).getSize(new THREE.Vector3());
-    this.editable = new Map();
+    // A subject that gives off light shines from its glow materials (their centre), or else from near its top.
+    const glowing = new THREE.Box3();
     model.traverse(node => {
-      for (const material of node.isMesh ? materialsOf(node) : []) {
+      if (node.isMesh && materialsOf(node).some(material => def.glow?.includes(material.name))) glowing.union(new THREE.Box3().setFromObject(node));
+    });
+    this.anchor = glowing.isEmpty() ? new THREE.Vector3(0, this.size.y * .85, 0) : glowing.getCenter(new THREE.Vector3());
+    this.glow = new Set();
+    this.editable = new Map();
+    return oriented;
+  }
+
+  // Gives an instance its own materials, so tints, glow and fading stay on that
+  // instance, and applies the shader patches. A VRM is a single instance whose
+  // expressions bind to its own materials, so it keeps them.
+  ownMaterials(model) {
+    const def = this.def, own = [];
+    model.traverse(node => {
+      if (!node.isMesh) return;
+      const adopt = source => {
+        const material = this.vrm ? source : source.clone();
         if (def.sway) addSway(material, this.swayHeight, def.sway.stiffness);
         if (def.swim) addSwim(material, node.geometry, this.swimPace);
+        if (def.glow?.includes(material.name)) this.glow.add(material);
         if (def.colors?.some(prefix => material.name.startsWith(prefix))) this.editable.set(material, material.color.clone());
-      }
+        own.push({ material, opacity: material.opacity, transparent: material.transparent });
+        return material;
+      };
+      node.material = Array.isArray(node.material) ? node.material.map(adopt) : adopt(node.material);
     });
-    return oriented;
+    return own;
   }
 
   addInstance() {
@@ -193,21 +212,47 @@ export class Subject {
     });
     const instance = {
       pivot, model, mixer, actions, gestures, toggle, hands, morphs,
-      spinners: nodes(def.spin?.nodes), wheels,
-      offset: new THREE.Vector3(), phase: index * 2.399, grow: 0,
+      spinners: nodes(def.spin?.nodes), wheels, materials: this.ownMaterials(model),
+      offset: new THREE.Vector3(), phase: index * 2.399, grow: 0, fade: 0,
     };
     this.instances.push(instance);
     if (this.variant) this.applyVariant(instance);
+  }
+
+  // See-through while an instance blocks the camera's view: each eases toward its
+  // goal in `goals` (0 solid, 1 invisible).
+  updateFade(goals, dt) {
+    this.instances.forEach((instance, i) => {
+      const fade = THREE.MathUtils.damp(instance.fade, goals[i] ?? 0, 6, dt);
+      if (Math.abs(fade - instance.fade) < 1e-3) return;
+      instance.fade = fade;
+      for (const { material, opacity, transparent } of instance.materials) {
+        material.opacity = opacity * (1 - fade);
+        const see = transparent || fade > .01;
+        if (material.transparent !== see) { material.transparent = see; material.needsUpdate = true; }
+      }
+      instance.pivot.visible = fade < .99;
+    });
   }
 
   removeInstance() {
     const instance = this.instances.pop();
     instance.mixer.stopAllAction();
     instance.pivot.removeFromParent();
+    for (const { material } of instance.materials) {
+      this.glow.delete(material);
+      this.editable.delete(material);
+      if (!this.vrm) material.dispose();
+    }
   }
 
   setPlan(plan) {
     this.plan = plan;
+    // Light colour: the light answer's colours blended by probability.
+    this.lightColor = new THREE.Color(0, 0, 0);
+    const lit = Object.entries(plan.light ?? {}).filter(([kind]) => kind !== 'none');
+    const total = lit.reduce((sum, [, w]) => sum + w, 0);
+    for (const [kind, w] of lit) if (total > 0) this.lightColor.add(new THREE.Color(SUBJECT_LIGHT_COLORS[kind]).multiplyScalar(w / total));
     if (this.def.variants && plan.variant && plan.variant !== this.variant) this.selectVariant(plan.variant);
   }
 
@@ -276,6 +321,14 @@ export class Subject {
     s.toggle = damp(s.toggle, plan.toggle ?? 0, 3, dt);
     s.spin = damp(s.spin, plan.spin ?? 0, 1.5, dt);
     s.rock = damp(s.rock ?? 0, plan.rock ?? 0, 2, dt);
+    s.light = damp(s.light ?? 0, 1 - (plan.light?.none ?? 1), 3, dt);
+    // Firelight flickers: its light and glow waver together.
+    const fire = (plan.light?.fire ?? 0) / Math.max(1e-3, 1 - (plan.light?.none ?? 1));
+    this.flicker = 1 - .2 * fire * (1 - Math.sin(time * 13.1) * Math.sin(time * 7.3 + 1));
+    for (const material of this.glow) {
+      material.emissive.copy(this.lightColor).multiplyScalar(s.light * this.flicker);
+      material.emissiveIntensity = 2;
+    }
     this.swayHeight.value = this.size.y * s.scale;
     this.swimPace.value = s.pace;
 
@@ -321,6 +374,8 @@ export class Subject {
         pivot.rotation.y = -angle;
       }
       pivot.rotation.x = pivot.rotation.z = 0;
+      // Wings fold and open: the model squashes along the flap axis.
+      if (def.flap) instance.model.scale[def.flap.axis] = .2 + .8 * Math.abs(Math.sin(time * Math.PI / def.flap.period + instance.phase));
       if (def.rock) pivot.rotation[def.rock.axis] = s.rock * THREE.MathUtils.degToRad(def.rock.degrees) * Math.sin(time * Math.PI * 2 / def.rock.period * s.pace + instance.phase);
       if (def.bob) {
         // Floating: a gentle heave, roll and pitch, scaled to the hull.
@@ -354,6 +409,17 @@ export class Subject {
   }
 
   get gone() { return this.leaving && this.state.scale < .01; }
+
+  // What each shown instance gives off — light and particle effects — and from where, in world space.
+  sources() {
+    const effects = Object.entries(this.plan.emit ?? {}).filter(([effect, w]) => effect !== 'none' && w >= .3);
+    if (this.state.light < .01 && !effects.length) return [];
+    return this.instances.filter(i => i.grow > .5).slice(0, 3).map((instance, i) => ({
+      key: this.def.id + ':' + i, position: instance.pivot.localToWorld(this.anchor.clone()),
+      light: this.state.light * instance.grow, color: this.lightColor, flicker: this.flicker,
+      emit: effects.map(([effect, w]) => ({ effect, amount: w * instance.grow })),
+    }));
+  }
 
   dispose() {
     while (this.instances.length) this.removeInstance();

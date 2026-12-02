@@ -23,9 +23,12 @@
  *   variants  KHR_materials_variants names with descriptions
  *   forms     { name: { source, describe } }: one subject in different states, a file each
  *   toggle    { clip, ask }: an authored animation scrubbed open/closed by a yes/no answer
+ *   glow      material names that shine when Jev says the subject gives off light (bulbs,
+ *             flames); without them the light shines from near the top
  *   spin      { nodes, axis, ask, rps }: parts that spin while the answer is yes
  *   rock      { axis, degrees, period, ask }: the whole subject rocks while the answer is yes
  *   bob       floats: bobs and rolls gently (boats)
+ *   flap      { axis, period }: the model folds and opens along an axis (butterfly wings)
  *   wheels    { prefix, axis, radius }: nodes that roll with travel speed
  *   clock     { hour, minute, second, axis, up }: hands that show the real time; axis
  *             is the dial's facing direction and up its 12 o'clock, in model space
@@ -39,15 +42,17 @@
  *   single    at most one on stage
  *   keep      node names kept from a multi-model source file
  *   patch     plants scattered per counted patch (ground cover)
+
  */
 import settingGroups from './settings.js';
+import sceneryModels from './scenery.js';
 import animals from './animals.js';
 import people from './people.js';
 import plants from './plants.js';
 import vehicles from './vehicles.js';
 import objects from './objects.js';
 import { HUMANOID_ACTIONS, HUMANOID_SOURCES } from './actions.js';
-import { quaternius } from './sources.js';
+import { quaternius, kenneyPack } from './sources.js';
 
 export { HUMANOID_ACTIONS, HUMANOID_SOURCES };
 
@@ -82,13 +87,22 @@ export const UI_MODELS = {
   storybook: { label: 'Open storybook (start screen)', file: 'ui/storybook.glb', source: quaternius('rpg_items_pack/Book2_Open.glb') },
 };
 
-// Every downloadable model file: subjects, each form, interface models and animation sources.
+// Scenery models (sky, distant land, falling particles), placed by the stage rather than cast.
+export const scenery = Object.fromEntries(Object.entries(sceneryModels).map(([id, def]) => [id, { ...def, id, file: `scenery/${id}.glb` }]));
+
+// Every downloadable model file: subjects, each form, scenery, interface models and animation sources.
 export const modelFiles = [
   ...subjects.flatMap(s => s.forms ? Object.values(s.forms).map(f => ({ subject: s, file: f.file, source: f.source })) : [{ subject: s, file: s.file, source: s.source }]),
+  ...Object.values(scenery).map(s => ({ subject: s, file: s.file, source: s.source })),
   ...Object.values(UI_MODELS).map(m => ({ subject: m, file: m.file, source: m.source })),
   ...Object.values(HUMANOID_SOURCES).filter(s => s.file).map(s => ({ library: s, file: s.file, source: s.source })),
 ];
 
-export const textures = { waternormals: { file: 'waternormals.jpg', url: 'https://raw.githubusercontent.com/mrdoob/three.js/r180/examples/textures/waternormals.jpg', credit: 'three.js examples' } };
+// Particle sprites (Kenney Particle Pack, white on transparent; tinted per effect).
+export const PARTICLE_SPRITES = ['circle_05', 'light_01', 'magic_02', 'smoke_01', 'smoke_08', 'spark_05', 'star_06', 'star_08', 'trace_01'];
+export const textures = {
+  waternormals: { file: 'waternormals.jpg', source: { url: 'https://raw.githubusercontent.com/mrdoob/three.js/r180/examples/textures/waternormals.jpg', credit: 'three.js examples' } },
+  ...Object.fromEntries(PARTICLE_SPRITES.map(name => [name, { file: `particles/${name}.png`, source: kenneyPack('particle-pack', `PNG (Transparent)/${name}.png`) }])),
+};
 
 export const byId = new Map([...settings, ...subjects].map(item => [item.id, item]));

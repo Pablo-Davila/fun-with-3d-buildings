@@ -119,6 +119,11 @@
   "credit": "Quaternius (quaternius.com), CC0 1.0",
   "page": "https://quaternius.com"
  },
+ "models/animals/critters/butterfly.glb": {
+  "label": "butterfly",
+  "credit": "sirkitree, CC-BY 3.0, via Poly Pizza",
+  "page": "https://poly.pizza/m/fv6J8XW4hvC"
+ },
  "models/animals/critters/crab.glb": {
   "label": "crab",
   "credit": "Quaternius (quaternius.com), CC0 1.0",
@@ -834,11 +839,6 @@
   "credit": "CreativeTrio, CC0 1.0, via Poly Pizza",
   "page": "https://poly.pizza/m/POJHQLnLvB"
  },
- "models/people/anime_girl.vrm": {
-  "label": "anime-style girl",
-  "credit": "© 2022 pixiv Inc., VRM Public License 1.0 (redistribution and modification allowed, credit not required)",
-  "page": "https://github.com/pixiv/three-vrm"
- },
  "models/people/astronaut.glb": {
   "label": "astronaut",
   "credit": "Quaternius (quaternius.com), CC0 1.0",
@@ -1064,6 +1064,51 @@
   "credit": "Quaternius (quaternius.com), CC0 1.0",
   "page": "https://quaternius.com"
  },
+ "models/scenery/blossom.glb": {
+  "label": "falling blossom",
+  "credit": "Quaternius, CC0 1.0, via Poly Pizza",
+  "page": "https://poly.pizza/m/HifQHnKf4h"
+ },
+ "models/scenery/cloud_flat.glb": {
+  "label": "flat cloud",
+  "credit": "Quaternius, CC0 1.0, via Poly Pizza",
+  "page": "https://poly.pizza/m/KdFNOVn1Gf"
+ },
+ "models/scenery/cloud_puffy.glb": {
+  "label": "puffy cloud",
+  "credit": "Quaternius, CC0 1.0, via Poly Pizza",
+  "page": "https://poly.pizza/m/P1cMV8qtN2"
+ },
+ "models/scenery/leaf.glb": {
+  "label": "falling leaf",
+  "credit": "jeremy, CC-BY 3.0, via Poly Pizza",
+  "page": "https://poly.pizza/m/ekFiuxhSR2i"
+ },
+ "models/scenery/moon_crescent.glb": {
+  "label": "crescent moon",
+  "credit": "jeremy, CC-BY 3.0, via Poly Pizza",
+  "page": "https://poly.pizza/m/fvTF0KVsPAa"
+ },
+ "models/scenery/moon_full.glb": {
+  "label": "full moon",
+  "credit": "Poly by Google, CC-BY 3.0, via Poly Pizza",
+  "page": "https://poly.pizza/m/exMi1Wb_iEU"
+ },
+ "models/scenery/mountain_group.glb": {
+  "label": "mountains",
+  "credit": "Quaternius, CC0 1.0, via Poly Pizza",
+  "page": "https://poly.pizza/m/a52gSEEq8X"
+ },
+ "models/scenery/mountains.glb": {
+  "label": "mountain range",
+  "credit": "Quaternius, CC0 1.0, via Poly Pizza",
+  "page": "https://poly.pizza/m/w9VBrh7Nz0"
+ },
+ "models/scenery/rainbow.glb": {
+  "label": "rainbow",
+  "credit": "jeremy, CC-BY 3.0, via Poly Pizza",
+  "page": "https://poly.pizza/m/cdaoZ3DWU9F"
+ },
  "models/ui/storybook.glb": {
   "label": "Open storybook (start screen)",
   "credit": "Quaternius (quaternius.com), CC0 1.0",
@@ -1138,6 +1183,51 @@
   "label": "farm tractor",
   "credit": "Kenney (kenney.nl), CC0 1.0, via the pmndrs market",
   "page": "https://kenney.nl"
+ },
+ "textures/particles/circle_05.png": {
+  "label": "particles/circle_05.png",
+  "credit": "Kenney (kenney.nl), CC0 1.0",
+  "page": "https://kenney.nl/assets/particle-pack"
+ },
+ "textures/particles/light_01.png": {
+  "label": "particles/light_01.png",
+  "credit": "Kenney (kenney.nl), CC0 1.0",
+  "page": "https://kenney.nl/assets/particle-pack"
+ },
+ "textures/particles/magic_02.png": {
+  "label": "particles/magic_02.png",
+  "credit": "Kenney (kenney.nl), CC0 1.0",
+  "page": "https://kenney.nl/assets/particle-pack"
+ },
+ "textures/particles/smoke_01.png": {
+  "label": "particles/smoke_01.png",
+  "credit": "Kenney (kenney.nl), CC0 1.0",
+  "page": "https://kenney.nl/assets/particle-pack"
+ },
+ "textures/particles/smoke_08.png": {
+  "label": "particles/smoke_08.png",
+  "credit": "Kenney (kenney.nl), CC0 1.0",
+  "page": "https://kenney.nl/assets/particle-pack"
+ },
+ "textures/particles/spark_05.png": {
+  "label": "particles/spark_05.png",
+  "credit": "Kenney (kenney.nl), CC0 1.0",
+  "page": "https://kenney.nl/assets/particle-pack"
+ },
+ "textures/particles/star_06.png": {
+  "label": "particles/star_06.png",
+  "credit": "Kenney (kenney.nl), CC0 1.0",
+  "page": "https://kenney.nl/assets/particle-pack"
+ },
+ "textures/particles/star_08.png": {
+  "label": "particles/star_08.png",
+  "credit": "Kenney (kenney.nl), CC0 1.0",
+  "page": "https://kenney.nl/assets/particle-pack"
+ },
+ "textures/particles/trace_01.png": {
+  "label": "particles/trace_01.png",
+  "credit": "Kenney (kenney.nl), CC0 1.0",
+  "page": "https://kenney.nl/assets/particle-pack"
  },
  "textures/waternormals.jpg": {
   "label": "waternormals.jpg",

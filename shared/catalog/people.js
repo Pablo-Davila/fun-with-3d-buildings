@@ -1,4 +1,4 @@
-import { three, quaternius, pixiv, polypizza, MIXAMO } from './sources.js';
+import { three, quaternius, polypizza, MIXAMO } from './sources.js';
 import { creatureClips } from './actions.js';
 
 /*
@@ -14,11 +14,6 @@ const outfit = (id, file, label, describe, size = 1.75) => ({
 
 export default {
   people: [
-    { id: 'anime_girl', source: pixiv('VRM1_Constraint_Twist_Sample.vrm'), vrm: true, rig: 'vrm', single: true, reacts: true,
-      actions: 'humanoid', size: 1.6, travel: 'line',
-      label: 'anime-style girl', describe: 'anime-style young woman with long brown hair and an expressive face (happy, sad, angry, surprised…)',
-      emotions: { happy: { happy: 1 }, sad: { sad: 1 }, angry: { angry: 1 }, surprised: { surprised: 1 }, fear: { surprised: .5, sad: .6 }, disgust: { angry: .6, sad: .3 }, contempt: { angry: .35, relaxed: .5 } },
-      blink: ['blink'] },
     { id: 'soldier', source: polypizza('PpLF4rt4ah', '1083c1d3-d1d4-4682-adf6-bc516d06ac84', 'Quaternius'), rig: 'quaternius', actions: 'humanoid',
       label: 'soldier', describe: 'cartoon soldier in a helmet and green uniform', size: 2.1, travel: 'line' },
     { id: 'dancer', source: three('Michelle.glb', MIXAMO), rig: 'mixamo', rest: 'TPose', actions: 'humanoid',
@@ -41,7 +36,7 @@ export default {
     { id: 'bunny_kid', source: quaternius('platformer_game_pack/Character.glb'), size: 1, travel: 'line',
       label: 'kid in a bunny suit', describe: 'cute cartoon child in a blue bunny costume',
       clips: creatureClips('CharacterArmature', ['Idle', 'Walk', 'Run', 'Jump', 'Wave', 'Yes', 'No', 'Punch', 'Duck', 'HitReact', 'Death'], 1) },
-    outfit('casual_man', 'modular_men/Casual.glb', 'man in casual clothes', 'man in a t-shirt and jeans'),
+    outfit('casual_man', 'modular_men/Casual.glb', 'man in casual clothes', 'boy or man in a t-shirt and jeans, for any everyday boy or man'),
     outfit('businessman', 'modular_men/Suit.glb', 'man in a suit', 'businessman in a suit and tie'),
     outfit('farmer', 'modular_men/Farmer.glb', 'farmer', 'farmer in overalls and a straw hat'),
     outfit('king', 'modular_men/King.glb', 'king', 'king with a crown and a royal robe'),
@@ -49,7 +44,7 @@ export default {
     outfit('police_officer', 'modular_men/Swat.glb', 'SWAT police officer', 'police officer in black SWAT gear'),
     outfit('construction_worker', 'modular_men/Worker.glb', 'construction worker', 'construction worker in a hard hat and safety vest'),
     outfit('explorer', 'modular_men/Adventurer.glb', 'explorer', 'adventurer or explorer with a backpack'),
-    outfit('casual_woman', 'modular_women/Casual.glb', 'woman in casual clothes', 'woman in casual clothes', 1.65),
+    outfit('casual_woman', 'modular_women/Casual.glb', 'woman in casual clothes', 'girl or woman in casual clothes, for any everyday girl or woman', 1.65),
     outfit('businesswoman', 'modular_women/Suit.glb', 'woman in a suit', 'businesswoman in a suit', 1.65),
     outfit('noblewoman', 'modular_women/Medieval.glb', 'medieval woman', 'medieval woman in a long dress', 1.65),
     outfit('witch', 'modular_women/Witch.glb', 'witch', 'witch with a pointed hat', 1.65),

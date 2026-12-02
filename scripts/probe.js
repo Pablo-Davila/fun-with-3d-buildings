@@ -18,10 +18,12 @@ for (const [i, text] of texts.entries()) {
   if (status !== 200) { console.log(text, '→', body.error); continue; }
   const plan = interpret(body.answers);
   console.log(`\n"${text}"  ${body.calls.map(c => `${c.questions}q/${c.tokens}tok/${c.ms}ms`).join(' + ')}`);
-  console.log(`  setting ${plan.setting ?? 'studio'} · light ${top(plan.light)} · shot ${top(plan.shot)} · wind ${f(plan.wind)} rain ${f(plan.rain)} snow ${f(plan.snow)} fog ${f(plan.fog)} · unlisted ${f(plan.unlisted)}`);
+  console.log(`  setting ${plan.setting ?? 'studio'} · skyline ${f(plan.skyline)} m · wind ${f(plan.wind)} · unlisted ${f(plan.unlisted)} · background ${plan.dressing.map(d => d.id + (d.form ? ':' + d.form : '') + ' ' + f(d.weight)).join(', ') || 'none'}`);
+  for (const section of ['lighting', 'camera', 'look', 'fog', 'sky', 'precipitation', 'particles', 'ground'])
+    console.log(`  ${section}: ` + Object.entries(plan[section]).map(([k, v]) => typeof v === 'number' ? (v >= .05 ? `${k} ${f(v)}` : '') : `${k} ${top(v)}`).filter(Boolean).join(' · '));
   for (const s of plan.subjects) {
     const extras = [s.clips && Object.keys(s.clips).length > 1 && 'motion ' + top(s.clips), s.gestures && 'gesture ' + top(s.gestures), s.color && 'color ' + top(s.color),
-      s.variant && 'variant ' + s.variant, s.toggle != null && 'toggle ' + f(s.toggle), s.spin != null && 'spin ' + f(s.spin), s.emotion && 'emotion ' + s.emotion].filter(Boolean);
+      s.variant && 'variant ' + s.variant, s.toggle != null && 'toggle ' + f(s.toggle), s.spin != null && 'spin ' + f(s.spin), top(s.light, 1) !== '' && !s.light.none && 'light ' + top(s.light, 1), s.emit && (s.emit.none ?? 1) < .7 && 'emit ' + top(s.emit, 1), s.focus >= .5 && 'focus ' + f(s.focus), s.emotion && 'emotion ' + s.emotion].filter(Boolean);
     console.log(`  ${s.id} p=${f(s.presence)} ×${s.count} side ${f(s.side.value)}@${f(s.side.weight)} depth ${f(s.depth.value)}@${f(s.depth.weight)} scale ${f(s.scale)} yaw ${f(s.facing.yaw)}@${f(s.facing.weight)} pace ${f(s.pace)} travel ${f(s.travel)} ${extras.join(' · ')}`);
   }
 }

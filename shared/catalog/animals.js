@@ -60,6 +60,8 @@ export default {
     { id: 'bee', source: quaternius('platformer_game_pack/Bee.glb'), label: 'bee', size: .3, place: 'air', travel: 'circle',
       describe: 'cute cartoon bumblebee that flies, stings, flinches or falls',
       clips: creatureClips('MonsterArmature', ['Flying', 'Bite_Front', 'HitRecieve', 'Death'], .3) },
+    { id: 'butterfly', source: polypizza('fv6J8XW4hvC', '687632b3-c2fc-4daa-8d26-d6e14ed28ce4', 'sirkitree', 'CC-BY 3.0'), label: 'butterfly', size: .5,
+      place: 'air', elevation: 1.2, travel: 'circle', speed: .8, flap: { axis: 'z', period: .3 }, describe: 'cartoon blue butterfly fluttering through the air' },
   ],
   'animals/birds': [
     { id: 'flamingo', source: three('Flamingo.glb', ROME), place: 'air', label: 'flamingo', size: 1.6, travel: 'circle',

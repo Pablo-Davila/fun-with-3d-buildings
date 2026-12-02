@@ -1,6 +1,10 @@
 # How jev-and-3d works: questions and mappings
 
-The app draws one page of a children's story at a time. Each asset is a data entry in `shared/catalog/`, filed under a category path such as `animals/mammals` or `objects/furniture/seating`. The modules are `animals.js`, `people.js`, `plants.js`, `vehicles.js`, `objects.js` and `settings.js`, with shared action vocabularies in `actions.js`; everything is listed in [ASSETS.md](ASSETS.md). The questions for it are built from that entry (`shared/questions.js`), and Jev's answers are mapped to render targets (`shared/interpret.js`). The browser then eases every target each frame (`client/scene/`).
+The app draws one page of a children's story at a time. Each asset is a data entry in `shared/catalog/`, filed under a category path such as `animals/mammals` or `objects/furniture/seating`. The modules are `animals.js`, `people.js`, `plants.js`, `vehicles.js`, `objects.js`, `settings.js` and `scenery.js` (sky, distant land and particle models), with shared action vocabularies in `actions.js`; everything is listed in [ASSETS.md](ASSETS.md). The questions for it are built from that entry (`shared/questions.js`), and Jev's answers are mapped to render targets (`shared/interpret.js`). The browser then eases every target each frame (`client/scene/`).
+
+## Design rule: the model decides
+
+Every choice about the scene, stated or not, is a Jev answer: who is on stage, the place and its background models, the camera, lighting, weather, particles and ground. Questions ask what a director would choose for this moment, so unstated things are inferred from tone, setting and action, while anything the text states wins. The code defines what each answer looks like ("night" is a dim blue sun) and never adds its own "if X then Y" rules about what appears. When a scene comes out wrong, change the question, `STATE_TASK`, the request plan or the order of decisions, the model, or the asset, not a special case in code.
 
 ## One update
 
@@ -8,12 +12,13 @@ The app draws one page of a children's story at a time. Each asset is a data ent
 page being typed + earlier pages (context)
      ──► request 1: scene questions, casting slots, one "any …?" per category,
               presence of every subject, and details of subjects on stage
-              │ interpret: who is on stage now?
-              └─► request 2 (only if a subject just appeared): its detail questions
+              │ interpret: who is on stage now? which place?
+              └─► request 2 (only if a subject just appeared or the place changed):
+                  the new subjects' details, and the background models for a new place
 answers ──► plan (targets) ──► three.js eases toward them
 ```
 
-With 194 subjects, an update asks about 234 questions (about 24k input tokens, roughly $0.001, 250–400 ms). Earlier pages add up to about 1,500 tokens. When a new subject appears there is a second request of about 10–30 questions (about 100 ms). Guidance shared by all presence questions sits once in the request's state (`STATE_TASK`) rather than in each question. `npm run probe -- "text"` prints the plan for any text; `npm run probe -- --story "page 1" "page 2"` draws pages in sequence.
+An update asks about 270 questions (about 26k input tokens, roughly $0.001, 200–450 ms). Earlier pages add up to about 1,500 tokens. A second request, when needed, adds about 10–40 questions (13–15k tokens, about 100–150 ms). Guidance shared by all presence questions sits once in the request's state (`STATE_TASK`) rather than in each question. `npm run probe -- "text"` prints the plan for any text; `npm run probe -- --story "page 1" "page 2"` draws pages in sequence.
 
 ## Story pages
 
@@ -40,7 +45,7 @@ Each subject is shown when any of these holds. The numbers are in `THRESHOLDS` i
 | Rule | Example |
 |---|---|
 | Its own `present` answer is ≥ 0.85 (or ≥ 0.5 when it is alone in its category). | "a red sports car" → car 0.98 |
-| A casting slot picked it ("which model best depicts the Nth thing mentioned?"), and its own presence is ≥ 0.3. If a sibling in its group was named outright, the slot must be ≥ 0.9, because later slots tend to re-cast the same thing ("an anime girl dances" would also cast the dancer at 0.6). | "an angry robot and a sad anime girl" |
+| A casting slot picked it ("which model best depicts the Nth thing mentioned?"), and its own presence is ≥ 0.3. If a sibling in its group was named outright, the slot must be ≥ 0.9, because later slots tend to re-cast the same thing ("a witch dances" would also cast the dancer at 0.6). | "an angry robot and a sad witch" |
 | Its category's "any …?" answer is yes, and it is the best-fitting member with some evidence of its own (presence ≥ 0.15 plus a casting slot ≥ 0.25, or presence ≥ 0.3). | "a person walking" → casual man |
 
 Each category is a group, and its generic word comes from `CATEGORIES` in `shared/catalog/index.js` ("a chair" → `objects/furniture/seating`). Within a group, a generic word shows only one member: "a bird" gives one bird, not three. Subjects already on stage need less to stay (hysteresis), so they don't flicker while you type. Something the catalog lacks ("a dragon") selects nothing and the status says it isn't in the catalog.
@@ -51,14 +56,21 @@ Distributions are blended rather than snapped to the top answer, as jev-face doe
 
 | Question (type) | Asked for | Mapping |
 |---|---|---|
-| `scene.place` (yes/no) + `scene.setting` (choice) | always | Setting. It changes only when another setting overtakes the current one by 0.15. Below 0.5 the studio backdrop is used. |
-| `scene.light` (choice) | always | Blends 5 presets: sun colour, height and intensity; fill; exposure; environment strength; panorama tint; fog colour; ocean sun. |
-| `scene.wind` (score 0–4) | always | Plant sway, ocean wave size and speed, rain slant, snow drift |
-| `scene.weather` (choice) × `scene.precipitation` (score) | always | Number of rain streaks and snowflakes |
-| `scene.fog` (score) | always | Exponential fog density |
-| `scene.shot` (choice) | always | Blends wide / medium / close (fits the main subject) / low / high camera positions |
-| `scene.unlisted` (yes/no) | always | "Part of that isn't in the catalog" status |
-| `scene.slot1–5` (choice of model) + `group.*.present` (yes/no) | always | Casting (see above) |
+| `scene.place.present` (yes/no) + `scene.place.setting` (choice) | always | The place. It changes only when another overtakes the current one by 0.15; below 0.5 there is none. Photo panoramas are off for now (`PHOTO_SETTINGS` in `stage.js`), so only computed open water shows. |
+| `scene.place.skyline` (score) | always | Height of what surrounds the place, which sets how high clouds, moon and rainbow sit |
+| `scene.dressing.slot1–3` (choice of model or form) | when the place changes | Background models: the slots' probabilities summed into a mix, each model getting its share of 8 spots in a ring beyond the cast, opposite the camera |
+| `scene.lighting.mood` (choice) | always | Blends 10 presets: sun colour, height and intensity; fill; exposure; environment strength; tint; fog colour; ocean sun |
+| `scene.lighting.direction` (choice) / `rim` (score) / `spotlight` (yes/no) | always | Sun direction relative to the camera; backlight as a share of the sun; a spot on the main subject that dims the rest |
+| `scene.camera.shot` / `side` / `move` (choice), `lens` (score), `tilt` (yes/no) | always | Blended framings (each keeps the main subject at least a set share of the frame), circular mean of the sides, over the shoulder, follow / push in / pull back / orbit / pan / handheld, field of view, Dutch angle |
+| `scene.look.glow` / `vignette` / `blur` (score), `grade` (choice), `miniature` (yes/no) | always | Bloom, dark edges, background blur on the main subject, colour grade, tilt-shift |
+| `scene.fog.density` / `ground` (score), `color` (choice) | always | Fog density, low mist particles, fog tint |
+| `scene.sky.clouds` (score), `moon` (choice), `stars` / `shooting_stars` / `rainbow` (yes/no) | always | Cloud models, moon model, star particles, rainbow model |
+| `scene.precipitation.type` (choice) × `amount` (score), `lightning` (yes/no) | always | Rain streaks, snowflakes or hail; lightning flashes |
+| `scene.wind.strength` (score) | always | Plant sway, waves, rain slant, snow drift, gusts, particle drift |
+| `scene.particles.*` (yes/no each) | always | Fireflies, falling leaves or petals, bubbles, dust, sparkles, confetti |
+| `scene.ground.snow` / `puddles` (score), `water` (choice), `mountains` (yes/no) | always | Snow cover, puddles, a pond or river, distant mountains |
+| `cast.unlisted` (yes/no) | always | "Part of that isn't in the catalog" status |
+| `cast.slot1–5` (choice of model) + `group.*.present` (yes/no) | always | Casting (see above) |
 | `<id>.present` (yes/no) | every subject | On stage or not; shown in the panel |
 | `count` (choice 1/2/3/4/6/8) | details | Number of instances, in a jittered grid, or scattered patches for ground cover |
 | `side` / `depth` (choice) | details | Probability-weighted position. "Unspecified" leaves the automatic row layout. |
@@ -73,9 +85,11 @@ Distributions are blended rather than snapped to the top answer, as jev-face doe
 | `toggle` (yes/no) | subjects with `toggle` (none in the current catalog) | Scrubs an authored clip (a door) toward its most-open keyframe |
 | `spin` (yes/no) | ceiling fan | Blade speed |
 | `rock` (yes/no) | rocking chair | How far it rocks back and forth |
-| `emotion` (choice) + `intensity` (score) | robot, anime girl | Probability-weighted blend of each character's expressions (robot: 3 morphs; VRM: happy, sad, angry, surprised, relaxed). A character with `reacts` also appears for a personal message and shows its recipient's reaction. |
+| `focus` (yes/no) | details | The main subject: what close shots frame, the camera follows and occluders fade for |
+| `light` / `emit` (choice) | details | Glow and a point light in the chosen colour (fire flickers); smoke, sparks, steam, sparkles or bubbles from it |
+| `emotion` (choice) + `intensity` (score) | robot | Probability-weighted blend of the character's expression morphs |
 
-Some motion needs no question: boats bob and roll (`bob`), plants sway with `scene.wind`, the wall clock shows the real time.
+Some things need no question: boats bob and roll (`bob`), plants sway with `scene.wind.strength`, butterflies flap (`flap`), the wall clock shows the real time, and anything between the camera and the main subject turns see-through.
 
 ## One model, many abilities
 

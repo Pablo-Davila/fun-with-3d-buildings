@@ -1,11 +1,15 @@
 /*
- * Builds Jev questions from the catalog. Every key is "<owner>.<control>",
- * where owner is "scene" or a subject id. The same builders run on the server
- * (to ask) and in the browser (to label the readings panel).
+ * Builds Jev questions from the catalog. Keys are dotted paths:
+ *   scene.<section>.<control>   scenery (sections as in docs/SCENERY.md: place, lighting, camera, fog…)
+ *   cast.<control>              which models the text asks for (slots, unlisted)
+ *   group.<category>.present    "any bird?" and the like
+ *   <subject id>.<control>      one subject's presence and details
+ * The same builders run on the server (to ask) and in the browser (to label the readings panel).
  *
- * Request plan: the scene questions and one presence question per subject are
+ * Request plan: the scene and cast questions and one presence question per subject are
  * always asked; a subject's detail questions are asked only while it is on
- * stage or has just been detected (see server/scene-decision.js).
+ * stage or has just been detected, and the background slots only when the place
+ * changes (see server/scene-decision.js).
  */
 import { settings, subjects, CATEGORIES } from './catalog/index.js';
 
@@ -18,7 +22,10 @@ export const STATE_TASK = 'A live 3D scene illustrates one page of a children\'s
   '"page" is the page being drawn; "story" holds the earlier pages, as context only. Questions about "the text" or "the final scene" mean this page\'s scene. ' +
   'Use the earlier pages to resolve what the page refers to (who "she" or "the dog" is, their colors) and keep the place, time and weather unless the page changes them. ' +
   'A character from earlier pages is in this scene only if the page includes or implies it. Later words can revise, replace or remove earlier ones. ' +
-  'When asked whether the scene includes a model, answer no if it is absent, removed, negated, only a metaphor, or a different kind of thing was asked for.';
+  'When asked whether the scene includes a model, answer no if it is absent, removed, negated, only a metaphor, or a different kind of thing was asked for. ' +
+  'Words about how the scene is filmed (the camera, lens, shot, angle, zoom) describe the view, not an object in the scene. ' +
+  'For the camera, lighting, atmosphere and scenery of the place, choose what a film director would to make this moment look its best and most lively: infer from the tone, setting and action, and follow the text wherever it states them. ' +
+  'Everything chosen must be believable for this place, time of day and weather; a good director adds atmosphere, not clutter.';
 
 // Jev sees the most recent earlier pages that fit in STORY_CHARS; the browser sends only those.
 export const PAGE_CHARS = 1500;
@@ -45,16 +52,63 @@ export const INTENSITY = ['Barely registers', 'A slight flicker of the feeling',
 export const LIGHTS = {
   daylight: 'Bright, ordinary daylight',
   golden: 'Warm low sun: sunrise, sunset or golden hour',
+  blue_hour: 'Deep blue dusk just after sunset or before dawn',
   overcast: 'Soft, grey, cloudy or rainy-day light',
   night: 'Dark night, moonlight or street lamps',
+  candlelit: 'Warm, dim candle or firelight in the dark',
   dramatic: 'High-contrast, ominous or stormy light',
+  spooky: 'Eerie, haunted, spooky light',
+  underwater: 'Blue-green light filtered through water',
+  neon: 'Colourful neon, party or disco lights',
+};
+export const LIGHT_DIRECTIONS = {
+  front: 'From in front: even and clear', side: 'From one side: shape and long shadows',
+  back: 'From behind: glowing outlines and silhouettes', top: 'From straight overhead: harsh midday light',
 };
 export const SHOTS = {
   wide: 'Wide shot showing the whole scene with space around it',
   medium: 'Medium shot of the subjects',
   close: 'Close-up on the main subject',
-  low: 'Low angle looking up at the subjects',
-  high: 'High angle or bird\'s-eye view looking down',
+  extreme_close: 'Extreme close-up on a face or small detail',
+  low: 'Low angle looking up, making the subjects grand or threatening',
+  high: 'High angle or bird\'s-eye view looking down, making them small or showing the layout',
+  ground: 'At ground level, as a small creature would see it',
+};
+export const CAMERA_SIDES = {
+  front: 'From the front', left: 'From the left side', right: 'From the right side', behind: 'From behind the subjects',
+  over_shoulder: 'Over one character\'s shoulder, looking at another',
+};
+export const CAMERA_MOVES = {
+  still: 'Still: calm, quiet moments', follow: 'Follows a moving character: chases, journeys',
+  push_in: 'Slowly pushes in: tension, emotion, discovery', pull_back: 'Slowly pulls back to reveal the scene: endings, scale, loneliness',
+  orbit: 'Circles around the scene: celebration, wonder', pan: 'Pans slowly across the scene: calm, establishing a place',
+  handheld: 'Shaky and handheld: chaos, panic, action',
+};
+export const GRADES = { neutral: 'Natural colours', warm: 'Warm, golden', cool: 'Cool, blue', green: 'Sickly green', pink: 'Soft pink, dreamy', purple: 'Purple, magical' };
+export const FOG_COLORS = { natural: 'Natural for the light', green: 'Eerie green', purple: 'Purple', pink: 'Pink, dreamy', yellow: 'Dusty yellow or sandy', blue: 'Cold blue' };
+export const MOONS = { none: 'No moon', full: 'Full moon', crescent: 'Crescent moon' };
+export const PRECIPITATION = { clear: 'Nothing: dry weather', rain: 'Rain', snow: 'Snow', hail: 'Hail' };
+export const WATERS = { none: 'No pond or river', pond: 'A small pond', river: 'A river or stream' };
+// Ambient particles, each its own yes/no so several can show at once.
+export const PARTICLES = {
+  fireflies: 'glowing fireflies in the air', leaves: 'falling or blowing leaves', petals: 'falling flower petals or blossoms',
+  bubbles: 'floating bubbles', dust: 'blowing dust or sand', sparkles: 'magic sparkles or glitter in the air', confetti: 'falling confetti',
+};
+// What a subject on stage gives off: light, and particles from itself.
+export const SUBJECT_LIGHTS = {
+  none: 'No light', fire: 'Flickering firelight (fire, candle, torch)', warm: 'Steady warm light (lamp, bulb)',
+  white: 'Bright white light', cool: 'Cool blue light (screen, moonlight)', magic: 'Coloured or magical glow',
+};
+export const SUBJECT_EMISSIONS = { none: 'Nothing', smoke: 'Smoke', sparks: 'Sparks', steam: 'Steam', sparkles: 'Magic sparkles', bubbles: 'Bubbles' };
+// Surroundings height score → metres where the place's sky begins.
+export const SKYLINE = [1, 4, 10, 18, 30];
+// Background slots: models that fill in the place around the action, each in one of its forms.
+export const DRESSING_SLOTS = 3;
+export const DRESSING = {
+  none: 'Nothing more',
+  ...Object.fromEntries(subjects.flatMap(s => s.forms
+    ? Object.entries(s.forms).map(([form, spec]) => [s.id + ':' + form, `${s.label} (${spec.describe})`])
+    : [[s.id, s.label]])),
 };
 export const COLORS = {
   original: 'Its own original color (no color stated for it)', white: 'White', black: 'Black', red: 'Red', orange: 'Orange',
@@ -70,20 +124,54 @@ export const PACES = ['Very slow, sluggish', 'Slow and relaxed', 'Normal speed',
 
 export function sceneQuestions() {
   return {
-    'scene.place': noul('Does the text describe or imply a place, landscape or room for the scene (for example a forest, beach, street, cafe or living room)?'),
-    'scene.setting': choice('Which setting best matches the place the text describes or the mood it evokes?',
+    'scene.place.present': noul('Does the text describe or imply a place, landscape or room for the scene (for example a forest, beach, street, cafe or living room)?'),
+    'scene.place.setting': choice('Which setting best matches the place the text describes or the mood it evokes?',
       Object.fromEntries(settings.map(s => [s.id, s.label + ': ' + s.describe]))),
-    'scene.light': choice('Which lighting fits the time of day and mood of the scene?', LIGHTS),
-    'scene.wind': score('How windy is it in the scene?', ['Still air', 'Light breeze', 'Steady wind', 'Strong wind', 'Storm or gale']),
-    'scene.weather': choice('What is falling from the sky?', { clear: 'Nothing: dry weather', rain: 'Rain', snow: 'Snow' }),
-    'scene.precipitation': score('How heavy is the rain or snow?', ['None', 'Light', 'Moderate', 'Heavy', 'Downpour or blizzard']),
-    'scene.fog': score('How foggy or hazy is the air?', ['Clear air', 'Slight haze', 'Misty', 'Foggy', 'Dense fog']),
-    'scene.shot': choice('How should the camera frame the scene?', SHOTS),
-    'scene.unlisted': noul('Does the text ask to show something visible that is NOT one of these: ' +
+    'scene.place.skyline': score('How high do the surroundings rise around the scene?', ['Open horizon: sea, plains, sky', 'Low hills, bushes or fields', 'Trees or houses nearby', 'Tall forest or buildings', 'Enclosed: a room, cave or dense forest']),
+    'scene.lighting.mood': choice('Which lighting best tells this moment (time of day and mood)?', LIGHTS),
+    'scene.lighting.direction': choice('Where should the main light come from to suit the mood?', LIGHT_DIRECTIONS),
+    'scene.lighting.rim': score('How strongly should a rim light from behind outline the subjects?', ['None', 'Faint', 'Noticeable', 'Strong', 'Glowing outlines']),
+    'scene.lighting.spotlight': noul('Should a spotlight pick out the main subject, with the rest darker?'),
+    'scene.camera.shot': choice('Which shot best tells this moment?', SHOTS),
+    'scene.camera.side': choice('From which side would a director film this moment?', CAMERA_SIDES),
+    'scene.camera.lens': score('Which lens suits this moment?', ['Very wide angle, distorted', 'Wide angle', 'Normal lens', 'Zoomed in, telephoto', 'Strongly zoomed in, flattened']),
+    'scene.camera.tilt': noul('Should the camera tilt to a slanted, uneasy (Dutch) angle?'),
+    'scene.camera.move': choice('Which camera move makes this moment most engaging?', CAMERA_MOVES),
+    'scene.look.glow': score('How much should lights and bright things glow?', ['No glow', 'Subtle', 'Soft glow', 'Strong glow', 'Dreamy, blooming']),
+    'scene.look.vignette': score('How much should the picture\'s edges darken?', ['Not at all', 'Barely', 'Gently', 'Clearly', 'Heavily, like a spyglass']),
+    'scene.look.blur': score('How blurred should the background be behind the main subject?', ['Sharp', 'Slight', 'Soft', 'Blurred', 'Very blurred']),
+    'scene.look.grade': choice('Which colour tone suits this moment?', GRADES),
+    'scene.look.miniature': noul('Should the scene have a tiny toy-world (tilt-shift) look?'),
+    'scene.fog.density': score('How foggy or hazy should the air be?', ['Clear air', 'Slight haze', 'Misty', 'Foggy', 'Dense fog']),
+    'scene.fog.ground': noul('Should low mist hug the ground?'),
+    'scene.fog.color': choice('What colour should the fog or haze be?', FOG_COLORS),
+    'scene.sky.clouds': score('How cloudy should the visible sky be (clear when no sky is visible)?', ['Clear sky', 'A few clouds', 'Partly cloudy', 'Mostly cloudy', 'Completely overcast']),
+    'scene.sky.moon': choice('Which moon, if any, should show in the visible sky?', MOONS),
+    'scene.sky.stars': noul('Should stars show in the visible sky?'),
+    'scene.sky.shooting_stars': noul('Should shooting stars cross the visible sky?'),
+    'scene.sky.rainbow': noul('Should a rainbow show in the visible sky?'),
+    'scene.precipitation.type': choice('What, if anything, should be falling from the sky?', PRECIPITATION),
+    'scene.precipitation.amount': score('How heavy should the rain, snow or hail be?', ['None', 'Light', 'Moderate', 'Heavy', 'Downpour or blizzard']),
+    'scene.precipitation.lightning': noul('Should there be thunder and lightning?'),
+    'scene.wind.strength': score('How windy should it be?', ['Still air', 'Light breeze', 'Steady wind', 'Strong wind', 'Storm or gale']),
+    ...Object.fromEntries(Object.entries(PARTICLES).map(([name, what]) => ['scene.particles.' + name, noul(`Should this scene show ${what}?`)])),
+    'scene.ground.snow': score('How much snow should lie on the ground?', ['None', 'A light dusting', 'Patchy snow', 'Snow-covered', 'Deep snow']),
+    'scene.ground.puddles': score('How wet should the ground be?', ['Dry', 'Damp', 'A few puddles', 'Many puddles', 'Flooded']),
+    'scene.ground.water': choice('Should there be a pond or river?', WATERS),
+    'scene.ground.mountains': noul('Should hills or mountains show in the distance?'),
+    'cast.unlisted': noul('Does the text ask to show something visible that is NOT one of these: ' +
       subjects.map(s => s.label).join(', ') + ', or a place or weather?'),
     ...slotQuestions(),
     ...groupQuestions(),
   };
+}
+
+// Background slots: "which model would best fill in this place?". They choose from the
+// whole catalog (in each model's forms), so a forest gets trees and a street gets lamps
+// because Jev judges they belong there. Asked only when the place changes.
+export function dressingQuestions() {
+  return Object.fromEntries(ORDINALS.slice(0, DRESSING_SLOTS).map((ordinal, i) => ['scene.dressing.slot' + (i + 1), choice(
+    `Besides what the text names, which catalog model would ${ordinal === '1st' ? 'best' : `next best (the ${ordinal} choice, different from the ones before)`} fill in the background of this place?`, DRESSING)]));
 }
 
 // "Is there any bird / person / plant…?": lets a generic word pick its best model
@@ -106,7 +194,7 @@ function slotQuestions() {
   // Labels only: descriptions are already in each presence question, and the
   // slots list every subject, so they dominate the request size.
   const cast = Object.fromEntries(subjects.map(s => [s.id, s.label]));
-  return Object.fromEntries(ORDINALS.slice(0, SLOTS).map((ordinal, i) => ['scene.slot' + (i + 1), choice(
+  return Object.fromEntries(ORDINALS.slice(0, SLOTS).map((ordinal, i) => ['cast.slot' + (i + 1), choice(
     `Only these 3D models can be shown. Which model best depicts the ${ordinal} kind of visible thing in the final scene, in the order the text mentions them? ` +
     'Choose the closest available model even when details differ (breed, clothing, species).', cast)]));
 }
@@ -141,6 +229,9 @@ export function detailQuestions(subject) {
   if (subject.colors) q[id + '.color'] = choice(`What color does the text ask for ${name}? Use original when no color is stated for this ${subject.label}, even if other things have colors.`, COLORS);
   if (subject.variants) q[id + '.variant'] = choice(`Which color scheme fits ${name}?`, subject.variants);
   if (subject.toggle) q[id + '.toggle'] = noul(subject.toggle.ask);
+  q[id + '.focus'] = noul(`Is ${name} the main subject of this moment: who or what the story is about, which the camera should feature?`);
+  q[id + '.light'] = choice(`Does ${name} give off light (lit, switched on, burning, glowing)?`, SUBJECT_LIGHTS);
+  q[id + '.emit'] = choice(`Does ${name} give anything off?`, SUBJECT_EMISSIONS);
   if (subject.spin) q[id + '.spin'] = noul(subject.spin.ask);
   if (subject.rock) q[id + '.rock'] = noul(subject.rock.ask);
   if (subject.forms) q[id + '.form'] = choice(`Which version of ${name} fits the scene (season, state)?`,

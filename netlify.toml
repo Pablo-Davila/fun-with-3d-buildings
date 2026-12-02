@@ -1,5 +1,5 @@
 [build]
-  command = "mkdir -p dist/vendor && cp -r client shared assets dist/ && cp client/scene/index.html dist/index.html && cp -r node_modules/three dist/vendor/three && cp -r node_modules/@pixiv/three-vrm dist/vendor/three-vrm"
+  command = "mkdir -p dist/vendor && cp -r client shared assets dist/ && cp client/scene/index.html dist/index.html && cp -r node_modules/three dist/vendor/three && cp -r node_modules/@pixiv/three-vrm dist/vendor/three-vrm && cp -r node_modules/three.quarks/dist dist/vendor/quarks && cp -r node_modules/quarks.core/dist dist/vendor/quarks.core"
   publish = "dist"
 
 # Same URLs as the local Node server (server/index.js). The home page is

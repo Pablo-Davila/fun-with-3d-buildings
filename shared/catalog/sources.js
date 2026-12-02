@@ -4,7 +4,6 @@ const THREE_MODELS = 'https://raw.githubusercontent.com/mrdoob/three.js/r180/exa
 const QUATERNIUS = 'https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/0128ca510d653bb04d6d1e4885bd8890b5050b4f/public/glb/';
 const PMNDRS = 'https://raw.githubusercontent.com/pmndrs/market-assets/c9cfa0236a012093edd5affe200808752375bd90/files/models/';
 const TILAK = 'https://raw.githubusercontent.com/tilakpatell/tilakverse-assets/85064399bbdacc0e8cc50807179490314bc4ff1c/quaternius/';
-const PIXIV = 'https://raw.githubusercontent.com/pixiv/three-vrm/f0a0e13ebcb7a70230bb1768dcafc8dbe84ad672/packages/three-vrm/examples/models/';
 
 export const MIXAMO = 'Mixamo (mixamo.com), as redistributed in the three.js examples';
 export const ROME = 'mirada for ro.me, as redistributed in the three.js examples';
@@ -19,4 +18,6 @@ export const ual = path => ({ url: TILAK + path, page: 'https://quaternius.com/p
 // Poly Pizza hosts single models from many authors; `page` is the model's id on poly.pizza, `file` its static .glb id.
 export const polypizza = (page, file, author, licence = 'CC0 1.0') =>
   ({ url: `https://static.poly.pizza/${file}.glb`, page: 'https://poly.pizza/m/' + page, credit: `${author}, ${licence}, via Poly Pizza` });
-export const pixiv = file => ({ url: PIXIV + file, page: 'https://github.com/pixiv/three-vrm', credit: '© 2022 pixiv Inc., VRM Public License 1.0 (redistribution and modification allowed, credit not required)' });
+// Kenney packs come as one zip from kenney.nl, downloaded by hand into assets/downloads/
+// (the site blocks scripts); scripts/fetch-assets.js extracts the files the catalog names.
+export const kenneyPack = (pack, path) => ({ zip: `kenney_${pack}.zip`, entry: path, page: 'https://kenney.nl/assets/' + pack, credit: 'Kenney (kenney.nl), CC0 1.0' });

@@ -15,9 +15,10 @@ jev-and-3d is a children's-book play screen: as you type a story, its characters
 |---|---|
 | Person | A humanoid skeleton the retargeter maps (`mixamo`, `ue`, `quaternius` or `vrm`, see `client/scene/retarget.js`) and a T-pose (bind pose or a clip), so it gets the whole humanoid action library. Face expressions (morphs or VRM expressions) are a plus. |
 | Animal or creature | Its own looping clips: at least an idle and a way to move (walk/run, fly or swim), ideally also expressive ones (eat, jump, attack, flinch, collapse). Members of a family should share clip names, so one vocabulary in `shared/catalog/actions.js` covers them all. |
-| Object | Moving parts as separate named nodes with correct pivots (wheels, doors, blades), or an authored clip. A static object is accepted only as a prop many stories need. |
+| Object | Moving parts as separate named nodes with correct pivots (wheels, doors, blades), or an authored clip. A static object is accepted only as a prop many stories need. A light source (lamp, fire) names its bulb or flame material in `glow`, so it can glow and light the scene. |
 | Plant | Nothing extra: the wind bends any mesh by height (`sway`). Seasonal or flowering versions come as separate files (`forms`). |
 
+- A creature with no clips but separate wings can flap them (`flap`: axis and period).
 - Clips play **in place** (no root motion): the app moves subjects itself along their path.
 - Loops are seamless. One-off clips (collapse, death) end in a pose that can be held.
 
@@ -36,7 +37,7 @@ jev-and-3d is a children's-book play screen: as you type a story, its characters
 
 ## Steps
 
-1. Add an entry under its category in `shared/catalog/` (field reference at the top of `shared/catalog/index.js`). A new category also needs its generic word in `CATEGORIES`.
+1. Add an entry under its category in `shared/catalog/` (field reference at the top of `shared/catalog/index.js`). A new category also needs its generic word in `CATEGORIES`. Models the scenery shows but Jev never casts (clouds, moons, mountains, falling leaves) go in `scenery.js`.
 2. Run `npm run assets`. It downloads, compresses and credits only missing files (into `assets/models/<category>/`), then regenerates [ASSETS.md](ASSETS.md).
 3. Run `npm test`. It checks that every clip, node, material and variant the entry names exists in the file.
 4. Run `npm run probe -- "a sentence using it"` and adjust `describe` until Jev picks it reliably.
@@ -48,4 +49,5 @@ A model the interface shows by itself, such as the start screen's book, goes in 
 
 - **Geometry** uses Meshopt. Models with rotating parts (wheels, clock hands, fan blades) use Draco, because Meshopt quantization moves part pivots.
 - **Animation libraries** are trimmed to the clips the catalog uses (body rotations and hip motion only): about 0.7 MB instead of 42 MB.
+- **Particle sprites** come from the Kenney Particle Pack zip in `assets/downloads/` (kenney.nl blocks scripts, so download it by hand; the script says where to save it). They are resized to 128 px.
 - **Credits** are written to `assets/CREDITS.md` and `assets/credits.json`.

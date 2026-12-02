@@ -14,7 +14,7 @@ export default async (req) => {
       if (text.length > 12000) return json(413, { error: 'Description too long.' });
       let body;
       try { body = JSON.parse(text); } catch { return json(400, { error: 'Invalid JSON.' }); }
-      return json(...await decideScene(body?.draft, body?.active, key));
+      return json(...await decideScene(body ?? {}, key));
     }
     return json(404, { error: 'Not found.' });
   } catch {

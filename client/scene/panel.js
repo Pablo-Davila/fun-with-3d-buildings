@@ -1,8 +1,8 @@
 import { subjects, byId } from '/shared/catalog/index.js';
-import { sceneQuestions, presenceQuestions, detailQuestions } from '/shared/questions.js';
+import { sceneQuestions, presenceQuestions, detailQuestions, dressingQuestions } from '/shared/questions.js';
 
 // Every question the server can ask, so any answer can be labelled.
-const QUESTIONS = { ...sceneQuestions(), ...presenceQuestions(), ...Object.assign({}, ...subjects.map(detailQuestions)) };
+const QUESTIONS = { ...sceneQuestions(), ...presenceQuestions(), ...dressingQuestions(), ...Object.assign({}, ...subjects.map(detailQuestions)) };
 const PRICE_PER_TOKEN = .042 / 1e6; // TypeSafe jev-1.14 input price, USD
 const MAX_OPTIONS = 5;
 
@@ -32,22 +32,23 @@ function bar(parent, key, label, value, lead) {
 }
 
 // A collapsible block: a <summary> heading over a body. Keyed reuse keeps its open state across updates.
-function collapsible(className, bodyClass) {
+function collapsible(className, bodyClass, open = true) {
   const block = el('details', className);
-  block.open = true;
+  block.open = open;
   block.append(el('summary'), el('div', bodyClass));
   return block;
 }
 
-// One block per answer: choice → option bars, score → level bars + value, noul → one bar.
+// One block per answer, titled with its result ("mood → night"); its probability bars start
+// collapsed: choice → option bars, score → level bars + value, noul → one bar.
 function answerBlock(parent, key, answer) {
   const question = QUESTIONS[key];
-  const name = key.split('.').slice(1).join('.');
-  const block = keyed(parent, key, () => collapsible('answer', 'bars'));
+  const name = key.split('.').at(-1);
+  const block = keyed(parent, key, () => collapsible('answer', 'bars', false));
   const [title, bars] = block.children;
   const shown = new Set();
   if (answer.type === 'noul') {
-    title.textContent = name;
+    title.textContent = `${name} → ${answer.noul >= .5 ? 'yes' : 'no'} ${answer.noul.toFixed(2)}`;
     bar(bars, 'p', 'yes', answer.noul, answer.noul >= .5);
     shown.add('p');
   } else {
@@ -76,9 +77,17 @@ export function createPanel(root) {
   return {
     render(body, plan, latency) {
       const answers = body.answers;
-      const sceneKeys = new Set(Object.keys(answers).filter(k => k.startsWith('scene.') && !k.startsWith('scene.slot')));
-      for (const key of sceneKeys) answerBlock(sections.scene, key, answers[key]);
-      prune(sections.scene, sceneKeys);
+      // Scenery grouped by section: scene.lighting.mood → "lighting" › "mood".
+      const sceneKeys = Object.keys(answers).filter(k => k.startsWith('scene.'));
+      const sceneSections = new Set(sceneKeys.map(k => k.split('.')[1]));
+      for (const section of sceneSections) {
+        const group = keyed(sections.scene, section, () => collapsible('group', 'answers'));
+        group.firstChild.textContent = section;
+        const keys = new Set(sceneKeys.filter(k => k.split('.')[1] === section));
+        for (const key of keys) answerBlock(group.lastChild, key, answers[key]);
+        prune(group.lastChild, keys);
+      }
+      prune(sections.scene, sceneSections);
 
       // Presence of every subject that got any support, strongest first; on-stage ones lead.
       const active = new Set(plan.subjects.map(s => s.id));
@@ -86,10 +95,12 @@ export function createPanel(root) {
       const groups = Object.keys(answers).filter(k => k.startsWith('group.')).map(k => [k, answers[k].noul]).filter(([, p]) => p >= .1);
       for (const [key, p] of groups) bar(sections.cast, key, 'any ' + key.split('.')[1], p, p >= .5);
       for (const [id, p] of present) bar(sections.cast, id, byId.get(id).label, p, active.has(id));
-      prune(sections.cast, new Set([...groups.map(([k]) => k), ...present.map(([id]) => id)]));
+      const unlisted = answers['cast.unlisted']?.noul ?? 0;
+      bar(sections.cast, 'cast.unlisted', 'not in catalog', unlisted, unlisted >= .5);
+      prune(sections.cast, new Set([...groups.map(([k]) => k), ...present.map(([id]) => id), 'cast.unlisted']));
 
       for (const s of plan.subjects) {
-        const group = keyed(sections.subjects, s.id, () => collapsible('subject', 'answers'));
+        const group = keyed(sections.subjects, s.id, () => collapsible('group', 'answers'));
         group.firstChild.textContent = byId.get(s.id).label;
         const keys = new Set(Object.keys(answers).filter(k => k.startsWith(s.id + '.') && !k.endsWith('.present')));
         for (const key of keys) answerBlock(group.lastChild, key, answers[key]);

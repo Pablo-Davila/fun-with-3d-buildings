@@ -1,6 +1,6 @@
 import { subjects, byId } from '../shared/catalog/index.js';
-import { STATE_TASK, PAGE_CHARS, storyContext, sceneQuestions, presenceQuestions, detailQuestions } from '../shared/questions.js';
-import { selectSubjects } from '../shared/interpret.js';
+import { STATE_TASK, PAGE_CHARS, storyContext, sceneQuestions, presenceQuestions, detailQuestions, dressingQuestions } from '../shared/questions.js';
+import { selectSubjects, chooseSetting } from '../shared/interpret.js';
 import { askJev } from './jev.js';
 
 const details = ids => Object.assign({}, ...ids.map(id => detailQuestions(byId.get(id))));
@@ -8,11 +8,13 @@ const details = ids => Object.assign({}, ...ids.map(id => detailQuestions(byId.g
 /*
  * page: the text of the page being drawn. story: the earlier pages, oldest
  * first, sent to Jev as context. active: subject ids on stage in the browser.
+ * setting: the place shown in the browser (null for none).
  * The first request asks the scene and presence questions plus the details of
  * subjects already on stage, so steady typing costs one round trip. Subjects
- * that newly qualify get their details in one follow-up request.
+ * that newly qualify get their details, and a newly chosen place its background
+ * models, in one follow-up request.
  */
-export async function decideScene({ page, story = [], active = [] } = {}, key, request = fetch) {
+export async function decideScene({ page, story = [], active = [], setting = null } = {}, key, request = fetch) {
   if (typeof page !== 'string' || !page.trim() || page.length > PAGE_CHARS) return [400, { error: `Enter 1–${PAGE_CHARS.toLocaleString('en')} characters.` }];
   if (!Array.isArray(story) || !story.every(p => typeof p === 'string' && p.length <= PAGE_CHARS)) return [400, { error: 'Invalid story pages.' }];
   if (!key) return [503, { error: 'Add TYPESAFE_API_KEY to .env to enable live scenes.' }];
@@ -29,8 +31,10 @@ export async function decideScene({ page, story = [], active = [] } = {}, key, r
   if (first[0] !== 200) return first;
   const answers = { ...first[1].answers };
   const arriving = [...selectSubjects(answers, new Set(onStage))].filter(id => !onStage.includes(id));
-  if (arriving.length) {
-    const second = await ask(details(arriving));
+  const place = chooseSetting(answers, typeof setting === 'string' ? setting : null);
+  const background = place && place !== setting ? dressingQuestions() : {};
+  if (arriving.length || place && place !== setting) {
+    const second = await ask({ ...details(arriving), ...background });
     if (second[0] !== 200) return second;
     Object.assign(answers, second[1].answers);
   }

@@ -23,8 +23,9 @@ a:hover { color: var(--ink); }
 #panel summary::before { content: '▸'; display: inline-block; width: 1.3em; color: var(--muted); transition: transform .15s; }
 #panel details[open] > summary::before { transform: rotate(90deg); }
 #panel .section > summary { margin: 16px 0 6px; color: var(--muted); letter-spacing: .06em; border-bottom: 1px solid #ffffff14; padding-bottom: 3px; }
-.subject > summary { margin: 14px 0 4px; color: var(--accent); }
-.answer { margin: 6px 0 8px; }
+.group > summary { margin: 14px 0 4px; color: var(--accent); }
+.answer { margin: 2px 0; }
+.answer[open] { margin-bottom: 8px; }
 .answer > summary { color: var(--ink); margin-bottom: 2px; }
 .answer .bars { padding-left: 1.3em; }
 .row { display: grid; grid-template-columns: 9.5em 1fr 3.6em; gap: 8px; align-items: center; color: var(--muted); }

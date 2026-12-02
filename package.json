@@ -14,7 +14,8 @@
   "dependencies": {
     "@netlify/server": "^0.1.6",
     "@pixiv/three-vrm": "3.6.0",
-    "three": "0.180.0"
+    "three": "0.187.0",
+    "three.quarks": "0.18.0"
   },
   "devDependencies": {
     "@gltf-transform/core": "^4.5.1",

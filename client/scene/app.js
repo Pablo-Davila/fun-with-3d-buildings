@@ -1,5 +1,5 @@
 import { subjects } from '/shared/catalog/index.js';
-import { interpret, activeIds } from '/shared/interpret.js';
+import { interpret, upgradePlan, remember } from '/shared/interpret.js';
 import { recentPages } from '/shared/questions.js';
 import { createStage } from './stage.js';
 import { createPanel } from './panel.js';
@@ -55,8 +55,8 @@ setPanel(false);
 let story = { id: null, created: 0, pages: [] };   // pages: { text, plan }
 let viewing = null;   // index of a page picked with the pager, or null to follow the draft / latest page
 let generation = 0;   // bumped when another story opens, so late answers about the old one are dropped
-// The previous plan feeds hysteresis (who stays on stage, which setting holds).
-let previous = { active: new Set(), setting: null };
+// The previous plan feeds hysteresis (who stays on stage, which setting holds) and keeps the place's background models.
+let previous = remember(EMPTY_PLAN);
 // The queue holds at most one request per page index: the latest draft, or an added page still waiting to be drawn.
 let inFlight = false, queue = [], requested = null, drawn = null, debounce, prefetch;
 
@@ -69,8 +69,9 @@ const pageCount = n => n === 1 ? '1 page' : n + ' pages';
 // The page on stage: the one picked, else the draft while there is one, else the latest page.
 const shownIndex = () => viewing ?? (draft() ? pages().length : pages().length - 1);
 
-function show(plan) {
-  previous = { active: activeIds(plan), setting: plan.setting };
+function show(saved) {
+  const plan = upgradePlan(saved);
+  previous = remember(plan);
   stage.setIntro(false);
   stage.apply(plan);
 }
@@ -92,7 +93,7 @@ async function evaluate(next) {
   try {
     const response = await fetch('/api/scene', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ page: next.text, story: next.story, active: [...previous.active] }),
+      body: JSON.stringify({ page: next.text, story: next.story, active: [...previous.active], setting: previous.setting }),
     });
     const body = await response.json();
     if (!response.ok) throw new Error(body.error ?? response.statusText);
@@ -182,13 +183,13 @@ function onInput() {
   if (viewing !== null) {
     viewing = null;
     const latest = pages().at(-1)?.plan;
-    if (latest) previous = { active: activeIds(latest), setting: latest.setting };
+    if (latest) previous = remember(upgradePlan(latest));
   }
   renderStrip();
   if (text) return drawDraft();
   queue = queue.filter(j => j.index < pages().length);
   if (pages().length) return showPage(pages().length - 1);
-  previous = { active: new Set(), setting: null };
+  previous = remember(EMPTY_PLAN);
   stage.apply(EMPTY_PLAN);
   stage.setIntro(true);
   panel.clear();

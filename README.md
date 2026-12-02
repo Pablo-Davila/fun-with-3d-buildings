@@ -27,7 +27,8 @@ Three.js eases the scene toward the answers. It works like [jev-face](https://gi
 - Everything the app uses: [docs/ASSETS.md](docs/ASSETS.md)
 - How it decides and what each answer controls: [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md)
 - What a new asset must be, and how to add it: [docs/ADDING-ASSETS.md](docs/ADDING-ASSETS.md)
-- Planned work: [docs/TODO.md](docs/TODO.md)
+- Scenery (lighting, camera, weather, places): what exists and what's planned: [docs/SCENERY.md](docs/SCENERY.md)
+- Other planned work: [docs/TODO.md](docs/TODO.md)
 
 ## Run (local only for now)
 
