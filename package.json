@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "scripts": {
     "test": "node --test test/*.test.js",
-    "start": "node server/index.js",
+    "start": "node --watch server/index.js",
     "assets": "node scripts/fetch-assets.js && node scripts/asset-docs.js",
     "probe": "node scripts/probe.js",
     "docs": "node scripts/asset-docs.js"

@@ -1,7 +1,7 @@
 // Writes docs/ASSETS.md from the catalog, nested by category, with each asset's
 // controls, source credit and size. Run by `npm run assets`; rerun with `npm run docs`.
 import { readFile, stat, writeFile } from 'node:fs/promises';
-import { settings, subjects, CATEGORIES, HUMANOID_ACTIONS, modelFiles } from '../shared/catalog/index.js';
+import { settings, subjects, CATEGORIES, HUMANOID_ACTIONS, UI_MODELS, modelFiles } from '../shared/catalog/index.js';
 
 const root = new URL('../', import.meta.url);
 const credits = JSON.parse(await readFile(new URL('assets/credits.json', root), 'utf8'));
@@ -61,8 +61,15 @@ for (const group of [...new Set(settings.map(s => s.category))]) {
   lines.push('');
 }
 
+lines.push('## interface', '', 'Shown by the app itself, never offered to Jev.', '', '| file | what | source | MB |', '|---|---|---|---|');
+for (const m of Object.values(UI_MODELS))
+  lines.push(`| \`${m.file}\` | ${m.label} | ${short(credits['models/' + m.file]?.credit ?? '')} | ${(await megabytes('models/' + m.file)).toFixed(2)} |`);
+lines.push('');
+
 lines.push('## generated effects and software', '',
   '- **Effects** (`client/scene/effects.js`): wind sway and fish-swim vertex shaders, rain and snow particles, five blended light presets, fog.',
+  '- **Start screen** (`client/scene/intro.js`): the floating book, its rising sparkles and the animated night sky behind it are shaders.',
+  '- **Model gallery** (`client/scene/gallery.js`): thumbnails and the preview are rendered live from the catalog models; nothing is pre-rendered.',
   '- **three.js 0.180** (MIT): rendering, glTF/Draco/Meshopt/KTX2 loaders, HDR loader, Water, Sky, GroundedSkybox, OrbitControls.',
   '- **@pixiv/three-vrm 3.6** (MIT): VRM characters (expressions, spring bones); retargeting follows its humanoid animation example.',
   '- **TypeSafe Jev** (`jev-latest`, paid API): answers every question; the key stays in the server\'s `.env`.',
