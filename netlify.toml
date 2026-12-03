@@ -1,5 +1,8 @@
 [build]
-  command = "mkdir -p dist/vendor && cp -r client shared assets dist/ && cp client/scene/index.html dist/index.html && cp -r node_modules/three dist/vendor/three && cp -r node_modules/@pixiv/three-vrm dist/vendor/three-vrm && cp -r node_modules/three.quarks/dist dist/vendor/quarks && cp -r node_modules/quarks.core/dist dist/vendor/quarks.core"
+  # npm ci reinstalls exactly what package-lock.json pins. Netlify's cached
+  # node_modules once kept three 0.180 after the upgrade to 0.187, so the copied
+  # /vendor/three lacked exports the client imports and the page never loaded.
+  command = "npm ci --no-audit --no-fund && mkdir -p dist/vendor && cp -r client shared assets dist/ && cp client/scene/index.html dist/index.html && cp -r node_modules/three dist/vendor/three && cp -r node_modules/@pixiv/three-vrm dist/vendor/three-vrm && cp -r node_modules/three.quarks/dist dist/vendor/quarks && cp -r node_modules/quarks.core/dist dist/vendor/quarks.core"
   publish = "dist"
 
 # Same URLs as the local Node server (server/index.js). The home page is
