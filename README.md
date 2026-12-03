@@ -51,7 +51,7 @@ cp .env.example .env
 npm start
 ```
 
-The models and panoramas are already in `assets/`. `npm run assets` re-downloads anything missing.
+The models are already in `assets/`. `npm run assets` re-downloads anything missing.
 
 The key is read only by the Node server and is never sent to the browser. `.env` is gitignored: never commit it or share it.
 
@@ -167,7 +167,7 @@ shared/catalog/  every asset, by category (animals, people, plants, vehicles, ob
 shared/          questions.js (Jev questions), interpret.js (answers → scene targets)
 server/          index.js (static files + /api/scene), scene-decision.js (request plan), jev.js
 client/scene/    app (story pages), stories (saved in localStorage), stage, intro (start screen), subject, retarget (humanoid animation), effects, panel, gallery (model browser)
-assets/          models/<category>/…, models/ui/ (start-screen book), hdri/, textures/, CREDITS.md (built by npm run assets)
+assets/          models/<category>/…, models/ui/ (start-screen book), textures/, CREDITS.md (built by npm run assets)
 scripts/         fetch-assets.js, asset-docs.js (writes docs/ASSETS.md), probe.js
 archive/         earlier projects, no longer used (see archive/README.md)
 ```

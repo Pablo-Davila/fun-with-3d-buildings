@@ -6,7 +6,7 @@
  * against the previous plan to stop flicker while typing.
  */
 import { settings, subjects } from './catalog/index.js';
-import { SLOTS, GROUPS, COLORS, LIGHTS, LIGHT_DIRECTIONS, SHOTS, CAMERA_SIDES, CAMERA_MOVES, GRADES, FOG_COLORS, MOONS, PRECIPITATION, WATERS, PARTICLES, SUBJECT_LIGHTS, SUBJECT_EMISSIONS, SKYLINE, DRESSING_SLOTS, DRESSING_COUNTS, DRESSING_COPIES, SURFACES, COVER, WALLS, LIES, TREES } from './questions.js';
+import { SLOTS, GROUPS, COLORS, LIGHTS, LIGHT_DIRECTIONS, SHOTS, CAMERA_SIDES, CAMERA_MOVES, GRADES, FOG_COLORS, MOONS, PRECIPITATION, WATERS, PARTICLES, SUBJECT_LIGHTS, SUBJECT_EMISSIONS, SKYLINE, LIES } from './questions.js';
 
 // Presence thresholds. "keep" values apply to subjects already on stage.
 export const THRESHOLDS = { show: .5, keep: .35, strong: .85, keepStrong: .7, slot: .5, keepSlot: .35, namedSlot: .9, support: .3, groupSupport: .15, groupSlot: .25 };
@@ -188,6 +188,7 @@ function subjectPlan(subject, answers) {
   plan.emit = distribution(a('emit'), Object.keys(SUBJECT_EMISSIONS), 'none');
   if (subject.spin) plan.spin = a('spin')?.noul ?? 1;
   if (subject.rock) plan.rock = a('rock')?.noul ?? 0;
+  if (subject.bob) plan.afloat = a('afloat')?.noul ?? 1;
   if (subject.forms) plan.form = a('form')?.choice ?? Object.keys(subject.forms)[0];
   if (subject.emotions && a('emotion')) {
     plan.emotion = a('emotion').choice;
@@ -212,7 +213,7 @@ export function blendPose(probabilities, intensity, poses) {
 }
 
 /*
- * previous: { active: Set of subject ids, setting: id | null, build, dressing } from the last plan.
+ * previous: { active: Set of subject ids, setting: id | null, build } from the last plan.
  * Returns everything the renderer needs; all weights are 0–1.
  */
 export function interpret(answers, previous = {}) {
@@ -280,48 +281,18 @@ export function interpret(answers, previous = {}) {
     wind: level('wind.strength', 1),
     particles: Object.fromEntries(Object.keys(PARTICLES).map(name => [name, likely(scene('particles.' + name))])),
     ground: {
-      snow: level('ground.snow'), puddles: level('ground.puddles'),
-      water: distribution(scene('ground.water'), Object.keys(WATERS), 'none'), current: level('ground.current', 2), mountains: likely(scene('ground.mountains')),
+      snow: level('ground.snow'), puddles: level('ground.puddles'), current: level('ground.current', 2),
     },
-    // What the place is built from, and its background models, are answered when the
-    // place changes and kept while it stays.
-    build: answers['scene.place.indoor'] ? {
-      indoor: likely(scene('place.indoor')),
-      surface: distribution(scene('ground.surface'), Object.keys(SURFACES), 'grass'),
-      cover: distribution(scene('ground.cover'), Object.keys(COVER), 'none'),
-      plants: level('ground.plants'),
-      walls: distribution(scene('place.walls'), Object.keys(WALLS), 'plaster'),
-      hills: level('ground.hills'),
+    // How the place's land lies, answered when the place changes and kept while it stays.
+    build: answers['scene.place.lie'] ? {
+      water: distribution(scene('place.water'), Object.keys(WATERS), 'none'),
       lie: distribution(scene('place.lie'), Object.keys(LIES), 'valley'),
-      forest: level('ground.forest'),
-      trees: distribution(scene('ground.trees'), Object.keys(TREES), 'oak'),
-    } : setting ? previous.build ?? null : null,
-    dressing: answers['scene.dressing.slot1'] ? dressing(answers) : setting ? previous.dressing ?? [] : [],
+      hills: level('place.hills'),
+      mountains: likely(scene('place.mountains')),
+    } : setting === previous.setting ? previous.build ?? null : null,
     unlisted: answers['cast.unlisted']?.noul ?? 0,
     subjects: plans,
   };
-}
-
-/*
- * Background models: [{ id, form, count }]. Each slot spreads its count answer (copies)
- * over the models it may be, so an uncertain answer (pine .4, lamp .5) gives some of
- * both; later slots count only as far as the slots before chose a model ("nothing
- * more" ends the list). Kinds with fewer than MIN_COPIES expected copies are dropped.
- */
-const MIN_COPIES = .5;
-function dressing(answers) {
-  const copies = new Map();
-  let more = 1;
-  for (let i = 1; i <= DRESSING_SLOTS; i++) {
-    const slot = answers['scene.dressing.slot' + i];
-    const probabilities = slot?.probabilities ?? (slot ? { [slot.choice]: 1 } : {});
-    const count = interpolate(DRESSING_COPIES, (answers['scene.dressing.count' + i]?.score ?? 0) / (DRESSING_COUNTS.length - 1));
-    for (const [option, p] of Object.entries(probabilities))
-      if (option !== 'none') copies.set(option, (copies.get(option) ?? 0) + p * more * count);
-    more *= 1 - (probabilities.none ?? 0);
-  }
-  return [...copies].filter(([, n]) => n >= MIN_COPIES).sort((a, b) => b[1] - a[1])
-    .map(([option, n]) => { const [id, form] = option.split(':'); return { id, form: form ?? null, count: Math.round(n) }; });
 }
 
 // Value at a 0–1 position along evenly spaced stops.
@@ -332,18 +303,27 @@ function interpolate(stops, t) {
 
 export const activeIds = plan => new Set(plan.subjects.map(s => s.id));
 // What the next request carries over from a plan: hysteresis and the place's background models.
-export const remember = plan => ({ active: activeIds(plan), setting: plan.setting, build: plan.build ?? null, dressing: plan.dressing ?? [] });
+export const remember = plan => ({ active: activeIds(plan), setting: plan.setting, build: plan.build ?? null });
 
 /*
- * Saved stories keep each page's plan. A plan saved before the scenery controls
- * (top-level light, shot, fog, rain, snow) is converted to the current shape,
- * with defaults for everything it lacks.
+ * Saved stories keep each page's plan; one saved in an older shape is converted to the
+ * current one, with defaults for everything it lacks.
  */
-// Older saved plans: background weights (shares of 100 spots) become a few copies each.
-const LEGACY_COPIES = 8;
+// Places saved plans may name that are no longer offered, and the place each now is.
+const RENAMED_SETTINGS = {
+  meadow: 'grassland', autumn_forest: 'deciduousForest', snow_field: 'tundra', mountain: 'alpineMeadow', beach: 'coast',
+  lake_dawn: 'grassland', night_street: 'city', courtyard: 'city', sunset_path: 'grassland', storm: 'grassland', open_water: 'deepOcean',
+};
 export function upgradePlan(plan) {
-  if (plan.dressing?.some(pick => pick.count === undefined))
-    plan = { ...plan, dressing: plan.dressing.map(({ id, form, weight = 0 }) => ({ id, form, count: Math.max(1, Math.round(weight * LEGACY_COPIES)) })) };
+  if (plan.build && !plan.build.water) {
+    const water = plan.ground?.water ?? {};
+    plan = { ...plan, build: {
+      water: { none: water.none ?? 1, river: water.river ?? 0, shore: water.sea ?? 0 },
+      lie: plan.build.lie ?? { valley: 1 }, hills: plan.build.hills ?? 0, mountains: plan.ground?.mountains ?? 0,
+    } };
+  }
+  if (plan.setting && !settings.some(s => s.id === plan.setting)) plan = { ...plan, setting: RENAMED_SETTINGS[plan.setting] ?? 'indoors' };
+  if (plan.dressing) { const { dressing, ...rest } = plan; plan = rest; }
   if (plan.lighting) return plan;
   const base = interpret({});
   return {

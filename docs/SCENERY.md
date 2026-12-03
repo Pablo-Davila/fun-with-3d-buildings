@@ -5,7 +5,7 @@ Everything in a scene besides its subjects. Each section's Jev questions are key
 ## Part 1: Cinematography
 
 ### Lighting · `scene.lighting.*`
-- [x] `mood`: 10 blended presets (daylight, golden, blue hour, overcast, night, candlelit, dramatic, spooky, underwater, neon)
+- [x] `mood`: 10 presets (daylight, golden, blue hour, overcast, night, candlelit, dramatic, spooky, underwater, neon); the likeliest one is drawn, with automatic exposure
 - [x] `direction` (front, side, back, top), `rim` backlight, `spotlight` on the main subject
 - [x] Light sources: per subject, `<id>.light` makes its `glow` materials shine and lights the scene (fire flickers)
 
@@ -44,15 +44,14 @@ Everything in a scene besides its subjects. Each section's Jev questions are key
 
 ### Place · `scene.place.*`
 - [x] `setting` (inferred when the text does not say) and `skyline` (how high the surroundings are)
-- [x] Built places: `indoor` (enclosed: floor and walls) and `walls`, or a computed sky over procedural terrain. Photo panoramas are off (`PHOTO_SETTINGS` in `client/scene/stage.js`).
+- [x] `setting` is a kind of place: a threejs-biomes biome (its own climate and plants), a city street, open water or indoors (studio backdrop)
+- [x] Asked when a place on land changes: `water` (none, river, shore), `lie` (valley, hillside or summit), `hills`, `mountains`
 
 ### Ground · `scene.ground.*`
-- [x] `snow` cover, `puddles` (both on the terrain), `water` (pond, river, sea), `current` (how fast the river flows), `mountains` (terrain far off)
-- [x] `surface` (grass, sand, snow, pavement…; the likeliest one colours the ground), `cover` (which low plants) and `plants` (how thickly; both drawn with threejs-trees) and `hills`
-- [x] `forest` (how wooded the land round about is) and `trees` (which species; both drawn with threejs-trees) and `scene.place.lie` (valley, hillside or summit: where the stage sits in the mountain range)
+- [x] `snow` (snow line), `puddles` (wet plants), `current` (how fast the river flows)
 
-### Dressing · `scene.dressing.*`
-- [x] Three slots asked when the place changes, each with a count of copies, in rows beyond the cast, opposite the camera. Plants are never background models: the place draws them
+### Scenery models
+- [ ] Slots for things the text names as part of the place, from every plant, rock and catalog model
 - [ ] Distant life (birds crossing the sky)
 
 ## Later

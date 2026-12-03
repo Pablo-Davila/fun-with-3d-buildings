@@ -4,7 +4,7 @@ import { readFile, access } from 'node:fs/promises';
 import { settings, subjects, HUMANOID_ACTIONS, HUMANOID_SOURCES } from '../shared/catalog/index.js';
 import { RIGS } from '../client/scene/retarget.js';
 import { sceneQuestions, presenceQuestions, detailQuestions, placeQuestions, SLOTS, STORY_CHARS, recentPages } from '../shared/questions.js';
-import { interpret, selectSubjects, blendPose, THRESHOLDS } from '../shared/interpret.js';
+import { interpret, selectSubjects, blendPose, upgradePlan, THRESHOLDS } from '../shared/interpret.js';
 import { decideScene } from '../server/scene-decision.js';
 
 const asset = path => new URL('../assets/' + path, import.meta.url);
@@ -17,7 +17,6 @@ async function gltfJson(file) {
 test('every catalog asset is installed and references parts that exist in its file', async () => {
   const ids = [...settings, ...subjects].map(item => item.id);
   assert.equal(new Set(ids).size, ids.length, 'ids are unique');
-  for (const s of settings.filter(s => s.hdri)) await access(asset('hdri/' + s.hdri + '.hdr'));
   // three.js names unnamed clips "animation_<index>".
   const clipsOf = json => (json.animations ?? []).map((a, i) => a.name || 'animation_' + i);
   const libraries = {};
@@ -90,14 +89,14 @@ test('selection: generic group words show one member, explicit requests show sev
 
 test('interpret blends distributions into continuous targets', () => {
   const plan = interpret({
-    'scene.place.setting': choice({ meadow: .8, beach: .2 }),
+    'scene.place.setting': choice({ grassland: .8, coast: .2 }),
     'scene.lighting.mood': choice({ daylight: .25, golden: .75 }), 'scene.wind.strength': score(2),
     'scene.precipitation.type': choice({ clear: .2, rain: .79, snow: .01 }), 'scene.precipitation.amount': score(4),
     'fox.present': noul(.97), 'fox.side': choice({ left: .5, center: .25, unspecified: .25 }),
     'fox.size': score(4), 'fox.facing': choice({ left: .5, viewer: .5 }), 'fox.pace': score(4),
     'fox.motion': choice({ 'AnimalArmature|Idle': .1, 'AnimalArmature|Walk': .3, 'AnimalArmature|Gallop': .6 }), 'fox.count': choice({ 2: .9, 1: .1 }),
   });
-  assert.equal(plan.setting, 'meadow');
+  assert.equal(plan.setting, 'grassland');
   assert.equal(plan.lighting.mood.golden, .75);
   assert.equal(plan.lighting.mood.night, 0);
   assert.equal(plan.wind, .5);
@@ -113,7 +112,7 @@ test('interpret blends distributions into continuous targets', () => {
   assert.equal(fox.clips['AnimalArmature|Gallop'], 1, 'the likeliest action plays alone');
   assert.equal(fox.clips['AnimalArmature|Walk'], 0);
   // The setting holds unless another one clearly overtakes it.
-  assert.equal(interpret({ 'scene.place.setting': choice({ beach: .55, meadow: .45 }) }, { setting: 'meadow' }).setting, 'meadow');
+  assert.equal(interpret({ 'scene.place.setting': choice({ coast: .55, grassland: .45 }) }, { setting: 'grassland' }).setting, 'grassland');
 });
 
 test('expressions blend every emotion by probability, scaled by intensity', () => {
@@ -124,7 +123,7 @@ test('expressions blend every emotion by probability, scaled by intensity', () =
 });
 
 test('one request while typing; one follow-up only for arriving subjects or a new place', async () => {
-  const place = settings[0].id;
+  const place = 'grassland';
   const requests = [];
   const answer = (questions, present) => Object.fromEntries(Object.entries(questions).map(([key, q]) => [key,
     q.type === 'noul' ? noul(key.endsWith('.present') ? (present.includes(key.split('.')[0]) ? .97 : .02) : .5)
@@ -139,7 +138,7 @@ test('one request while typing; one follow-up only for arriving subjects or a ne
   assert.equal(requests.length, 2);
   assert.ok(requests[0].includes('fox.present') && !requests[0].includes('fox.motion'));
   // Every page takes place somewhere, so the first one also builds its place.
-  assert.deepEqual(requests[1].sort(), Object.keys({ ...detailQuestions(subjects.find(s => s.id === 'fox')), ...placeQuestions() }).sort());
+  assert.deepEqual(requests[1].sort(), Object.keys({ ...detailQuestions(subjects.find(s => s.id === 'fox')), ...placeQuestions(place) }).sort());
   assert.equal(body.calls.length, 2);
   assert.equal(Object.keys(body.answers).filter(k => k.startsWith('cast.slot')).length, SLOTS);
 
@@ -148,15 +147,15 @@ test('one request while typing; one follow-up only for arriving subjects or a ne
   assert.equal(requests.length, 1, 'details for on-stage subjects ride along in the first request');
   assert.ok(requests[0].includes('fox.motion'));
 
-  // A newly chosen place gets its background models in the follow-up; an unchanged one does not.
+  // A newly chosen place on land gets its land questions in the follow-up; an unchanged one does not.
   requests.length = 0;
   await decideScene({ page: 'A fox in a place.', active: ['fox'] }, 'key', jev(['fox', 'scene']));
   assert.equal(requests.length, 2);
-  assert.ok(requests[1].includes('scene.dressing.slot1'));
+  assert.ok(requests[1].includes('scene.place.lie'));
   requests.length = 0;
   await decideScene({ page: 'A fox in a place.', active: ['fox'], setting: place }, 'key', jev(['fox', 'scene']));
   assert.equal(requests.length, 1);
-  assert.ok(!requests[0].some(key => key.startsWith('scene.dressing')));
+  assert.ok(!requests[0].some(key => key.startsWith('scene.place.lie')));
 });
 
 test('earlier pages reach Jev as context; the page being drawn is sent separately', async () => {
@@ -216,4 +215,17 @@ test('placement: on top of, beside and facing another cast member; circular link
   assert.deepEqual(of('wooden_chair').by, { target: 'desk', side: 'front' });
   assert.equal(of('desk').by, undefined, 'the less certain half of a circle is dropped');
   assert.equal(of('casual_man').on, undefined, 'an unsure answer places nothing');
+});
+
+test('every outdoor place is a threejs-biomes biome', async () => {
+  const { BIOMES } = await import('threejs-biomes');
+  const ids = new Set(Object.values(BIOMES).map(b => b.id));
+  for (const s of settings.filter(s => s.category === 'outdoors')) assert.ok(ids.has(s.biome), s.id);
+});
+
+test('a saved plan from an older place list still loads', () => {
+  const plan = upgradePlan({ ...interpret({}), setting: 'beach', ground: { water: { none: .1, sea: .9 }, mountains: 0 }, build: { indoor: 0, lie: { valley: 1 }, hills: .25 }, dressing: [] });
+  assert.equal(plan.setting, 'coast');
+  assert.equal(plan.build.water.shore, .9);
+  assert.equal(plan.dressing, undefined);
 });

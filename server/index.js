@@ -14,10 +14,10 @@ async function typeSafeKey() {
 
 // URL paths mirror the repository layout, so the client also works from a static host.
 const pages = { '/': 'client/scene/index.html', '/credits': 'assets/CREDITS.md' };
-const folders = { '/client/': 'client/', '/shared/': 'shared/', '/assets/': 'assets/', '/vendor/three/': 'node_modules/three/', '/vendor/three-vrm/': 'node_modules/@pixiv/three-vrm/', '/vendor/quarks/': 'node_modules/three.quarks/dist/', '/vendor/quarks.core/': 'node_modules/quarks.core/dist/', '/vendor/threejs-heightfield/': 'node_modules/threejs-heightfield/dist/', '/vendor/threejs-trees/': 'node_modules/threejs-trees/dist/', '/vendor/threejs-scatter/': 'node_modules/threejs-scatter/dist/' };
+const folders = { '/client/': 'client/', '/shared/': 'shared/', '/assets/': 'assets/', '/vendor/three/': 'node_modules/three/', '/vendor/three-vrm/': 'node_modules/@pixiv/three-vrm/', '/vendor/quarks/': 'node_modules/three.quarks/dist/', '/vendor/quarks.core/': 'node_modules/quarks.core/dist/', '/vendor/threejs-heightfield/': 'node_modules/threejs-heightfield/dist/', '/vendor/threejs-trees/': 'node_modules/threejs-trees/dist/', '/vendor/threejs-scatter/': 'node_modules/threejs-scatter/dist/', '/vendor/threejs-biomes/': 'node_modules/threejs-biomes/dist/', '/vendor/threejs-water/': 'node_modules/threejs-water/dist/' };
 const types = {
   html: 'text/html', js: 'text/javascript', css: 'text/css', wasm: 'application/wasm', md: 'text/plain; charset=utf-8',
-  jpg: 'image/jpeg', png: 'image/png', hdr: 'application/octet-stream', glb: 'model/gltf-binary', vrm: 'model/gltf-binary',
+  jpg: 'image/jpeg', png: 'image/png', glb: 'model/gltf-binary', vrm: 'model/gltf-binary',
 };
 function resolve(pathname) {
   if (pages[pathname]) return join(root, pages[pathname]);

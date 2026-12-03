@@ -6,7 +6,7 @@ jev-and-3d is a children's-book play screen: as you type a story, its characters
 
 **Look**
 - Stylized: cartoon or low-poly, with simple or flat colours and a clear silhouette at a distance. Match the existing Quaternius and Kenney models.
-- No photo-scans or photoreal textures. Only the setting panoramas (`assets/hdri/`) are photographic.
+- No photo-scans or photoreal textures.
 - Suitable for children.
 
 **Motion**
@@ -16,7 +16,7 @@ jev-and-3d is a children's-book play screen: as you type a story, its characters
 | Person | A humanoid skeleton the retargeter maps (`mixamo`, `ue`, `quaternius` or `vrm`, see `client/scene/retarget.js`) and a T-pose (bind pose or a clip), so it gets the whole humanoid action library. Face expressions (morphs or VRM expressions) are a plus. |
 | Animal or creature | Its own looping clips: at least an idle and a way to move (walk/run, fly or swim), ideally also expressive ones (eat, jump, attack, flinch, collapse). Members of a family should share clip names, so one vocabulary in `shared/catalog/actions.js` covers them all. |
 | Object | Moving parts as separate named nodes with correct pivots (wheels, doors, blades), or an authored clip. A static object is accepted only as a prop many stories need. A light source (lamp, fire) names its bulb or flame material in `glow`, so it can glow and light the scene. |
-| Plant | Nothing extra: the wind bends any mesh by height (`sway`). Outdoor plants are cast only when the page is about one (the tree being chopped); plants that only make up the place are grown by threejs-trees, so they are never background models (`PLACE_DRAWN` in `shared/catalog/index.js`). Seasonal or flowering versions come as separate files (`forms`). A file with several variants of one plant lists their node names in `shapes`, so each placed copy differs; `polypizzaSet()` merges single-model files into one such file. |
+| Plant | Nothing extra: the wind bends any mesh by height (`sway`). Outdoor plants are cast only when the page is about one (the tree being chopped); plants that only make up the place are grown by threejs-trees from the biome's own tables. Seasonal or flowering versions come as separate files (`forms`). A file with several variants of one plant lists their node names in `shapes`, so each placed copy differs; `polypizzaSet()` merges single-model files into one such file. |
 
 - A creature with no clips but separate wings can flap them (`flap`: axis and period).
 - Clips play **in place** (no root motion): the app moves subjects itself along their path.

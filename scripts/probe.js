@@ -18,12 +18,12 @@ const texts = process.argv.slice(asStory ? 3 : 2);
 let previous = remember(EMPTY_PLAN);
 for (const [i, text] of texts.entries()) {
   if (!asStory) previous = remember(EMPTY_PLAN);
-  const [status, body] = await decideScene({ page: text, story: asStory ? texts.slice(0, i) : [], active: [...previous.active], setting: previous.setting, dressed: previous.dressing.length > 0 }, key);
+  const [status, body] = await decideScene({ page: text, story: asStory ? texts.slice(0, i) : [], active: [...previous.active], setting: previous.setting, built: previous.build != null }, key);
   if (status !== 200) { console.log(text, '→', body.error); continue; }
   const plan = interpret(body.answers, previous);
   previous = remember(plan);
   console.log(`\n"${text}"  ${body.calls.map(c => `${c.questions}q/${c.tokens}tok/${c.ms}ms`).join(' + ')}`);
-  console.log(`  setting ${plan.setting ?? 'studio'} · skyline ${f(plan.skyline)} m · wind ${f(plan.wind)} · unlisted ${f(plan.unlisted)} · background ${plan.dressing.map(d => d.id + (d.form ? ':' + d.form : '') + ' ×' + d.count).join(', ') || 'none'}`);
+  console.log(`  setting ${plan.setting ?? 'studio'} · skyline ${f(plan.skyline)} m · wind ${f(plan.wind)} · unlisted ${f(plan.unlisted)}`);
   for (const section of ['lighting', 'camera', 'look', 'fog', 'sky', 'precipitation', 'particles', 'ground', 'build'].filter(section => plan[section]))
     console.log(`  ${section}: ` + Object.entries(plan[section]).map(([k, v]) => typeof v === 'number' ? (v >= .05 ? `${k} ${f(v)}` : '') : `${k} ${top(v)}`).filter(Boolean).join(' · '));
   for (const s of plan.subjects) {

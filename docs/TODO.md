@@ -31,7 +31,6 @@ Limits: it needs parts that are separate in the file (single-mesh models would f
 ## Smaller items
 
 - Background boats stand on the sand at the beach; things that float could sit on the sea when there is one (asset data, e.g. `floats`).
-- Background models stay round the stage centre, so a walker followed by the camera walks away from them.
 
 - Seated people's arms bob quickly: the library's `GroundSit_Idle_Loop` (and `Sitting_Idle_Loop`) breathe every 1.3–1.7 s; a per-clip playback rate in `actions.js` would calm them.
 - The wristwatch has separate hands (`Hour_hand1`, `Minute_hand1`, `Second_hand1`): give it a `clock` entry so it shows the real time like the wall clock.

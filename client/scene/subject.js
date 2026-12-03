@@ -352,6 +352,8 @@ export class Subject {
     s.toggle = damp(s.toggle, plan.toggle ?? 0, 3, dt);
     s.spin = damp(s.spin, plan.spin ?? 0, 1.5, dt);
     s.rock = damp(s.rock ?? 0, plan.rock ?? 0, 2, dt);
+    // Afloat by the plan, unless the stage found it no water to float on (`onWater` false).
+    s.afloat = damp(s.afloat ?? 1, this.onWater === false ? 0 : plan.afloat ?? 1, 2, dt);
     s.light = damp(s.light ?? 0, 1 - (plan.light?.none ?? 1), 3, dt);
     // Firelight flickers: its light and glow waver together.
     const fire = (plan.light?.fire ?? 0) / Math.max(1e-3, 1 - (plan.light?.none ?? 1));
@@ -410,11 +412,11 @@ export class Subject {
       if (def.flap) instance.model.scale[def.flap.axis] = .2 + .8 * Math.abs(Math.sin(time * Math.PI / def.flap.period + instance.phase));
       if (def.rock) pivot.rotation[def.rock.axis] = s.rock * THREE.MathUtils.degToRad(def.rock.degrees) * Math.sin(time * Math.PI * 2 / def.rock.period * s.pace + instance.phase);
       if (def.bob) {
-        // Floating: a gentle heave, roll and pitch, scaled to the hull.
-        const t = time + instance.phase, height = this.size.y * s.scale;
-        pivot.position.y += .04 * height * Math.sin(t * 1.1);
-        pivot.rotation.z = .05 * Math.sin(t * .8);
-        pivot.rotation.x = .025 * Math.sin(t * .63 + 1);
+        // Floating: a gentle heave, roll and pitch, scaled to the hull; still when it rests on land.
+        const t = time + instance.phase, height = this.size.y * s.scale, sway = s.afloat;
+        pivot.position.y += .04 * sway * height * Math.sin(t * 1.1);
+        pivot.rotation.z = .05 * sway * Math.sin(t * .8);
+        pivot.rotation.x = .025 * sway * Math.sin(t * .63 + 1);
       }
 
       for (const [name, action] of Object.entries(instance.actions)) action.setEffectiveWeight(s.clips[name] ?? 0);

@@ -15,7 +15,7 @@ import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
 import draco3d from 'draco3dgltf';
 import sharp from 'sharp';
 import { Matrix4, Vector3, Quaternion } from 'three';
-import { settings, modelFiles, textures, HUMANOID_ACTIONS, HUMANOID_SOURCES } from '../shared/catalog/index.js';
+import { modelFiles, textures, HUMANOID_ACTIONS, HUMANOID_SOURCES } from '../shared/catalog/index.js';
 
 const root = new URL('../assets/', import.meta.url);
 const force = process.argv.includes('--force');
@@ -199,30 +199,22 @@ async function pool(items, size, task) {
   await Promise.all(Array.from({ length: size }, async () => { while (queue.length) await task(queue.shift()); }));
 }
 
-async function credit(source = {}, hdri) {
+async function credit(source = {}) {
   if (source.metadata) {
     const { legal } = await json(source.metadata);
     return legal.map(l => `© ${l.year} ${l.owner}, ${l.license} (${l.what})`).join('; ');
   }
-  const id = source.polyhaven ?? hdri;
-  if (id) {
-    const info = await json('https://api.polyhaven.com/info/' + id);
+  if (source.polyhaven) {
+    const info = await json('https://api.polyhaven.com/info/' + source.polyhaven);
     return 'Poly Haven, CC0. Authors: ' + Object.keys(info.authors).join(', ');
   }
   return source.credit;
 }
 
-await Promise.all(['models', 'hdri', 'textures'].map(dir => mkdir(new URL(dir, root), { recursive: true })));
+await Promise.all(['models', 'textures'].map(dir => mkdir(new URL(dir, root), { recursive: true })));
 await pool(modelFiles, 4, async entry => {
   try { await buildModel(entry); } catch (error) { console.error('FAILED', entry.file, error.message); process.exitCode = 1; }
 });
-for (const setting of settings.filter(s => s.hdri)) {
-  const target = new URL('hdri/' + setting.hdri + '.hdr', root);
-  if (force || !await exists(target)) {
-    await writeFile(target, await download(`https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/${setting.hdri}_2k.hdr`));
-    console.log('hdri', setting.hdri);
-  }
-}
 // Particle sprites are shrunk to 128 px: they are drawn small and blurred anyway.
 for (const { file, source } of Object.values(textures)) {
   const target = new URL('textures/' + file, root);
@@ -240,8 +232,6 @@ const credits = {};
 await pool(modelFiles, 6, async ({ file, source, subject, library }) => {
   credits['models/' + file] = { label: subject?.label ?? 'humanoid animation library', credit: await credit(source), page: source.page };
 });
-for (const s of settings.filter(s => s.hdri))
-  credits[`hdri/${s.hdri}.hdr`] = { label: s.label, credit: await credit({}, s.hdri), page: 'https://polyhaven.com/a/' + s.hdri };
 for (const { file, source } of Object.values(textures)) credits['textures/' + file] = { label: file, credit: source.credit, page: source.page ?? source.url };
 const sorted = Object.fromEntries(Object.entries(credits).sort(([a], [b]) => a.localeCompare(b)));
 await writeFile(new URL('credits.json', root), JSON.stringify(sorted, null, 1) + '\n');
