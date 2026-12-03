@@ -14,6 +14,10 @@ import { CityGenerator, createBuildingMaterial, createRoadMaterial } from 'three
  * land where it fits (models that float go on water, the rest on dry ground).
  */
 const SEED = 'jev';
+// The world's shape near the coast (threejs-biomes' continent height curve and coast band):
+// beaches rise out of the sea within a few dozen metres, above the waves, rather than
+// lying flat for hundreds.
+const COAST = { continents: { curve: [[-1, -140], [-.45, -70], [-.2, -12], [-.01, -2], [0, 0], [.01, 3], [.15, 8], [.45, 30], [1, 70]] }, rules: { coastHeight: 4 } };
 const VIEW = 1500;                    // metres of land drawn round the camera
 const TERRAIN = { viewDistance: VIEW, lodFactor: 1.2, minChunkSize: 4, receiveShadow: true, material: { haze: 0 } };
 const OCEAN = { spectrum: { resolution: 128 } };
@@ -25,8 +29,8 @@ const FIT = .5;                       // a spot's biome weight, at least this sh
 const OPEN_WATER = VIEW;              // out on open water, no land within this many metres if the survey allows
 const NEAR_BIOMES = { reach: 900, step: 150, weight: .05 };  // biomes this strong this near the stage grow their plants
 const FLAT = { radius: 20, falloff: 40 };  // the stage is held level this far round
-const SHORE = 12;                     // metres from the stage centre to the water's edge...
-const DEEP = { depth: 1.5, within: 50 };  // ...where the water is this deep within this many metres of the edge
+const SHORE = 12;                     // metres from the stage centre to the water's edge, at least: on a sea
+                                      // shore, as far inland again as the ground lies below the waves' crests
 const SEARCH = { step: 1.5, reach: 60, turns: 16 };  // how far a model looks for a spot that fits it
 // Answers → world settings (see docs/SCENERY.md). The climate varies this many °C round
 // the biome's own temperature, and moisture is offset from the world's mean on land.
@@ -44,7 +48,7 @@ const lerp = THREE.MathUtils.lerp;
 const weightOf = (sample, index) => { for (let k = 0; k < sample.count; k++) if (sample.biomes[k] === index) return sample.weights[k]; return 0; };
 
 export function createLand(scene, { camera, renderer, sun }) {
-  const world = new World({ seed: SEED });
+  const world = new World({ seed: SEED, ...COAST });
   const scratch = createSample();
   const root = new THREE.Group();
   scene.add(root);
@@ -83,7 +87,8 @@ export function createLand(scene, { camera, renderer, sun }) {
   }
 
   // A grid of the world round the origin: heights, which cells are sea or river, which
-  // are deep enough to float in, and how strongly the place's biome holds each.
+  // are deep ocean (threejs-biomes' own depth for it), and how strongly the place's
+  // biome holds each.
   function survey(biome) {
     const n = Math.round(2 * SURVEY.reach / SURVEY.step) + 1, h = new Float32Array(n * n), wet = new Uint8Array(n * n), deep = new Uint8Array(n * n), fit = new Float32Array(n * n);
     for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
@@ -92,7 +97,7 @@ export function createLand(scene, { camera, renderer, sun }) {
       fit[k] = weightOf(s, biome);
       if (s.waterLevel > s.elevation) {
         wet[k] = s.river >= RIVER ? 2 : 1;
-        deep[k] = s.waterLevel - s.elevation >= DEEP.depth;
+        deep[k] = s.waterLevel - s.elevation >= world.options.rules.deepWater;
       }
     }
     return { n, h, wet, deep, fit, at: (i, j) => i * n + j, x: i => -SURVEY.reach + i * SURVEY.step };
@@ -124,7 +129,7 @@ export function createLand(scene, { camera, renderer, sun }) {
    * behind the stage, SHORE metres off; a city needs dry level ground for its blocks.
    * All of them stand where the place's biome is strong.
    */
-  function findSpot(grid, { lie, water: kind, behind, city }) {
+  function findSpot(grid, { lie, water: kind, behind, city, crest }) {
     const { n, h, wet, deep, fit, at, x } = grid, wantWet = { shore: 1, river: 2 }[kind] ?? 0;
     let low = Infinity, high = -Infinity, fitted = 0;
     for (let k = 0; k < h.length; k++) if (!wet[k]) { low = Math.min(low, h[k]); high = Math.max(high, h[k]); fitted = Math.max(fitted, fit[k]); }
@@ -142,7 +147,7 @@ export function createLand(scene, { camera, renderer, sun }) {
         for (const r of [1, 2]) {
           const c = at(i + r * di, j + r * dj);
           if (wet[c]) nearWet = true;
-          if (wantWet && wet[c] === wantWet && deep[c]) toward = Math.max(toward, (di * behind.x + dj * behind.z) / Math.hypot(di, dj));
+          if (wantWet && wet[c] === wantWet) toward = Math.max(toward, (di * behind.x + dj * behind.z) / Math.hypot(di, dj));
         }
       }
       if (wantWet ? toward < .5 : nearWet) continue;
@@ -155,7 +160,7 @@ export function createLand(scene, { camera, renderer, sun }) {
     scored.sort((a, b) => b.score - a.score);
     const gap = city ? Math.max(city.layout.cityW, city.layout.cityD) / 2 + city.layout.street : SHORE;
     for (const cell of scored.slice(0, CANDIDATES)) {
-      const spot = refine(cell, { wantWet, behind, gap, city });
+      const spot = refine(cell, { wantWet, behind, gap, city, crest });
       if (spot) return spot;
     }
     const cell = scored[0] ?? { x: 0, z: 0 };
@@ -163,19 +168,22 @@ export function createLand(scene, { camera, renderer, sun }) {
   }
 
   // The exact spot near a surveyed cell: on a shore, `gap` metres inland from where the
-  // water starts behind it, with water deep enough to float in close by (not a mudflat);
-  // elsewhere the cell itself. Null when it doesn't fit.
-  function refine(cell, { wantWet, behind, gap, city }) {
+  // water starts behind it, and on a sea shore on ground above `crest` (how high the
+  // waves reach above sea level); elsewhere the cell itself. Null when it doesn't fit.
+  function refine(cell, { wantWet, behind, gap, city, crest }) {
     let { x, z } = cell, shore = Infinity;
     if (wantWet) {
-      // The edge is the last dry ground before water that gets deep within DEEP.within.
-      let dry = null, edge = null;
-      for (let d = 0; d < 3 * SURVEY.step + DEEP.within && edge === null; d += 2) {
-        const depth = waterAt(cell.x + behind.x * d, cell.z + behind.z * d).depth;
-        if (!depth) dry = d;
-        else if (depth >= DEEP.depth && dry !== null && d - dry <= DEEP.within) edge = dry + 2;
+      let edge = null;
+      for (let d = 0; d < 3 * SURVEY.step && edge === null; d += 2) {
+        const w = waterAt(cell.x + behind.x * d, cell.z + behind.z * d);
+        if (w.depth > 0 && (w.river >= RIVER ? 2 : 1) === wantWet) edge = d;
       }
       if (edge === null) return null;
+      if (wantWet === 1 && !city) {
+        const above = world.options.seaLevel + crest;
+        while (gap <= edge + SURVEY.step && world.height(cell.x + behind.x * (edge - gap), cell.z + behind.z * (edge - gap)) < above) gap += 2;
+        if (gap > edge + SURVEY.step) return null;
+      }
       x = cell.x + behind.x * (edge - gap); z = cell.z + behind.z * (edge - gap); shore = gap;
     }
     if (waterAt(x, z).depth > 0) return null;
@@ -216,7 +224,11 @@ export function createLand(scene, { camera, renderer, sun }) {
      * so the water lies behind the stage.
      */
     shape(place, facing) {
-      const key = JSON.stringify(place);
+      // How high the sea's waves reach (threejs-water's own waves at the current wind):
+      // the stage waits for the sea, and moves when the waves grow or calm noticeably.
+      if (!ocean) return;
+      const crest = ocean.surfaceWaves.reduce((sum, wave) => sum + Math.abs(wave.amplitude), 0);
+      const key = JSON.stringify([place, Math.round(crest * 2) / 2]);
       if (key === state.key) return;
       state.key = key;
       const biomes = world.options.biomes, index = biomes.findIndex(b => b.id === place.biome), biome = biomes[index];
@@ -231,7 +243,7 @@ export function createLand(scene, { camera, renderer, sun }) {
       if (state.flatten) world.removeModifier(state.flatten);
       state.flatten = null;
       const city = state.cityBounds?.generator, grid = survey(index);
-      const spot = place.open && openSpot(grid) || findSpot(grid, { lie: place.lie, water: place.water, behind: { x: -Math.sin(facing), z: -Math.cos(facing) }, city });
+      const spot = place.open && openSpot(grid) || findSpot(grid, { lie: place.lie, water: place.water, behind: { x: -Math.sin(facing), z: -Math.cos(facing) }, city, crest });
       // The stage is held level, except out on the water.
       if (!spot.afloat) {
         const radius = city ? Math.hypot(...state.cityBounds.half) + 10 : Math.min(FLAT.radius, spot.shore - 4);
