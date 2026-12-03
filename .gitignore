@@ -28,5 +28,5 @@ archive/**/*.bin
 # third-party code clones used for research
 archive/DeepBrush/repos/
 
-# Local Netlify folder
-.netlify
+# Local Vercel project link (vercel CLI)
+.vercel

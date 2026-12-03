@@ -33,6 +33,10 @@ const toggle = document.querySelector('#panel-toggle');
 const stage = await createStage(document.querySelector('#stage'));
 const panel = createPanel(panelElement);
 createGallery(document.querySelector('#gallery'));
+// Once the reader moves the camera it stays put; this button hands it back to the automatic camera.
+const follow = document.querySelector('#camera-follow');
+stage.onCameraHeld(held => { follow.hidden = !held; });
+follow.addEventListener('click', () => stage.followCamera());
 let pendingIntent = null;
 const workAgent = createStoryAgent({
   prepare: intent => prepareWork(intent, loadFile),
