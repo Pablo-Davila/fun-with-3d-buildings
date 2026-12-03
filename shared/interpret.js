@@ -6,7 +6,7 @@
  * against the previous plan to stop flicker while typing.
  */
 import { settings, subjects } from './catalog/index.js';
-import { SLOTS, GROUPS, COLORS, LIGHTS, LIGHT_DIRECTIONS, SHOTS, CAMERA_SIDES, CAMERA_MOVES, GRADES, FOG_COLORS, MOONS, PRECIPITATION, WATERS, PARTICLES, SUBJECT_LIGHTS, SUBJECT_EMISSIONS, SKYLINE, DRESSING_SLOTS, DENSITIES, SURFACES, WALLS } from './questions.js';
+import { SLOTS, GROUPS, COLORS, LIGHTS, LIGHT_DIRECTIONS, SHOTS, CAMERA_SIDES, CAMERA_MOVES, GRADES, FOG_COLORS, MOONS, PRECIPITATION, WATERS, PARTICLES, SUBJECT_LIGHTS, SUBJECT_EMISSIONS, SKYLINE, DRESSING_SLOTS, DRESSING_COUNTS, DRESSING_COPIES, SURFACES, COVER, WALLS, LIES, TREES } from './questions.js';
 
 // Presence thresholds. "keep" values apply to subjects already on stage.
 export const THRESHOLDS = { show: .5, keep: .35, strong: .85, keepStrong: .7, slot: .5, keepSlot: .35, namedSlot: .9, support: .3, groupSupport: .15, groupSlot: .25 };
@@ -80,14 +80,13 @@ export function selectSubjects(answers, previous = new Set()) {
   return active;
 }
 
+// Every page takes place somewhere: Jev's likeliest setting, inferred when the text
+// doesn't say. Stay on the current one unless another clearly overtakes it.
 export function chooseSetting(answers, previous) {
-  const place = answers['scene.place.present']?.noul ?? 0;
-  if (place < (previous ? THRESHOLDS.keep : THRESHOLDS.show)) return null;
-  const probabilities = answers['scene.place.setting']?.probabilities ?? {};
-  const top = answers['scene.place.setting']?.choice;
-  // Stay on the current setting unless another one clearly overtakes it.
+  const answer = answers['scene.place.setting'], top = answer?.choice, probabilities = answer?.probabilities ?? {};
+  if (!settings.some(s => s.id === top)) return previous;
   if (previous && (probabilities[previous] ?? 0) >= (probabilities[top] ?? 0) - .15) return previous;
-  return settings.some(s => s.id === top) ? top : null;
+  return top;
 }
 
 const SIDE_X = { left: -1, center: 0, right: 1 };
@@ -216,7 +215,7 @@ export function interpret(answers, previous = {}) {
       move: distribution(scene('camera.move'), Object.keys(CAMERA_MOVES), 'still'),
     },
     look: {
-      glow: level('look.glow'), vignette: level('look.vignette'), blur: level('look.blur'),
+      glow: level('look.glow'), vignette: level('look.vignette'),
       grade: distribution(scene('look.grade'), Object.keys(GRADES), 'neutral'), miniature: likely(scene('look.miniature')),
     },
     fog: { density: level('fog.density'), ground: likely(scene('fog.ground')), color: distribution(scene('fog.color'), Object.keys(FOG_COLORS), 'natural') },
@@ -233,15 +232,20 @@ export function interpret(answers, previous = {}) {
     particles: Object.fromEntries(Object.keys(PARTICLES).map(name => [name, likely(scene('particles.' + name))])),
     ground: {
       snow: level('ground.snow'), puddles: level('ground.puddles'),
-      water: distribution(scene('ground.water'), Object.keys(WATERS), 'none'), mountains: likely(scene('ground.mountains')),
+      water: distribution(scene('ground.water'), Object.keys(WATERS), 'none'), current: level('ground.current', 2), mountains: likely(scene('ground.mountains')),
     },
     // What the place is built from, and its background models, are answered when the
     // place changes and kept while it stays.
     build: answers['scene.place.indoor'] ? {
       indoor: likely(scene('place.indoor')),
       surface: distribution(scene('ground.surface'), Object.keys(SURFACES), 'grass'),
+      cover: distribution(scene('ground.cover'), Object.keys(COVER), 'none'),
+      plants: level('ground.plants'),
       walls: distribution(scene('place.walls'), Object.keys(WALLS), 'plaster'),
       hills: level('ground.hills'),
+      lie: distribution(scene('place.lie'), Object.keys(LIES), 'valley'),
+      forest: level('ground.forest'),
+      trees: distribution(scene('ground.trees'), Object.keys(TREES), 'oak'),
     } : setting ? previous.build ?? null : null,
     dressing: answers['scene.dressing.slot1'] ? dressing(answers) : setting ? previous.dressing ?? [] : [],
     unlisted: answers['cast.unlisted']?.noul ?? 0,
@@ -250,34 +254,25 @@ export function interpret(answers, previous = {}) {
 }
 
 /*
- * Background models as a mix: [{ id, form, weight }]. Each slot's probabilities are
- * averaged over the slots, so an uncertain answer (pine .4, lamp .5) gives a mix of
- * both rather than one model; weight is each model's share of the background spots,
- * and 'none' leaves spots empty. Shares below MIN_SHARE are dropped as noise.
+ * Background models: [{ id, form, count }]. Each slot spreads its count answer (copies)
+ * over the models it may be, so an uncertain answer (pine .4, lamp .5) gives some of
+ * both; later slots count only as far as the slots before chose a model ("nothing
+ * more" ends the list). Kinds with fewer than MIN_COPIES expected copies are dropped.
  */
-const MIN_SHARE = .08;
-// Background models: the slots choose the mix of kinds, the density how many. Each
-// pick's weight is its share of the mix times the density (0–1), so the weights add
-// up to how full the place is.
+const MIN_COPIES = .5;
 function dressing(answers) {
-  const mix = new Map();
-  // Later slots are "the next best"; after "nothing more" there is no next, so each
-  // slot counts only as far as the slots before it chose a model.
+  const copies = new Map();
   let more = 1;
   for (let i = 1; i <= DRESSING_SLOTS; i++) {
     const slot = answers['scene.dressing.slot' + i];
     const probabilities = slot?.probabilities ?? (slot ? { [slot.choice]: 1 } : {});
+    const count = interpolate(DRESSING_COPIES, (answers['scene.dressing.count' + i]?.score ?? 0) / (DRESSING_COUNTS.length - 1));
     for (const [option, p] of Object.entries(probabilities))
-      if (option !== 'none') mix.set(option, (mix.get(option) ?? 0) + p * more);
+      if (option !== 'none') copies.set(option, (copies.get(option) ?? 0) + p * more * count);
     more *= 1 - (probabilities.none ?? 0);
   }
-  const total = [...mix.values()].reduce((a, b) => a + b, 0);
-  const kinds = [...mix].map(([option, w]) => [option, w / (total || 1)]).filter(([, share]) => share >= MIN_SHARE);
-  const kept = kinds.reduce((sum, [, share]) => sum + share, 0);
-  const density = (answers['scene.dressing.density']?.score ?? 0) / (DENSITIES.length - 1);
-  return kinds.sort((a, b) => b[1] - a[1])
-    .map(([option, share]) => { const [id, form] = option.split(':'); return { id, form: form ?? null, weight: share / kept * density }; })
-    .filter(pick => pick.weight > 0);
+  return [...copies].filter(([, n]) => n >= MIN_COPIES).sort((a, b) => b[1] - a[1])
+    .map(([option, n]) => { const [id, form] = option.split(':'); return { id, form: form ?? null, count: Math.round(n) }; });
 }
 
 // Value at a 0–1 position along evenly spaced stops.
@@ -295,7 +290,11 @@ export const remember = plan => ({ active: activeIds(plan), setting: plan.settin
  * (top-level light, shot, fog, rain, snow) is converted to the current shape,
  * with defaults for everything it lacks.
  */
+// Older saved plans: background weights (shares of 100 spots) become a few copies each.
+const LEGACY_COPIES = 8;
 export function upgradePlan(plan) {
+  if (plan.dressing?.some(pick => pick.count === undefined))
+    plan = { ...plan, dressing: plan.dressing.map(({ id, form, weight = 0 }) => ({ id, form, count: Math.max(1, Math.round(weight * LEGACY_COPIES)) })) };
   if (plan.lighting) return plan;
   const base = interpret({});
   return {

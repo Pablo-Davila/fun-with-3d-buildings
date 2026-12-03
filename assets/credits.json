@@ -694,31 +694,6 @@
   "credit": "Kenney, CC0 1.0, via Poly Pizza",
   "page": "https://poly.pizza/m/auXnXwXD7S"
  },
- "models/objects/nature/boulder.glb": {
-  "label": "boulder",
-  "credit": "Quaternius, CC0 1.0, via Poly Pizza",
-  "page": "https://poly.pizza/m/JQxF95498B"
- },
- "models/objects/nature/log.glb": {
-  "label": "fallen log",
-  "credit": "Quaternius (quaternius.com), CC0 1.0",
-  "page": "https://quaternius.com"
- },
- "models/objects/nature/rock.glb": {
-  "label": "rock",
-  "credit": "Quaternius, CC0 1.0, via Poly Pizza",
-  "page": "https://poly.pizza/m/KZdEP3uUpa"
- },
- "models/objects/nature/stone.glb": {
-  "label": "small stone",
-  "credit": "Quaternius, CC0 1.0, via Poly Pizza",
-  "page": "https://poly.pizza/m/icVsN3lmVy"
- },
- "models/objects/nature/tree_stump.glb": {
-  "label": "tree stump",
-  "credit": "Quaternius (quaternius.com), CC0 1.0",
-  "page": "https://quaternius.com"
- },
  "models/objects/street/campfire.glb": {
   "label": "campfire",
   "credit": "Quaternius (quaternius.com), CC0 1.0",
@@ -934,21 +909,6 @@
   "credit": "Quaternius (quaternius.com), CC0 1.0",
   "page": "https://quaternius.com"
  },
- "models/plants/garden/berry_bush.glb": {
-  "label": "berry bush",
-  "credit": "Quaternius (quaternius.com), CC0 1.0",
-  "page": "https://quaternius.com"
- },
- "models/plants/garden/bush.flowering.glb": {
-  "label": "round leafy bush",
-  "credit": "Quaternius, CC0 1.0, via Poly Pizza",
-  "page": "https://poly.pizza/m/J2h3HrO356"
- },
- "models/plants/garden/bush.plain.glb": {
-  "label": "round leafy bush",
-  "credit": "Quaternius, CC0 1.0, via Poly Pizza",
-  "page": "https://poly.pizza/m/J2h3HrO356"
- },
  "models/plants/garden/cactus.flowering.glb": {
   "label": "cactus",
   "credit": "Quaternius (quaternius.com), CC0 1.0",
@@ -968,11 +928,6 @@
   "label": "flowers",
   "credit": "Quaternius, CC0 1.0, via Poly Pizza",
   "page": "https://poly.pizza/m/NBUxHir6FJ"
- },
- "models/plants/garden/grass.glb": {
-  "label": "grass tufts",
-  "credit": "Quaternius, CC0 1.0, via Poly Pizza",
-  "page": "https://poly.pizza/m/UGTOzcO3P2"
  },
  "models/plants/houseplants/indoor_tree.glb": {
   "label": "small indoor tree",
@@ -1005,17 +960,17 @@
   "page": "https://poly.pizza/m/R7qMWzb7nk"
  },
  "models/plants/trees/oak_tree.autumn.glb": {
-  "label": "leafy broadleaf tree",
+  "label": "broadleaf tree",
   "credit": "Quaternius, CC0 1.0, via Poly Pizza",
   "page": "https://poly.pizza/m/iGFtQd0PJO"
  },
  "models/plants/trees/oak_tree.dead.glb": {
-  "label": "leafy broadleaf tree",
+  "label": "broadleaf tree",
   "credit": "Quaternius, CC0 1.0, via Poly Pizza",
   "page": "https://poly.pizza/m/26H2UlEtWA"
  },
  "models/plants/trees/oak_tree.summer.glb": {
-  "label": "leafy broadleaf tree",
+  "label": "broadleaf tree",
   "credit": "Quaternius, CC0 1.0, via Poly Pizza",
   "page": "https://poly.pizza/m/etFGNvsiFv"
  },

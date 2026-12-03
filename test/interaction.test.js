@@ -51,7 +51,7 @@ test('Jev pipeline carries relations without extra requests, including newly arr
       }));
       return Response.json({ answers, usage: { input_tokens: 10 } });
     };
-    const [status, body] = await decideScene('A fox follows a horse.', active, 'test-key', mock);
+    const [status, body] = await decideScene({ page: 'A fox follows a horse.', active, setting: 'meadow' }, 'test-key', mock);
     assert.equal(status, 200);
     assert.equal(calls.length, active.length === 2 ? 1 : 2);
     assert.deepEqual(interpret(body.answers).subjects.find(s => s.id === 'fox').interaction, { kind: 'follow', target: 'horse' });

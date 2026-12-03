@@ -14,7 +14,7 @@ A contact fit moves/turns the character so an existing animation reaches the tar
 |---|---|---|---|
 | navigation | Approach a stationary animal | walk, idle | Existing controller; full-suite run still needed |
 | navigation | Follow a moving animal | walk, idle | Existing controller; full-suite run still needed |
-| navigation | Approach around a rock | walk | path_planning |
+| navigation | Approach around an obstacle | walk | path_planning |
 | navigation | Two characters meet | walk, walk | meeting_coordination |
 | spatial | Stand under a canopy | idle | canopy_region |
 | spatial | Place a prop on a table | Static models suffice | support_surface |

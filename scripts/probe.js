@@ -23,8 +23,8 @@ for (const [i, text] of texts.entries()) {
   const plan = interpret(body.answers, previous);
   previous = remember(plan);
   console.log(`\n"${text}"  ${body.calls.map(c => `${c.questions}q/${c.tokens}tok/${c.ms}ms`).join(' + ')}`);
-  console.log(`  setting ${plan.setting ?? 'studio'} · skyline ${f(plan.skyline)} m · wind ${f(plan.wind)} · unlisted ${f(plan.unlisted)} · background ${plan.dressing.map(d => d.id + (d.form ? ':' + d.form : '') + ' ' + f(d.weight)).join(', ') || 'none'}`);
-  for (const section of ['lighting', 'camera', 'look', 'fog', 'sky', 'precipitation', 'particles', 'ground'])
+  console.log(`  setting ${plan.setting ?? 'studio'} · skyline ${f(plan.skyline)} m · wind ${f(plan.wind)} · unlisted ${f(plan.unlisted)} · background ${plan.dressing.map(d => d.id + (d.form ? ':' + d.form : '') + ' ×' + d.count).join(', ') || 'none'}`);
+  for (const section of ['lighting', 'camera', 'look', 'fog', 'sky', 'precipitation', 'particles', 'ground', 'build'].filter(section => plan[section]))
     console.log(`  ${section}: ` + Object.entries(plan[section]).map(([k, v]) => typeof v === 'number' ? (v >= .05 ? `${k} ${f(v)}` : '') : `${k} ${top(v)}`).filter(Boolean).join(' · '));
   for (const s of plan.subjects) {
     const extras = [s.clips && Object.keys(s.clips).length > 1 && 'motion ' + top(s.clips), s.gestures && 'gesture ' + top(s.gestures), s.color && 'color ' + top(s.color),

@@ -23,14 +23,17 @@ export const LIGHT_PRESETS = {
 };
 // `focus` frames the main subject instead of everyone; `aim` is the height aimed at (share of the box);
 // `subject` is the least share of the frame's height the main subject fills when everyone is framed.
+// elevation: degrees above the aim point (near eye level unless the shot is a high one); floor: lowest
+// camera height above the ground beneath it, in metres (default SHOT_FLOOR).
+export const SHOT_FLOOR = 1;
 export const SHOT_PRESETS = {
-  wide: { distance: 1.6, elevation: 14, aim: .4, subject: .3 },
-  medium: { distance: 1.25, elevation: 10, aim: .5, subject: .55 },
-  close: { distance: .9, elevation: 8, aim: .55, focus: true },
-  extreme_close: { distance: .45, elevation: 4, aim: .85, focus: true },
-  low: { distance: 1.1, elevation: -2, aim: .75, subject: .55 },
-  high: { distance: 1.5, elevation: 50, aim: .3, subject: .25 },
-  ground: { distance: 1, elevation: 1, aim: .15, floor: .1, subject: .35 },
+  wide: { distance: 2.1, elevation: 12, aim: .4, subject: .23 },
+  medium: { distance: 1.6, elevation: 9, aim: .5, subject: .42 },
+  close: { distance: 1.15, elevation: 6, aim: .55, focus: true },
+  extreme_close: { distance: .6, elevation: 3, aim: .85, focus: true },
+  low: { distance: 1.4, elevation: -2, aim: .75, floor: .25, subject: .42 },
+  high: { distance: 1.9, elevation: 50, aim: .3, subject: .2 },
+  ground: { distance: 1.3, elevation: 1, aim: .15, floor: .1, subject: .27 },
 };
 // Lens score 0–4 → vertical field of view in degrees.
 export const LENS_FOV = [70, 52, 38, 24, 15];
@@ -39,7 +42,7 @@ export const GRADE_TINTS = { neutral: 0xffffff, warm: 0xfff0dc, cool: 0xe6eeff, 
 export const SUBJECT_LIGHT_COLORS = { fire: 0xff8a3a, warm: 0xffb36b, white: 0xfff4e0, cool: 0x8fb8ff, magic: 0xd36bff };
 // Fog colours other than "natural"; natural keeps the light preset's.
 // What built places are made of: ground and floor surfaces, and room walls.
-export const SURFACE_COLORS = { grass: 0x6f9e4c, dirt: 0x8a6a48, sand: 0xe0cb94, snow: 0xeef2f6, rock: 0x878b90, pavement: 0x6b6e73, wood: 0x9c6b3e, tiles: 0xd6d0c2, carpet: 0x96585a };
+export const SURFACE_COLORS = { grass: 0x3f5427, dirt: 0x8a6a48, sand: 0xe0cb94, snow: 0xeef2f6, rock: 0x878b90, pavement: 0x6b6e73, wood: 0x9c6b3e, tiles: 0xd6d0c2, carpet: 0x96585a };
 export const WALL_COLORS = { plaster: 0xece6da, beige: 0xd7c19c, wood: 0x8f6340, stone: 0x97958c, brick: 0x9c513d, blue: 0xa7c1d8, pink: 0xe3b6c0, green: 0xa9c79f, dark: 0x3b3a44 };
 export const FOG_TINTS = { green: 0x3f7a4a, purple: 0x5a3a7a, pink: 0xe6a5c8, yellow: 0xc9a86a, blue: 0x5a7ab0 };
 export const PALETTE = {

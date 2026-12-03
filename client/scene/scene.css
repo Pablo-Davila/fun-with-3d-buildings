@@ -117,6 +117,9 @@ body.panel-open #composer { left: calc((100vw - min(360px, 42vw)) / 2); width: m
 #stories li:hover .delete, #stories .delete:focus-visible { opacity: 1; }
 #stories .delete:hover { color: #f06a6a; background: #f06a6a1f; }
 @media (hover: none) { #stories .delete { opacity: 1; } }
+#delete-all { display: block; margin: -8px 0 14px auto; padding: 6px 12px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; }
+#delete-all:hover { color: #f06a6a; background: #f06a6a1f; }
+#delete-all[hidden] { display: none; }
 
 /* Model gallery: a dialog over the scene, cards on the left and a live preview on the right. */
 #gallery-toggle { position: fixed; top: 52px; right: 12px; z-index: 3; width: 34px; height: 34px; border: 0; border-radius: 8px;

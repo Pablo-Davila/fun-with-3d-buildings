@@ -5,7 +5,7 @@ import { compileWorkPlan } from '/shared/work-plan.js';
 import { createStage } from './stage.js';
 import { createPanel } from './panel.js';
 import { createGallery } from './gallery.js';
-import { loadStories, saveStory, deleteStory, newStoryId } from './stories.js';
+import { loadStories, saveStory, deleteStory, deleteAllStories, newStoryId } from './stories.js';
 import { createStoryAgent } from './story-agent.js';
 import { prepareWork } from './prepare-work.js';
 import { loadFile } from './subject.js';
@@ -299,6 +299,7 @@ function renderLibrary() {
   const stories = loadStories();
   const list = library.querySelector('#stories');
   library.querySelector('#no-stories').hidden = stories.length > 0;
+  library.querySelector('#delete-all').hidden = !stories.length;
   list.replaceChildren(...stories.map(saved => {
     const item = document.createElement('li');
     if (saved.id === story.id) item.className = 'current';
@@ -311,7 +312,6 @@ function renderLibrary() {
     const remove = Object.assign(document.createElement('button'), { type: 'button', className: 'delete', textContent: '×', title: 'Delete this story' });
     remove.setAttribute('aria-label', 'Delete story: ' + (saved.pages[0]?.text ?? 'Untitled'));
     remove.addEventListener('click', () => {
-      if (!confirm(`Delete this story (${pageCount(saved.pages.length)})? This cannot be undone.`)) return;
       deleteStory(saved.id);
       if (saved.id === story.id) openStory(null);
       setLibrary(true);
@@ -337,6 +337,11 @@ document.querySelector('#next').addEventListener('click', () => goTo(shownIndex(
 for (const button of document.querySelectorAll('.new-story')) button.addEventListener('click', () => openStory(null));
 document.querySelector('#library-toggle').addEventListener('click', () => setLibrary(library.classList.contains('hidden')));
 document.querySelector('#library-close').addEventListener('click', () => setLibrary(false));
+document.querySelector('#delete-all').addEventListener('click', () => {
+  deleteAllStories();
+  openStory(null);
+  setLibrary(true);
+});
 addEventListener('keydown', event => { if (event.key === 'Escape') setLibrary(false); });
 // A press anywhere outside the drawer (other than its own toggle) closes it.
 addEventListener('pointerdown', event => {

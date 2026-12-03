@@ -17,7 +17,7 @@ Everything in a scene besides its subjects. Each section's Jev questions are key
 - [ ] Camera among dense patches, e.g. a forest (see [TODO.md](TODO.md))
 
 ### Look · `scene.look.*`
-- [x] `glow` (bloom), `vignette`, `blur` (depth of field), `grade`, `miniature` (tilt-shift)
+- [x] `glow` (bloom), `vignette`, `grade`, `miniature` (tilt-shift); no background blur (depth of field was removed)
 - [ ] Stylized rendering (toon shading, outlines), if wanted
 
 ## Part 2: Atmosphere
@@ -43,15 +43,16 @@ Everything in a scene besides its subjects. Each section's Jev questions are key
 ## Part 3: Setting
 
 ### Place · `scene.place.*`
-- [x] `present`, `setting`, `skyline` (how high the surroundings are)
+- [x] `setting` (inferred when the text does not say) and `skyline` (how high the surroundings are)
 - [x] Built places: `indoor` (enclosed: floor and walls) and `walls`, or a computed sky over procedural terrain. Photo panoramas are off (`PHOTO_SETTINGS` in `client/scene/stage.js`).
 
 ### Ground · `scene.ground.*`
-- [x] `snow` cover, `puddles` (both on the terrain), `water` (pond, river, sea), `mountains` (terrain far off)
-- [x] `surface` (grass, sand, snow, pavement…) and `hills`
+- [x] `snow` cover, `puddles` (both on the terrain), `water` (pond, river, sea), `current` (how fast the river flows), `mountains` (terrain far off)
+- [x] `surface` (grass, sand, snow, pavement…; the likeliest one colours the ground), `cover` (which low plants) and `plants` (how thickly; both drawn with threejs-trees) and `hills`
+- [x] `forest` (how wooded the land round about is) and `trees` (which species; both drawn with threejs-trees) and `scene.place.lie` (valley, hillside or summit: where the stage sits in the mountain range)
 
 ### Dressing · `scene.dressing.*`
-- [x] Three slots asked when the place changes; their probabilities mix into 8 background spots beyond the cast, opposite the camera
+- [x] Three slots asked when the place changes, each with a count of copies, in rows beyond the cast, opposite the camera. Plants are never background models: the place draws them
 - [ ] Distant life (birds crossing the sky)
 
 ## Later

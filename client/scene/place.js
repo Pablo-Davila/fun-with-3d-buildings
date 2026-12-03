@@ -1,82 +1,55 @@
 import * as THREE from 'three/webgpu';
-import { Fn, uniform, float, vec3, vec4, min, max, mix, smoothstep, emissive, sign, cross, dot, length, varying, positionLocal, mx_noise_float } from 'three/tsl';
+import { Fn, uniform, vec3, vec4, min, max, mix, smoothstep, emissive, dot, normalLocal, positionWorld, mx_noise_float } from 'three/tsl';
 import { SkyMesh } from 'three/addons/objects/SkyMesh.js';
+import { Scatter, disposeLayers } from 'threejs-scatter';
+import { createVegetationLayers, setTreeEnvironment, species as PLANTS } from 'threejs-trees';
 import { SURFACE_COLORS, WALL_COLORS, blendColors } from './effects.js';
+import { createLand, discGeometry, RADIUS } from './land.js';
 
 const damp = THREE.MathUtils.damp;
-const FLAT = 24;              // metres around the stage kept level, so subjects and background models stand flat
-const HILL_HEIGHT = 16;       // metres at the hilliest answer
-const MOUNTAIN_HEIGHT = 220;  // metres of the distant range when the answer is yes
-const RADIUS = 1500;          // the ground reaches almost to the horizon
 const WALL_HEIGHT = 4.5;
+// Plants on the land (threejs-trees species, streamed by threejs-scatter), set up as the
+// threejs-worldgen scatter demo: trees round about, by the forest and trees answers, and
+// low plants on the ground, by the plants and cover answers. Each of the likeliest species
+// scatters on its own points, so species stack into a full forest: the likeliest fills the
+// answer's level of them, the others in proportion to their share. Plants grow right up
+// to the cast and the camera, only not on the cast or in the lane between them.
+const VEGETATION = { seed: 3, variants: 3, impostor: { mode: 'octahedral', frames: 8, size: 512, hemisphere: true, alphaTest: .5 } };
+const VEGETATION_REACH = 900;  // metres round the camera
+const FOREST_CLEARING = 1;    // metres between the cast's reach and the nearest trunks
+const COVER_CLEARING = 1.5;   // half-width of the lane low plants leave toward the camera
+const PLANT_EDGE = 2;         // metres over which plants thicken to the full density
+const PLANT_SPECIES = 3;      // per answer, the likeliest species with at least PLANT_SHARE each
+const PLANT_SHARE = .15;
+const TREELINE = .8;          // plants grow up to this share of the snowline
 const SKY_GAIN = .5;
 const SKY_PEAK = 1.2;  // the brightest the sky is drawn: only the sun reaches above 1
 export const ROOM_MARGIN = 11;  // indoors, how far beyond the cast the walls stand (metres)
 const ROOM_LIGHT = .35;  // indoors, how brightly the walls and floor light the scene (a room is far dimmer than open sky)
 
-// A ground disc of rings that widen with distance: fine near the stage, coarse far away.
-function discGeometry() {
-  const rings = [0];
-  for (let r = 3; r < RADIUS; r *= 1.12) rings.push(r);
-  rings.push(RADIUS);
-  const segments = 128, positions = [];
-  for (let i = 0; i < rings.length - 1; i++) {
-    for (let j = 0; j < segments; j++) {
-      const corner = (ri, sj) => { const a = sj / segments * Math.PI * 2; return [rings[ri] * Math.cos(a), 0, rings[ri] * Math.sin(a)]; };
-      positions.push(...corner(i, j), ...corner(i + 1, j + 1), ...corner(i + 1, j), ...corner(i, j), ...corner(i, j + 1), ...corner(i + 1, j + 1));
-    }
-  }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  return geometry;
-}
-
 /*
- * One terrain material, after three.js's procedural terrain example: height from
- * warped noise (rolling hills beyond the stage, a mountain range far off), and
- * colour from the answers, with natural variation: the surface colour in light and
- * dark patches, rock on steep slopes, snow lying in patches that join up as the
- * snow answer grows (and on high peaks), and darker wet ground with puddles.
+ * The terrain's colour from the answers, after three.js's procedural terrain
+ * example, with natural variation: the surface colour in light and dark patches,
+ * rock on steep slopes, snow lying in patches that join up as the snow answer grows
+ * (and on high peaks), and darker wet ground with puddles.
  */
 function terrainMaterial(u) {
-  const elevation = Fn(([xz]) => {
-    const r = length(xz);
-    const warped = xz.add(mx_noise_float(xz.mul(.004)).mul(40));
-    // Hills: a few octaves, sharpened (sign · n²) so valleys stay broad.
-    const n = mx_noise_float(warped.mul(.018)).add(mx_noise_float(warped.mul(.05).add(9.1)).mul(.35)).toVar();
-    const hills = sign(n).mul(n.mul(n)).mul(2.2).add(n.mul(.5)).mul(u.hills).mul(HILL_HEIGHT).mul(smoothstep(FLAT, FLAT + 45, r));
-    // Mountains: ridged noise, rising only far away.
-    const ridge = mx_noise_float(warped.mul(.0035).add(3.7)).abs().oneMinus().pow(2.5)
-      .add(mx_noise_float(warped.mul(.011)).abs().oneMinus().pow(2).mul(.35));
-    const mountains = ridge.mul(u.mountains).mul(MOUNTAIN_HEIGHT).mul(smoothstep(300, 800, r));
-    return hills.add(mountains);
-  });
-
-  const vNormal = varying(vec3(0, 1, 0)), vPosition = varying(vec3());
-  const material = new THREE.MeshStandardNodeMaterial({ flatShading: true });
-  material.positionNode = Fn(() => {
-    const step = float(1.5);
-    const position = positionLocal.toVar(), a = positionLocal.add(vec3(step, 0, 0)).toVar(), b = positionLocal.add(vec3(0, 0, step.negate())).toVar();
-    position.y.addAssign(elevation(position.xz));
-    a.y.addAssign(elevation(a.xz));
-    b.y.addAssign(elevation(b.xz));
-    vNormal.assign(cross(a.sub(position).normalize(), b.sub(position).normalize()));
-    vPosition.assign(position);
-    return position;
-  })();
-
-  const xz = vPosition.xz;
+  const material = new THREE.MeshStandardNodeMaterial();
+  const xz = positionWorld.xz;
   const broad = mx_noise_float(xz.mul(.07)), fine = mx_noise_float(xz.mul(.6).add(5.3));
   const wetSpots = mx_noise_float(xz.mul(.22).add(17.1));
   material.colorNode = Fn(() => {
     // The surface in lighter and darker patches with fine speckle.
-    const color = mix(u.ground.mul(vec3(.8, .84, .78)), u.ground.mul(vec3(1.12, 1.1, 1.02)), smoothstep(-.35, .35, broad)).mul(fine.mul(.06).add(1)).toVar();
-    // Rock where the slope is steep.
-    const slope = dot(vNormal, vec3(0, 1, 0)).oneMinus();
-    color.assign(mix(color, u.rock, smoothstep(.22, .4, slope)));
+    const shade = smoothstep(-.35, .35, broad), speckle = fine.mul(.06).add(1);
+    const color = mix(u.ground.mul(vec3(.8, .84, .78)), u.ground.mul(vec3(1.12, 1.1, 1.02)), shade).mul(speckle).toVar();
+    // Rock where the slope is steep, in light and dark layers broken by cracks.
+    const slope = dot(normalLocal, vec3(0, 1, 0)).oneMinus();
+    const layers = mx_noise_float(vec3(positionWorld.x.mul(.02), positionWorld.y.mul(.35), positionWorld.z.mul(.02)));
+    const rock = u.rock.mul(layers.mul(.28).add(.92)).mul(fine.mul(.12).add(1)).mul(smoothstep(.55, .75, mx_noise_float(xz.mul(.3).add(31))).mul(-.25).add(1));
+    color.assign(mix(color, rock, smoothstep(.22, .4, slope.add(broad.mul(.06)))));
     // Snow: patches that join up as the answer grows, and always on the high peaks.
-    const patches = smoothstep(u.snow.mul(-1.6).add(.85), u.snow.mul(-1.6).add(1), broad.mul(.5).add(.5).add(fine.mul(.08)));
-    const peaks = smoothstep(MOUNTAIN_HEIGHT * .55, MOUNTAIN_HEIGHT * .6, vPosition.y.add(fine.mul(6)));
+    const patches = smoothstep(u.snow.mul(-1.6).add(.85), u.snow.mul(-1.6).add(1), broad.mul(.5).add(.5).add(fine.mul(.08))).mul(smoothstep(0, .1, u.snow));
+    const peaks = smoothstep(u.snowline, u.snowline.add(15), positionWorld.y.add(fine.mul(8)).add(broad.mul(20)));
     color.assign(mix(color, vec3(.93, .95, .98), patches.max(peaks).mul(smoothstep(.15, .3, slope).oneMinus().max(peaks))));
     // Wet ground is darker; puddles are darker still (and smooth, below).
     return color.mul(mix(1, .62, u.wet)).mul(mix(1, .45, puddle()));
@@ -88,11 +61,14 @@ function terrainMaterial(u) {
 
 /*
  * A place built from Jev's answers rather than a photo: outdoors, a physical sky
- * with its own clouds (three.js SkyMesh) over the terrain; indoors, a floor and
- * three walls standing behind the stage as the camera sees it. The sky also
- * lights the scene (environment map).
+ * with its own clouds (three.js SkyMesh) over a mountain range (land.js), with low
+ * plants on the ground and forest round about (threejs-trees); indoors, a floor and three walls
+ * standing behind the stage as the camera sees it. The sky also lights the scene
+ * (environment map). camera: what the plants stream round; sun: the key light that
+ * shines through leaves; water: the ground's water (ground.js), where no plants grow;
+ * renderer: bakes the plants' far impostors.
  */
-export function createPlace(scene, pmrem) {
+export function createPlace(scene, pmrem, { camera, sun: light, water, renderer }) {
   const root = new THREE.Group();
   scene.add(root);
 
@@ -129,11 +105,90 @@ export function createPlace(scene, pmrem) {
 
   const u = {
     ground: uniform(new THREE.Color(SURFACE_COLORS.grass)), rock: uniform(new THREE.Color(SURFACE_COLORS.rock)),
-    hills: uniform(0), mountains: uniform(0), snow: uniform(0), wet: uniform(0),
+    near: uniform(0), far: uniform(0), snow: uniform(0), wet: uniform(0), snowline: uniform(1e4),
   };
-  const land = new THREE.Mesh(discGeometry(), terrainMaterial(u));
-  land.receiveShadow = true;
-  land.frustumCulled = false;  // the shader raises it
+  // The ground: a disc raised to the land's shape round the stage's spot, the near
+  // and far relief scaled by the answers. The range is baked the first time it's needed.
+  let land = null;
+  const terrain = new THREE.Mesh(discGeometry(), terrainMaterial(u));
+  terrain.receiveShadow = true;
+  terrain.frustumCulled = false;  // its bounds change as the land rises
+  const raised = { spot: null, near: 0, far: 0 }, shapes = { near: null, far: null };
+  const heightOf = (x, z, shape) => land ? land.elevation(x, z, shape) : 0;
+  function raise(spot) {
+    const near = u.near.value, far = u.far.value;
+    if (spot === raised.spot && Math.abs(raised.near - near) + Math.abs(raised.far - far) < 1e-4) return;
+    const position = terrain.geometry.attributes.position;
+    if (spot !== raised.spot) Object.assign(shapes, land.shapes(position.array, spot));
+    Object.assign(raised, { spot, near, far });
+    for (let i = 0; i < shapes.near.length; i++) position.array[i * 3 + 1] = near * shapes.near[i] + far * shapes.far[i];
+    position.needsUpdate = true;
+    terrain.geometry.computeVertexNormals();
+  }
+
+  // Plants, on the land as it will stand once it has risen.
+  const planted = { spot: null, near: 0, far: 0, water: -1 };
+  const status = { baking: 0 };  // impostor bakes in progress (see `baking` below)
+  const vegetation = (() => {
+    let bakes = Promise.resolve();  // one at a time: each renders through the shared renderer
+    const state = { clearings: {}, side: 0, treeline: Infinity };
+    const open = (x, z, clearing) => {
+      if (water.covers(x, z) || heightOf(x, z, planted) > state.treeline) return 0;
+      const along = x * Math.sin(state.side) + z * Math.cos(state.side), across = Math.abs(x * Math.cos(state.side) - z * Math.sin(state.side));
+      return THREE.MathUtils.smoothstep(along > 0 ? across : Math.hypot(x, z), clearing, clearing + PLANT_EDGE);
+    };
+    const scatter = Scatter.create({ camera, terrain: (x, z) => heightOf(x, z, planted), layers: [], seed: VEGETATION.seed, maxDistance: VEGETATION_REACH });
+    let kinds = '', plantedFor = '', layers = [];
+    // Each species' density goes to the package as in the demo, so its triangle budget
+    // knows how many plants to expect; the density callback only clears the stage. Trees
+    // get impostors far off; low plants are too small for them and end with their
+    // simplified mesh instead.
+    const grow = sets => bakes = bakes.then(async () => {
+      const names = JSON.stringify(sets);
+      if (names !== kinds) return;  // the answers moved on meanwhile
+      status.baking++;
+      const built = [];
+      try {
+        for (const { densities, impostors } of sets) {
+          if (!Object.keys(densities).length) continue;
+          built.push(...await createVegetationLayers({
+            ...VEGETATION, renderer: impostors ? renderer : undefined,
+            species: Object.entries(densities).map(([name, density]) => ({ name, density })),
+            density: (name, x, z) => open(x, z, state.clearings[name] ?? 0),
+          }));
+        }
+      } finally { status.baking--; }
+      if (names !== kinds) return disposeLayers(built);
+      const old = layers;
+      scatter.set({ layers: layers = built });
+      disposeLayers(old);
+    });
+    return {
+      object: scatter.object,
+      update: () => scatter.update(),
+      // answers: [{ level 0–1, answer: { species: probability }, clearing in metres, impostors }]; side: the camera's azimuth.
+      plant(answers, side) {
+        const sets = [], clearings = {};
+        for (const { level, answer, clearing, impostors } of answers) {
+          const densities = {};
+          sets.push({ densities, impostors });
+          const picked = Object.entries(answer).filter(([name, share]) => PLANTS[name] && share >= PLANT_SHARE).sort((a, b) => b[1] - a[1]).slice(0, PLANT_SPECIES);
+          for (const [name, share] of picked) {
+            const density = Math.round(level * share / picked[0][1] * 20) / 20;
+            if (density) { densities[name] = density; clearings[name] = Math.round(clearing); }
+          }
+        }
+        const goal = { clearings, side: Math.round(side / .2) * .2,
+          treeline: planted.spot ? land.snowline(planted.spot, planted.far) * TREELINE : Infinity };
+        const key = JSON.stringify([goal, sets, planted]);
+        if (key === plantedFor) return;
+        plantedFor = key;
+        Object.assign(state, goal);
+        const names = JSON.stringify(sets);
+        if (names !== kinds) { kinds = names; grow(sets); } else scatter.regenerate();
+      },
+    };
+  })();
   const wallMaterial = new THREE.MeshStandardMaterial({ roughness: .9 });
   const walls = new THREE.Group();
   for (const [x, z, turn] of [[0, -1, 0], [-1, 0, Math.PI / 2], [1, 0, -Math.PI / 2]]) {
@@ -143,12 +198,16 @@ export function createPlace(scene, pmrem) {
     wall.receiveShadow = true;
     walls.add(wall);
   }
-  root.add(sky, land, walls);
+  root.add(sky, terrain, walls, vegetation.object);
 
   const state = { indoor: 0, wall: new THREE.Color(WALL_COLORS.plaster) };
   const background = new THREE.Color();
   const ease = (dt, rate = 2) => 1 - Math.exp(-rate * dt);
   return {
+    // True while plants' impostors are being baked: render nothing meanwhile.
+    get baking() { return status.baking > 0; },
+    // Height of the ground as it stands now at (x, z), in metres (0 indoors and with no place).
+    heightAt: (x, z) => root.visible && terrain.visible ? heightOf(x, z, raised) : 0,
     /*
      * build: plan.build (or null for no place). ocean: open water replaces the ground.
      * ground: { snow, puddles, mountains } (0–1) from plan.ground; clouds 0–1; wind 0–1.
@@ -161,17 +220,46 @@ export function createPlace(scene, pmrem) {
       if (!root.visible) return { environment: null, background: null };
       state.indoor = damp(state.indoor, ocean ? 0 : build?.indoor ?? 0, 3, dt);
       const indoor = state.indoor > .5;
-      u.ground.value.lerp(blendColors(SURFACE_COLORS, build?.surface ?? { grass: 1 }), ease(dt, 3));
+      // The ground in the likeliest surface's colour (the answer's other options are doubt, not a mix).
+      const surfaces = build?.surface ?? { grass: 1 }, surface = Object.keys(surfaces).reduce((a, b) => surfaces[b] > surfaces[a] ? b : a);
+      u.ground.value.lerp(new THREE.Color(SURFACE_COLORS[surface] ?? SURFACE_COLORS.grass), ease(dt, 3));
       state.wall.lerp(blendColors(WALL_COLORS, build?.walls ?? { plaster: 1 }), ease(dt, 3));
       wallMaterial.color.copy(state.wall);
+      // The land: where the stage lies in the range (the likeliest answer) and how much of
+      // its relief shows, near (the hills answer) and far (the mountains answer, at least
+      // as much as near). Moving the stage to another spot lowers the land and raises it
+      // again round the new one.
+      if (!indoor && !land) land = createLand();
+      const lies = build?.lie ?? { valley: 1 }, lie = Object.keys(lies).reduce((a, b) => lies[b] > lies[a] ? b : a);
+      const spot = land?.spot(lie) ?? null, moving = raised.spot && spot !== raised.spot;
+      const near = indoor || moving ? 0 : (build?.hills ?? 0) ** 1.5, far = indoor || moving ? 0 : Math.max(near, ground.mountains);
+      u.near.value = damp(u.near.value, near, 2, dt);
+      u.far.value = damp(u.far.value, far, 1, dt);
+      if (moving && u.near.value + u.far.value < .01) u.near.value = u.far.value = 0;
+      if (land) raise(moving && u.near.value + u.far.value > 0 ? raised.spot : spot);
+      if (spot) u.snowline.value = damp(u.snowline.value, land.snowline(spot, u.far.value), 1, dt);
       // Ground cover builds up and dries off over several seconds.
-      u.hills.value = damp(u.hills.value, indoor ? 0 : build?.hills ?? 0, 2, dt);
-      u.mountains.value = damp(u.mountains.value, indoor ? 0 : ground.mountains, 1, dt);
       u.snow.value = damp(u.snow.value, indoor ? 0 : ground.snow, .25, dt);
       u.wet.value = damp(u.wet.value, indoor ? 0 : ground.puddles, .25, dt);
+      // Replant once the land has nearly risen to its new shape, or the water has moved;
+      // low plants don't grow under snow.
+      const settled = raised.spot === spot && Math.abs(u.near.value - near) < .01 && Math.abs(u.far.value - far) < .01;
+      if ((settled && (planted.spot !== spot || Math.abs(planted.near - u.near.value) > .01 || Math.abs(planted.far - u.far.value) > .01)) || planted.water !== water.version) {
+        Object.assign(planted, { spot: raised.spot, near: u.near.value, far: u.far.value, water: water.version });
+      }
+      const outside = !indoor && !ocean;
+      if (land && settled) {
+        vegetation.plant(outside ? [
+          { level: build?.forest ?? 0, answer: build?.trees ?? { oak: 1 }, clearing: extent + FOREST_CLEARING, impostors: true },
+          { level: (build?.plants ?? 0) * (1 - ground.snow), answer: build?.cover ?? {}, clearing: COVER_CLEARING, impostors: false },
+        ] : [], side);
+      }
+      vegetation.object.visible = outside;
+      if (outside) vegetation.update();
+      setTreeEnvironment({ windStrength: .05 + .6 * wind, sun: light, snow: u.snow.value, wetness: u.wet.value });
 
       sky.visible = !indoor;
-      land.visible = !ocean;
+      terrain.visible = !ocean;
       walls.visible = indoor;
       if (indoor) {
         // Walls round the back and sides, open toward the camera.

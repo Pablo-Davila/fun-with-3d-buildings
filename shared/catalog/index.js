@@ -45,6 +45,8 @@
  *   shapes    node names of one model's alternative shapes in its file (tree variants); each
  *             copy shows one, so background rows vary. A form may list its own
  *   patch     plants scattered per counted patch (ground cover)
+ *   backdrop  false: never offered as a background model. Kinds the place itself draws
+ *             (PLACE_DRAWN) are never offered either: they are cast only when the page is about one
 
  */
 import settingGroups from './settings.js';
@@ -64,15 +66,19 @@ export const CATEGORIES = {
   'animals/mammals': 'animal (mammal)', 'animals/dinosaurs': 'dinosaur',
   'animals/critters': 'small creature (frog, rat, crab, snake, spider or insect)', 'animals/birds': 'bird',
   'animals/sea': 'fish or sea creature', people: 'person or character',
-  'plants/houseplants': 'houseplant or potted plant', 'plants/garden': 'outdoor plant, bush, grass or flowers', 'plants/trees': 'tree',
+  'plants/houseplants': 'houseplant or potted plant', 'plants/garden': 'outdoor plant, grass or flowers', 'plants/trees': 'tree',
   'vehicles/cars': 'car or truck', 'vehicles/boats': 'boat or ship',
   'objects/furniture/seating': 'chair, sofa or other seat', 'objects/furniture/tables': 'table or desk',
   'objects/furniture/storage': 'cabinet, shelf or nightstand', 'objects/furniture/beds': 'bed',
   'objects/lighting': 'lamp or light', 'objects/timepieces': 'clock or watch', 'objects/appliances': 'appliance or machine',
   'objects/electronics': 'electronic device', 'objects/kitchen': 'kitchenware or dish', 'objects/food': 'food',
   'objects/decor': 'decoration, ornament or statue', 'objects/tools': 'tool', 'objects/containers': 'box, barrel, crate or basket',
-  'objects/street': 'street or outdoor object', 'objects/nature': 'rock, stone or log',
+  'objects/street': 'street or outdoor object',
 };
+
+// Categories whose kind the place itself draws (the land's plants: threejs-trees), so they
+// are never background models.
+const PLACE_DRAWN = new Set(['plants/garden', 'plants/trees']);
 
 export const settings = Object.entries(settingGroups).flatMap(([category, list]) => list.map(s => ({ ...s, category })));
 
@@ -80,6 +86,7 @@ const library = Object.fromEntries(Object.entries(HUMANOID_ACTIONS).map(([key, s
 export const subjects = [animals, people, plants, vehicles, objects].flatMap(module => Object.entries(module).flatMap(([category, list]) =>
   list.map(def => ({
     ...def, category, group: list.length > 1 ? category : undefined,
+    backdrop: PLACE_DRAWN.has(category) ? false : def.backdrop,
     file: def.forms ? undefined : `${category}/${def.id}.${def.vrm ? 'vrm' : 'glb'}`,
     forms: def.forms && Object.fromEntries(Object.entries(def.forms).map(([form, spec]) => [form, { ...spec, file: `${category}/${def.id}.${form}.glb` }])),
     clips: def.actions === 'humanoid' ? { ...library, ...def.clips } : def.clips,

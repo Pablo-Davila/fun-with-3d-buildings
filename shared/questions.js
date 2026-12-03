@@ -24,10 +24,11 @@ export const STATE_TASK = 'A live 3D scene illustrates one page of a children\'s
   'Use the earlier pages to resolve what the page refers to (who "she" or "the dog" is, their colors) and keep the place, time and weather unless the page changes them. ' +
   'A character from earlier pages is in this scene only if the page includes or implies it. Later words can revise, replace or remove earlier ones. ' +
   'When asked whether the scene includes a model, answer no if it is absent, removed, negated, only a metaphor, or a different kind of thing was asked for. ' +
+  'Models are cast only for who and what the page is about: characters, and things they use or touch or that the text singles out. Whatever only makes up the place (a forest\'s trees, plants on the ground, rocks, the sea) is scenery, drawn from the questions about the place: answer no for it in cast and presence questions. ' +
   'Words about how the scene is filmed (the camera, lens, shot, angle, zoom) describe the view, not an object in the scene. ' +
   'For the camera, lighting, atmosphere and scenery of the place, choose what a film director would to make this moment look its best and most lively: infer from the tone, setting and action, and follow the text wherever it states them. ' +
   'Everything chosen must be believable for this place, time of day and weather; a good director adds atmosphere, not clutter. ' +
-  'Add what the text does not state (background models, weather, particles, things in the sky) only once the story makes clear what kind of place and moment this is; while that is open ("sand" could be a beach or a desert), keep to what is stated.';
+  'When the text does not state the place, time or weather, infer the most likely ones from who is there and what they are doing, and fill the scene in as that place would look (background models, weather, particles, things in the sky), keeping only what is believable there.';
 
 // Jev sees the most recent earlier pages that fit in STORY_CHARS; the browser sends only those.
 export const PAGE_CHARS = 1500;
@@ -81,7 +82,7 @@ export const CAMERA_SIDES = {
   over_shoulder: 'Over one character\'s shoulder, looking at another',
 };
 export const CAMERA_MOVES = {
-  still: 'Still: calm, quiet moments', follow: 'Follows a moving character: chases, journeys',
+  still: 'Still: most moments, unless one below clearly fits', follow: 'Follows a moving character: chases, journeys',
   push_in: 'Slowly pushes in: tension, emotion, discovery', pull_back: 'Slowly pulls back to reveal the scene: endings, scale, loneliness',
   orbit: 'Circles around the scene: celebration, wonder', pan: 'Pans slowly across the scene: calm, establishing a place',
   handheld: 'Shaky and handheld: chaos, panic, action',
@@ -107,6 +108,24 @@ export const SURFACES = {
   grass: 'Grass or meadow', dirt: 'Bare earth or a dirt path', sand: 'Sand', snow: 'Snow', rock: 'Rock or stone',
   pavement: 'Pavement, cobbles or road', wood: 'Wooden floor', tiles: 'Tiled floor', carpet: 'Carpet or rug',
 };
+// Low plants on the ground (threejs-trees species presets).
+export const COVER = {
+  none: 'None', tallGrassTuft: 'Grass tufts', flowers: 'Wildflowers', fern: 'Ferns', dwarfShrub: 'Heather or low shrubs',
+  shrub: 'Bushes', berryBush: 'Berry bushes', thornShrub: 'Dry thorny scrub', reed: 'Reeds by water', succulent: 'Succulents',
+};
+export const PLANT_COVER = ['None: bare ground, sand, snow, paving or floor', 'A few here and there', 'Scattered', 'Plentiful', 'Thick undergrowth'];
+// Where the scene lies in the land round it (each a spot in the mountain range, client/scene/land.js).
+export const LIES = { valley: 'Low ground: a valley floor, plain, shore or meadow', slope: 'Partway up a hillside or slope', summit: 'High up: a hilltop, ridge or mountain top' };
+// How wooded the land round about is, out to the horizon.
+// Trees of the land round about (threejs-trees species presets).
+export const TREES = {
+  oak: 'Oak and other broad leafy trees', beech: 'Beech: tall smooth-barked woodland trees', maple: 'Maple', birch: 'Birch: white trunks',
+  spruce: 'Spruce: dark northern evergreens', pine: 'Pine', fir: 'Fir: narrow mountain evergreens', redwood: 'Giant redwoods',
+  cypress: 'Cypress: tall narrow Mediterranean trees', olive: 'Olive trees', apple: 'Fruit trees, an orchard', palm: 'Palm trees',
+  acacia: 'Acacia: flat-topped savanna trees', baobab: 'Baobab', jungleEmergent: 'Tall rainforest trees', mangrove: 'Mangroves on the water\'s edge',
+  bamboo: 'Bamboo', deadSnag: 'Dead, bare trees', cactus: 'Cacti',
+};
+export const FORESTS = ['None: no trees around', 'A few trees', 'Patches of woodland', 'Mostly wooded', 'Dense forest all round'];
 export const WALLS = {
   plaster: 'Plain white or cream walls', beige: 'Warm beige walls', wood: 'Wooden walls', stone: 'Stone walls', brick: 'Brick walls',
   blue: 'Pale blue walls', pink: 'Pale pink walls', green: 'Pale green walls', dark: 'Dark walls',
@@ -115,12 +134,12 @@ export const WALLS = {
 export const SKYLINE = [1, 4, 10, 18, 30];
 // Background slots: models that fill in the place around the action, each in one of its forms.
 export const DRESSING_SLOTS = 3;
-// How full the background is; the slots below choose what fills it.
-export const DENSITIES = ['None: open or bare, or the story is too vague to tell what kind of place it is (is "sand" a beach or a desert?)',
-  'A few things', 'Some', 'Plenty (a park, a village street)', 'Dense (a forest, a jungle)'];
+// How many copies of each background model stand around (score → copies).
+export const DRESSING_COUNTS = ['One', 'Two or three', 'A handful', 'Several', 'Many'];
+export const DRESSING_COPIES = [1, 2.5, 5, 9, 16];
 export const DRESSING = {
   none: 'Nothing more',
-  ...Object.fromEntries(subjects.flatMap(s => s.forms
+  ...Object.fromEntries(subjects.filter(s => s.backdrop !== false).flatMap(s => s.forms
     ? Object.entries(s.forms).map(([form, spec]) => [s.id + ':' + form, `${s.label} (${spec.describe})`])
     : [[s.id, s.label]])),
 };
@@ -138,8 +157,7 @@ export const PACES = ['Very slow, sluggish', 'Slow and relaxed', 'Normal speed',
 
 export function sceneQuestions() {
   return {
-    'scene.place.present': noul('Does the text describe or imply a place, landscape or room for the scene (for example a forest, beach, street, cafe or living room)?'),
-    'scene.place.setting': choice('Which setting best matches the place the text describes or the mood it evokes?',
+    'scene.place.setting': choice('Where does this scene most likely take place? When the text does not say, infer it from who is there and what they are doing.',
       Object.fromEntries(settings.map(s => [s.id, s.label + ': ' + s.describe]))),
     'scene.place.skyline': score('How high do the surroundings rise around the scene?', ['Open horizon: sea, plains, sky', 'Low hills, bushes or fields', 'Trees or houses nearby', 'Tall forest or buildings', 'Enclosed: a room, cave or dense forest']),
     'scene.lighting.mood': choice('Which lighting best tells this moment (time of day and mood)?', LIGHTS),
@@ -150,14 +168,13 @@ export function sceneQuestions() {
     'scene.camera.side': choice('From which side would a director film this moment?', CAMERA_SIDES),
     'scene.camera.lens': score('Which lens suits this moment?', ['Very wide angle, distorted', 'Wide angle', 'Normal lens', 'Zoomed in, telephoto', 'Strongly zoomed in, flattened']),
     'scene.camera.tilt': noul('Should the camera tilt to a slanted, uneasy (Dutch) angle?'),
-    'scene.camera.move': choice('Which camera move makes this moment most engaging?', CAMERA_MOVES),
+    'scene.camera.move': choice('How does the camera move? Keep it still unless the moment needs movement.', CAMERA_MOVES),
     'scene.look.glow': score('How much should lights and bright things glow?', ['No glow', 'Subtle', 'Soft glow', 'Strong glow', 'Dreamy, blooming']),
     'scene.look.vignette': score('How much should the picture\'s edges darken?', ['Not at all', 'Barely', 'Gently', 'Clearly', 'Heavily, like a spyglass']),
-    'scene.look.blur': score('How blurred should the background be behind the main subject?', ['Sharp', 'Slight', 'Soft', 'Blurred', 'Very blurred']),
     'scene.look.grade': choice('Which colour tone suits this moment?', GRADES),
     'scene.look.miniature': noul('Should the scene have a tiny toy-world (tilt-shift) look?'),
-    'scene.fog.density': score('How foggy or hazy should the air be?', ['Clear air', 'Slight haze', 'Misty', 'Foggy', 'Dense fog']),
-    'scene.fog.ground': noul('Should low mist hug the ground?'),
+    'scene.fog.density': score('How foggy or hazy is the air? Clear unless the text says or clearly implies fog, mist, haze or smoke.', ['Clear air', 'Slight haze', 'Misty', 'Foggy', 'Dense fog']),
+    'scene.fog.ground': noul('Does the text say or clearly imply low mist lying on the ground (a misty morning, a foggy moor)?'),
     'scene.fog.color': choice('What colour should the fog or haze be?', FOG_COLORS),
     'scene.sky.clouds': score('How cloudy should the visible sky be (clear when no sky is visible)?', ['Clear sky', 'A few clouds', 'Partly cloudy', 'Mostly cloudy', 'Completely overcast']),
     'scene.sky.moon': choice('Which moon, if any, should show in the visible sky?', MOONS),
@@ -168,10 +185,11 @@ export function sceneQuestions() {
     'scene.precipitation.amount': score('How heavy should the rain, snow or hail be?', ['None', 'Light', 'Moderate', 'Heavy', 'Downpour or blizzard']),
     'scene.precipitation.lightning': noul('Should there be thunder and lightning?'),
     'scene.wind.strength': score('How windy should it be?', ['Still air', 'Light breeze', 'Steady wind', 'Strong wind', 'Storm or gale']),
-    ...Object.fromEntries(Object.entries(PARTICLES).map(([name, what]) => ['scene.particles.' + name, noul(`Should this scene show ${what}? No if it depends on a place the story hasn't made clear.`)])),
+    ...Object.fromEntries(Object.entries(PARTICLES).map(([name, what]) => ['scene.particles.' + name, noul(`Should this scene show ${what}? Yes only if likely for this place and moment.`)])),
     'scene.ground.snow': score('How much snow should lie on the ground?', ['None', 'A light dusting', 'Patchy snow', 'Snow-covered', 'Deep snow']),
     'scene.ground.puddles': score('How wet should the ground be?', ['Dry', 'Damp', 'A few puddles', 'Many puddles', 'Flooded']),
     'scene.ground.water': choice('Is there water in the place?', WATERS),
+    'scene.ground.current': score('If there is a river or stream, how fast does it flow?', ['Still', 'Slow', 'Gently flowing', 'Fast', 'Rushing rapids']),
     'scene.ground.mountains': noul('Should hills or mountains show in the distance?'),
     'cast.unlisted': noul('Does the text name a person, creature or object to show that none of these models could stand for: ' +
       subjects.map(s => s.label).join(', ') + '? The place, ground, water, sky (sun, moon, stars, clouds, rainbow), light and weather don\'t count.'),
@@ -197,10 +215,16 @@ export function placeQuestions() {
     'scene.place.indoor': noul('Is this place enclosed, with walls and a roof or rock all round (a room, building, cave or tunnel)?'),
     'scene.place.walls': choice('If enclosed, what would the walls look like?', WALLS),
     'scene.ground.surface': choice('What is the ground or floor made of?', SURFACES),
+    'scene.ground.cover': choice('Which low plants grow on the ground there?', COVER),
+    'scene.ground.plants': score('How thickly do low plants cover the ground?', PLANT_COVER),
     'scene.ground.hills': score('How hilly is the land around the scene?', ['Flat', 'Gently rolling', 'Hilly', 'Steep hills', 'Mountainous']),
-    'scene.dressing.density': score('Besides what the text names, how much background scenery fills this place?', DENSITIES),
+    'scene.place.lie': choice('Where does the scene lie in the land around it?', LIES),
+    'scene.ground.forest': score('How wooded is the land around, out to the horizon?', FORESTS),
+    'scene.ground.trees': choice('Which trees grow there? Infer from the place, climate and season.', TREES),
     ...Object.fromEntries(ORDINALS.slice(0, DRESSING_SLOTS).map((ordinal, i) => ['scene.dressing.slot' + (i + 1), choice(
       `Besides what the text names, which catalog model would ${ordinal === '1st' ? 'best' : `next best (the ${ordinal} choice, different from the ones before)`} fill in the background of this place? Nothing more when no other kind fits.`, DRESSING)])),
+    ...Object.fromEntries(ORDINALS.slice(0, DRESSING_SLOTS).map((ordinal, i) => ['scene.dressing.count' + (i + 1), score(
+      `How many of that ${ordinal} background model would stand around?`, DRESSING_COUNTS)])),
   };
 }
 
@@ -225,14 +249,14 @@ function slotQuestions() {
   // slots list every subject, so they dominate the request size.
   const cast = Object.fromEntries(subjects.map(s => [s.id, s.label]));
   return Object.fromEntries(ORDINALS.slice(0, SLOTS).map((ordinal, i) => ['cast.slot' + (i + 1), choice(
-    `Only these 3D models can be shown. Which model best depicts the ${ordinal} kind of visible thing in the final scene, in the order the text mentions them? ` +
+    `Only these 3D models can be shown. Which model best depicts the ${ordinal} character or thing the page is about, in the order the text mentions them? ` +
     'Choose the closest available model even when details differ (breed, clothing, species).', cast)]));
 }
 
 // Generic words ("a chair") are resolved by the casting slots and group questions,
 // so each presence question judges only its own model and stays short.
 export function presenceQuestion(subject) {
-  let text = `Does the final scene include the ${subject.label} (model: ${subject.describe})?`;
+  let text = `Is the ${subject.label} (model: ${subject.describe}) in the final scene as one of who or what the page is about, not only part of the place?`;
   if (subject.reacts) text += ` Also yes when the text is a personal message to someone; the ${subject.label} then shows its recipient's reaction.`;
   return { [subject.id + '.present']: noul(text) };
 }

@@ -12,7 +12,6 @@ const numbered = (name, count) => Array.from({ length: count }, (_, i) => `${nam
 const TREES = nature('etFGNvsiFv', '53a83125-e16a-4024-b8f6-1e72679c7ddf');
 const MAPLES = nature('iGFtQd0PJO', 'cdfcf39f-f8c7-44a6-bb3f-82afe42fc141');
 const DEAD = nature('26H2UlEtWA', '2c85ff04-7223-4ead-93eb-0f171d3bd6c5');
-const BUSHES = nature('J2h3HrO356', '11bcb3a1-5901-402c-9863-75988b9e21d8');
 
 export default {
   'plants/houseplants': [
@@ -25,10 +24,6 @@ export default {
   'plants/garden': [
     { id: 'fern', source: nature('jqcanvH7D6', 'f94d836f-4eb4-4db0-aa53-3ecdddffa527'), label: 'fern', describe: 'green fern', size: .8, sway: { stiffness: .7 } },
     { id: 'flowers', source: nature('NBUxHir6FJ', 'c25cb5dc-3cd3-470c-a08c-045af0c0fe3d'), shapes: numbered('Flower', 5).map(name => name + '_Clump'), label: 'flowers', describe: 'clumps of small colourful wildflowers', patch: 4, sway: { stiffness: .6 } },
-    { id: 'grass', source: nature('UGTOzcO3P2', '99357ca2-6364-4990-8d4c-9bc5a1a5e859'), shapes: ['Grass_Large_Extruded', 'Grass_Small'], label: 'grass tufts', describe: 'tufts of tall green grass', patch: 14, sway: { stiffness: .5 } },
-    { id: 'bush', label: 'round leafy bush', describe: 'round leafy bush; plain and flowering versions', sway: { stiffness: 1.5 },
-      forms: { plain: { source: BUSHES, shapes: ['Bush'], describe: 'green leaves' }, flowering: { source: BUSHES, shapes: ['Bush_Flowers'], describe: 'dotted with pink flowers' } } },
-    { id: 'berry_bush', source: quaternius('nature_pack/BushBerries_1.glb'), label: 'berry bush', describe: 'low-poly berry bush with red berries', size: 1.4, sway: { stiffness: 1.5 } },
     { id: 'cactus', label: 'cactus', describe: 'low-poly cactus; plain, flowering versions', size: 2, sway: { stiffness: 6 },
       forms: { plain: { source: quaternius('nature_pack/Cactus_1.glb'), describe: 'plain green cactus' }, flowering: { source: quaternius('nature_pack/CactusFlowers_2.glb'), describe: 'cactus in flower' } } },
   ],

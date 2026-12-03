@@ -142,11 +142,4 @@ export default {
     prop('tyres', polypizza('mmq7GmG1AK', 'a90102e9-2031-4a96-a3f2-4d34db1876dd', 'Quaternius'), 'tyres', 'stack of old tyres', .8),
     prop('propane_tank', q('survival_pack/PropaneTank'), 'gas tank', 'propane gas tank', .8),
   ],
-  'objects/nature': [
-    prop('boulder', polypizza('JQxF95498B', '73b7e249-300d-4d4b-9c31-a610b8a1ffec', 'Quaternius'), 'boulder', 'large mossy boulder', 1.6),
-    prop('rock', polypizza('KZdEP3uUpa', 'aaf0aaa7-c244-430a-908b-2ac57567d81c', 'Quaternius'), 'rock', 'grey rock', 1),
-    prop('stone', polypizza('icVsN3lmVy', '15475cf5-3def-4aa4-bebe-d7afc7851f41', 'Quaternius'), 'small stone', 'small round stone', .3),
-    prop('tree_stump', q('nature_pack/TreeStump'), 'tree stump', 'tree stump with roots', .8),
-    prop('log', q('nature_pack/WoodLog'), 'fallen log', 'fallen log', 2.5),
-  ],
 };

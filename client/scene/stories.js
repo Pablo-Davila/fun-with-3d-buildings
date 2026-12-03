@@ -27,4 +27,6 @@ export function deleteStory(id) {
   return store(loadStories().filter(s => s.id !== id));
 }
 
+export const deleteAllStories = () => store([]);
+
 export const newStoryId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);

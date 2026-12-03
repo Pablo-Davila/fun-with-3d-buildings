@@ -96,6 +96,7 @@ export class Subject {
     this.clips = new Map([...gltf.animations, ...borrowed].map(clip => [clip.name, clip]));
     this.root = new THREE.Group();
     this.root.name = def.id;
+    this.root.userData.subjectId = def.id;  // finds the model again inside a fitted rig
     this.instances = [];
     this.swayHeight = uniform(1);
     this.swimPace = uniform(1);

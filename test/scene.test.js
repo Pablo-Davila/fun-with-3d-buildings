@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile, access } from 'node:fs/promises';
 import { settings, subjects, HUMANOID_ACTIONS, HUMANOID_SOURCES } from '../shared/catalog/index.js';
 import { RIGS } from '../client/scene/retarget.js';
-import { sceneQuestions, presenceQuestions, detailQuestions, SLOTS, STORY_CHARS, recentPages } from '../shared/questions.js';
+import { sceneQuestions, presenceQuestions, detailQuestions, placeQuestions, SLOTS, STORY_CHARS, recentPages } from '../shared/questions.js';
 import { interpret, selectSubjects, blendPose, THRESHOLDS } from '../shared/interpret.js';
 import { decideScene } from '../server/scene-decision.js';
 
@@ -90,7 +90,7 @@ test('selection: generic group words show one member, explicit requests show sev
 
 test('interpret blends distributions into continuous targets', () => {
   const plan = interpret({
-    'scene.place.present': noul(.95), 'scene.place.setting': choice({ meadow: .8, beach: .2 }),
+    'scene.place.setting': choice({ meadow: .8, beach: .2 }),
     'scene.lighting.mood': choice({ daylight: .25, golden: .75 }), 'scene.wind.strength': score(2),
     'scene.precipitation.type': choice({ clear: .2, rain: .79, snow: .01 }), 'scene.precipitation.amount': score(4),
     'fox.present': noul(.97), 'fox.side': choice({ left: .5, center: .25, unspecified: .25 }),
@@ -113,7 +113,7 @@ test('interpret blends distributions into continuous targets', () => {
   assert.equal(fox.clips['AnimalArmature|Gallop'], 1, 'the likeliest action plays alone');
   assert.equal(fox.clips['AnimalArmature|Walk'], 0);
   // The setting holds unless another one clearly overtakes it.
-  assert.equal(interpret({ 'scene.place.present': noul(.9), 'scene.place.setting': choice({ beach: .55, meadow: .45 }) }, { setting: 'meadow' }).setting, 'meadow');
+  assert.equal(interpret({ 'scene.place.setting': choice({ beach: .55, meadow: .45 }) }, { setting: 'meadow' }).setting, 'meadow');
 });
 
 test('expressions blend every emotion by probability, scaled by intensity', () => {
@@ -124,6 +124,7 @@ test('expressions blend every emotion by probability, scaled by intensity', () =
 });
 
 test('one request while typing; one follow-up only for arriving subjects or a new place', async () => {
+  const place = settings[0].id;
   const requests = [];
   const answer = (questions, present) => Object.fromEntries(Object.entries(questions).map(([key, q]) => [key,
     q.type === 'noul' ? noul(key.endsWith('.present') ? (present.includes(key.split('.')[0]) ? .97 : .02) : .5)
@@ -137,17 +138,17 @@ test('one request while typing; one follow-up only for arriving subjects or a ne
   assert.equal(status, 200);
   assert.equal(requests.length, 2);
   assert.ok(requests[0].includes('fox.present') && !requests[0].includes('fox.motion'));
-  assert.deepEqual(requests[1].sort(), Object.keys(detailQuestions(subjects.find(s => s.id === 'fox'))).sort());
+  // Every page takes place somewhere, so the first one also builds its place.
+  assert.deepEqual(requests[1].sort(), Object.keys({ ...detailQuestions(subjects.find(s => s.id === 'fox')), ...placeQuestions() }).sort());
   assert.equal(body.calls.length, 2);
   assert.equal(Object.keys(body.answers).filter(k => k.startsWith('cast.slot')).length, SLOTS);
 
   requests.length = 0;
-  await decideScene({ page: 'Two foxes run fast.', active: ['fox'] }, 'key', jev(['fox']));
+  await decideScene({ page: 'Two foxes run fast.', active: ['fox'], setting: place }, 'key', jev(['fox']));
   assert.equal(requests.length, 1, 'details for on-stage subjects ride along in the first request');
   assert.ok(requests[0].includes('fox.motion'));
 
   // A newly chosen place gets its background models in the follow-up; an unchanged one does not.
-  const place = settings[0].id;
   requests.length = 0;
   await decideScene({ page: 'A fox in a place.', active: ['fox'] }, 'key', jev(['fox', 'scene']));
   assert.equal(requests.length, 2);

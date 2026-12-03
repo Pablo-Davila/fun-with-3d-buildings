@@ -13,6 +13,7 @@ Three.js eases the scene toward the answers. It works like [jev-face](https://gi
 - Type a page and the scene follows as you type. Press Enter (or the send button) to add it to the story and start the next page; Shift+Enter makes a new line.
 - Earlier pages stay as context, so a later page can say "she" or "the dog" without repeating details. The scene shows only the page being written.
 - The arrows above the box, or a click on any earlier page, show that page's scene again.
+- Drag the scene to look around. Click the scene, then fly the camera with the arrow keys or WASD; Space or E rises, Shift or Q sinks. The view stays until another page is shown.
 - Every story is saved with its pages and scenes. **Stories** (top left) lists them, opens an earlier one and starts a new one. They are kept only in this browser's local storage: they don't sync to other browsers, and clearing the site's data deletes them.
 
 **Other buttons (top right)**

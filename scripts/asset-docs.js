@@ -77,6 +77,7 @@ lines.push('## generated effects and software', '',
   '- **Model gallery** (`client/scene/gallery.js`): thumbnails and the preview are rendered live from the catalog models; nothing is pre-rendered.',
   '- **three.js 0.187** (MIT): WebGPU rendering (WebGL 2 fallback) and TSL shaders, glTF/Draco/Meshopt/KTX2 loaders, HDR loader, WaterMesh, SkyMesh, GroundedSkybox, OrbitControls, render pipeline effects (bloom, depth of field, blur, vignette).',
   '- **three.quarks 0.18** (MIT): particle systems, WebGPU build (fireflies, leaves, smoke, sparks, stars).',
+  '- **threejs-trees 0.1** and **threejs-scatter 0.1** (Apache-2.0): every plant on the land, trees and low plants, generated species streamed round the camera (trees with octahedral impostors far off), set up as the threejs-worldgen scatter demo.',
   '- **@pixiv/three-vrm 3.6** (MIT): VRM characters (expressions, spring bones); retargeting follows its humanoid animation example.',
   '- **TypeSafe Jev** (`jev-latest`, paid API): answers every question; the key stays in the server\'s `.env`.',
   '- **Dev only:** glTF-Transform, meshoptimizer, draco3dgltf and sharp (MIT/Apache-2.0) build `assets/`.', '');
