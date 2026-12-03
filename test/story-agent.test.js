@@ -22,6 +22,15 @@ test('typed planning binds actor, target and explicit pickup support',()=>{
   const q=compileWorkPlan(scene('farmer','apple'),answers());assert.equal(q.status,'ready');assert.equal(q.intent.pedestal,undefined);
   assert.notEqual(q.key,p.key);
 });
+test('a carry names a different destination and refuses to set the object back where it started',()=>{
+  const carry=answers('carry','apple','coffee_table');
+  carry['farmer.work_destination']=choice('crate');
+  const p=compileWorkPlan(scene('farmer','apple','coffee_table','crate'),carry);
+  assert.equal(p.status,'ready');assert.equal(p.intent.profile,'carry');assert.equal(p.intent.pedestal,'coffee_table');assert.equal(p.intent.destination,'crate');
+  assert.equal(compileWorkPlan(scene('farmer','apple','coffee_table'),{...carry,'farmer.work_destination':choice('coffee_table')}).status,'blocked');
+  assert.equal(compileWorkPlan(scene('farmer','apple','coffee_table','crate'),{...carry,'farmer.work_destination':choice('none')}).status,'blocked');
+  assert.equal(compileWorkPlan(scene('farmer','apple','crate'),{...carry,'farmer.work_support':choice('ground'),'farmer.work_destination':choice('missing')}).status,'blocked');
+});
 test('planner chooses distinct contact profiles and preserves target form',()=>{
   const p=compileWorkPlan(scene('farmer',entity('oak_tree',{form:'autumn'})),answers('chop','oak_tree'));
   assert.equal(p.intent.profile,'strike');assert.equal(p.intent.form,'autumn');

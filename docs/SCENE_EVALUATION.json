@@ -5060,7 +5060,7 @@
           "planner": "blocked",
           "resolvedPlan": {
             "status": "blocked",
-            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit."
+            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry."
           },
           "execution": "unsupported",
           "missing": [
@@ -5099,7 +5099,7 @@
           "planner": "blocked",
           "resolvedPlan": {
             "status": "blocked",
-            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit."
+            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry."
           },
           "execution": "unsupported",
           "missing": [
@@ -5151,7 +5151,7 @@
           "planner": "blocked",
           "resolvedPlan": {
             "status": "blocked",
-            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit."
+            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry."
           },
           "execution": "unsupported",
           "missing": [
@@ -5179,7 +5179,7 @@
           "planner": "blocked",
           "resolvedPlan": {
             "status": "blocked",
-            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit."
+            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry."
           },
           "execution": "unsupported",
           "missing": [
@@ -5209,7 +5209,7 @@
           "planner": "blocked",
           "resolvedPlan": {
             "status": "blocked",
-            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit."
+            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry."
           },
           "execution": "unsupported",
           "missing": [
@@ -5316,7 +5316,7 @@
           "planner": "blocked",
           "resolvedPlan": {
             "status": "blocked",
-            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit."
+            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry."
           },
           "execution": "unsupported",
           "missing": [
@@ -5365,7 +5365,7 @@
           "planner": "blocked",
           "resolvedPlan": {
             "status": "blocked",
-            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit."
+            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry."
           },
           "execution": "unsupported",
           "missing": [
@@ -5485,7 +5485,7 @@
           "planner": "blocked",
           "resolvedPlan": {
             "status": "blocked",
-            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit."
+            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry."
           },
           "execution": "unsupported",
           "missing": [
@@ -5802,7 +5802,7 @@
           "planner": "blocked",
           "resolvedPlan": {
             "status": "blocked",
-            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit."
+            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry."
           },
           "execution": "unsupported",
           "missing": [
@@ -5831,7 +5831,7 @@
           "planner": "blocked",
           "resolvedPlan": {
             "status": "blocked",
-            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit."
+            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry."
           },
           "execution": "unsupported",
           "missing": [
@@ -5870,7 +5870,7 @@
           "planner": "blocked",
           "resolvedPlan": {
             "status": "blocked",
-            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit."
+            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry."
           },
           "execution": "unsupported",
           "missing": [

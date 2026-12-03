@@ -34,6 +34,12 @@ export const PROFILE_CASES = [
 
 export function profileFiles(c,byId,actions,sources) {
   const actor=byId.get(c.actorId),target=byId.get(c.targetId);
+  if(c.profile==='carry'){
+    const form=c.form??(target.forms?.summer?'summer':Object.keys(target.forms??{})[0]);
+    return {actor:actor.file,target:target.forms?target.forms[form].file:target.file,
+      animations:sources[actions.pick_up.from].file,carryAnimations:sources[actions.carry.from].file,
+      destination:byId.get(c.destination).file,...(c.pedestal?{pedestal:byId.get(c.pedestal).file}:{})};
+  }
   const source=sources[actions[INTERACTION_PROFILES[c.profile].action].from];
   const form=c.form??(target.forms?.summer?'summer':Object.keys(target.forms??{})[0]);
   return {actor:actor.file,target:target.forms?target.forms[form].file:target.file,animations:source.file,
