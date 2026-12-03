@@ -162,6 +162,14 @@ export async function createStage(canvas) {
   const subjects = new Map();
   const stage = { pathLength: 6, circleRadius: 4, extent: 4 };
   let plan = null, order = [], anchors = new Set();
+  // A fitted interaction rig replaces the catalog copies of its participants.
+  let workRoot = null, workAnchor = null, workTick = () => {};
+  const workHidden = new Set();
+  function syncWork() {
+    for (const [id, subject] of subjects) if (subject?.root) subject.root.visible = !workHidden.has(id);
+    const anchor = workAnchor && subjects.get(workAnchor);
+    if (workRoot && anchor?.home) workRoot.position.set(anchor.home.x, 0, anchor.home.z);
+  }
 
   // Loads a subject (or a new form of one on stage, which then replaces the old
   // form as it shrinks away). `loading` stops a second load of the same thing.
@@ -180,6 +188,7 @@ export async function createStage(canvas) {
       if (old) { old.leaving = true; retiring.push(old); subject.state.scale = old.state.scale; subject.home.copy(old.home); }
       subject.setPlan(current);
       subjects.set(def.id, subject);
+      subject.root.visible = !workHidden.has(def.id);
       scene.add(subject.root);
       layout();
     } catch (error) {
@@ -315,6 +324,11 @@ export async function createStage(canvas) {
     }
     if (box.isEmpty()) box.set(new THREE.Vector3(-1.5, 0, -1), new THREE.Vector3(1.5, 1.8, 1));
     if (focus.isEmpty()) focus.copy(box);
+    // The fitted rig is larger than the catalog footprints, so frame that pair.
+    if (workRoot) {
+      const rigBox = new THREE.Box3().setFromObject(workRoot);
+      if (!rigBox.isEmpty() && [rigBox.min.x, rigBox.max.x].every(Number.isFinite)) { box.copy(rigBox); focus.copy(rigBox); }
+    }
 
     const t = time - moveStarted, ease = THREE.MathUtils.smoothstep(t, 0, 12), m = cam.move;
     // Side: the circular mean of the side answers, then orbit and pan turn it over time.
@@ -448,6 +462,8 @@ export async function createStage(canvas) {
     motionUniforms.uWind.value = .08 + now.wind * 1.4 * gust;
 
     updateInteractions(subjects, dt, stage);
+    workTick(dt);
+    syncWork();
     const stageBox = frame(time);
     const center = stageBox.getCenter(new THREE.Vector3()), size = Math.max(8, stageBox.getSize(new THREE.Vector3()).length());
 
@@ -606,6 +622,17 @@ export async function createStage(canvas) {
 
   return {
     apply,
+    // Shows a fitted rig (or removes it) and hides the catalog models it stands in for.
+    mountWork(rig, { hide = [], anchor = null } = {}) {
+      if (workRoot) workRoot.removeFromParent();
+      workRoot = rig?.root ?? null;
+      workAnchor = anchor;
+      workHidden.clear();
+      for (const id of hide) workHidden.add(id);
+      if (workRoot) { scene.add(workRoot); workRoot.visible = true; }
+      syncWork();
+    },
+    setWorkTick(fn) { workTick = fn; },
     // Shows or hides the start screen (the floating book and its sky).
     setIntro: on => intro.setActive(on),
     // Moves the start screen's camera into the book's pages (the first page is being written) or back out.
