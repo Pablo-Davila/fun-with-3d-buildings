@@ -43,6 +43,12 @@ const workAgent = createStoryAgent({
   mount(rig) {
     stage.mountWork(rig, { hide: workParticipants(pendingIntent), anchor: pendingIntent?.targetId ?? null });
   },
+  // A sit the seat cannot hold (too narrow for them all, or a failed fit): they stand beside it.
+  onState(state) {
+    const intent = state.plan?.intent;
+    if (state.phase === 'blocked' && intent?.profile === 'support')
+      stage.standAside([intent.actorId, ...(intent.companions ?? []).map(c => c.actorId)], intent.targetId);
+  },
 });
 stage.setWorkTick(dt => workAgent.tick(dt));
 let configured = false;

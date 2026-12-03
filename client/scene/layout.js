@@ -88,11 +88,15 @@ export function layoutSubjects(subjects, order, stage, {room = 16, anchors = new
       subject.home.set(other.home.x + Math.cos(yaw) * x + Math.sin(yaw) * z, other.home.y + other.elevation + top.y * scale, other.home.z - Math.sin(yaw) * x + Math.cos(yaw) * z);
       subject.heading = yaw;
     } else {
-      // Beside: off the holder's front, back, left or right, by both half-extents, turned toward it.
-      const turn = { front: 0, back: Math.PI, left: Math.PI / 2, right: -Math.PI / 2 }[subject.plan.by.side] ?? 0;
-      const along = turn === 0 || turn === Math.PI, distance = (along ? theirs.depth + mine.depth : theirs.width + mine.width) / 2 + .1;
+      // Beside: off the holder's front, back, left or right, by both half-extents, turned
+      // toward it; several on the same side stand one after another, further out.
+      const side = subject.plan.by.side, turn = { front: 0, back: Math.PI, left: Math.PI / 2, right: -Math.PI / 2 }[side] ?? 0;
+      const along = turn === 0 || turn === Math.PI, extent = s => (along ? s.footprint.depth : s.footprint.width);
+      const queue = present.filter(s => holder(s) === other && !s.plan.on && s.plan.by?.side === side);
+      const before = queue.slice(0, queue.indexOf(subject)).reduce((sum, s) => sum + extent(s) + .1, 0);
+      const distance = (along ? theirs.depth : theirs.width) / 2 + .1 + before + extent(subject) / 2;
       subject.home.set(other.home.x + Math.sin(yaw + turn) * distance, other.home.y, other.home.z + Math.cos(yaw + turn) * distance);
-      subject.heading = yaw + turn + Math.PI;
+      subject.heading = subject.plan.by.toward === false ? yaw : yaw + turn + Math.PI; // or facing the way it does
     }
   };
   for (const subject of present) relate(subject);

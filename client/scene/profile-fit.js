@@ -161,7 +161,7 @@ export function fitProfile(rig,method) {
   }else{
     const seat=inferSeat(rig.target);point=seat.point;
     // Several sitting on one seat: each takes an equal share of its width, in order.
-    if(c.seatSlot){
+    if(c.seatSlot?.count>1){
       const {index,count}=c.seatSlot,width=(seat.right-seat.left)*targetScale,share=width/count;
       if(share<rig.person.size.y*actorScale*rig.profile.sitterWidthRatio){
         rig.contactPoint=point;rig.eventPhase=0;

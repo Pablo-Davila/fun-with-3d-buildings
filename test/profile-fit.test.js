@@ -117,3 +117,16 @@ test('several people sit side by side on one seat; a seat too narrow for them de
   const crowded=await prepareWork({...sofa,targetId:'wooden_chair',companions:[{actorId:'casual_woman',actorScale:1}]},get);
   try{assert.equal(crowded.result.status,'declined');assert.equal(crowded.result.reason,'seat_too_narrow');}finally{crowded.dispose();}
 });
+
+test('two people sitting on two copies of a seat sit one on each',async()=>{
+  const {prepareWork}=await import('../client/scene/prepare-work.js');
+  const pair=await prepareWork({action:'sit',profile:'support',actorId:'casual_man',targetId:'plain_chair',actorScale:1,targetScale:1,
+    companions:[{actorId:'casual_man',actorScale:1}],seats:2},get);
+  try{
+    assert.equal(pair.result.status,'pass');
+    pair.pose(.3);pair.root.updateMatrixWorld(true);
+    const [a,b]=pair.rigs.map(r=>r.hips());
+    assert.ok(Math.abs(a.x-b.x)>.5,'each on their own chair');
+    assert.equal(pair.rigs.filter(r=>r.prop.root.visible).length,2,'both chairs are drawn');
+  }finally{pair.dispose();}
+});

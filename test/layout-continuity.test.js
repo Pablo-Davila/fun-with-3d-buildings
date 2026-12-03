@@ -129,3 +129,16 @@ test('things set on a sofa rest on its cushions, side by side, not on its back',
   assert.ok(horizontalDistance(cat.home,dog.home)>.5,'they share the seat side by side');
   for(const s of subjects.values())s.dispose();
 });
+
+test('several beside the same side of a model stand one after another, not in one spot',async()=>{
+  for(const id of ['plain_chair','farmer','witch'])if(!models.has(id))models.set(id,await loadModel(byId.get(id).file));
+  const pick=value=>({choice:value,probabilities:{[value]:1}});
+  const next=interpret({'plain_chair.present':{noul:1},'farmer.present':{noul:1},'witch.present':{noul:1},
+    'farmer.by':pick('plain_chair'),'farmer.by_side':pick('right'),'witch.by':pick('plain_chair'),'witch.by_side':pick('right')});
+  const subjects=new Map(next.subjects.map(p=>{const s=new Subject(byId.get(p.id),models.get(p.id));s.setPlan(p);return [p.id,s];}));
+  layoutSubjects(subjects,next.subjects.map(p=>p.id),{pathLength:6,circleRadius:4});
+  const chair=subjects.get('plain_chair'),farmer=subjects.get('farmer'),witch=subjects.get('witch');
+  assert.ok(horizontalDistance(farmer.home,witch.home)>.3,'they do not stand in one spot');
+  for(const s of [farmer,witch])assert.ok(horizontalDistance(s.home,chair.home)>chair.footprint.width/2,'beside the chair, not on it');
+  for(const s of subjects.values())s.dispose();
+});

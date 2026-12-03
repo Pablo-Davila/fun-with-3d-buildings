@@ -37,7 +37,9 @@ export function compileWorkPlan(scene,answers) {
   if(!profile)return bad('That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry.');
   const targetId=answers[actor.id+'.work_target']?.choice,target=scene.subjects.find(p=>p.id===targetId),def=byId.get(targetId);
   if(!target||!def||target.id===actor.id)return bad('The requested target is missing or ambiguous.');
-  if(actor.count!==1&&!sitters.length||target.count!==1)return bad('Actor and target must each resolve to one instance.');
+  // Sitters spread over several copies of the seat (two men on two chairs), never fewer sitters than seats.
+  const seats=sitters.length&&Number.isInteger(target.count)&&target.count>1&&target.count<=seated.length?target.count:1;
+  if(actor.count!==1&&!sitters.length||target.count!==seats)return bad('Actor and target must each resolve to one instance.');
   if(![actor.scale,target.scale,actor.pace].every(v=>Number.isFinite(v)&&v>0))return bad('The planned sizes or pace are invalid.');
   if(profile==='strike'&&def.category!=='plants/trees')return bad('The chopping profile requires a tree target.');
   if((profile==='grasp'||profile==='carry')&&!['apple','lemon'].includes(targetId))return bad('The pickup profile currently supports apple or lemon.');
@@ -54,7 +56,8 @@ export function compileWorkPlan(scene,answers) {
     ...(def.forms?{form:target.form}:{}),
     ...((profile==='grasp'||profile==='carry')&&support!=='ground'?{pedestal:support}:{}),
     ...(profile==='carry'?{destination}:{}),
-    ...(sitters.length?{companions:sitters.map(p=>({actorId:p.id,actorScale:p.scale}))}:{})};
+    ...(sitters.length?{companions:sitters.map(p=>({actorId:p.id,actorScale:p.scale}))}:{}),
+    ...(seats>1?{seats}:{})};
   // Stable semantic identity: appending descriptive words or changing pace does
   // not restart the current clip. Size/target/profile changes require a new fit.
   return {status:'ready',key:JSON.stringify(intent),intent,pace:actor.pace};

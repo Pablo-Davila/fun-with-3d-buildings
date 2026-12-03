@@ -155,3 +155,8 @@ test('two of the same person sitting on one seat plan a shared fit, one sitter e
   assert.equal(p.status,'ready');assert.equal(p.intent.actorId,'farmer');assert.deepEqual(p.intent.companions,[{actorId:'farmer',actorScale:1}]);
   assert.equal(compileWorkPlan(scene(entity('farmer',{count:2}),'apple'),answers()).status,'blocked','other actions still need one instance');
 });
+test('two people sitting on two of a seat plan one seat each; more seats than sitters stays blocked',()=>{
+  const p=compileWorkPlan(scene(entity('farmer',{count:2}),entity('plain_chair',{count:2})),answers('sit','plain_chair'));
+  assert.equal(p.status,'ready');assert.equal(p.intent.seats,2);
+  assert.equal(compileWorkPlan(scene(entity('farmer',{count:2}),entity('plain_chair',{count:3})),answers('sit','plain_chair')).status,'blocked');
+});

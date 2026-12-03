@@ -215,6 +215,14 @@ export async function createStage(canvas) {
 
   // Loads a subject (or a new form of one on stage, which then replaces the old
   // form as it shrinks away). `loading` stops a second load of the same thing.
+  // Who stands aside rather than doing an interaction that failed (see standAside), and beside what.
+  let aside = null;
+  function asideOf(subjectPlan) {
+    if (!aside?.ids.includes(subjectPlan.id) || subjectPlan.id === aside.target || !plan?.subjects.some(s => s.id === aside.target)) return subjectPlan;
+    const clips = Object.fromEntries(Object.keys(subjectPlan.clips ?? {}).map(name => [name, name === 'idle' ? 1 : 0]));
+    const { on, ...rest } = subjectPlan;
+    return { ...rest, clips, by: { target: aside.target, side: 'right', toward: false }, faces: undefined, travel: 0 };
+  }
   const retiring = [], loading = new Set();
   async function addSubject(subjectPlan) {
     const def = byId.get(subjectPlan.id), key = def.id + ':' + (subjectPlan.form ?? '');
@@ -228,7 +236,7 @@ export async function createStage(canvas) {
       if (!current || (current.form ?? null) !== (subjectPlan.form ?? null)) { subject.dispose(); if (!subjects.get(def.id)) subjects.delete(def.id); return; }
       const old = subjects.get(def.id);
       if (old) { old.leaving = true; retiring.push(old); subject.state.scale = old.state.scale; subject.home.copy(old.home); }
-      subject.setPlan(current);
+      subject.setPlan(asideOf(current));
       subjects.set(def.id, subject);
       subject.root.visible = !workHidden.has(def.id);
       scene.add(subject.root);
@@ -292,6 +300,7 @@ export async function createStage(canvas) {
     anchors = samePage ? continuingParticipants(subjects, next) : new Set();
     plan = next;
     shown = page;
+    aside = null;
     if (held && (held.story !== page?.story || held.index !== page?.index)) hold(null);
     showSetting(PHOTO_SETTINGS || byId.get(next.setting)?.water ? next.setting : null);
     dress(next.dressing, sideAzimuth(next.camera.side), (next.build?.indoor ?? 0) > .5);
@@ -693,6 +702,13 @@ export async function createStage(canvas) {
   return {
     apply,
     // Shows a fitted rig (or removes it) and hides the catalog models it stands in for.
+    // Those who could not do the interaction (a seat too narrow for them all) stand
+    // beside its target instead: their idle clip, at its side rather than on it.
+    standAside(ids, target) {
+      aside = { ids, target };
+      for (const subjectPlan of plan?.subjects ?? []) subjects.get(subjectPlan.id)?.setPlan(asideOf(subjectPlan));
+      layout();
+    },
     mountWork(rig, { hide = [], anchor = null } = {}) {
       if (workRoot) workRoot.removeFromParent();
       workRoot = rig?.root ?? null;
