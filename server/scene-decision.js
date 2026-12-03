@@ -13,7 +13,7 @@ const details = (ids, options) => Object.assign({}, ...ids.map(id => detailQuest
  * subjects already on stage (and which of them is the main one), so steady typing
  * costs one round trip. Subjects
  * that newly qualify get their details, and a newly chosen place what it is built
- * from (ground, walls, background models), in one follow-up request.
+ * from (how its land lies), in one follow-up request.
  */
 export async function decideScene(input = {}, key, request = fetch, legacyRequest = fetch, legacyOptions = {}) {
   // Compatibility for the original interaction labs; normal story pages use the object API.
@@ -21,7 +21,7 @@ export async function decideScene(input = {}, key, request = fetch, legacyReques
     input = { page: input, active: key, work: legacyOptions.work === true };
     key = request; request = legacyRequest;
   }
-  const { page = input?.draft, story = [], active = [], setting = null, dressed = true, work = false } = input ?? {};
+  const { page = input?.draft, story = [], active = [], setting = null, built = true, work = false } = input ?? {};
   if (typeof page !== 'string' || !page.trim() || page.length > PAGE_CHARS) return [400, { error: `Enter 1–${PAGE_CHARS.toLocaleString('en')} characters.` }];
   if (!Array.isArray(story) || !story.every(p => typeof p === 'string' && p.length <= PAGE_CHARS)) return [400, { error: 'Invalid story pages.' }];
   if (!key) return [503, { error: 'Add TYPESAFE_API_KEY to .env to enable live scenes.' }];
@@ -40,9 +40,8 @@ export async function decideScene(input = {}, key, request = fetch, legacyReques
   const cast = [...selectSubjects(answers, new Set(onStage))];
   const arriving = cast.filter(id => !onStage.includes(id));
   const place = chooseSetting(answers, typeof setting === 'string' ? setting : null);
-  // A new place is built; so is one still bare, since an early page may have been too
-  // vague to say what fills it ("sand": a beach or a desert?).
-  const build = place && (place !== setting || !dressed) ? placeQuestions() : {};
+  // A new place is built; so is one not built yet.
+  const build = place && (place !== setting || !built) ? placeQuestions(place) : {};
   if (arriving.length || Object.keys(build).length) {
     // A new arrival may be the main subject, so the choice is asked again over the whole cast.
     const second = await ask({ ...details(arriving, {work: work === true}), ...(arriving.length && mainQuestion(cast)), ...build });

@@ -7,7 +7,7 @@ export function storySceneBody(next, previous) {
     story: next.story,
     active: [...previous.active],
     setting: previous.setting,
-    dressed: previous.dressing.length > 0,
+    built: previous.build != null,
     work: true,
   };
 }

@@ -7,14 +7,14 @@ import { storySceneBody, workParticipants, fixtureFor, WORK_FIXTURES } from '../
 test('the story request opts into work questions', () => {
   const body = storySceneBody(
     { text: 'A farmer chops an oak tree.', story: ['Once there was a farm.'] },
-    { active: new Set(['farmer']), setting: 'meadow', dressing: [{ id: 'oak_tree' }] },
+    { active: new Set(['farmer']), setting: 'grassland', build: { lie: { valley: 1 } } },
   );
   assert.equal(body.work, true);
   assert.equal(body.page, 'A farmer chops an oak tree.');
   assert.deepEqual(body.story, ['Once there was a farm.']);
   assert.deepEqual(body.active, ['farmer']);
-  assert.equal(body.setting, 'meadow');
-  assert.equal(body.dressed, true);
+  assert.equal(body.setting, 'grassland');
+  assert.equal(body.built, true);
 });
 
 test('offline fixtures compile to one ready profile and name every catalog copy to hide', () => {

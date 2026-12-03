@@ -8,21 +8,26 @@ import { loadFile } from './subject.js';
  * Particle effects, run by three.quarks. Each effect is a preset: a sprite (Kenney
  * Particle Pack) or a scenery model shape, how particles start, move and fade, and
  * how many it emits per second at full amount. Scene answers set the amounts of the
- * ambient effects around the stage; props that are switched on emit from themselves.
+ * weather and ambient effects around the stage; props that are switched on emit from
+ * themselves.
  *
  * Preset fields
  *   sprite | model  texture name in assets/textures/particles/, or a scenery model id
  *   additive        glows (light-like sprites)
  *   rate            particles per second at amount 1
- *   life, size, speed  [min, max] seconds, metres, m/s
+ *   life, size, speed  [min, max] seconds, metres, m/s (negative speeds fall from an area)
+ *   max             most particles alive at once (default 2000)
  *   colors          two hex colours each particle picks between
  *   alpha           peak opacity
  *   shape           'area' (square of `width` at `height`), 'sphere' (`radius`), 'sky' (dome of `radius`), 'up' (narrow upward cone)
  *   gravity         m/s² downward (negative rises); wind: how strongly wind pushes it
- *   wander          random drift; spin: tumbling (radians/s); stretch: streaks along motion
+ *   wander          random drift; spin: tumbling (radians/s); stretch: streaks along motion, this long per m/s
  *   twinkle         size pulses; otherwise size and opacity fade in and out
  */
 export const PRESETS = {
+  rain: { sprite: 'trace_01', rate: 5000, life: [1.2, 1.4], size: [.02, .03], speed: [-14, -12], colors: [0xaebfd0, 0xc6d2de], alpha: .45, shape: 'area', width: 36, height: 17, wind: 2, stretch: .04, max: 8000 },
+  snow: { sprite: 'circle_05', rate: 700, life: [11, 15], size: [.05, .1], speed: [-1.2, -.8], colors: [0xffffff, 0xf2f6ff], alpha: .9, shape: 'area', width: 36, height: 12, wind: 1.5, wander: .4, max: 11000 },
+  hail: { sprite: 'circle_05', rate: 2500, life: [1.1, 1.3], size: [.03, .05], speed: [-14, -11], colors: [0xffffff, 0xeef4ff], alpha: .95, shape: 'area', width: 36, height: 15, wind: .5, max: 3500 },
   fireflies: { sprite: 'light_01', additive: true, rate: 14, life: [3, 6], size: [.1, .22], speed: [0, .1], colors: [0xd4ff5a, 0xfff07a], shape: 'area', width: 14, height: 1, wander: 1.5, twinkle: true },
   leaves: { model: 'leaf', rate: 10, life: [7, 10], size: [1, 1.4], speed: [0, 0], colors: [0xd9541e, 0xf2b630], shape: 'area', width: 18, height: 9, gravity: .6, wind: 1.5, wander: .6, spin: 3 },
   petals: { model: 'blossom', rate: 12, life: [7, 10], size: [.8, 1.2], speed: [0, 0], colors: [0xffc4dc, 0xffffff], shape: 'area', width: 18, height: 9, gravity: .4, wind: 1.5, wander: .8, spin: 2.5 },
@@ -31,7 +36,7 @@ export const PRESETS = {
   sparkles: { sprite: 'star_06', additive: true, rate: 20, life: [1, 2.5], size: [.1, .3], speed: [0, .2], colors: [0xfff1a8, 0xffffff], shape: 'sphere', radius: 4, height: 1.5, twinkle: true },
   confetti: { sprite: null, rate: 60, life: [4, 6], size: [.05, .09], speed: [0, 0], colors: [0xff4f7a, 0x4fc3ff], shape: 'area', width: 12, height: 7, gravity: .8, wind: 1, wander: 1, spin: 6 },
   stars: { sprite: 'star_08', additive: true, rate: 40, life: [4, 8], size: [.3, .7], speed: [0, 0], colors: [0xffffff, 0xcfe0ff], shape: 'sky', radius: 32, twinkle: true },
-  shootingStars: { sprite: 'trace_01', additive: true, rate: .5, life: [.6, 1], size: [.3, .5], speed: [25, 35], colors: [0xffffff, 0xcfe0ff], shape: 'sky', radius: 30, stretch: true },
+  shootingStars: { sprite: 'trace_01', additive: true, rate: .5, life: [.6, 1], size: [.3, .5], speed: [25, 35], colors: [0xffffff, 0xcfe0ff], shape: 'sky', radius: 30, stretch: .08 },
   smoke: { sprite: 'smoke_01', rate: 6, life: [3, 5], size: [.4, 1.6], speed: [.6, 1], colors: [0x6b6b6b, 0x9a9a9a], alpha: .45, shape: 'up', wind: 1.2, wander: .3 },
   sparks: { sprite: 'spark_05', additive: true, rate: 10, life: [.6, 1.4], size: [.04, .1], speed: [1.5, 3], colors: [0xffb347, 0xffe08a], shape: 'up', gravity: 1, wind: .5, wander: .6 },
   steam: { sprite: 'smoke_08', rate: 8, life: [1.5, 2.5], size: [.1, .5], speed: [.3, .6], colors: [0xffffff, 0xf2f2f2], alpha: .35, shape: 'up', wind: .8, wander: .2 },
@@ -68,14 +73,14 @@ function build(preset, map, geometry) {
   if (preset.spin && geometry) behaviors.push(new Q.Rotation3DOverLife(new Q.AxisAngleGenerator(v3(.3, 1, .5).normalize(), new Q.ConstantValue(preset.spin))));
   else if (preset.spin) behaviors.push(new Q.RotationOverLife(new Q.ConstantValue(preset.spin)));
   const system = new Q.ParticleSystem({
-    looping: true, duration: 10, worldSpace: true, maxParticle: 2000,
+    looping: true, duration: 10, worldSpace: true, maxParticle: preset.max ?? 2000,
     shape: shapeOf(preset), material,
     startLife: range(preset.life), startSize: range(preset.size), startSpeed: range(preset.speed),
     startColor: new Q.RandomColor(v4(preset.colors[0]), v4(preset.colors[1])),
     startRotation: geometry ? new Q.RandomQuatGenerator() : new Q.IntervalValue(0, Math.PI * 2),
     emissionOverTime: rate, behaviors,
     renderMode: geometry ? Q.RenderMode.Mesh : preset.stretch ? Q.RenderMode.StretchedBillBoard : Q.RenderMode.BillBoard,
-    ...(preset.stretch && { rendererEmitterSettings: { speedFactor: .08, lengthFactor: 1 } }),
+    ...(preset.stretch && { rendererEmitterSettings: { speedFactor: preset.stretch, lengthFactor: 1 } }),
     ...(geometry && { instancingGeometry: geometry }),
   });
   // Emitters face +Z; areas and cones turn to face up, the sky dome too.

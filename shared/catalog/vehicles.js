@@ -8,7 +8,7 @@ const car = (id, name, label, size, radius = .35) => ({
   speed: 11, wheels: { prefix: 'wheel_', axis: 'x', radius },
 });
 const boat = (id, file, label, size, speed) => ({
-  id, source: quaternius('ships_pack/' + file + '.glb'), label, size, travel: 'line', bob: true,
+  id, source: quaternius('ships_pack/' + file + '.glb'), label, size, travel: 'line', bob: { ask: `Is the ${label} afloat on water, rather than resting on land?` },
   describe: `low-poly ${label} that bobs on the water and sails`, speed,
 });
 

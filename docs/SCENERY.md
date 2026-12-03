@@ -5,7 +5,7 @@ Everything in a scene besides its subjects. Each section's Jev questions are key
 ## Part 1: Cinematography
 
 ### Lighting · `scene.lighting.*`
-- [x] `mood`: 10 presets (daylight, golden, blue hour, overcast, night, candlelit, dramatic, spooky, underwater, neon); the likeliest one is drawn
+- [x] `mood`: 10 presets (daylight, golden, blue hour, overcast, night, candlelit, dramatic, spooky, underwater, neon); the likeliest one is drawn, with automatic exposure
 - [x] `direction` (front, side, back, top), `rim` backlight, `spotlight` on the main subject
 - [x] Light sources: per subject, `<id>.light` makes its `glow` materials shine and lights the scene (fire flickers)
 

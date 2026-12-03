@@ -111,7 +111,6 @@ export const modelFiles = [
 // Particle sprites (Kenney Particle Pack, white on transparent; tinted per effect).
 export const PARTICLE_SPRITES = ['circle_05', 'light_01', 'magic_02', 'smoke_01', 'smoke_08', 'spark_05', 'star_06', 'star_08', 'trace_01'];
 export const textures = {
-  waternormals: { file: 'waternormals.jpg', source: { url: 'https://raw.githubusercontent.com/mrdoob/three.js/r180/examples/textures/waternormals.jpg', credit: 'three.js examples' } },
   ...Object.fromEntries(PARTICLE_SPRITES.map(name => [name, { file: `particles/${name}.png`, source: kenneyPack('particle-pack', `PNG (Transparent)/${name}.png`) }])),
 };
 

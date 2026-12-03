@@ -86,7 +86,7 @@ test('Jev pipeline carries typed work in the existing one/two requests without a
       }));
       return Response.json({answers:result,usage:{input_tokens:10}});
     };
-    const [status,body]=await decideScene({page:'A farmer picks up an apple from a wooden crate.',active,setting:'meadow',work:true},'test-key',request);
+    const [status,body]=await decideScene({page:'A farmer picks up an apple from a wooden crate.',active,setting:'grassland',work:true},'test-key',request);
     assert.equal(status,200);assert.equal(calls.length,active.length?1:2);
     assert.equal(compileWorkPlan(interpret(body.answers),body.answers).intent.pedestal,'crate');
   }

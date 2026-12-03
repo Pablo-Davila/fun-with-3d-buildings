@@ -2,28 +2,21 @@ import * as THREE from 'three/webgpu';
 import { fog, uniform, exp, float, positionView, positionWorld } from 'three/tsl';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { GroundedSkybox } from 'three/addons/objects/GroundedSkybox.js';
-import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
-import { WaterMesh } from 'three/addons/objects/WaterMesh.js';
 import { byId } from '/shared/catalog/index.js';
 import { sure } from '/shared/interpret.js';
 import { Subject, setupLoader, prefetch } from './subject.js';
 import {updateInteractions} from './interaction.js';
 import {continuingParticipants, layoutSubjects} from './layout.js';
-import { LIGHT_PRESETS, SHOT_PRESETS, SHOT_FLOOR, LENS_FOV, FOG_TINTS, GRADE_TINTS, blendPresets, blendColors, motionUniforms, createWeather } from './effects.js';
+import { LIGHT_PRESETS, SHOT_PRESETS, SHOT_FLOOR, LENS_FOV, FOG_TINTS, GRADE_TINTS, blendPresets, blendColors, motionUniforms } from './effects.js';
 import { createPost } from './post.js';
 import { createParticles } from './particles.js';
 import { createHorizon } from './horizon.js';
-import { createGround } from './ground.js';
-import { createPlace, ROOM_MARGIN } from './place.js';
+import { createPlace } from './place.js';
 import { createIntro, INTRO_VIEW, CLOSE_VIEW } from './intro.js';
 
 const damp = THREE.MathUtils.damp;
 const STUDIO_BACKDROP = new THREE.Color(0x3b424b);
-const SKYBOX = { height: 1.7, radius: 40 };
-// Places are built from Jev's answers (place.js). Set to true to show the setting's
-// photographed panorama instead, kept as a fallback.
-const PHOTO_SETTINGS = false;
+const HORIZON_DISTANCE = 34;  // metres off that the moon and rainbow hang
 const PROP_LIGHTS = 4;
 const SPOT_LUX = 3;
 // Camera azimuth for each side (0 looks from +Z, the front); key-light azimuth relative to the camera.
@@ -34,18 +27,16 @@ const LIGHT_AZIMUTH = { front: .45, side: Math.PI / 2, back: Math.PI, top: .64, 
 // distance, in one frame) is a cut, taken once the framing has held for SETTLE seconds;
 // a new page's framing waits up to CAST_WAIT seconds for its cast to load.
 const MAIN_MARGIN = .15, CUT = .12, SETTLE = .35, CAST_WAIT = 6;
-// Background models stand in a ring around the sides and back of the stage, as seen from the camera's side.
-const DRESSING_ROW = 16, DRESSING_ROW_GAP = 2.8;  // how many background models stand in each row; metres between rows
-const DRESSING_ARC = [115, 245];  // degrees round from the camera's side
-const GLINT = .2;  // water's sun glint per unit of key light
+const DRAFT = [.1, .3, 2];  // how deep water a floating model needs: this share of its height, within these metres
+const draft = height => THREE.MathUtils.clamp(DRAFT[0] * height, DRAFT[1], DRAFT[2]);
 // An orbit turns this far round the scene (radians, about 70°), easing in and out like the push-in.
 const ORBIT_ARC = 1.2;
 const FAR_SIGHT = 10000, NEAR_SIGHT = 12;  // metres seen through clear air and through the densest fog
 const MIST_HEIGHT = 1.2, MIST = .006;
+const AUTO_EXPOSURE = { adapt: .6, range: [.5, 2] };  // share of the metered correction applied, and its limits
 // The reader can fly the camera: arrows or WASD move along the ground, Space or E rises,
 // Shift or Q sinks (FLY_SPEED m/s, faster the higher it flies), never below FLY_CLEARANCE.
 const FLY_KEYS = { forward: ['ArrowUp', 'KeyW'], back: ['ArrowDown', 'KeyS'], left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], up: ['Space', 'KeyE'], down: ['ShiftLeft', 'ShiftRight', 'KeyQ'] };
-const AXIS_Y = new THREE.Vector3(0, 1, 0);
 const FLY_SPEED = 4, FLY_CLEARANCE = .3;
 // Resolution follows the frame rate: while frames take longer than SLOW_FRAME seconds it
 // steps down toward one pixel per screen point, and back up (to at most 2) once they are
@@ -78,6 +69,8 @@ export async function createStage(canvas) {
   camera.position.set(0, 1.6, 7);
   const orbit = new OrbitControls(camera, canvas);
   orbit.enableDamping = true;
+  // Dragging grabs the world: the view under the cursor follows it (drag down to look up).
+  orbit.rotateSpeed = -1;
   orbit.maxPolarAngle = Math.PI * .52;
   orbit.target.set(0, .9, 0);
   // A view the reader moves with the mouse (position, aim and lens) stays until a different page is shown.
@@ -148,58 +141,15 @@ export async function createStage(canvas) {
   shadowCatcher.position.y = .001;
   shadowCatcher.receiveShadow = true;
   scene.add(shadowCatcher);
-  const weather = createWeather();
-  scene.add(...weather.objects);
   const intro = createIntro(scene);
   const particles = createParticles(scene);
   const horizon = createHorizon(scene);
-  const ground = createGround(scene);
-  const place = createPlace(scene, pmrem, { camera, sun: key, water: ground, renderer });
-
-  // Settings shown as themselves: a photographed panorama projected onto the ground, or open water (under the built place's sky).
-  const hdr = new HDRLoader();
-  const settingCache = new Map();
-  function loadSetting(id) {
-    if (!settingCache.has(id)) settingCache.set(id, (async () => {
-      const def = byId.get(id);
-      if (def.water) return createOcean();
-      const texture = await hdr.loadAsync('/assets/hdri/' + def.hdri + '.hdr');
-      texture.mapping = THREE.EquirectangularReflectionMapping;
-      const skybox = new GroundedSkybox(texture, SKYBOX.height, def.radius ?? SKYBOX.radius, 96);
-      skybox.position.y = SKYBOX.height - .01;
-      skybox.material.transparent = true;
-      skybox.renderOrder = -1;
-      return { id, texture, skybox, root: skybox, environment: texture, opacity: 0, radius: def.radius ?? SKYBOX.radius };
-    })().catch(error => { settingCache.delete(id); throw error; }));
-    return settingCache.get(id);
-  }
-  let ocean;
-  async function createOcean() {
-    const normals = await new THREE.TextureLoader().loadAsync('/assets/textures/waternormals.jpg');
-    normals.wrapS = normals.wrapT = THREE.RepeatWrapping;
-    const water = new WaterMesh(new THREE.PlaneGeometry(2000, 2000), {
-      waterNormals: normals, sunDirection: new THREE.Vector3(0, 1, 0),
-      sunColor: 0xffffff, waterColor: 0x0b3a4a, distortionScale: 3,
-    });
-    water.rotation.x = -Math.PI / 2;
-    ocean = { id: 'open_water', water, root: water, opacity: 0 };
-    return ocean;
-  }
-  let setting = null, fadingOut = [], wantedSetting = null;
-  async function showSetting(id) {
-    wantedSetting = id;
-    if ((setting?.id ?? null) === id) return;
-    const next = id ? await loadSetting(id) : null;
-    if (wantedSetting !== id) return;
-    if (setting) fadingOut.push(setting);
-    setting = next;
-    if (next) { next.opacity = 0; scene.add(next.root); fadingOut = fadingOut.filter(s => s !== next); }
-  }
+  const place = createPlace(scene, pmrem, { camera, sun: key, renderer });
 
   // Targets set by apply(); `now` eases toward them.
   const light = blendPresets(LIGHT_PRESETS, { daylight: 1 });
   const target = { light, fogColor: light.fogColor.clone(), grade: new THREE.Color(1, 1, 1), fov: 38 };
-  const now = { ...blendPresets(LIGHT_PRESETS, { daylight: 1 }), grade: new THREE.Color(1, 1, 1), fov: 38, tilt: 0, spot: 0, rim: 0, glow: 0, vignette: 0, flash: 0, wind: .1, rain: 0, snow: 0, hail: 0, fog: 0, mist: 0 };
+  const now = { ...blendPresets(LIGHT_PRESETS, { daylight: 1 }), grade: new THREE.Color(1, 1, 1), fov: 38, tilt: 0, spot: 0, rim: 0, glow: 0, vignette: 0, flash: 0, wind: .1, rain: 0, snow: 0, hail: 0, fog: 0, mist: 0, auto: 1 };
   const subjects = new Map();
   const stage = { pathLength: 6, circleRadius: 4, extent: 4 };
   let plan = null, order = [], anchors = new Set();
@@ -238,62 +188,16 @@ export async function createStage(canvas) {
     } finally { loading.delete(key); }
   }
 
-  // Background models Jev chose for the place, spread over the spots around the stage.
-  // The ring turns with the camera side so the background stays behind the subjects.
-  const dressing = [], backdrop = new THREE.Group();
-  scene.add(backdrop);
-  let dressingKey = null;
-  // Outdoors, rows round the back; indoors, against the walls (a square room, so the
-  // wall is furthest at the corners), each model clear of it by its own half-size.
-  const dressingReach = subject => {
-    const half = Math.max(subject.size.x, subject.size.z) / 2, { angle, layer, wall } = subject.ring;
-    if (!wall) return stage.extent + 3 + layer * DRESSING_ROW_GAP + half;
-    return (stage.extent + ROOM_MARGIN) / Math.max(Math.abs(Math.sin(angle)), Math.abs(Math.cos(angle))) - half;
-  };
-  function dress(picks, side, indoor) {
-    // Each pick's copies, spread round the ring in turn so the same model does not bunch up.
-    const counts = picks.map(p => p.count);
-    const key = picks.map((p, i) => p.id + ':' + p.form + '×' + counts[i]).join(',') + (indoor ? ' indoors' : '');
-    if (key === dressingKey) return;
-    dressingKey = key;
-    backdrop.rotation.y = side;
-    for (const old of dressing.splice(0)) { old.leaving = true; retiring.push(old); }
-    const spots = [];
-    while (counts.some(c => c > 0)) picks.forEach((pick, i) => { if (counts[i]-- > 0) spots.push(pick); });
-    const rowSize = indoor ? spots.length : Math.min(DRESSING_ROW, spots.length);
-    spots.forEach(({ id, form }, i) => {
-      const def = byId.get(id);
-      Subject.create(def, def.forms ? form ?? Object.keys(def.forms)[0] : undefined, i).then(subject => {
-        if (dressingKey !== key) return subject.dispose();
-        // Rows round the back from right to left, each row further out and shifted half a
-        // step so the rows fill each other's gaps; each model stands clear of the cast by
-        // its own half-width, so large ones sit further back.
-        const row = Math.floor(i / rowSize), along = rowSize > 1 ? (i % rowSize + (row % 2) * .5) / (rowSize - 1) : .5;
-        const ring = subject.ring = { angle: THREE.MathUtils.degToRad(THREE.MathUtils.lerp(DRESSING_ARC[0], DRESSING_ARC[1], along)), layer: row, wall: indoor };
-        const reach = dressingReach(subject);
-        subject.state.x = Math.sin(ring.angle) * reach;
-        subject.state.z = Math.cos(ring.angle) * reach;
-        // Against a wall it faces into the room; out in the open, any way.
-        subject.heading = indoor ? ring.angle + Math.PI : i * 2.1;
-        subject.setPlan({ count: 1, scale: 1, pace: 1, clips: {}, travel: 0, presence: 0, facing: { yaw: 0, weight: 0 }, side: { value: 0, weight: 0 }, depth: { value: 0, weight: 0 } });
-        backdrop.add(subject.root);
-        dressing.push(subject);
-      }).catch(error => console.warn('Could not load background model', id, error.message));
-    });
-  }
-
   // `page` identifies what is shown ({ story, index }); the reader's view holds while it stays the same.
   function apply(next, page = null) {
     // A saved page may name models the catalog no longer has; they are left out.
-    next = { ...next, subjects: next.subjects.filter(s => byId.has(s.id)), dressing: (next.dressing ?? []).filter(d => byId.has(d.id)) };
+    next = { ...next, subjects: next.subjects.filter(s => byId.has(s.id)) };
     const samePage = shown?.story === page?.story && shown?.index === page?.index;
     if (!samePage) for (const subject of subjects.values()) if (subject) subject.interaction = null;
     anchors = samePage ? continuingParticipants(subjects, next) : new Set();
     plan = next;
     shown = page;
     if (held && (held.story !== page?.story || held.index !== page?.index)) hold(null);
-    showSetting(PHOTO_SETTINGS || byId.get(next.setting)?.water ? next.setting : null);
-    dress(next.dressing, sideAzimuth(next.camera.side), (next.build?.indoor ?? 0) > .5);
     // The likeliest light (the answer's other options are doubt, not a mix: half golden
     // hour, half daylight would be neither); a change of light still eases in.
     const moods = next.lighting.mood, mood = Object.keys(moods).reduce((a, b) => moods[b] > moods[a] ? b : a);
@@ -322,8 +226,20 @@ export async function createStage(canvas) {
     layout();
   }
 
+  // Each subject stands where it fits on the land (land.js `settle`): one afloat on water,
+  // the rest on dry ground. Subjects an interaction or rig holds in place keep their spot.
+  let placedFor = -1;
   function layout() {
-    layoutSubjects(subjects, order, stage, {room: setting?.skybox ? setting.radius * 1.1 : 16, anchors});
+    layoutSubjects(subjects, order, stage, {anchors});
+    placedFor = place.version;
+    for (const subject of subjects.values()) {
+      if (!subject || subject.leaving) continue;
+      const pinned = subject.interaction || anchors.has(subject.def.id), floats = Boolean(subject.def.bob) && (subject.plan.afloat ?? 1) > .5;
+      const spot = pinned ? null : place.settle(subject.home.x, subject.home.z, { floats, draft: draft(subject.footprint.height) });
+      if (spot) subject.home.set(spot.x, 0, spot.z);
+      subject.root.position.y = spot ? spot.y : place.heightAt(subject.home.x, subject.home.z);
+      subject.onWater = floats && Boolean(spot);
+    }
     stage.extent = Math.max(4, ...[...subjects.values()].filter(s => s && !s.leaving).map(s => s.home.length() + Math.max(s.footprint.width, s.footprint.depth) / 2 + (s.def.travel === 'line' && !s.interaction ? (s.layoutPathLength ?? stage.pathLength) / 2 : 0)));
   }
 
@@ -410,11 +326,7 @@ export async function createStage(canvas) {
       }
       const elevation = THREE.MathUtils.degToRad(preset.elevation);
       const position = look.clone().add(new THREE.Vector3(Math.sin(azimuth) * Math.cos(elevation), Math.sin(elevation), Math.cos(azimuth) * Math.cos(elevation)).multiplyScalar(distance));
-      // A photographed setting is projected from roughly head height, so keep the
-      // camera near that height or the ground projection smears.
-      position.y = THREE.MathUtils.clamp(position.y, place.heightAt(position.x, position.z) + (preset.floor ?? SHOT_FLOOR), setting?.skybox ? Math.max(SKYBOX.height + 1.2, look.y + .5) : Infinity);
-      // ...and inside the projected room or landscape.
-      if (setting?.skybox) position.setLength(Math.min(position.length(), setting.radius * .8));
+      position.y = Math.max(position.y, place.heightAt(position.x, position.z) + (preset.floor ?? SHOT_FLOOR));
       goal.position.addScaledVector(position, w); goal.target.addScaledVector(look, w); total += w;
     }
     goal.position.divideScalar(total || 1); goal.target.divideScalar(total || 1);
@@ -506,14 +418,14 @@ export async function createStage(canvas) {
 
   const clock = new THREE.Timer();
   clock.connect(document);
-  const white = new THREE.Color(1, 1, 1), tint = new THREE.Color(), glint = new THREE.Color();
+  const white = new THREE.Color(1, 1, 1), tint = new THREE.Color();
   renderer.setAnimationLoop(() => {
     if (place.baking) return;
     clock.update();
     const dt = Math.min(clock.getDelta(), .1), time = clock.getElapsed();
     adaptResolution(dt, time);
     const p = plan;
-    for (const field of ['keyIntensity', 'elevation', 'fill', 'exposure', 'environment', 'skyElevation', 'turbidity']) now[field] = damp(now[field], target.light[field], 2.5, dt);
+    for (const field of ['keyIntensity', 'elevation', 'fill', 'exposure', 'environment', 'skyElevation', 'turbidity', 'meter']) now[field] = damp(now[field], target.light[field], 2.5, dt);
     for (const field of ['key', 'tint']) now[field].lerp(target.light[field], 1 - Math.exp(-2.5 * dt));
     now.fogColor.lerp(target.fogColor, 1 - Math.exp(-2.5 * dt));
     now.grade.lerp(target.grade, 1 - Math.exp(-2.5 * dt));
@@ -562,47 +474,35 @@ export async function createStage(canvas) {
     }
     // As bright at the subject as a daylight key light, however high the spot hangs.
     spot.intensity = now.spot * SPOT_LUX * spot.position.distanceTo(spot.target.position) ** spot.decay;
-    renderer.toneMappingExposure = now.exposure + now.flash * .5;
+    // Automatic exposure, as a camera meters: part of the way from the light's own exposure
+    // toward the brightness its mood has on an ordinary scene, so pale sand or snow is
+    // toned down and a shaded forest floor brought up while night stays dark.
+    const metered = p && post.brightness ? THREE.MathUtils.clamp((now.meter / post.brightness) ** AUTO_EXPOSURE.adapt, ...AUTO_EXPOSURE.range) : 1;
+    now.auto = damp(now.auto, metered, 1.5, dt);
+    renderer.toneMappingExposure = (now.exposure + now.flash * .5) * now.auto;
     scene.environmentIntensity = now.environment * (1 - .6 * now.spot);
     air.color.value.copy(now.fogColor);
     // Seen to about 10 km in clear air, 12 m in the densest fog.
     air.haze.value = 3 / (FAR_SIGHT * (NEAR_SIGHT / FAR_SIGHT) ** (now.fog ** 2));
     air.mist.value = MIST * now.mist;
 
-    // The place: built from the answers (sky, ground, walls), unless a photo panorama is shown.
-    // The sky's sun sits at the light preset's sky height, in the key light's direction.
+    // The place, built from the answers (sky, land, water, plants). The sky's sun sits at
+    // the light preset's sky height, in the key light's direction.
     tint.copy(white).lerp(now.tint, .7).multiplyScalar(1 + now.flash);
     const skyElevation = THREE.MathUtils.degToRad(now.skyElevation);
     const skySun = new THREE.Vector3(Math.sin(lightAzimuth) * Math.cos(skyElevation), Math.sin(skyElevation), Math.cos(lightAzimuth) * Math.cos(skyElevation));
-    // Water glints in the key light's colour and strength.
-    glint.copy(now.key).multiplyScalar(now.keyIntensity * GLINT);
-    const shown = intro.weight < .5 && p?.setting && !setting?.skybox;
-    const built = place.update(dt, {
-      build: shown ? p.build ?? { indoor: 0, surface: { grass: 1 }, walls: { plaster: 1 }, hills: 0 } : null, ocean: shown && setting === ocean,
-      ground: { snow: p?.ground.snow ?? 0, puddles: p?.ground.puddles ?? 0, mountains: p?.ground.mountains ?? 0 }, clouds: p?.sky.clouds ?? 0, wind: now.wind,
-      sun: skySun, turbidity: now.turbidity, side: backdrop.rotation.y, extent: stage.extent,
+    const shown = intro.weight < .5 && p?.setting;
+    const environment = place.update(dt, {
+      setting: shown ? byId.get(p.setting) ?? null : null, build: p?.build ?? null,
+      ground: { snow: p?.ground.snow ?? 0, puddles: p?.ground.puddles ?? 0, current: p?.ground.current ?? 0 },
+      clouds: p?.sky.clouds ?? 0, wind: now.wind, sun: skySun, turbidity: now.turbidity, side: goal.side, extent: stage.extent,
     });
-    if (setting) {
-      setting.opacity = damp(setting.opacity, 1, 3, dt);
-      if (setting.skybox) { setting.skybox.material.opacity = setting.opacity; setting.skybox.material.color.copy(tint); }
-      if (setting === ocean) {
-        ocean.water.sunDirection.value.copy(skySun);
-        ocean.water.sunColor.value.copy(glint);
-        ocean.water.distortionScale.value = .6 + now.wind * 7;
-      }
-    }
-    scene.environment = built.environment ?? (setting?.skybox && setting.opacity > .5 ? setting.environment : studio);
-    const outdoors = built.environment && !built.background;
-    scene.background = outdoors || (setting?.skybox && setting.opacity > .99) ? null : (built.background ?? STUDIO_BACKDROP).clone().multiply(tint);
+    scene.environment = environment ?? studio;
+    scene.background = environment ? null : STUDIO_BACKDROP.clone().multiply(tint);
     // The start screen's sky sits in front of the backdrop; the floating book casts no ground shadow.
     intro.update(dt, time, camera, view, scene.background ?? STUDIO_BACKDROP);
-    shadowCatcher.visible = !shown && intro.weight < .5;
-    for (const old of fadingOut) {
-      old.opacity = damp(old.opacity, 0, 4, dt);
-      if (old.skybox) old.skybox.material.opacity = old.opacity;
-      if (old.opacity < .01) old.root.removeFromParent();
-    }
-    fadingOut = fadingOut.filter(old => old.opacity >= .01);
+    shadowCatcher.visible = !environment && intro.weight < .5;
+    if (place.version !== placedFor) layout();
 
     const sources = [];
     for (const [id, subject] of subjects) {
@@ -610,17 +510,6 @@ export async function createStage(canvas) {
       subject.update(dt, time, stage);
       sources.push(...subject.sources());
       if (subject.gone) { subject.dispose(); subjects.delete(id); layout(); }
-    }
-    // A later change of camera side turns the background round slowly, the shortest way.
-    const turn = Math.atan2(Math.sin(goal.side - backdrop.rotation.y), Math.cos(goal.side - backdrop.rotation.y));
-    backdrop.rotation.y += turn * (1 - Math.exp(-.8 * dt));
-    for (const subject of dressing) {
-      const reach = dressingReach(subject);
-      subject.home.set(Math.sin(subject.ring.angle) * reach, 0, Math.cos(subject.ring.angle) * reach);
-      // Past the level stage it stands on the land where it is (the backdrop turns with the camera side).
-      const at = subject.home.clone().applyAxisAngle(AXIS_Y, backdrop.rotation.y);
-      subject.root.position.y = place.heightAt(at.x, at.z);
-      subject.update(dt, time, stage);
     }
     // Anything standing between the camera and the main subject turns see-through
     // (except the shoulder an over-the-shoulder shot looks past), and anything the
@@ -633,7 +522,7 @@ export async function createStage(canvas) {
       });
       const rays = points.map(point => [new THREE.Ray(camera.position, point.clone().sub(camera.position).normalize()), camera.position.distanceTo(point), point]);
       const hit = new THREE.Vector3(), bounds = new THREE.Box3();
-      for (const subject of [...subjects.values(), ...dressing]) {
+      for (const subject of subjects.values()) {
         if (!subject || subject === goal.main) continue;
         subject.updateFade(subject.instances.map(instance => {
           subject.instanceBox(instance, bounds);
@@ -649,16 +538,12 @@ export async function createStage(canvas) {
     }
     lightProps(sources);
 
-    // Around the stage: weather, sky and distant land, ground cover, particles.
+    // Around the stage: the moon and rainbow, and particles (weather, ambient effects, props').
     const floor = new THREE.Vector3(orbit.target.x, 0, orbit.target.z);
-    weather.update(orbit.target, now, dt);
-    horizon.update(dt, {
-      sky: p?.sky ?? { moon: {}, rainbow: 0 }, view: goal.azimuth, camera,
-      distance: Math.min((setting?.radius ?? SKYBOX.radius) * .85, 34), skyline: p?.skyline ?? 3,
-    });
-    ground.update(dt, { water: p?.ground.water ?? {}, current: p?.ground.current ?? .5, center: floor, sun, glint, wind: now.wind, show: setting !== ocean, side: backdrop.rotation.y, extent: stage.extent });
+    horizon.update(dt, { sky: p?.sky ?? { moon: {}, rainbow: 0 }, view: goal.azimuth, camera, distance: HORIZON_DISTANCE, skyline: p?.skyline ?? 3 });
     const wanted = Object.entries(p?.particles ?? {}).map(([effect, amount]) => ({ key: effect, effect, amount, position: floor }));
     for (const effect of ['stars', 'shootingStars']) wanted.push({ key: effect, effect, amount: p?.sky[effect] ?? 0, position: floor });
+    for (const effect of ['rain', 'snow', 'hail']) wanted.push({ key: effect, effect, amount: now[effect], position: floor });
     for (const source of sources) for (const { effect, amount } of source.emit) wanted.push({ key: source.key + ':' + effect, effect, amount, position: source.position });
     particles.update(dt, wanted, now.wind);
 
@@ -688,7 +573,7 @@ export async function createStage(canvas) {
     // Dutch angle: roll the camera after the controls have aimed it.
     camera.rotateZ(now.tilt * .2);
     post.render({
-      bloom: now.glow * 1.5, miniature: p?.look.miniature ?? 0, tint: now.grade, darkEdges: now.vignette + .4 * now.spot,
+      bloom: now.glow * 1.5, miniature: p?.look.miniature ?? 0, tint: now.grade, darkEdges: now.vignette + .4 * now.spot, time,
     });
   });
 
