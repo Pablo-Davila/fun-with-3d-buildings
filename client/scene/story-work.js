@@ -19,6 +19,7 @@ export function workParticipants(intent) {
   const ids = [intent.actorId, intent.targetId];
   if (intent.pedestal) ids.push(intent.pedestal);
   if (intent.profile === 'strike') ids.push('axe');
+  if (intent.destination) ids.push(intent.destination);
   return [...new Set(ids.filter(Boolean))];
 }
 
@@ -29,6 +30,7 @@ export const WORK_FIXTURES = [
   { text: 'A farmer chops an oak tree.', present: ['farmer', 'oak_tree', 'axe'], actor: 'farmer', action: 'chop', target: 'oak_tree' },
   { text: 'A farmer picks up an apple from a coffee table.', present: ['farmer', 'apple', 'coffee_table'], actor: 'farmer', action: 'pick_up', target: 'apple', support: 'coffee_table' },
   { text: 'A mannequin sits on a wooden chair.', present: ['mannequin', 'wooden_chair'], actor: 'mannequin', action: 'sit', target: 'wooden_chair' },
+  { text: 'A farmer picks up an apple from a coffee table and carries it to a wooden crate.', present: ['farmer', 'apple', 'coffee_table', 'crate'], actor: 'farmer', action: 'carry', target: 'apple', support: 'coffee_table', destination: 'crate' },
 ];
 
 export function fixtureFor(text) {
@@ -39,5 +41,6 @@ export function fixtureFor(text) {
   answers[fixture.actor + '.work'] = choice(fixture.action);
   answers[fixture.actor + '.work_target'] = choice(fixture.target);
   if (fixture.support) answers[fixture.actor + '.work_support'] = choice(fixture.support);
+  if (fixture.destination) answers[fixture.actor + '.work_destination'] = choice(fixture.destination);
   return { text: fixture.text, answers };
 }

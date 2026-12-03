@@ -1,7 +1,7 @@
 import {byId} from './catalog/index.js';
 import {readAssetStates} from './asset-state.js';
 
-const profiles={chop:'strike',pick_up:'grasp',sit:'support'};
+const profiles={chop:'strike',pick_up:'grasp',sit:'support',carry:'carry'};
 const bad=reason=>({status:'blocked',reason});
 export function compileWorkPlan(scene,answers) {
   const people=scene.subjects.filter(p=>byId.get(p.id)?.actions==='humanoid'&&['quaternius','mixamo'].includes(byId.get(p.id)?.rig));
@@ -26,21 +26,26 @@ export function compileWorkPlan(scene,answers) {
   }
   if(requests.length>1)return bad('This prototype executes one object interaction at a time.');
   const actor=requests[0],action=answers[actor.id+'.work'].choice,profile=Object.hasOwn(profiles,action)?profiles[action]:null;
-  if(!profile)return bad('That interaction has no validated profile yet. Supported actions: chop, pick up, sit.');
+  if(!profile)return bad('That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry.');
   const targetId=answers[actor.id+'.work_target']?.choice,target=scene.subjects.find(p=>p.id===targetId),def=byId.get(targetId);
   if(!target||!def||target.id===actor.id)return bad('The requested target is missing or ambiguous.');
   if(actor.count!==1||target.count!==1)return bad('Actor and target must each resolve to one instance.');
   if(![actor.scale,target.scale,actor.pace].every(v=>Number.isFinite(v)&&v>0))return bad('The planned sizes or pace are invalid.');
   if(profile==='strike'&&def.category!=='plants/trees')return bad('The chopping profile requires a tree target.');
-  if(profile==='grasp'&&!['apple','lemon'].includes(targetId))return bad('The pickup profile currently supports apple or lemon.');
+  if((profile==='grasp'||profile==='carry')&&!['apple','lemon'].includes(targetId))return bad('The pickup profile currently supports apple or lemon.');
   if(profile==='support'&&def.category!=='objects/furniture/seating')return bad('The sitting profile requires seating furniture.');
   if(def.forms&&!Object.hasOwn(def.forms,target.form))return bad('The requested target form is not in the catalog.');
   const support=answers[actor.id+'.work_support']?.choice??'ground';
-  if(profile==='grasp'&&!['ground','crate','coffee_table'].includes(support))return bad('This pickup support surface has no validated adapter yet.');
-  if(profile==='grasp'&&support!=='ground'&&!scene.subjects.some(p=>p.id===support&&p.count===1&&Math.abs(p.scale-1)<1e-6))return bad('The pickup needs one normal-size selected support in the scene.');
+  if((profile==='grasp'||profile==='carry')&&!['ground','crate','coffee_table'].includes(support))return bad('This pickup support surface has no validated adapter yet.');
+  if((profile==='grasp'||profile==='carry')&&support!=='ground'&&!scene.subjects.some(p=>p.id===support&&p.count===1&&Math.abs(p.scale-1)<1e-6))return bad('The pickup needs one normal-size selected support in the scene.');
+  const destination=answers[actor.id+'.work_destination']?.choice??'none';
+  if(profile==='carry'&&!['crate','coffee_table'].includes(destination))return bad('The carry needs a crate or a coffee table to set the object on.');
+  if(profile==='carry'&&destination===support)return bad('The carry needs a different place from where the object starts.');
+  if(profile==='carry'&&!scene.subjects.some(p=>p.id===destination&&p.count===1&&Math.abs(p.scale-1)<1e-6))return bad('The carry needs one normal-size destination in the scene.');
   const intent={action,profile,actorId:actor.id,targetId,actorScale:actor.scale,targetScale:target.scale,
     ...(def.forms?{form:target.form}:{}),
-    ...(profile==='grasp'&&support!=='ground'?{pedestal:support}:{})};
+    ...((profile==='grasp'||profile==='carry')&&support!=='ground'?{pedestal:support}:{}),
+    ...(profile==='carry'?{destination}:{})};
   // Stable semantic identity: appending descriptive words or changing pace does
   // not restart the current clip. Size/target/profile changes require a new fit.
   return {status:'ready',key:JSON.stringify(intent),intent,pace:actor.pace};

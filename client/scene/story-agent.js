@@ -38,14 +38,14 @@ export function createStoryAgent({prepare,mount=()=>{},onState=()=>{}}) {
     if(paused||!current||current.completed)return;
     if(!Number.isFinite(dt)||dt<0)return;
     current.elapsed+=Math.min(dt,.1)*current.pace;
-    const once=current.rig.scenario.profile==='grasp',duration=current.rig.duration;
+    const once=current.rig.once===true||current.rig.scenario.profile==='grasp',duration=current.rig.duration;
     current.rig.pose(once?Math.min(current.elapsed,duration):current.elapsed%duration);
     if(current.posture){
       current.rig.fall.tick(Math.min(dt,.1));
       if(current.rig.fall.done){current.completed=true;emit('completed',current.rig.fall.desired==='fallen'?'The tree is down and stays down.':'The tree is standing.',{plan:current.plan,result:current.result});}
       return;
     }
-    if(once&&current.elapsed>=duration){current.completed=true;emit('completed','Pickup clip completed; the prop remains attached.',{plan:current.plan,result:current.result});}
+    if(once&&current.elapsed>=duration){current.completed=true;emit('completed',current.rig.scenario.profile==='carry'?'The prop is on the destination and the hand has let go.':'Pickup clip completed; the prop remains attached.',{plan:current.plan,result:current.result});}
   }
   function clear(){revision++;paused=true;const old=current;current=null;mount(null,old?.rig);old?.rig.dispose();emit('idle','Waiting for a story.');}
   return {invalidate,apply,tick,cancel,clear,get state(){return state;},get revision(){return revision;}};

@@ -265,12 +265,15 @@ export function detailQuestions(subject, {work = false} = {}) {
   }
   if (work && subject.actions === 'humanoid' && ['quaternius','mixamo'].includes(subject.rig)) {
     q[id + '.work'] = choice(`Which current object interaction does ${name} perform? Later words override earlier ones. Use none for absent, negated or cancelled instructions; unsupported for a different object interaction.`, {
-      none: 'No current object interaction', chop: 'Chop a tree with an axe', pick_up: 'Pick up a small loose object', sit: 'Sit on a seat', unsupported: 'Another object interaction, such as give, hug, kick or open',
+      none: 'No current object interaction', chop: 'Chop a tree with an axe', pick_up: 'Pick up a small loose object and keep holding it', sit: 'Sit on a seat', carry: 'Pick up a small object, walk with it to another place, and set it down', unsupported: 'Another object interaction, such as give, hug, kick or open',
     });
     q[id + '.work_target'] = choice(`Which model is the target of that current object interaction by ${name}?`,
       {none:'No target',...Object.fromEntries(subjects.filter(s=>s.id!==id).map(s=>[s.id,s.label]))});
     q[id + '.work_support'] = choice(`Before that pickup, where does the item rest? Use ground unless a support is explicitly stated.`, {
       ground:'On the ground, or no support stated',crate:'On top of a wooden crate',coffee_table:'On top of a coffee table',unsupported:'On another support surface',
+    });
+    q[id + '.work_destination'] = choice(`Where does ${name} set a carried object down? Use none unless the text names that destination.`, {
+      none:'No destination, or this is not a carry',crate:'On top of a wooden crate',coffee_table:'On top of a coffee table',
     });
   }
   if (subject.gestures) q[id + '.gesture'] = choice(`Which gesture or posture does ${name} add?`, { none: 'No particular gesture', ...subject.gestures });
