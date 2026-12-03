@@ -2,7 +2,9 @@ import { subjects, byId } from '/shared/catalog/index.js';
 import { sceneQuestions, presenceQuestions, detailQuestions, placeQuestions, mainQuestion } from '/shared/questions.js';
 
 // Every question the server can ask, so any answer can be labelled.
-const QUESTIONS = { ...sceneQuestions(), ...presenceQuestions(), ...placeQuestions(), ...Object.assign({}, ...subjects.map(detailQuestions)) };
+// Work questions are opt-in on the server. The panel still has to know them,
+// or an answer such as farmer.work has no question and the readings crash.
+const QUESTIONS = { ...sceneQuestions(), ...presenceQuestions(), ...placeQuestions(), ...Object.assign({}, ...subjects.map(s => detailQuestions(s, { work: true }))) };
 const PRICE_PER_TOKEN = .042 / 1e6; // TypeSafe jev-1.14 input price, USD
 const MAX_OPTIONS = 5;
 
@@ -48,6 +50,12 @@ function answerBlock(parent, key, answer) {
   const block = keyed(parent, key, () => collapsible('answer', 'bars', false));
   const [title, bars] = block.children;
   const shown = new Set();
+  if (!question) {
+    title.textContent = `${name} → ${answer.choice ?? (answer.noul >= .5 ? 'yes' : 'no')}`;
+    block.title = '';
+    prune(bars, shown);
+    return;
+  }
   if (answer.type === 'noul') {
     title.textContent = `${name} → ${answer.noul >= .5 ? 'yes' : 'no'} ${answer.noul.toFixed(2)}`;
     bar(bars, 'p', 'yes', answer.noul, answer.noul >= .5);
