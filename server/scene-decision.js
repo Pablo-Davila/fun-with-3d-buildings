@@ -3,7 +3,7 @@ import { STATE_TASK, PAGE_CHARS, storyContext, sceneQuestions, presenceQuestions
 import { selectSubjects, chooseSetting } from '../shared/interpret.js';
 import { askJev } from './jev.js';
 
-const details = ids => Object.assign({}, ...ids.map(id => detailQuestions(byId.get(id))));
+const details = (ids, options) => Object.assign({}, ...ids.map(id => detailQuestions(byId.get(id), options)));
 
 /*
  * page: the text of the page being drawn. story: the earlier pages, oldest
@@ -15,7 +15,13 @@ const details = ids => Object.assign({}, ...ids.map(id => detailQuestions(byId.g
  * that newly qualify get their details, and a newly chosen place what it is built
  * from (ground, walls, background models), in one follow-up request.
  */
-export async function decideScene({ page, story = [], active = [], setting = null, dressed = true } = {}, key, request = fetch) {
+export async function decideScene(input = {}, key, request = fetch, legacyRequest = fetch, legacyOptions = {}) {
+  // Compatibility for the original interaction labs; normal story pages use the object API.
+  if (typeof input === 'string') {
+    input = { page: input, active: key, work: legacyOptions.work === true };
+    key = request; request = legacyRequest;
+  }
+  const { page = input?.draft, story = [], active = [], setting = null, dressed = true, work = false } = input ?? {};
   if (typeof page !== 'string' || !page.trim() || page.length > PAGE_CHARS) return [400, { error: `Enter 1–${PAGE_CHARS.toLocaleString('en')} characters.` }];
   if (!Array.isArray(story) || !story.every(p => typeof p === 'string' && p.length <= PAGE_CHARS)) return [400, { error: 'Invalid story pages.' }];
   if (!key) return [503, { error: 'Add TYPESAFE_API_KEY to .env to enable live scenes.' }];
@@ -28,7 +34,7 @@ export async function decideScene({ page, story = [], active = [], setting = nul
     if (result[0] === 200) calls.push({ questions: Object.keys(questions).length, tokens: result[1].tokens, ms: result[1].ms });
     return result;
   };
-  const first = await ask({ ...sceneQuestions(), ...presenceQuestions(), ...details(onStage), ...mainQuestion(onStage) });
+  const first = await ask({ ...sceneQuestions(), ...presenceQuestions(), ...details(onStage, {work: work === true}), ...mainQuestion(onStage) });
   if (first[0] !== 200) return first;
   const answers = { ...first[1].answers };
   const cast = [...selectSubjects(answers, new Set(onStage))];
@@ -39,7 +45,7 @@ export async function decideScene({ page, story = [], active = [], setting = nul
   const build = place && (place !== setting || !dressed) ? placeQuestions() : {};
   if (arriving.length || Object.keys(build).length) {
     // A new arrival may be the main subject, so the choice is asked again over the whole cast.
-    const second = await ask({ ...details(arriving), ...(arriving.length && mainQuestion(cast)), ...build });
+    const second = await ask({ ...details(arriving, {work: work === true}), ...(arriving.length && mainQuestion(cast)), ...build });
     if (second[0] !== 200) return second;
     Object.assign(answers, second[1].answers);
   }

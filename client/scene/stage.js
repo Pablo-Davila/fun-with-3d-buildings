@@ -7,6 +7,8 @@ import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { WaterMesh } from 'three/addons/objects/WaterMesh.js';
 import { byId } from '/shared/catalog/index.js';
 import { Subject, setupLoader, prefetch } from './subject.js';
+import {updateInteractions} from './interaction.js';
+import {continuingParticipants, layoutSubjects} from './layout.js';
 import { LIGHT_PRESETS, SHOT_PRESETS, LENS_FOV, FOG_TINTS, GRADE_TINTS, blendPresets, blendColors, motionUniforms, createWeather } from './effects.js';
 import { createPost } from './post.js';
 import { createParticles } from './particles.js';
@@ -159,7 +161,7 @@ export async function createStage(canvas) {
   const now = { ...blendPresets(LIGHT_PRESETS, { daylight: 1 }), grade: new THREE.Color(1, 1, 1), fov: 38, tilt: 0, spot: 0, rim: 0, glow: 0, vignette: 0, blur: 0, flash: 0, wind: .1, rain: 0, snow: 0, hail: 0, fog: 0, mist: 0 };
   const subjects = new Map();
   const stage = { pathLength: 6, circleRadius: 4, extent: 4 };
-  let plan = null, order = [];
+  let plan = null, order = [], anchors = new Set();
 
   // Loads a subject (or a new form of one on stage, which then replaces the old
   // form as it shrinks away). `loading` stops a second load of the same thing.
@@ -235,6 +237,9 @@ export async function createStage(canvas) {
 
   // `page` identifies what is shown ({ story, index }); the reader's view holds while it stays the same.
   function apply(next, page = null) {
+    const samePage = shown?.story === page?.story && shown?.index === page?.index;
+    if (!samePage) for (const subject of subjects.values()) if (subject) subject.interaction = null;
+    anchors = samePage ? continuingParticipants(subjects, next) : new Set();
     plan = next;
     shown = page;
     if (held && (held.story !== page?.story || held.index !== page?.index)) held = null;
@@ -265,49 +270,9 @@ export async function createStage(canvas) {
     layout();
   }
 
-  // Lays grounded subjects out in a row ordered by their left/right answers,
-  // then pulls each toward its stated side and depth by that answer's weight.
   function layout() {
-    const row = order.map(id => subjects.get(id)).filter(s => s && !s.leaving && s.def.travel !== 'circle');
-    row.sort((a, b) => (a.plan.side.value * a.plan.side.weight) - (b.plan.side.value * b.plan.side.weight) || order.indexOf(a.def.id) - order.indexOf(b.def.id));
-    const prints = row.map(s => s.footprint);
-    const gap = .6 + .3 * Math.max(0, ...prints.map(p => Math.min(p.width, 3)));
-    // Rows no wider than the place allows (a room's projected floor, or open ground);
-    // overflow wraps into further rows behind, so everything stays in view.
-    const room = setting?.skybox ? setting.radius * 1.1 : 16;
-    const rows = [[]];
-    prints.forEach((p, i) => {
-      const current = rows.at(-1), width = current.reduce((sum, j) => sum + prints[j].width + gap, 0);
-      if (current.length && width + p.width > room) rows.push([i]); else current.push(i);
-    });
-    const widthOf = r => r.reduce((sum, j) => sum + prints[j].width, 0) + gap * Math.max(0, r.length - 1);
-    const half = Math.max(...rows.map(widthOf), 3) / 2;
-    let back = 0;
-    rows.forEach((r, k) => {
-      let x = -widthOf(r) / 2;
-      const rowDepth = Math.max(...r.map(j => prints[j].depth));
-      for (const i of r) {
-        const subject = row[i], { side, depth, facing } = subject.plan;
-        const auto = x + prints[i].width / 2;
-        x += prints[i].width + gap;
-        subject.home.set(THREE.MathUtils.lerp(auto, side.value * half * 1.15, side.weight), 0, -back + depth.value * Math.max(1.5, half * .6) * depth.weight);
-        const rest = .35 * Math.sign(-subject.home.x || 1);
-        subject.heading = subject.def.travel === 'line' && subject.plan.travel > .5
-          ? (facing.weight > .3 ? facing.yaw : Math.PI / 2)
-          : rest + angleBetween(rest, facing.yaw) * facing.weight;
-      }
-      back += rowDepth + gap;
-    });
-    // Travellers crossing sideways use a lane in front of everything else, so they don't drive through it.
-    const front = Math.max(0, ...row.filter(s => s.def.travel !== 'line').map(s => s.home.z + s.footprint.depth / 2));
-    for (const subject of row) {
-      if (subject.def.travel === 'line' && subject.plan.travel > .5 && Math.abs(Math.sin(subject.heading)) > .7)
-        subject.home.z = Math.max(subject.home.z, front + subject.footprint.depth / 2 + .5);
-    }
-    stage.pathLength = Math.max(half + 4, 7);
-    stage.circleRadius = Math.max(half + 1, 3.5);
-    // How far the cast reaches from the centre, travellers' paths included; the background stands beyond it.
-    stage.extent = Math.max(4, ...row.map(s => s.home.length() + Math.max(s.footprint.width, s.footprint.depth) / 2 + (s.def.travel === 'line' ? stage.pathLength / 2 : 0)));
+    layoutSubjects(subjects, order, stage, {room: setting?.skybox ? setting.radius * 1.1 : 16, anchors});
+    stage.extent = Math.max(4, ...[...subjects.values()].filter(s => s && !s.leaving).map(s => s.home.length() + Math.max(s.footprint.width, s.footprint.depth) / 2 + (s.def.travel === 'line' && !s.interaction ? (s.layoutPathLength ?? stage.pathLength) / 2 : 0)));
   }
 
   // Camera: fit the subjects' layout box, blended across Jev's shot distribution,
@@ -482,6 +447,7 @@ export async function createStage(canvas) {
     motionUniforms.uTime.value = time;
     motionUniforms.uWind.value = .08 + now.wind * 1.4 * gust;
 
+    updateInteractions(subjects, dt, stage);
     const stageBox = frame(time);
     const center = stageBox.getCenter(new THREE.Vector3()), size = Math.max(8, stageBox.getSize(new THREE.Vector3()).length());
 

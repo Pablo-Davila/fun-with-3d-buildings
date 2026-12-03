@@ -1,0 +1,101 @@
+import test, {before} from 'node:test';
+import assert from 'node:assert/strict';
+import {byId} from '../shared/catalog/index.js';
+import {interpret} from '../shared/interpret.js';
+import {Subject} from '../client/scene/subject.js';
+import {updateInteractions} from '../client/scene/interaction.js';
+import {continuingParticipants,layoutSubjects} from '../client/scene/layout.js';
+import {loadModel} from './helpers/load-model.js';
+
+const models=new Map(),choice=value=>({choice:value,probabilities:{[value]:1}});
+before(async()=>{for(const id of ['fox','horse','oak_tree']){const def=byId.get(id);models.set(id,await loadModel(def.file??def.forms.summer.file));}});
+const plan=(tree=false,extra={})=>interpret({
+  'fox.present':{noul:1},'horse.present':{noul:1},'fox.interaction':choice('approach'),'fox.target':choice('horse'),
+  ...(tree?{'oak_tree.present':{noul:1},'oak_tree.depth':choice('back')}:{}),...extra,
+});
+function setup(initial=plan()){
+  const subjects=new Map(),stage={pathLength:6,circleRadius:4};let anchors;
+  function apply(next,{pending=false,room=16}={}){
+    anchors=continuingParticipants(subjects,next);
+    for(const p of next.subjects){
+      if(!subjects.has(p.id)){if(pending)continue;subjects.set(p.id,new Subject(byId.get(p.id),models.get(p.id)));}
+      subjects.get(p.id).setPlan(p);
+    }
+    for(const [id,s] of subjects)s.leaving=!next.subjects.some(p=>p.id===id);
+    layoutSubjects(subjects,next.subjects.map(p=>p.id),stage,{anchors,room});
+  }
+  const tick=(frames=1)=>{for(let n=0;n<frames;n++){updateInteractions(subjects,1/60,stage);for(const s of subjects.values())s.update(1/60,n/60,stage);}};
+  apply(initial);tick(1800);
+  return {subjects,stage,apply,tick,get anchors(){return anchors;},dispose(){for(const s of subjects.values())s.dispose();}};
+}
+const pos=s=>s.instances[0].pivot.position.clone();
+const horizontalDistance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+
+test('background arrival, delayed asset load, repeated edits and removal preserve both real participants',()=>{
+  const world=setup(),{subjects}=world,fox=subjects.get('fox'),horse=subjects.get('horse');
+  try{
+    assert.ok(fox.interaction.arrived);
+    const foxBefore=pos(fox),horseBefore=pos(horse),gap=horizontalDistance(foxBefore,horseBefore);
+    const next=plan(true);
+    world.apply(next,{pending:true});world.tick(10);
+    assert.equal(subjects.has('oak_tree'),false);
+    world.apply(next);world.tick(600);
+    assert.ok(world.anchors.has('fox')&&world.anchors.has('horse'));
+    assert.ok(horizontalDistance(pos(fox),foxBefore)<1e-6,'completed fox stays in place');
+    assert.ok(horizontalDistance(pos(horse),horseBefore)<1e-6,'tree cannot displace the horse');
+    assert.ok(Math.abs(horizontalDistance(pos(fox),pos(horse))-gap)<1e-6);
+    assert.ok(subjects.get('oak_tree').home.z<Math.min(fox.home.z,horse.home.z),'tree is behind the pair');
+    const arrival=fox.interaction;
+    world.apply(next,{room:5});world.tick(300); // Reflow/room changes cannot split the pair either.
+    world.apply(plan());world.tick(300);
+    assert.equal(fox.interaction,arrival,'no approach restart');
+    assert.ok(horizontalDistance(pos(horse),horseBefore)<1e-6);
+    assert.ok(fox.state.clips['AnimalArmature|Idle']>.99);
+  }finally{world.dispose();}
+});
+
+test('an in-progress approach survives a new background object without moving its target',()=>{
+  const world=setup(),{subjects}=world,fox=subjects.get('fox'),horse=subjects.get('horse');
+  try{
+    fox.home.x=fox.state.x=-6;fox.instances[0].pivot.position.x=-6;fox.interaction=null;
+    world.tick(1);assert.equal(fox.interaction.arrived,false);
+    const target=pos(horse);world.apply(plan(true));world.tick(1800);
+    assert.ok(fox.interaction.arrived);assert.ok(horizontalDistance(pos(horse),target)<1e-6);
+  }finally{world.dispose();}
+});
+
+test('strong target placement edits release the target; cancellation and removal release all anchors',()=>{
+  const world=setup(),horse=world.subjects.get('horse');
+  try{
+    const start=pos(horse);
+    world.apply(plan(true,{'horse.side':choice('left')}));
+    assert.ok(!world.anchors.has('horse'));world.tick(300);
+    assert.ok(horizontalDistance(pos(horse),start)>.1,'explicit relocation is honored');
+    world.apply(plan(true,{'fox.interaction':choice('none')}));assert.equal(world.anchors.size,0);
+    assert.equal(horse.layoutPathLength,undefined);
+    world.apply(plan(true,{'horse.present':{noul:0}}));assert.equal(world.anchors.size,0);
+  }finally{world.dispose();}
+});
+
+test('low-confidence placement drift does not unlock participants, but rebinding does',()=>{
+  const world=setup();
+  try{
+    world.apply(plan(true,{'horse.side':{choice:'unspecified',probabilities:{left:.01,center:.01,right:.04,unspecified:.94}},'horse.depth':{choice:'unspecified',probabilities:{front:.03,middle:.04,unspecified:.93}}}));
+    assert.ok(world.anchors.has('horse'));
+    const next=plan(true,{'fox.target':choice('oak_tree')});world.apply(next);
+    assert.equal(world.anchors.size,0,'old target is no longer pinned');
+  }finally{world.dispose();}
+});
+
+test('background reflow keeps the existing travel loop while a target really walks',()=>{
+  const moving=plan(false,{'fox.interaction':choice('follow'),'horse.motion':choice('AnimalArmature|Walk'),'horse.travel':{noul:1},'horse.facing':choice('right')});
+  const a=setup(moving),b=setup(moving);
+  try{
+    const loop=a.stage.pathLength;
+    a.apply(plan(true,{'fox.interaction':choice('follow'),'horse.motion':choice('AnimalArmature|Walk'),'horse.travel':{noul:1},'horse.facing':choice('right')}));
+    assert.equal(a.subjects.get('horse').layoutPathLength,loop);
+    assert.notEqual(a.stage.pathLength,loop,'new tree expands the overall layout');
+    a.tick(120);b.tick(120);
+    assert.ok(horizontalDistance(pos(a.subjects.get('horse')),pos(b.subjects.get('horse')))<1e-6,'background cannot resize the horse path');
+  }finally{a.dispose();b.dispose();}
+});

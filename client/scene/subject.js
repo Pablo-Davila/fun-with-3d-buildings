@@ -6,8 +6,8 @@ import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
-import { byId, HUMANOID_SOURCES } from '/shared/catalog/index.js';
-import { sure } from '/shared/interpret.js';
+import { byId, HUMANOID_SOURCES } from '../../shared/catalog/index.js';
+import { sure } from '../../shared/interpret.js';
 import { addSway, addSwim, addFlames, PALETTE, SUBJECT_LIGHT_COLORS } from './effects.js';
 import { describeRig, describeVrm, retarget } from './retarget.js';
 
@@ -325,6 +325,7 @@ export class Subject {
   // Where instance i stands relative to the group centre: a grid with a little
   // jitter, or a sunflower spiral for scattered patches.
   instanceOffset(i, instance, { columns, rows, step }) {
+    if (this.instanceCount === 1 && !this.def.patch) return instance.offset.set(0, 0, 0);
     if (this.def.patch) {
       const radius = step * .6 * Math.sqrt(i + .5), angle = i * 2.39996;
       return instance.offset.set(Math.cos(angle) * radius, 0, Math.sin(angle) * radius);
@@ -336,14 +337,16 @@ export class Subject {
 
   update(dt, time, stage) {
     const def = this.def, plan = this.plan, s = this.state;
+    const interaction = !this.leaving && this.interaction;
+    const clipTargets = interaction ? interaction.clips : plan.clips;
     const count = this.instanceCount;
     while (!this.leaving && this.instances.length < count) this.addInstance();
     s.scale = damp(s.scale, this.leaving ? 0 : plan.scale, 6, dt);
-    s.x = damp(s.x, this.home.x, 3, dt);
-    s.z = damp(s.z, this.home.z, 3, dt);
-    s.yaw = dampAngle(s.yaw, this.heading, 4, dt);
+    s.x = interaction ? interaction.x : damp(s.x, this.home.x, 3, dt);
+    s.z = interaction ? interaction.z : damp(s.z, this.home.z, 3, dt);
+    s.yaw = interaction ? interaction.yaw : dampAngle(s.yaw, this.heading, 4, dt);
     s.pace = damp(s.pace, plan.pace, 4, dt);
-    s.travel = damp(s.travel, plan.travel, 3, dt);
+    s.travel = interaction ? 0 : damp(s.travel, plan.travel, 3, dt);
     s.toggle = damp(s.toggle, plan.toggle ?? 0, 3, dt);
     s.spin = damp(s.spin, plan.spin ?? 0, 1.5, dt);
     s.rock = damp(s.rock ?? 0, plan.rock ?? 0, 2, dt);
@@ -366,7 +369,7 @@ export class Subject {
     s.wheel += speed * dt / (def.wheels?.radius ?? 1);
 
     // Clips missing from the plan ease out like any other.
-    for (const name of new Set([...Object.keys(s.clips), ...Object.keys(plan.clips)])) s.clips[name] = damp(s.clips[name] ?? 0, plan.clips[name] ?? 0, 5, dt);
+    for (const name of new Set([...Object.keys(s.clips), ...Object.keys(clipTargets)])) s.clips[name] = damp(s.clips[name] ?? 0, clipTargets[name] ?? 0, 5, dt);
     for (const name of new Set([...Object.keys(s.gestures), ...Object.keys(plan.gestures ?? {})])) s.gestures[name] = damp(s.gestures[name] ?? 0, plan.gestures?.[name] ?? 0, 5, dt);
     for (const key of new Set([...Object.keys(s.pose), ...Object.keys(plan.pose ?? {})])) s.pose[key] = damp(s.pose[key] ?? 0, plan.pose?.[key] ?? 0, 7, dt);
     if (this.editable.size) {
@@ -377,7 +380,7 @@ export class Subject {
     }
 
     const footprint = this.footprint;
-    const path = stage.pathLength;
+    const path = this.layoutPathLength ?? stage.pathLength;
     this.instances.forEach((instance, i) => {
       const fading = i >= count || this.leaving;
       instance.grow = damp(instance.grow, fading ? 0 : 1, 6, dt);
