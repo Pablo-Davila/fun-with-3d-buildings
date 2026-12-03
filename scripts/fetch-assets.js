@@ -14,6 +14,7 @@ import { dedup, prune, resample, textureCompress, meshopt, draco, mergeDocuments
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
 import draco3d from 'draco3dgltf';
 import sharp from 'sharp';
+import { Matrix4, Vector3, Quaternion } from 'three';
 import { settings, modelFiles, textures, HUMANOID_ACTIONS, HUMANOID_SOURCES } from '../shared/catalog/index.js';
 
 const root = new URL('../assets/', import.meta.url);
@@ -98,6 +99,38 @@ function cutoutFoliage(document) {
     if (material.getAlphaMode() === 'BLEND' && material.getBaseColorTexture()) material.setAlphaMode('MASK').setAlphaCutoff(.5);
 }
 
+// Names as three.js stores them (PropertyBinding drops '.', ':', '/', '[', ']'): "UpperLeg.L" is UpperLegL.
+const cleanName = name => name.replace(/\s/g, '_').replace(/[[\].:/]/g, '');
+// Only skeleton joints: a mesh node may share a bone's name ("Body").
+const joints = document => [...new Set(document.getRoot().listSkins().flatMap(skin => skin.listJoints()))];
+// Renames bones ({ old: new }, in order); animations and skins point at nodes, not names, so the file's own clips still play.
+function renameBones(document, map) {
+  for (const [from, to] of Object.entries(map)) {
+    const node = joints(document).find(n => cleanName(n.getName()) === from);
+    if (!node) throw new Error(`rename: no ${from} in the file`);
+    node.setName(to);
+  }
+}
+
+// Re-hangs bones the file attaches to the wrong parent (`reparent`: { bone: new
+// parent }), each staying where it rests, so skinning (inverse bind matrices are in
+// world space) is unchanged. The bone's own keyframes were made for the old parent
+// and go; the catalog animates these characters with the shared humanoid library.
+function reparentBones(document, map) {
+  const nodes = new Map(joints(document).map(node => [cleanName(node.getName()), node]));
+  for (const [name, parentName] of Object.entries(map)) {
+    const node = nodes.get(name), parent = nodes.get(parentName);
+    if (!node || !parent) throw new Error(`reparent: no ${node ? parentName : name} in the file`);
+    const local = new Matrix4().fromArray(parent.getWorldMatrix()).invert().multiply(new Matrix4().fromArray(node.getWorldMatrix()));
+    parent.addChild(node);
+    const t = new Vector3(), r = new Quaternion(), s = new Vector3();
+    local.decompose(t, r, s);
+    node.setTranslation(t.toArray()).setRotation(r.toArray()).setScale(s.toArray());
+    for (const animation of document.getRoot().listAnimations())
+      for (const channel of animation.listChannels()) if (channel.getTargetNode() === node) { channel.getSampler().dispose(); channel.dispose(); }
+  }
+}
+
 // An animation library keeps only the clips the catalog uses (plus its rest pose),
 // and only what retargeting reads: body bone rotations and the hips' movement
 // (finger motion is half the data and barely visible). Meshes go.
@@ -142,6 +175,8 @@ async function buildModel({ file, source, subject = {}, library, shapes }) {
   // A multi-model file keeps the named nodes, or else the subject's shapes.
   if (subject.keep ?? shapes) keepNodes(document, subject.keep ?? shapes);
   if (subject.sway) cutoutFoliage(document);
+  if (subject.rename) renameBones(document, subject.rename);
+  if (subject.reparent) reparentBones(document, subject.reparent);
   if (library) trimLibrary(document, Object.keys(HUMANOID_SOURCES).find(k => HUMANOID_SOURCES[k] === library), library.rest);
   // Geometry is re-encoded below, so a Draco-compressed source drops its Draco first.
   document.getRoot().listExtensionsUsed().find(e => e.extensionName === 'KHR_draco_mesh_compression')?.dispose();

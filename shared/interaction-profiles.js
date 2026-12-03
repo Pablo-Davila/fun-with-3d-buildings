@@ -7,8 +7,8 @@ export const INTERACTION_PROFILES = {
     phaseRange:[.2,.6],palmBlend:.5,soleOffsetRatio:.04,groundLimit:.08,gripSizeRatio:.12,
     checks:['Grasp gap','Hand-relative attachment drift','Foot/ground proxy'],limitations:'Palm anchor is a bone midpoint; fingers, whole-body collision and approach are not solved. Ground height is fixed.'},
   support: {label:'Support · sit with feet on the ground',action:'sit',phase:'Stable seated loop, sampled over its full duration.',contact:'Pelvis underside proxy → upward seat patch',rootAxes:['x','y','z','yaw'],gapLimit:.03,
-    pelvisOffsetRatio:.06,soleOffsetRatio:.04,groundLimit:.08,footSupport:'ground',
-    checks:['Seat gap over loop','Both foot/ground proxies'],limitations:'Seat comes from an upward-triangle heuristic; pelvis/sole offsets are proportional proxies. Feet are checked against the ground only; stool footrests are not evaluated. No leg IK, back collision or sit-down transition.'},
+    pelvisOffsetRatio:.06,soleOffsetRatio:.04,groundLimit:.08,footSupport:'ground',thighForwardMin:.6,thighDownMax:.7,sitterWidthRatio:.22,
+    checks:['Seat gap over loop','Both feet on the floor or the seat\'s footrest','Thighs point forward, not down'],limitations:'Seat comes from an upward-triangle heuristic; pelvis/sole offsets are proportional proxies. Two-bone leg IK bends or stretches the clip\'s legs so the feet reach the floor, or the footrest a seat declares in the catalog; a seat too high for the legs still fails. No back collision or sit-down transition.'},
 };
 
 export const PROFILE_CASES = [

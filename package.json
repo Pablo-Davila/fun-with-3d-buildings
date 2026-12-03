@@ -13,6 +13,7 @@
     "interactions:audit": "node scripts/interaction-audit.js",
     "interactions:evaluate": "node scripts/interaction-evaluate.js",
     "profiles:probe": "node scripts/profile-probe.js",
+    "sit:matrix": "node scripts/sit-matrix.js",
     "scenes:evaluate": "node scripts/scene-evaluate.js"
   },
   "author": "",

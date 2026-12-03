@@ -60,9 +60,13 @@ test('successful pickup preserves the prop transform at attachment and replays d
   }finally{rig.dispose();}
 });
 
-test('ground-supported seating rejects a stool fit with ungrounded feet',async()=>{
+test('a high stool seats the feet on its footrest, not the floor',async()=>{
   const rig=await rigFor('sit-stool');
-  try{const result=fitProfile(rig,'fit');assert.ok(result.gapM<1e-6);assert.ok(result.groundErrorM>.2);assert.equal(result.status,'fail');}
+  try{
+    const result=fitProfile(rig,'fit');assert.ok(result.gapM<1e-6);assert.equal(result.status,'pass');
+    const foot=rig.bone('leftFoot').getWorldPosition(new THREE.Vector3());
+    assert.ok(Math.abs(foot.y-rig.footTarget(foot).y)<.02);assert.ok(foot.y>.2,'the feet rest on the rung, above the floor');
+  }
   finally{rig.dispose();}
 });
 
@@ -81,4 +85,35 @@ test('profile report keeps unreachable pickup failures, negative cases and unmea
   assert.equal(report.results.length,PROFILE_CASES.length*2);assert.equal(report.fullInteractionScore,'unmeasured');
   assert.equal(report.results.find(r=>r.caseId==='grasp-crate'&&r.method==='fit').status,'fail');
   for(const row of report.summary){const c=PROFILE_CASES.filter(c=>c.profile===row.profile&&c.expected!=='declined');assert.equal(row.positive,c.length);assert.equal(row.errors,0);}
+});
+
+test('every humanoid that can sit has its legs chained from the hips',async()=>{
+  // A thigh hung off the root stays standing when the hips drop; a foot hung off the
+  // root ignores its shin. Catalog `rename`/`reparent` fix such files at build time.
+  const {subjects}=await import('../shared/catalog/index.js');
+  const {RIGS}=await import('../client/scene/retarget.js');
+  for(const def of subjects.filter(s=>s.actions==='humanoid'&&['quaternius','mixamo'].includes(s.rig))){
+    const gltf=await get(def.file),bone=k=>gltf.scene.getObjectByName(RIGS[def.rig][k]);
+    for(const side of ['left','right']){
+      assert.equal(bone(side+'UpperLeg').parent,bone('hips'),`${def.id}: ${side} thigh hangs off the hips`);
+      assert.equal(bone(side+'LowerLeg').parent,bone(side+'UpperLeg'),`${def.id}: ${side} shin hangs off the thigh`);
+      assert.equal(bone(side+'Foot').parent,bone(side+'LowerLeg'),`${def.id}: ${side} foot hangs off the shin`);
+    }
+  }
+});
+
+test('several people sit side by side on one seat; a seat too narrow for them declines',async()=>{
+  const {prepareWork}=await import('../client/scene/prepare-work.js');
+  const sofa={action:'sit',profile:'support',actorId:'casual_man',targetId:'sofa',actorScale:1,targetScale:1,companions:[{actorId:'casual_woman',actorScale:1}]};
+  const pair=await prepareWork(sofa,get);
+  try{
+    assert.equal(pair.result.status,'pass');assert.equal(pair.rigs.length,2);
+    pair.pose(.3);
+    const [a,b]=pair.rigs.map(r=>r.hips());
+    assert.ok(Math.abs(a.x-b.x)>.5,'each sits on their own share of the seat');
+    assert.ok(Math.abs(a.y-b.y)<.03,'both sit at the cushion height');
+    assert.equal(pair.rigs.filter(r=>r.prop.root.visible).length,1,'one sofa is drawn');
+  }finally{pair.dispose();}
+  const crowded=await prepareWork({...sofa,targetId:'wooden_chair',companions:[{actorId:'casual_woman',actorScale:1}]},get);
+  try{assert.equal(crowded.result.status,'declined');assert.equal(crowded.result.reason,'seat_too_narrow');}finally{crowded.dispose();}
 });

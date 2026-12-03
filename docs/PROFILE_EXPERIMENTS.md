@@ -32,12 +32,21 @@ at most 3 cm; foot/ground error must be at most 8 cm across the sampled loop.
 These provisional geometric/bone offsets and tolerances were fixed before the
 profile probe and are not independent anatomy/contact annotations. A perfect
 pelvis fit can still fail because feet float, a retargeted pose differs, or the
-seat heuristic identifies an unsuitable patch. The high stool exposes this:
-contact error is effectively zero while the foot/ground proxy reaches 31.9 cm.
-This profile specifically requires ground support. A stool may instead support
-feet on its footrest; that region is not measured, so the failed ground check is
-not proof that every possible seated posture on that stool is invalid.
-No leg IK, back/seat collision or sit-down transition is solved.
+seat heuristic identifies an unsuitable patch. Feet are measured against the
+floor, or against the seat's catalog `footrest` (height above the floor and reach
+in front of the seat's centre) when it has one: the high stool's feet rest on its
+rung. A seat whose top is its only upward patch (the ottoman) is found by
+retrying the patch search with the top surface included.
+Two-bone leg IK now bends or stretches each leg of a chain rig (upper leg → lower
+leg → foot) so the foot reaches the floor, keeping the clip's knee plane and foot
+rotation; a foot out of reach stays where the stretched leg leaves it. Because IK
+can pull any foot down, the fit also requires both thighs to run forward from the
+hips (forward ≥ 0.6, downward ≤ 0.7 of the thigh direction): on the high stool
+a stretched leg hanging down fails that. Rigs whose legs do not form a chain are
+not fitted and fail; the source files that broke it (the women's thighs on the
+root; the soldier's and knight's pelvis named `Body`, feet on the root) are fixed
+at build time by the catalog's `rename`/`reparent`, and a test keeps every
+humanoid's legs chained. `npm run sit:matrix` fits all 180 character × seat pairs. No back/seat collision or sit-down transition is solved.
 
 ## Current results
 
@@ -50,7 +59,7 @@ are not transferable to these assets.
 |---|---:|---:|---:|
 | Strike | 0/2 | 2/2 | 0 |
 | Grasp | 0/7 | 1/7 | 2 |
-| Support | 0/6 | 2/6 | 1 |
+| Support | 0/6 | 6/6 | 1 |
 
 The three negatives are declared busy hands, an occupied seat and oversized fruit
 (longest prop dimension greater than 12% of actor height for this one-hand profile).
@@ -61,7 +70,7 @@ Every method/fixture pair is reproduced with actual models, skeletons and motion
 tracks in `test/profile-fit.test.js`. Additional tests check phase selection with
 height, no snap at attachment, full relative-transform stability, deterministic
 scrubbing, rigid-transform invariance, explicit negatives, unreachable crate
-fruit and floating feet on the stool. A quality failure remains in the report;
+fruit and feet on the stool's footrest. A quality failure remains in the report;
 it is not silently removed or counted as a successful interaction.
 
 These are visible development experiments. Gap residuals, seat alignment and

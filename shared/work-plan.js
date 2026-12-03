@@ -26,12 +26,18 @@ export function compileWorkPlan(scene,answers) {
     const standing=trees.filter(p=>answers[p.id+'.state.posture']?.choice==='standing');
     return standing.length===1?treePlan(standing[0],'standing'):{status:'none',reason:'No supported current object interaction was requested.'};
   }
-  if(requests.length>1)return bad('This prototype executes one object interaction at a time.');
+  // Several sitting on the same seat share it, whether they are different people or
+  // copies of one (two men); any other mix is still one at a time.
+  const shared=requests.every(p=>answers[p.id+'.work'].choice==='sit'&&answers[p.id+'.work_target']?.choice===answers[requests[0].id+'.work_target']?.choice);
+  const seated=shared?requests.flatMap(p=>Array.from({length:Number.isInteger(p.count)&&p.count>0?p.count:0},()=>p)):[];
+  if(seated.length>1&&seated.some(p=>!(Number.isFinite(p.scale)&&p.scale>0)))return bad('Each person sitting must have a valid size.');
+  const sitters=seated.length>1?seated.slice(1):[];
+  if(requests.length>1&&!sitters.length)return bad('This prototype executes one object interaction at a time, or several people sitting on one seat.');
   const actor=requests[0],action=answers[actor.id+'.work'].choice,profile=Object.hasOwn(profiles,action)?profiles[action]:null;
   if(!profile)return bad('That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry.');
   const targetId=answers[actor.id+'.work_target']?.choice,target=scene.subjects.find(p=>p.id===targetId),def=byId.get(targetId);
   if(!target||!def||target.id===actor.id)return bad('The requested target is missing or ambiguous.');
-  if(actor.count!==1||target.count!==1)return bad('Actor and target must each resolve to one instance.');
+  if(actor.count!==1&&!sitters.length||target.count!==1)return bad('Actor and target must each resolve to one instance.');
   if(![actor.scale,target.scale,actor.pace].every(v=>Number.isFinite(v)&&v>0))return bad('The planned sizes or pace are invalid.');
   if(profile==='strike'&&def.category!=='plants/trees')return bad('The chopping profile requires a tree target.');
   if((profile==='grasp'||profile==='carry')&&!['apple','lemon'].includes(targetId))return bad('The pickup profile currently supports apple or lemon.');
@@ -47,7 +53,8 @@ export function compileWorkPlan(scene,answers) {
   const intent={action,profile,actorId:actor.id,targetId,actorScale:actor.scale,targetScale:target.scale,
     ...(def.forms?{form:target.form}:{}),
     ...((profile==='grasp'||profile==='carry')&&support!=='ground'?{pedestal:support}:{}),
-    ...(profile==='carry'?{destination}:{})};
+    ...(profile==='carry'?{destination}:{}),
+    ...(sitters.length?{companions:sitters.map(p=>({actorId:p.id,actorScale:p.scale}))}:{})};
   // Stable semantic identity: appending descriptive words or changing pace does
   // not restart the current clip. Size/target/profile changes require a new fit.
   return {status:'ready',key:JSON.stringify(intent),intent,pace:actor.pace};

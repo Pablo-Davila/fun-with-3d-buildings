@@ -209,7 +209,8 @@ export async function createStage(canvas) {
   function syncWork() {
     for (const [id, subject] of subjects) if (subject?.root) subject.root.visible = !workHidden.has(id);
     const anchor = workAnchor && subjects.get(workAnchor);
-    if (workRoot && anchor?.home) workRoot.position.set(anchor.home.x, 0, anchor.home.z);
+    // The rig stands in for its anchor (the seat sat on), so it goes and turns where that would.
+    if (workRoot && anchor?.home) { workRoot.position.set(anchor.state.x, anchor.state.y, anchor.state.z); workRoot.rotation.y = anchor.state.yaw; }
   }
 
   // Loads a subject (or a new form of one on stage, which then replaces the old
@@ -341,7 +342,7 @@ export async function createStage(canvas) {
     const p = s.footprint;
     return s.def.travel === 'circle'
       ? new THREE.Box3(new THREE.Vector3(-stage.circleRadius * .5, 0, -stage.circleRadius * .5), new THREE.Vector3(stage.circleRadius * .5, s.elevation + p.height + .5, stage.circleRadius * .5))
-      : new THREE.Box3(new THREE.Vector3(s.home.x - p.width / 2, s.elevation, s.home.z - p.depth / 2), new THREE.Vector3(s.home.x + p.width / 2, p.height, s.home.z + p.depth / 2));
+      : new THREE.Box3(new THREE.Vector3(s.home.x - p.width / 2, s.elevation + s.home.y, s.home.z - p.depth / 2), new THREE.Vector3(s.home.x + p.width / 2, p.height + s.home.y, s.home.z + p.depth / 2));
   };
   // Where a subject is drawn: inside the fitted rig when the rig stands in for it,
   // otherwise its laid-out footprint. Null when the rig draws it as part of another

@@ -102,7 +102,7 @@ export class Subject {
     this.swimPace = uniform(1);
     this.burning = uniform(0);
     this.template = this.prepare(this.vrm ? gltf.scene : cloneSkinned(gltf.scene), shape);
-    this.state = { scale: 0, x: 0, z: 0, yaw: 0, pace: 1, travel: 0, toggle: 0, spin: 0, wheel: 0, clips: {}, gestures: {}, pose: {}, color: new THREE.Color() };
+    this.state = { scale: 0, x: 0, y: 0, z: 0, yaw: 0, pace: 1, travel: 0, toggle: 0, spin: 0, wheel: 0, clips: {}, gestures: {}, pose: {}, color: new THREE.Color() };
     this.travelled = 0;
     this.leaving = false;
     this.home = new THREE.Vector3();
@@ -345,6 +345,7 @@ export class Subject {
     s.scale = damp(s.scale, this.leaving ? 0 : plan.scale, 6, dt);
     s.x = interaction ? interaction.x : damp(s.x, this.home.x, 3, dt);
     s.z = interaction ? interaction.z : damp(s.z, this.home.z, 3, dt);
+    s.y = interaction ? 0 : damp(s.y, this.home.y, 3, dt); // resting on top of another subject
     s.yaw = interaction ? interaction.yaw : dampAngle(s.yaw, this.heading, 4, dt);
     s.pace = damp(s.pace, plan.pace, 4, dt);
     s.travel = interaction ? 0 : damp(s.travel, plan.travel, 3, dt);
@@ -392,7 +393,7 @@ export class Subject {
       pivot.position.copy(instance.offset).applyAxisAngle(AXES.y, s.yaw);
       pivot.position.x += s.x;
       pivot.position.z += s.z;
-      pivot.position.y = this.elevation;
+      pivot.position.y = this.elevation + s.y;
       if (def.travel === 'line') {
         // Walk along the heading and wrap around the stage, shrinking at the edges.
         const along = ((this.travelled + instance.phase * 3) % (2 * path) + 2 * path) % (2 * path) - path;

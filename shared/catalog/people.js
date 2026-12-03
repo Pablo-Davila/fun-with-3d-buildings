@@ -5,16 +5,26 @@ import { creatureClips } from './actions.js';
  * Every human character uses the shared humanoid action library (`actions`), so
  * any of them can walk, sit, dance, cry, fight, fish… `rig` names its skeleton
  * convention for retargeting; `rest` is a clip holding the T-pose, when the
- * file's own bind pose is not one.
+ * file's own bind pose is not one. `reparent` re-hangs bones the file attaches to
+ * the wrong parent ({ bone: new parent }) and `rename` renames bones ({ old: new },
+ * in order), both applied when `npm run assets` builds the model. A thigh hung off
+ * the root instead of the hips stays behind when the hips move (sitting,
+ * crouching); a foot hung off the root ignores its shin. IK-style rigs whose
+ * pelvis is `Body` (with `Hips` the base of the spine) get `Body` renamed to the
+ * hips the shared humanoid clips move.
  */
-const outfit = (id, file, label, describe, size = 1.75) => ({
+const THIGHS_ON_HIPS = { UpperLegL: 'Hips', UpperLegR: 'Hips' };
+const IK_RIG = { rename: { Hips: 'LowerSpine', Body: 'Hips' }, reparent: { FootL: 'LowerLegL', FootR: 'LowerLegR' } };
+const outfit = (id, file, label, describe, size = 1.75, more = {}) => ({
   id, source: quaternius(file), rig: 'quaternius', actions: 'humanoid', size, travel: 'line',
-  label, describe: `low-poly ${describe}`,
+  label, describe: `low-poly ${describe}`, ...more,
 });
+const woman = (id, file, label, describe) => outfit(id, file, label, describe, 1.65, { reparent: THIGHS_ON_HIPS });
 
 export default {
   people: [
     { id: 'soldier', source: polypizza('PpLF4rt4ah', '1083c1d3-d1d4-4682-adf6-bc516d06ac84', 'Quaternius'), rig: 'quaternius', actions: 'humanoid',
+      ...IK_RIG,
       label: 'soldier', describe: 'cartoon soldier in a helmet and green uniform', size: 2.1, travel: 'line' },
     { id: 'dancer', source: three('Michelle.glb', MIXAMO), rig: 'mixamo', rest: 'TPose', actions: 'humanoid',
       label: 'young woman', describe: 'cartoon young woman with headphones, a crop top and yellow pants', size: 1.7, travel: 'line' },
@@ -30,7 +40,7 @@ export default {
         ThumbsUp: { describe: 'giving a thumbs up' }, Death: { describe: 'collapsing, falling down dead', once: true },
       },
       emotions: { angry: { Angry: 1 }, surprised: { Surprised: 1 }, fear: { Surprised: .6, Sad: .4 }, sad: { Sad: 1 }, disgust: { Angry: .5, Sad: .3 }, contempt: { Angry: .4 } } },
-    { id: 'knight', source: quaternius('single_knight_pack/KnightCharacter.glb'), rig: 'quaternius', actions: 'humanoid', size: 2.2, travel: 'line',
+    { id: 'knight', source: quaternius('single_knight_pack/KnightCharacter.glb'), rig: 'quaternius', actions: 'humanoid', size: 2.2, travel: 'line', ...IK_RIG,
       label: 'knight', describe: 'low-poly knight who can also fight with a sword',
       clips: creatureClips('HumanArmature', ['Idle_swordRight', 'Run_swordAttack', 'swordAttackJump'], 1.8) },
     { id: 'bunny_kid', source: quaternius('platformer_game_pack/Character.glb'), size: 1, travel: 'line',
@@ -44,11 +54,11 @@ export default {
     outfit('police_officer', 'modular_men/Swat.glb', 'SWAT police officer', 'police officer in black SWAT gear'),
     outfit('construction_worker', 'modular_men/Worker.glb', 'construction worker', 'construction worker in a hard hat and safety vest'),
     outfit('explorer', 'modular_men/Adventurer.glb', 'explorer', 'adventurer or explorer with a backpack'),
-    outfit('casual_woman', 'modular_women/Casual.glb', 'woman in casual clothes', 'girl or woman in casual clothes, for any everyday girl or woman', 1.65),
-    outfit('businesswoman', 'modular_women/Suit.glb', 'woman in a suit', 'businesswoman in a suit', 1.65),
-    outfit('noblewoman', 'modular_women/Medieval.glb', 'medieval woman', 'medieval woman in a long dress', 1.65),
-    outfit('witch', 'modular_women/Witch.glb', 'witch', 'witch with a pointed hat', 1.65),
-    outfit('scifi_woman', 'modular_women/SciFi.glb', 'sci-fi woman', 'futuristic woman in a sci-fi outfit', 1.65),
-    outfit('female_soldier', 'modular_women/Soldier.glb', 'female soldier', 'woman soldier in camouflage', 1.65),
+    woman('casual_woman', 'modular_women/Casual.glb', 'woman in casual clothes', 'girl or woman in casual clothes, for any everyday girl or woman'),
+    woman('businesswoman', 'modular_women/Suit.glb', 'woman in a suit', 'businesswoman in a suit'),
+    woman('noblewoman', 'modular_women/Medieval.glb', 'medieval woman', 'medieval woman in a long dress'),
+    woman('witch', 'modular_women/Witch.glb', 'witch', 'witch with a pointed hat'),
+    woman('scifi_woman', 'modular_women/SciFi.glb', 'sci-fi woman', 'futuristic woman in a sci-fi outfit'),
+    woman('female_soldier', 'modular_women/Soldier.glb', 'female soldier', 'woman soldier in camouflage'),
   ],
 };

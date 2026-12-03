@@ -78,6 +78,7 @@ Distributions are blended rather than snapped to the top answer, as jev-face doe
 | `side` / `depth` (choice) | details | Probability-weighted position. "Unspecified" leaves the automatic row layout. |
 | `size` (score) | details | Scale 0.35× … 2.8× real size (2^((score−2)·0.75)) |
 | `facing` (choice) | details | Circular mean of the facing angles, weighted by probability |
+| `on` / `by` / `faces` (choice among the cast), `by_side` (choice) | details, once another subject is on the page | Placement among the cast (`layout.js`): a subject on top of another rests on that one's broadest upward surface (a desk's top, a sofa's cushions; several share its width); one beside another stands off its front, back, left or right side, turned toward it; `faces` turns it toward another subject. Answers below 0.5 place nothing, `on` wins over `by`, and when links run in a circle the least certain is dropped. A fitted rig (sitting) goes and turns where its seat would; several people sitting on one seat each get an equal share of its width, and a seat too narrow for them declines |
 | `motion` (choice of clips) | animated subjects | The likeliest clip plays (cross-faded on a change): blending different actions leaves the body between them. Human characters choose among 47 shared library actions (sit, dance, cry, fish, punch…). |
 | `form` (choice) | subjects with forms (trees, bushes, cactus) | Swaps the model for that form (summer / autumn / snow / dead; plain / flowering) |
 | `pace` (score) | anything that moves | Playback and travel speed 0.4× … 1.6× |

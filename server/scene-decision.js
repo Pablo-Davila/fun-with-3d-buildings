@@ -1,5 +1,5 @@
 import { subjects, byId } from '../shared/catalog/index.js';
-import { STATE_TASK, PAGE_CHARS, storyContext, sceneQuestions, presenceQuestions, detailQuestions, placeQuestions, mainQuestion } from '../shared/questions.js';
+import { STATE_TASK, PAGE_CHARS, storyContext, sceneQuestions, presenceQuestions, detailQuestions, workQuestions, placementQuestions, placeQuestions, mainQuestion } from '../shared/questions.js';
 import { selectSubjects, chooseSetting } from '../shared/interpret.js';
 import { askJev } from './jev.js';
 
@@ -34,7 +34,7 @@ export async function decideScene(input = {}, key, request = fetch, legacyReques
     if (result[0] === 200) calls.push({ questions: Object.keys(questions).length, tokens: result[1].tokens, ms: result[1].ms });
     return result;
   };
-  const first = await ask({ ...sceneQuestions(), ...presenceQuestions(), ...details(onStage, {work: work === true}), ...mainQuestion(onStage) });
+  const first = await ask({ ...sceneQuestions(), ...presenceQuestions(), ...details(onStage, {work: work === true, cast: onStage}), ...mainQuestion(onStage) });
   if (first[0] !== 200) return first;
   const answers = { ...first[1].answers };
   const cast = [...selectSubjects(answers, new Set(onStage))];
@@ -45,7 +45,10 @@ export async function decideScene(input = {}, key, request = fetch, legacyReques
   const build = place && (place !== setting || !dressed) ? placeQuestions() : {};
   if (arriving.length || Object.keys(build).length) {
     // A new arrival may be the main subject, so the choice is asked again over the whole cast.
-    const second = await ask({ ...details(arriving, {work: work === true}), ...(arriving.length && mainQuestion(cast)), ...build });
+    // Interaction targets and placements are chosen among the whole cast, so those already
+    // on stage are asked again once someone arrives (the first answers could not name them).
+    const retarget = arriving.length ? Object.assign({}, ...onStage.map(id => ({ ...(work === true && workQuestions(byId.get(id), cast)), ...placementQuestions(byId.get(id), cast) }))) : {};
+    const second = await ask({ ...details(arriving, {work: work === true, cast}), ...retarget, ...(arriving.length && mainQuestion(cast)), ...build });
     if (second[0] !== 200) return second;
     Object.assign(answers, second[1].answers);
   }

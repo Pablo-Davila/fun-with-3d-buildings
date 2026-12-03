@@ -122,12 +122,23 @@ hands, occupied seats and oversized fruit are declined without moving the target
 
 `npm run profiles:probe` runs both methods offline and writes
 `docs/PROFILE_RESULTS.json` and browser summary data. Strike passes 2/2 positive
-fixtures, grasp 1/7, and seated support 2/6; all three negatives are declined.
+fixtures, grasp 1/7, and seated support 6/6; all three negatives are declined.
 These are contact/attachment/ground proxy checks, not full-interaction scores.
 The coffee-table apple is reachable; ground/crate fruit remains unreachable by
-the fixed pickup pose. The high stool
-leaves the feet floating; some character retargets also fail the ground proxy.
+the fixed pickup pose. Seated legs bend or stretch with two-bone IK so the feet
+reach the floor, or a seat's `footrest` (the high stool's rung); a seated thigh
+must still run forward from the hips, and the legs must form a hips → thigh →
+shin → foot chain. Files whose skeleton breaks that chain (the women's thighs on
+the root, the soldier's and knight's feet on the root) are fixed when
+`npm run assets` builds them, with the catalog's `rename`/`reparent`.
 No thresholds are relaxed to hide those failures. See `docs/PROFILE_EXPERIMENTS.md`.
+
+`npm run sit:matrix` sits every sitting character on every seat in the catalog
+with the same fitter and writes `docs/SIT_MATRIX.md` (pass/fail, feet floating ↑
+or sinking ↓ in cm, facing the backrest ⟲, thighs hanging down ⊥, legs that
+cannot be fitted ⌁, seat heights). It prints the cells that changed since the
+last saved run: run it after changing a seat, a character or the sit clip.
+All 180 pairs (12 characters × 15 seats) pass.
 
 ## Live planner prototype
 

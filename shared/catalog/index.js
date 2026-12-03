@@ -42,6 +42,10 @@
  *   vrm       a VRM humanoid (three-vrm): expressions, spring bones; one instance
  *   single    at most one on stage
  *   keep      node names kept from a multi-model source file
+ *   rename, reparent  { bone: new name } / { bone: new parent bone }: skeleton fixes
+ *             applied when `npm run assets` builds the file (see people.js)
+ *   footrest  { height, reach }: metres (at catalog size) above the floor and in front
+ *             of the seat's centre where seated feet rest (a bar stool's rung)
  *   shapes    node names of one model's alternative shapes in its file (tree variants); each
  *             copy shows one, so background rows vary. A form may list its own
  *   patch     plants scattered per counted patch (ground cover)

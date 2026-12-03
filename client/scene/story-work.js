@@ -20,6 +20,7 @@ export function workParticipants(intent) {
   if (intent.pedestal) ids.push(intent.pedestal);
   if (intent.profile === 'strike') ids.push('axe');
   if (intent.destination) ids.push(intent.destination);
+  for (const companion of intent.companions ?? []) ids.push(companion.actorId);
   return [...new Set(ids.filter(Boolean))];
 }
 
