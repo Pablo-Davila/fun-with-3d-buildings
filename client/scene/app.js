@@ -145,9 +145,9 @@ async function evaluate(next) {
     if (next.generation !== generation) return;
     const page = pages()[next.index];
     if (page?.text === next.text) { page.plan = plan; page.work = work.status === 'ready' ? work : null; persist(); }
-    drawn = { ...next, plan, work };
-    // Only the page on stage is drawn: not a draft erased meanwhile, nor a page the pager moved away from.
+    // A draft erased meanwhile must not count as drawn: pasting the same sentence again would skip the action.
     if (next.index !== shownIndex()) return;
+    drawn = { ...next, plan, work };
     show(plan);
     if (body) panel.render(body, plan, performance.now() - started);
     await showWork(work, revision);
@@ -157,9 +157,11 @@ async function evaluate(next) {
     else if (canned) setStatus('done', 'offline fit · no API key');
     else setStatus('done', page && !draft() ? `page ${next.index + 1} drawn in ${ms} ms · write what happens next` : `responded ${ms} ms`);
   } catch (error) {
-    if (next.generation !== generation) return;
+    if (next.generation !== generation || next.index !== shownIndex()) return;
     pendingIntent = null;
     if (workAgent.state.phase !== 'idle') workAgent.clear();
+    // The box may already be back on a sentence that can play, for example the period was put back.
+    if (!sameJob(job(draft()), next)) { drawDraft(); return; }
     panel.fail(String(error.message));
     setStatus('error', error.message);
   } finally {
@@ -218,8 +220,20 @@ function goTo(index) {
 
 function drawDraft() {
   const current = job(draft());
-  if (sameJob(drawn, current)) { show(drawn.plan); setStatus('done', 'draft · page ' + (current.index + 1)); }
-  else { setStatus('pending', 'Jev is deciding…'); debounce = setTimeout(() => evaluate(job(draft())), DEBOUNCE_MS); }
+  // Same text, but the action was cleared by a failed edit (the period was removed, then put back).
+  const replay = sameJob(drawn, current) && drawn.work?.status === 'ready' && workAgent.state.phase === 'idle';
+  if (sameJob(drawn, current) && !replay) { show(drawn.plan); setStatus('done', 'draft · page ' + (current.index + 1)); return; }
+  if (replay) {
+    show(drawn.plan);
+    setStatus('pending', 'Jev is deciding…');
+    Promise.resolve(showWork(drawn.work, workAgent.revision)).then(() => {
+      if (draft() !== current.text) return;
+      setStatus('done', configured ? `draft · page ${current.index + 1}` : 'offline fit · no API key');
+    });
+    return;
+  }
+  setStatus('pending', 'Jev is deciding…');
+  debounce = setTimeout(() => evaluate(job(draft())), DEBOUNCE_MS);
 }
 
 function onInput() {
@@ -238,6 +252,11 @@ function onInput() {
   if (text) return drawDraft();
   queue = queue.filter(j => j.index < pages().length);
   if (pages().length) return showPage(pages().length - 1);
+  // The fitted farmer stays in the scene unless the rig is cleared; the book is a separate layer.
+  // Forget the draft too, so pasting the same sentence plays it again.
+  drawn = null;
+  workAgent.clear();
+  pendingIntent = null;
   previous = remember(EMPTY_PLAN);
   missing.hidden = true;
   stage.apply(EMPTY_PLAN);
