@@ -71,8 +71,10 @@ export async function createStage(canvas) {
   orbit.maxPolarAngle = Math.PI * .52;
   orbit.target.set(0, .9, 0);
   // A view the reader moves with the mouse (position, aim and lens) stays until a different page is shown.
-  let shown = null, held = null;
-  orbit.addEventListener('start', () => { held = shown ?? {}; });
+  // Until the reader asks for the automatic camera back (`followCamera`).
+  let shown = null, held = null, onHold = () => {};
+  const hold = next => { if (!held !== !next) onHold(!!next); held = next; };
+  orbit.addEventListener('start', () => hold(shown ?? {}));
   const post = createPost(renderer, scene, camera);
 
   const pmrem = new THREE.PMREMGenerator(renderer);
@@ -251,7 +253,7 @@ export async function createStage(canvas) {
     anchors = samePage ? continuingParticipants(subjects, next) : new Set();
     plan = next;
     shown = page;
-    if (held && (held.story !== page?.story || held.index !== page?.index)) held = null;
+    if (held && (held.story !== page?.story || held.index !== page?.index)) hold(null);
     showSetting(PHOTO_SETTINGS || byId.get(next.setting)?.water ? next.setting : null);
     dress(next.dressing, sideAzimuth(next.camera.side), (next.build?.indoor ?? 0) > .5);
     target.light = blendPresets(LIGHT_PRESETS, next.lighting.mood);
@@ -642,6 +644,10 @@ export async function createStage(canvas) {
       Object.assign(view, { right, bottom });
       offsetView();
     },
+    // Gives the camera back to the scene's own framing after the reader moved it; it eases back.
+    followCamera: () => hold(null),
+    // Called with true when the reader takes the camera, false when the automatic camera returns.
+    onCameraHeld(fn) { onHold = fn; },
     // Downloads every model in the background so later subjects appear instantly.
     async prefetch(defs) { for (const def of defs) await prefetch(def).catch(() => {}); },
   };
