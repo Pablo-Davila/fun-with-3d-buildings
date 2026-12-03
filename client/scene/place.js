@@ -10,19 +10,25 @@ const damp = THREE.MathUtils.damp;
 const WALL_HEIGHT = 4.5;
 // Plants on the land (threejs-trees species, streamed by threejs-scatter), set up as the
 // threejs-worldgen scatter demo: trees round about, by the forest and trees answers, and
-// low plants on the ground, by the plants and cover answers. Each of the likeliest species
-// scatters on its own points, so species stack into a full forest: the likeliest fills the
-// answer's level of them, the others in proportion to their share. Plants grow right up
-// to the cast and the camera, only not on the cast or in the lane between them.
+// low plants on the ground, by the plants and cover answers, in patches and clearings as
+// the demo's ferns and shrubs. The likeliest species share the answer's level in
+// proportion to their likelihood: trees share one set of points, as the demo's broadleaf
+// trees, so trunks never meet; low plants of different sizes each scatter on their own
+// points and stack. Plants grow right up to the cast and the camera, only not on the
+// cast or in the lane between them.
 const VEGETATION = { seed: 3, variants: 3, impostor: { mode: 'octahedral', frames: 8, size: 512, hemisphere: true, alphaTest: .5 } };
 const VEGETATION_REACH = 900;  // metres round the camera
 const FOREST_CLEARING = 1;    // metres between the cast's reach and the nearest trunks
 const COVER_CLEARING = 1.5;   // half-width of the lane low plants leave toward the camera
 const PLANT_EDGE = 2;         // metres over which plants thicken to the full density
-const PLANT_SPECIES = 3;      // per answer, the likeliest species with at least PLANT_SHARE each
+const PLANT_SPECIES = 4;      // per answer, the likeliest species with at least PLANT_SHARE each
 const PLANT_SHARE = .15;
+const COVER_PATCHES = { scale: 30, threshold: .45, strength: .8 };  // the demo's fern and shrub patches
 const TREELINE = .8;          // plants grow up to this share of the snowline
-const SKY_GAIN = .5;
+// The sky as drawn is exposed darker than the sky that lights the scene, so it reads as
+// blue rather than white over the horizon.
+const SKY_GAIN = .2, SKY_LIGHT_GAIN = .5;
+const SNOW_DOUBT = .1;  // snow answers below this (a "None" held with some doubt) show no snow
 const SKY_PEAK = 1.2;  // the brightest the sky is drawn: only the sun reaches above 1
 export const ROOM_MARGIN = 11;  // indoors, how far beyond the cast the walls stand (metres)
 const ROOM_LIGHT = .35;  // indoors, how brightly the walls and floor light the scene (a room is far dimmer than open sky)
@@ -75,21 +81,21 @@ export function createPlace(scene, pmrem, { camera, sun: light, water, renderer 
   // The sky is physically bright; it is drawn at the exposure three.js's sky example
   // uses, capped so it doesn't white out the frame. Only the sun's core, the part
   // above 1, gives off light, so only it glows.
-  const makeSky = () => {
+  const makeSky = gain => {
     const mesh = new SkyMesh();
     mesh.scale.setScalar(2000);
     const physical = mesh.material.colorNode;
     mesh.material.colorNode = Fn(() => {
-      const color = min(physical.rgb.mul(SKY_GAIN), SKY_PEAK);
+      const color = min(physical.rgb.mul(gain), SKY_PEAK);
       emissive.assign(color.mul(smoothstep(1, SKY_PEAK, max(color.r, max(color.g, color.b)))));
       return vec4(color, 1);
     })();
     return mesh;
   };
-  const sky = makeSky();
+  const sky = makeSky(SKY_GAIN);
   // A second sky in its own scene renders the environment map the models reflect,
   // without the sun disc (which would glint on every model).
-  const lightSky = makeSky();
+  const lightSky = makeSky(SKY_LIGHT_GAIN);
   lightSky.showSunDisc.value = 0;
   const lightScene = new THREE.Scene();
   lightScene.add(lightSky);
@@ -149,11 +155,11 @@ export function createPlace(scene, pmrem, { camera, sun: light, water, renderer 
       status.baking++;
       const built = [];
       try {
-        for (const { densities, impostors } of sets) {
+        for (const { densities, impostors, cluster, group } of sets) {
           if (!Object.keys(densities).length) continue;
           built.push(...await createVegetationLayers({
             ...VEGETATION, renderer: impostors ? renderer : undefined,
-            species: Object.entries(densities).map(([name, density]) => ({ name, density })),
+            species: Object.entries(densities).map(([name, density]) => ({ name, density, cluster, group })),
             density: (name, x, z) => open(x, z, state.clearings[name] ?? 0),
           }));
         }
@@ -166,15 +172,16 @@ export function createPlace(scene, pmrem, { camera, sun: light, water, renderer 
     return {
       object: scatter.object,
       update: () => scatter.update(),
-      // answers: [{ level 0–1, answer: { species: probability }, clearing in metres, impostors }]; side: the camera's azimuth.
+      // answers: [{ level 0–1, answer: { species: likelihood }, clearing in metres, impostors, cluster, group }]; side: the camera's azimuth.
       plant(answers, side) {
         const sets = [], clearings = {};
-        for (const { level, answer, clearing, impostors } of answers) {
+        for (const { level, answer, clearing, impostors, cluster = null, group } of answers) {
           const densities = {};
-          sets.push({ densities, impostors });
+          sets.push({ densities, impostors, cluster, group });
           const picked = Object.entries(answer).filter(([name, share]) => PLANTS[name] && share >= PLANT_SHARE).sort((a, b) => b[1] - a[1]).slice(0, PLANT_SPECIES);
+          const total = picked.reduce((sum, [, share]) => sum + share, 0);
           for (const [name, share] of picked) {
-            const density = Math.round(level * share / picked[0][1] * 20) / 20;
+            const density = Math.round(level * share / total * 20) / 20;
             if (density) { densities[name] = density; clearings[name] = Math.round(clearing); }
           }
         }
@@ -239,7 +246,8 @@ export function createPlace(scene, pmrem, { camera, sun: light, water, renderer 
       if (land) raise(moving && u.near.value + u.far.value > 0 ? raised.spot : spot);
       if (spot) u.snowline.value = damp(u.snowline.value, land.snowline(spot, u.far.value), 1, dt);
       // Ground cover builds up and dries off over several seconds.
-      u.snow.value = damp(u.snow.value, indoor ? 0 : ground.snow, .25, dt);
+      const snow = Math.max(0, ground.snow - SNOW_DOUBT) / (1 - SNOW_DOUBT);
+      u.snow.value = damp(u.snow.value, indoor ? 0 : snow, .25, dt);
       u.wet.value = damp(u.wet.value, indoor ? 0 : ground.puddles, .25, dt);
       // Replant once the land has nearly risen to its new shape, or the water has moved;
       // low plants don't grow under snow.
@@ -250,8 +258,8 @@ export function createPlace(scene, pmrem, { camera, sun: light, water, renderer 
       const outside = !indoor && !ocean;
       if (land && settled) {
         vegetation.plant(outside ? [
-          { level: build?.forest ?? 0, answer: build?.trees ?? { oak: 1 }, clearing: extent + FOREST_CLEARING, impostors: true },
-          { level: (build?.plants ?? 0) * (1 - ground.snow), answer: build?.cover ?? {}, clearing: COVER_CLEARING, impostors: false },
+          { level: build?.forest ?? 0, answer: build?.trees ?? { oak: 1 }, clearing: extent + FOREST_CLEARING, impostors: true, group: 'trees' },
+          { level: (build?.plants ?? 0) * (1 - snow), answer: build?.cover ?? {}, clearing: COVER_CLEARING, impostors: false, cluster: COVER_PATCHES },
         ] : [], side);
       }
       vegetation.object.visible = outside;

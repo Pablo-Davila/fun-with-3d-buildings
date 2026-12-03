@@ -108,22 +108,24 @@ export const SURFACES = {
   grass: 'Grass or meadow', dirt: 'Bare earth or a dirt path', sand: 'Sand', snow: 'Snow', rock: 'Rock or stone',
   pavement: 'Pavement, cobbles or road', wood: 'Wooden floor', tiles: 'Tiled floor', carpet: 'Carpet or rug',
 };
-// Low plants on the ground (threejs-trees species presets).
+// Low plants on the ground (threejs-trees species presets), each asked on its own so a
+// place can mix several.
 export const COVER = {
-  none: 'None', tallGrassTuft: 'Grass tufts', flowers: 'Wildflowers', fern: 'Ferns', dwarfShrub: 'Heather or low shrubs',
-  shrub: 'Bushes', berryBush: 'Berry bushes', thornShrub: 'Dry thorny scrub', reed: 'Reeds by water', succulent: 'Succulents',
+  tallGrassTuft: 'tufts of tall grass', flowers: 'wildflowers', fern: 'ferns', dwarfShrub: 'heather or low shrubs',
+  shrub: 'bushes', berryBush: 'berry bushes', thornShrub: 'dry thorny scrub', reed: 'reeds by water', succulent: 'succulents',
 };
 export const PLANT_COVER = ['None: bare ground, sand, snow, paving or floor', 'A few here and there', 'Scattered', 'Plentiful', 'Thick undergrowth'];
 // Where the scene lies in the land round it (each a spot in the mountain range, client/scene/land.js).
 export const LIES = { valley: 'Low ground: a valley floor, plain, shore or meadow', slope: 'Partway up a hillside or slope', summit: 'High up: a hilltop, ridge or mountain top' };
 // How wooded the land round about is, out to the horizon.
-// Trees of the land round about (threejs-trees species presets).
+// Trees of the land round about (threejs-trees species presets), each asked on its own so
+// a forest can mix several.
 export const TREES = {
-  oak: 'Oak and other broad leafy trees', beech: 'Beech: tall smooth-barked woodland trees', maple: 'Maple', birch: 'Birch: white trunks',
-  spruce: 'Spruce: dark northern evergreens', pine: 'Pine', fir: 'Fir: narrow mountain evergreens', redwood: 'Giant redwoods',
-  cypress: 'Cypress: tall narrow Mediterranean trees', olive: 'Olive trees', apple: 'Fruit trees, an orchard', palm: 'Palm trees',
-  acacia: 'Acacia: flat-topped savanna trees', baobab: 'Baobab', jungleEmergent: 'Tall rainforest trees', mangrove: 'Mangroves on the water\'s edge',
-  bamboo: 'Bamboo', deadSnag: 'Dead, bare trees', cactus: 'Cacti',
+  oak: 'oaks or other broad leafy trees', beech: 'beeches (tall smooth-barked woodland trees)', maple: 'maples', birch: 'birches (white trunks)',
+  spruce: 'spruces (dark northern evergreens)', pine: 'pines', fir: 'firs (narrow mountain evergreens)', redwood: 'giant redwoods',
+  cypress: 'cypresses (tall narrow Mediterranean trees)', olive: 'olive trees', apple: 'fruit trees, as in an orchard', palm: 'palm trees',
+  acacia: 'acacias (flat-topped savanna trees)', baobab: 'baobabs', jungleEmergent: 'tall rainforest trees', mangrove: 'mangroves on the water\'s edge',
+  bamboo: 'bamboo', deadSnag: 'dead, bare trees', cactus: 'cacti',
 };
 export const FORESTS = ['None: no trees around', 'A few trees', 'Patches of woodland', 'Mostly wooded', 'Dense forest all round'];
 export const WALLS = {
@@ -215,12 +217,12 @@ export function placeQuestions() {
     'scene.place.indoor': noul('Is this place enclosed, with walls and a roof or rock all round (a room, building, cave or tunnel)?'),
     'scene.place.walls': choice('If enclosed, what would the walls look like?', WALLS),
     'scene.ground.surface': choice('What is the ground or floor made of?', SURFACES),
-    'scene.ground.cover': choice('Which low plants grow on the ground there?', COVER),
+    ...Object.fromEntries(Object.entries(COVER).map(([name, what]) => ['scene.ground.cover.' + name, noul(`Do ${what} grow on the ground there?`)])),
     'scene.ground.plants': score('How thickly do low plants cover the ground?', PLANT_COVER),
     'scene.ground.hills': score('How hilly is the land around the scene?', ['Flat', 'Gently rolling', 'Hilly', 'Steep hills', 'Mountainous']),
     'scene.place.lie': choice('Where does the scene lie in the land around it?', LIES),
     'scene.ground.forest': score('How wooded is the land around, out to the horizon?', FORESTS),
-    'scene.ground.trees': choice('Which trees grow there? Infer from the place, climate and season.', TREES),
+    ...Object.fromEntries(Object.entries(TREES).map(([name, what]) => ['scene.ground.trees.' + name, noul(`Do ${what} grow in the land around, given its climate and season?`)])),
     ...Object.fromEntries(ORDINALS.slice(0, DRESSING_SLOTS).map((ordinal, i) => ['scene.dressing.slot' + (i + 1), choice(
       `Besides what the text names, which catalog model would ${ordinal === '1st' ? 'best' : `next best (the ${ordinal} choice, different from the ones before)`} fill in the background of this place? Nothing more when no other kind fits.`, DRESSING)])),
     ...Object.fromEntries(ORDINALS.slice(0, DRESSING_SLOTS).map((ordinal, i) => ['scene.dressing.count' + (i + 1), score(

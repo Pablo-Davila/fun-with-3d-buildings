@@ -5,13 +5,13 @@ import { Fn, uniform, attribute, float, vec2, vec3, vec4, dot, sin, normalize, s
  * What Jev's answers look like. Each light preset sets the key (sun) light, fill,
  * exposure, how much the setting's photo is dimmed or tinted, fog colour and the
  * open-water sun; each shot preset sets camera distance, elevation and the height
- * it aims at. Distributions blend between them.
+ * it aims at. Shot distributions blend between them; the light is the likeliest preset.
  */
 const light = (key, keyIntensity, elevation, fill, exposure, environment, tint, fogColor, skyElevation, turbidity) =>
   ({ key, keyIntensity, elevation, fill, exposure, environment, tint, fogColor, skyElevation, turbidity });
 export const LIGHT_PRESETS = {
   daylight: light(0xfff1e0, 2.4, 55, .45, 1, 1, 0xffffff, 0xc9d3dc, 45, 6),
-  golden: light(0xffa45c, 2.0, 9, .3, 1, .8, 0xffd6ad, 0xe6b98f, 3, 10),
+  golden: light(0xffb370, 2.8, 16, .45, 1.05, 1, 0xffe9d1, 0xe6b98f, 6, 10),
   blue_hour: light(0x7f9cff, .8, 6, .35, .85, .55, 0x7d8fc4, 0x4a5a85, -2, 4),
   overcast: light(0xdfe5ee, .55, 65, .6, .92, 1, 0xc9ced6, 0xb4bbc4, 25, 20),
   night: light(0x8aa4ff, .35, 40, .1, .75, .3, 0x4a5878, 0x1b2233, -6, 2),

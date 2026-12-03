@@ -40,7 +40,7 @@ const DRESSING_ARC = [115, 245];  // degrees round from the camera's side
 const GLINT = .2;  // water's sun glint per unit of key light
 // An orbit turns this far round the scene (radians, about 70°), easing in and out like the push-in.
 const ORBIT_ARC = 1.2;
-const FAR_SIGHT = 3000, NEAR_SIGHT = 12;  // metres seen through clear air and through the densest fog
+const FAR_SIGHT = 10000, NEAR_SIGHT = 12;  // metres seen through clear air and through the densest fog
 const MIST_HEIGHT = 1.2, MIST = .006;
 // The reader can fly the camera: arrows or WASD move along the ground, Space or E rises,
 // Shift or Q sinks (FLY_SPEED m/s, faster the higher it flies), never below FLY_CLEARANCE.
@@ -294,7 +294,10 @@ export async function createStage(canvas) {
     if (held && (held.story !== page?.story || held.index !== page?.index)) hold(null);
     showSetting(PHOTO_SETTINGS || byId.get(next.setting)?.water ? next.setting : null);
     dress(next.dressing, sideAzimuth(next.camera.side), (next.build?.indoor ?? 0) > .5);
-    target.light = blendPresets(LIGHT_PRESETS, next.lighting.mood);
+    // The likeliest light (the answer's other options are doubt, not a mix: half golden
+    // hour, half daylight would be neither); a change of light still eases in.
+    const moods = next.lighting.mood, mood = Object.keys(moods).reduce((a, b) => moods[b] > moods[a] ? b : a);
+    target.light = blendPresets(LIGHT_PRESETS, { [mood]: 1 });
     target.grade = blendColors(GRADE_TINTS, next.look.grade);
     const natural = next.fog.color.natural ?? 1;
     target.fogColor = target.light.fogColor.clone().multiplyScalar(natural);
@@ -562,7 +565,7 @@ export async function createStage(canvas) {
     renderer.toneMappingExposure = now.exposure + now.flash * .5;
     scene.environmentIntensity = now.environment * (1 - .6 * now.spot);
     air.color.value.copy(now.fogColor);
-    // Seen to about 3 km in clear air, 12 m in the densest fog.
+    // Seen to about 10 km in clear air, 12 m in the densest fog.
     air.haze.value = 3 / (FAR_SIGHT * (NEAR_SIGHT / FAR_SIGHT) ** (now.fog ** 2));
     air.mist.value = MIST * now.mist;
 
