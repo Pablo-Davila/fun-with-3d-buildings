@@ -30,6 +30,10 @@ test('a carry names a different destination and refuses to set the object back w
   assert.equal(compileWorkPlan(scene('farmer','apple','coffee_table'),{...carry,'farmer.work_destination':choice('coffee_table')}).status,'blocked');
   assert.equal(compileWorkPlan(scene('farmer','apple','coffee_table','crate'),{...carry,'farmer.work_destination':choice('none')}).status,'blocked');
   assert.equal(compileWorkPlan(scene('farmer','apple','crate'),{...carry,'farmer.work_support':choice('ground'),'farmer.work_destination':choice('missing')}).status,'blocked');
+  // A live size score of 1.8 is still "normal" (scale about 0.9), not a different size.
+  const live=2**((1.8-2)*.75);
+  assert.equal(compileWorkPlan(scene('farmer','apple',entity('coffee_table',{scale:live}),entity('crate',{scale:live})),carry).status,'ready');
+  assert.equal(compileWorkPlan(scene('farmer','apple',entity('coffee_table',{scale:.5}),'crate'),carry).status,'blocked');
 });
 test('planner chooses distinct contact profiles and preserves target form',()=>{
   const p=compileWorkPlan(scene('farmer',entity('oak_tree',{form:'autumn'})),answers('chop','oak_tree'));

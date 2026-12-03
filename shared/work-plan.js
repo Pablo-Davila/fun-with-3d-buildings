@@ -3,6 +3,8 @@ import {readAssetStates} from './asset-state.js';
 
 const profiles={chop:'strike',pick_up:'grasp',sit:'support',carry:'carry'};
 const bad=reason=>({status:'blocked',reason});
+// Size is a score: 2 is "normal" and becomes scale 1. A live answer near 2 (a table scored 1.8 is about 0.9×) is still that size.
+const normalSize=subject=>subject?.count===1&&Number.isFinite(subject.scale)&&subject.scale>0&&Math.abs(Math.log2(subject.scale))<.375;
 export function compileWorkPlan(scene,answers) {
   const people=scene.subjects.filter(p=>byId.get(p.id)?.actions==='humanoid'&&['quaternius','mixamo'].includes(byId.get(p.id)?.rig));
   const trees=scene.subjects.filter(p=>byId.get(p.id)?.category==='plants/trees');
@@ -37,11 +39,11 @@ export function compileWorkPlan(scene,answers) {
   if(def.forms&&!Object.hasOwn(def.forms,target.form))return bad('The requested target form is not in the catalog.');
   const support=answers[actor.id+'.work_support']?.choice??'ground';
   if((profile==='grasp'||profile==='carry')&&!['ground','crate','coffee_table'].includes(support))return bad('This pickup support surface has no validated adapter yet.');
-  if((profile==='grasp'||profile==='carry')&&support!=='ground'&&!scene.subjects.some(p=>p.id===support&&p.count===1&&Math.abs(p.scale-1)<1e-6))return bad('The pickup needs one normal-size selected support in the scene.');
+  if((profile==='grasp'||profile==='carry')&&support!=='ground'&&!scene.subjects.some(p=>p.id===support&&normalSize(p)))return bad('The pickup needs one normal-size selected support in the scene.');
   const destination=answers[actor.id+'.work_destination']?.choice??'none';
   if(profile==='carry'&&!['crate','coffee_table'].includes(destination))return bad('The carry needs a crate or a coffee table to set the object on.');
   if(profile==='carry'&&destination===support)return bad('The carry needs a different place from where the object starts.');
-  if(profile==='carry'&&!scene.subjects.some(p=>p.id===destination&&p.count===1&&Math.abs(p.scale-1)<1e-6))return bad('The carry needs one normal-size destination in the scene.');
+  if(profile==='carry'&&!scene.subjects.some(p=>p.id===destination&&normalSize(p)))return bad('The carry needs one normal-size destination in the scene.');
   const intent={action,profile,actorId:actor.id,targetId,actorScale:actor.scale,targetScale:target.scale,
     ...(def.forms?{form:target.form}:{}),
     ...((profile==='grasp'||profile==='carry')&&support!=='ground'?{pedestal:support}:{}),
