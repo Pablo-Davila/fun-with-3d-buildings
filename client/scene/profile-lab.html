@@ -1,0 +1,16 @@
+<!doctype html><html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Interaction profile experiments</title><link rel="icon" href="data:,">
+<link rel="stylesheet" href="./contact-lab.css"><style>.labels{grid-template-columns:repeat(2,minmax(0,1fr))}.viewport{height:480px}select{background:#25323d;color:inherit;padding:9px;border-radius:6px;max-width:100%}#policy{line-height:1.6;max-width:1000px}#profile-summary{font-size:13px;color:#aeb9c6}.controls{margin:16px 0}.limits{max-width:1050px;line-height:1.6;font-size:13px;color:#b4c1ce}</style>
+<script type="importmap">{"imports":{"three":"/vendor/three/build/three.webgpu.js","three/webgpu":"/vendor/three/build/three.webgpu.js","three/tsl":"/vendor/three/build/three.tsl.js","three/addons/":"/vendor/three/examples/jsm/","@pixiv/three-vrm":"/vendor/three-vrm/lib/three-vrm.module.min.js"}}</script>
+</head><body>
+<header><a href="./contact-lab.html">← Chopping comparison</a><a href="./agent-lab.html">Live Jev planner</a><a href="./interaction-suite.html">Full evaluation suite</a></header>
+<main><h1>Different actions need different contacts.</h1><p class="intro">Existing assets and motions, with separate strike, grasp and support profiles. These are component experiments.</p>
+<p id="profile-summary"></p><label class="controls">Situation <select id="case" aria-label="Profile situation"></select></label>
+<p id="policy"></p><p id="limits" class="limits"></p>
+<div class="controls"><button id="play" disabled>Play</button><button id="event" disabled>Show contact phase</button><label class="timeline">Clip position <input id="time" aria-label="Clip position" type="range" min="0" max="1" step=".001" value="0"></label><label><input id="markers" type="checkbox" checked> Contact markers</label></div>
+<div class="labels"><section><h2>Default separation</h2><p>The same motion, placed beside the target.</p></section><section><h2>Profile fit</h2><p>Contact-specific phase selection and placement.</p></section></div>
+<div class="viewport"><canvas id="scene" aria-label="Default and profile-fitted interaction views"></canvas><p id="status" role="status">Loading existing assets…</p></div>
+<div class="labels" id="metrics"></div>
+<p class="note">Playback loops replay the fixture from its initial state. A successful pickup attaches the prop at the selected phase; scrubbing backward resets it. Declared occupied hands/seats and oversized fruit are declined before action. These states are provided by the fixture, not inferred from an image. No Jev requests are made.</p>
+<p class="note">Contact/seat/foot markers are bone and geometry proxies. Zero fitted gap or attachment drift is partly guaranteed by construction. Passing a component does not establish finger closure, whole-body collision safety, visual realism, approach motion or story persistence. The full story interaction remains unmeasured.</p>
+</main><script type="module" src="./profile-lab.js"></script></body></html>

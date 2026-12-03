@@ -1,10 +1,15 @@
 import { subjects } from '/shared/catalog/index.js';
 import { interpret, upgradePlan, remember } from '/shared/interpret.js';
 import { recentPages } from '/shared/questions.js';
+import { compileWorkPlan } from '/shared/work-plan.js';
 import { createStage } from './stage.js';
 import { createPanel } from './panel.js';
 import { createGallery } from './gallery.js';
 import { loadStories, saveStory, deleteStory, newStoryId } from './stories.js';
+import { createStoryAgent } from './story-agent.js';
+import { prepareWork } from './prepare-work.js';
+import { loadFile } from './subject.js';
+import { storySceneBody, workParticipants, fixtureFor, WORK_FIXTURES } from './story-work.js';
 
 const DEBOUNCE_MS = 250;
 const EXAMPLES = [
@@ -28,6 +33,32 @@ const toggle = document.querySelector('#panel-toggle');
 const stage = await createStage(document.querySelector('#stage'));
 const panel = createPanel(panelElement);
 createGallery(document.querySelector('#gallery'));
+let pendingIntent = null;
+const workAgent = createStoryAgent({
+  prepare: intent => prepareWork(intent, loadFile),
+  mount(rig) {
+    stage.mountWork(rig, { hide: workParticipants(pendingIntent), anchor: pendingIntent?.targetId ?? null });
+  },
+});
+stage.setWorkTick(dt => workAgent.tick(dt));
+let configured = false;
+
+function showWork(work, revision) {
+  if (revision !== workAgent.revision) return;
+  if (work?.status !== 'ready') {
+    pendingIntent = null;
+    if (workAgent.state.phase !== 'idle') workAgent.clear();
+    else stage.mountWork(null);
+    return;
+  }
+  // A new sentence replaces the previous interaction, including one still holding a prop.
+  if (workAgent.state.plan?.key && workAgent.state.plan.key !== work.key) {
+    workAgent.clear();
+    revision = workAgent.revision;
+  }
+  pendingIntent = work.intent;
+  return workAgent.apply(work, revision);
+}
 
 function setStatus(state, text) {
   status.className = state;
@@ -92,28 +123,43 @@ async function evaluate(next) {
   if (inFlight) { queue = [...queue.filter(j => j.index !== next.index), next]; return; }
   inFlight = true;
   const started = performance.now();
+  const revision = workAgent.invalidate();
   if (next.index === shownIndex()) setStatus('pending', 'Jev is deciding…');
   try {
-    const response = await fetch('/api/scene', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ page: next.text, story: next.story, active: [...previous.active], setting: previous.setting, dressed: previous.dressing.length > 0 }),
-    });
-    const body = await response.json();
-    if (!response.ok) throw new Error(body.error ?? response.statusText);
+    const canned = !configured && fixtureFor(next.text);
+    let plan, work, body = null;
+    if (canned) {
+      plan = interpret(canned.answers, previous);
+      work = compileWorkPlan(plan, canned.answers);
+    } else {
+      const response = await fetch('/api/scene', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(storySceneBody(next, previous)),
+      });
+      body = await response.json();
+      if (!response.ok) throw new Error(body.error ?? response.statusText);
+      if (next.generation !== generation) return;
+      plan = interpret(body.answers, previous);
+      work = compileWorkPlan(plan, body.answers);
+    }
     if (next.generation !== generation) return;
-    const plan = interpret(body.answers, previous);
     const page = pages()[next.index];
-    if (page?.text === next.text) { page.plan = plan; persist(); }
-    drawn = { ...next, plan };
+    if (page?.text === next.text) { page.plan = plan; page.work = work.status === 'ready' ? work : null; persist(); }
+    drawn = { ...next, plan, work };
     // Only the page on stage is drawn: not a draft erased meanwhile, nor a page the pager moved away from.
     if (next.index !== shownIndex()) return;
     show(plan);
-    panel.render(body, plan, performance.now() - started);
+    if (body) panel.render(body, plan, performance.now() - started);
+    await showWork(work, revision);
     prefetch ??= stage.prefetch(subjects);
     const ms = Math.round(performance.now() - started);
-    setStatus('done', page && !draft() ? `page ${next.index + 1} drawn in ${ms} ms · write what happens next` : `responded ${ms} ms`);
+    if (work.status === 'blocked' || workAgent.state.phase === 'blocked') setStatus('error', work.reason || workAgent.state.message);
+    else if (canned) setStatus('done', 'offline fit · no API key');
+    else setStatus('done', page && !draft() ? `page ${next.index + 1} drawn in ${ms} ms · write what happens next` : `responded ${ms} ms`);
   } catch (error) {
     if (next.generation !== generation) return;
+    pendingIntent = null;
+    if (workAgent.state.phase !== 'idle') workAgent.clear();
     panel.fail(String(error.message));
     setStatus('error', error.message);
   } finally {
@@ -129,6 +175,7 @@ function showPage(index) {
   if (!page) return;
   if (page.plan) {
     show(page.plan);
+    showWork(page.work, workAgent.revision);
     const last = index === pages().length - 1;
     setStatus('done', `page ${index + 1} of ${pages().length}` + (last && !draft() ? ' · write what happens next' : ''));
   } else {
@@ -284,8 +331,15 @@ stage.apply(EMPTY_PLAN);
 // Every visit starts on a new story (the start screen); saved stories open from Stories.
 onInput();
 try {
-  const { configured } = await (await fetch('/api/status')).json();
-  if (!configured) setStatus('', 'add TYPESAFE_API_KEY to .env for live scenes');
+  configured = Boolean((await (await fetch('/api/status')).json()).configured);
+  if (!configured) {
+    setStatus('', 'no API key: the three interaction examples run offline');
+    for (const fixture of WORK_FIXTURES) {
+      const button = Object.assign(document.createElement('button'), { type: 'button', textContent: fixture.text });
+      button.addEventListener('click', () => { input.value = fixture.text; onInput(); input.focus(); });
+      examples.append(button);
+    }
+  }
 } catch { setStatus('error', 'server unavailable, reload to reconnect'); }
 input.disabled = false;
 input.focus();

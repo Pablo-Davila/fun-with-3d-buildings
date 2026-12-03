@@ -1,0 +1,39 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { interpret } from '../shared/interpret.js';
+import { compileWorkPlan } from '../shared/work-plan.js';
+import { storySceneBody, workParticipants, fixtureFor, WORK_FIXTURES } from '../client/scene/story-work.js';
+
+test('the story request opts into work questions', () => {
+  const body = storySceneBody(
+    { text: 'A farmer chops an oak tree.', story: ['Once there was a farm.'] },
+    { active: new Set(['farmer']), setting: 'meadow', dressing: [{ id: 'oak_tree' }] },
+  );
+  assert.equal(body.work, true);
+  assert.equal(body.page, 'A farmer chops an oak tree.');
+  assert.deepEqual(body.story, ['Once there was a farm.']);
+  assert.deepEqual(body.active, ['farmer']);
+  assert.equal(body.setting, 'meadow');
+  assert.equal(body.dressed, true);
+});
+
+test('offline fixtures compile to one ready profile and name every catalog copy to hide', () => {
+  assert.equal(WORK_FIXTURES.length, 3);
+  const expected = { chop: 'strike', pick_up: 'grasp', sit: 'support' };
+  for (const fixture of WORK_FIXTURES) {
+    const canned = fixtureFor(fixture.text);
+    const plan = interpret(canned.answers);
+    const work = compileWorkPlan(plan, canned.answers);
+    assert.equal(work.status, 'ready', fixture.text);
+    assert.equal(work.intent.profile, expected[fixture.action]);
+    assert.equal(work.intent.actorId, fixture.actor);
+    assert.equal(work.intent.targetId, fixture.target);
+    const hidden = workParticipants(work.intent);
+    assert.ok(hidden.includes(fixture.actor) && hidden.includes(fixture.target));
+    if (fixture.action === 'chop') assert.ok(hidden.includes('axe'));
+    if (fixture.support) assert.ok(hidden.includes(fixture.support));
+  }
+  assert.equal(fixtureFor('A girl and her dog walked along the beach'), null);
+  assert.deepEqual(workParticipants(null), []);
+  assert.deepEqual(workParticipants({ profile: 'world', targetId: 'oak_tree' }), []);
+});

@@ -7,7 +7,7 @@ export default async (req) => {
   const { pathname } = new URL(req.url);
   const key = process.env.TYPESAFE_API_KEY;
   try {
-    if (pathname === '/api/status' && req.method === 'GET') return json(200, { configured: Boolean(key) });
+    if (pathname === '/api/status' && req.method === 'GET') return json(200, { configured: Boolean(key), workPlanner: 2 });
     if (pathname === '/api/scene' && req.method === 'POST') {
       if (req.headers.get('content-type')?.split(';')[0] !== 'application/json') return json(415, { error: 'Expected JSON.' });
       const text = await req.text();

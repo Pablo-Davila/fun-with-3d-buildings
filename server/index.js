@@ -44,7 +44,7 @@ const server = http.createServer(async (req, res) => {
   const json = (status, data) => res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(JSON.stringify(data));
   try {
     const { pathname } = new URL(req.url, 'http://localhost');
-    if (pathname === '/api/status' && req.method === 'GET') return json(200, { configured: Boolean(await typeSafeKey()) });
+    if (pathname === '/api/status' && req.method === 'GET') return json(200, { configured: Boolean(await typeSafeKey()), workPlanner: 2 });
     if (pathname === '/api/scene' && req.method === 'POST') {
       const [status, body] = await readJson(req);
       if (status !== 200) return json(status, body);
