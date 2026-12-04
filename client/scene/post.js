@@ -74,7 +74,44 @@ export function createPost(renderer, scene, camera) {
     pipeline.needsUpdate = true;
   }
 
+  // three.js keeps a compile's progress on the renderer, so two at once (a model's and a
+  // plant bake's, say) trip over each other: every compile takes its turn, and the next
+  // starts a task later, after what waited on the last one (a bake's renders) has run.
+  const compileAsync = renderer.compileAsync.bind(renderer);
+  let turn = Promise.resolve();
+  const inTurn = job => {
+    const done = turn.then(job);
+    turn = done.catch(() => {}).then(() => new Promise(resolve => setTimeout(resolve)));
+    return done;
+  };
+  renderer.compileAsync = (...args) => inTurn(() => compileAsync(...args));
+
   return {
+    /*
+     * Compiles the shaders `object` needs to be drawn into `scene` by this pipeline (as
+     * three.js's PassNode.compileAsync does for a whole pass), in the background, so the
+     * frame it first shows in doesn't stall on them. Everything in it is compiled, also
+     * what is off screen or hidden now. Resolves when done.
+     */
+    compile: object => inTurn(() => {
+      const previous = { target: renderer.getRenderTarget(), mrt: renderer.getMRT() }, hidden = [], culled = [];
+      object.traverse(node => {
+        if (!node.visible) { node.visible = true; hidden.push(node); }
+        if (node.frustumCulled) { node.frustumCulled = false; culled.push(node); }
+      });
+      scenePass.renderTarget.samples = scenePass.options.samples ?? renderer.samples;
+      renderer.setRenderTarget(scenePass.renderTarget);
+      renderer.setMRT(scenePass.getMRT());
+      // compileAsync gathers what it compiles before it first waits, so the settings are put
+      // back straight away; it sets the MRT again each time it pauses, so that is put back
+      // once more at the end (the frames in between set their own, see stage.js).
+      try { return compileAsync(object, camera, scene).finally(() => renderer.setMRT(previous.mrt)); } finally {
+        renderer.setRenderTarget(previous.target);
+        renderer.setMRT(previous.mrt);
+        for (const node of hidden) node.visible = false;
+        for (const node of culled) node.frustumCulled = true;
+      }
+    }),
     setSize() {},  // the pipeline follows the renderer's size
     // The picture's metered brightness before exposure (null until the first reading).
     get brightness() { return meter.brightness; },

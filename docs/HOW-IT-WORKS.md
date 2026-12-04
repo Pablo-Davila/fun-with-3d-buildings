@@ -28,6 +28,15 @@ Enter adds the draft as a page. Each page keeps the plan it was drawn with, so t
 
 Requests run one at a time. While one is in flight, the queue keeps the latest draft plus any added page still waiting for its scene, so a page added mid-request is always drawn. Answers that arrive for a page no longer on stage are stored with that page but not shown, and answers from a story that has since been closed are dropped.
 
+## How a scene builds up
+
+A new page's scene fills in over several frames rather than all at once, so the frame rate holds:
+
+- Each model joins the scene once its shaders are compiled in the background (`post.compile`, three.js's `compileAsync` in the render pipeline's scene pass), and a fitted interaction rig the same way; until then the camera waits for the cast as before.
+- The plants are made one species per frame, their far impostors bake while the scene keeps drawing, and the whole set shows at once when its shaders are compiled. The stage hands each bake back its render settings after every frame.
+- The land (terrain, sea and rivers) is made while the start screen shows, one part per frame.
+- The sky's light is re-rendered into the same environment texture, so a moving sun doesn't rebuild every material.
+
 ## Start screen
 
 Before a story has any pages, the stage shows a start screen (`client/scene/intro.js`). An open storybook (Quaternius, CC0, listed in `UI_MODELS` so Jev is never asked about it) floats and sways while sparkles rise from its pages, in front of an animated night sky drawn by a shader: drifting clouds, aurora ribbons, twinkling stars and a glow behind the book. Typing the first page eases the camera down into the book's pages (and back out if the box is cleared). When the first scene arrives, the book grows past the camera as it fades, so the scene appears from inside it; clearing the box on an empty story brings the start screen back. The exit runs on a fixed clock (0.6 s, or 1.1 s for the dive) and fades the book fully out before the camera turns to the scene.

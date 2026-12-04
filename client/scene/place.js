@@ -1,9 +1,9 @@
 import * as THREE from 'three/webgpu';
 import { Fn, min, max, vec4, smoothstep, emissive } from 'three/tsl';
 import { SkyMesh } from 'three/addons/objects/SkyMesh.js';
-import { Scatter, disposeLayers } from 'threejs-scatter';
+import { Scatter, disposeLayers, fitLodBudget } from 'threejs-scatter';
 import { createVegetationLayers, setTreeEnvironment, species as PLANTS } from 'threejs-trees';
-import { createLand } from './land.js';
+import { createLand, afterFrame } from './land.js';
 
 const damp = THREE.MathUtils.damp;
 // Plants on the land (threejs-trees species and rocks, streamed by threejs-scatter), from
@@ -15,6 +15,7 @@ const damp = THREE.MathUtils.damp;
 // water, on snow or in a city.
 const VEGETATION = { seed: 3, variants: 3, impostor: { mode: 'octahedral', frames: 8, size: 512, hemisphere: true, alphaTest: .5 } };
 const VEGETATION_REACH = 900;  // metres round the camera
+const TRIANGLE_BUDGET = 3e6;  // triangles each set of plants may draw (threejs-trees' default), see fitDetail
 const TREE_HEIGHT = 4;        // species at least this tall (preset height, metres) are trees: shared points, far impostors
 const FOREST_CLEARING = 1;    // metres between the cast's reach and the nearest trunks and rocks
 const COVER_CLEARING = 1.5;   // half-width of the lane low plants leave toward the camera
@@ -30,6 +31,24 @@ const NONE_DOUBT = .1;
 const amount = level => Math.max(0, (level ?? 0) - NONE_DOUBT) / (1 - NONE_DOUBT);
 const SKY_PEAK = 1.2;  // the brightest the sky is drawn: only the sun reaches above 1
 const likeliest = answer => Object.keys(answer).reduce((a, b) => answer[b] > answer[a] ? b : a);
+const triangles = geometry => Math.floor((geometry.index ? geometry.index.count : geometry.getAttribute('position').count) / 3);
+
+/*
+ * createVegetationLayers fits the detail distances of all the layers it makes to one
+ * triangle budget. Plants made one species at a time (so no frame waits for more than
+ * one) are fitted together here instead, the same way: `made` lists each species' layers
+ * with its density.
+ */
+function fitDetail(made) {
+  const layers = made.flatMap(({ layers, density }) => layers.map(layer => ({ layer, share: density / layers.length })));
+  const fit = fitLodBudget(layers.map(({ layer, share }) => ({
+    distances: [...layer.lods.map(lod => lod.distance), ...layer.impostor ? [layer.impostor.distance] : []],
+    triangles: layer.lods.map(lod => triangles(lod.geometry)),
+    instancesPerM2: .6 / layer.spacing ** 2 * Math.min(1, share),
+    impostor: Boolean(layer.impostor),
+  })), TRIANGLE_BUDGET);
+  layers.forEach(({ layer }, i) => layer.lods.forEach((lod, j) => { lod.distance = fit.distances[i][j]; }));
+}
 
 /*
  * A place built from Jev's answers: outdoors, a physical sky with its own clouds
@@ -38,9 +57,10 @@ const likeliest = answer => Object.keys(answer).reduce((a, b) => answer[b] > ans
  * (environment map). Indoors nothing is drawn yet (the stage's
  * studio backdrop shows). camera: what the land and plants stream round; sun: the key
  * light (lights the water, shines through leaves); renderer: bakes the plants' far
- * impostors and computes the waves.
+ * impostors and computes the waves. compile(object): compiles an object's shaders before
+ * it shows (post.js).
  */
-export function createPlace(scene, pmrem, { camera, sun: light, renderer }) {
+export function createPlace(scene, pmrem, { camera, sun: light, renderer, compile }) {
   const root = new THREE.Group();
   scene.add(root);
 
@@ -72,7 +92,7 @@ export function createPlace(scene, pmrem, { camera, sun: light, renderer }) {
   const groundOf = (x, z) => land ? land.groundAt(x, z) : 0;
 
   // Plants, on the land as it stands at its current spot.
-  const status = { baking: 0 };  // impostor bakes in progress (see `baking` below)
+  const status = { baking: 0 };  // plant sets being made (their impostors bake meanwhile)
   const vegetation = (() => {
     let bakes = Promise.resolve();  // one at a time: each renders through the shared renderer
     // layers: species name → { density, clearing, by: biome index → density at full weight }.
@@ -90,19 +110,37 @@ export function createPlace(scene, pmrem, { camera, sun: light, renderer }) {
     };
     const scatter = Scatter.create({ camera, terrain: groundOf, layers: [], seed: VEGETATION.seed, maxDistance: VEGETATION_REACH });
     let kinds = '', plantedFor = '', layers = [];
+    // Compiles the plants' shaders before they show: a scatter that is never drawn makes
+    // one of each mesh the real one can draw (every level of detail and impostor).
+    const precompile = async built => {
+      const probe = new Scatter({ camera, terrain: groundOf, layers: built, seed: VEGETATION.seed, maxDistance: VEGETATION_REACH });
+      built.forEach((layer, i) => { for (let level = 0; level < layer.lods.length + (layer.impostor ? 1 : 0); level++) probe.ensurePool(i, level, 1); });
+      try { await compile(probe.object); } finally { probe.dispose(); }
+    };
     // Trees get impostors far off; low plants and rocks are too small for them and end
-    // with their simplified mesh instead.
+    // with their simplified mesh instead. The plants are made one species at a time
+    // between frames, and the scene keeps drawing while their impostors bake, so it
+    // stays smooth; they show all at once when they are ready, compiled.
     const grow = sets => bakes = bakes.then(async () => {
-      const names = JSON.stringify(sets);
-      if (names !== kinds) return;  // the land moved on meanwhile
+      const names = JSON.stringify(sets), current = () => names === kinds;
+      if (!current()) return;  // the land moved on meanwhile
       status.baking++;
       const built = [];
       try {
         for (const { species, impostors } of sets) {
-          if (species.length) built.push(...await createVegetationLayers({ ...VEGETATION, renderer: impostors ? renderer : undefined, species, density }));
+          const made = [];
+          for (const one of species) {
+            await afterFrame();
+            if (!current()) break;
+            const layers = await createVegetationLayers({ ...VEGETATION, renderer: impostors ? renderer : undefined, species: [one], density, triangleBudget: Infinity });
+            made.push({ layers, density: one.density });
+            built.push(...layers);
+          }
+          fitDetail(made);
         }
+        if (current() && built.length) await precompile(built);
       } finally { status.baking--; }
-      if (names !== kinds) return disposeLayers(built);
+      if (!current()) return disposeLayers(built);
       const old = layers;
       scatter.set({ layers: layers = built });
       disposeLayers(old);
@@ -150,9 +188,11 @@ export function createPlace(scene, pmrem, { camera, sun: light, renderer }) {
   root.add(sky, vegetation.object);
 
   const state = { indoor: 0, snow: 0, wet: 0 };
+  const makeLand = () => land ??= createLand(scene, { camera, renderer, sun: light });
   return {
-    // True while plants' impostors are being baked: render nothing meanwhile.
-    get baking() { return status.baking > 0; },
+    // Makes the land ahead (call it while the start screen shows), so the first page
+    // outdoors doesn't wait for it. It stays hidden until a page is outdoors.
+    prepare: () => makeLand().ready,
     // Height of the ground or water at local (x, z), in metres above the stage (0 indoors and with no place).
     heightAt: (x, z) => root.visible && land ? land.heightAt(x, z) : 0,
     // Where a model fits nearest local (x, z) (see land.js `settle`); null where nothing fits or there is no land.
@@ -177,7 +217,7 @@ export function createPlace(scene, pmrem, { camera, sun: light, renderer }) {
 
       // The land: the place's biome, shaped by the likeliest options of its answers (so a
       // small drift in doubt doesn't move the stage).
-      land ??= createLand(scene, { camera, renderer, sun: light });
+      makeLand();
       land.shape({
         biome: setting.biome, city: Boolean(setting.city), open: setting.land === false,
         water: likeliest(build?.water ?? { none: 1 }), lie: likeliest(build?.lie ?? { valley: 1 }),
@@ -188,7 +228,8 @@ export function createPlace(scene, pmrem, { camera, sun: light, renderer }) {
       state.wet = damp(state.wet, ground.puddles ?? 0, .25, dt);
       vegetation.plant(land.biomes, { side, snow: amount(ground.snow), version: land.version, extent });
       vegetation.update();
-      setTreeEnvironment({ windStrength: .05 + .6 * wind, sun: light, snow: state.snow, wetness: state.wet });
+      // Impostors bake still: the wind is left as the bake set it meanwhile.
+      setTreeEnvironment({ ...!status.baking && { windStrength: .05 + .6 * wind }, sun: light, snow: state.snow, wetness: state.wet });
 
       // Sky: the sun from the light preset; cloud cover and drift from the answers.
       for (const s of [sky, lightSky]) {
@@ -199,12 +240,12 @@ export function createPlace(scene, pmrem, { camera, sun: light, renderer }) {
         s.cloudDensity.value = .3 + .5 * clouds;
         s.cloudSpeed.value = .00002 * (1 + 8 * wind);
       }
-      // Re-light the models only when the sun or the cloud cover has changed noticeably.
+      // Re-light the models only when the sun or the cloud cover has changed noticeably,
+      // into the same texture: a new one would rebuild every material's shader.
       if (!litFor || litFor.angleTo(sun) > .05 || Math.abs(sky.cloudCoverage.value - litClouds) > .1) {
         litFor = sun.clone();
         litClouds = sky.cloudCoverage.value;
-        lit?.dispose();
-        lit = pmrem.fromScene(lightScene);
+        lit = pmrem.fromScene(lightScene, 0, .1, 100, { renderTarget: lit });
       }
       return lit.texture;
     },
