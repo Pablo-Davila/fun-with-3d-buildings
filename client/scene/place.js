@@ -3,7 +3,7 @@ import { SkyMesh } from 'three/addons/objects/SkyMesh.js';
 import { Scatter, disposeLayers } from 'threejs-scatter';
 import { createVegetationLayers, setTreeEnvironment } from 'threejs-trees';
 import { DEFAULT_WIND } from 'threejs-water';
-import { createLand, afterFrame } from './land.js';
+import { createLand, afterFrame, VIEW } from './land.js';
 
 const damp = THREE.MathUtils.damp;
 // Plants: the biome's own scatter table (threejs-biomes) grown by threejs-trees and spread
@@ -16,6 +16,10 @@ const CAST_CLEARING = 1;  // metres between the cast's reach and the nearest pla
 // held with some doubt and show nothing.
 const NONE_DOUBT = .1;
 const amount = level => Math.max(0, (level ?? 0) - NONE_DOUBT) / (1 - NONE_DOUBT);
+// SkyMesh's own settings, tuned down from its defaults so the sky and the light it gives
+// don't wash the scene out: blueness (default 1), the sun's glow (.005) and how tight it is
+// (.8), and the sun disc's brightness (1).
+const SKY = { rayleigh: .5, mieCoefficient: .0002, mieDirectionalG: .95, sunDisc: .001 };
 const likeliest = answer => Object.keys(answer).reduce((a, b) => answer[b] > answer[a] ? b : a);
 // Keeps the shader programs three.js frees until the returned function is called. Each
 // impostor bake builds its bake materials afresh and disposes them afterwards, so without
@@ -55,6 +59,11 @@ export function createPlace(scene, pmrem, { camera, sun: light, renderer, compil
   const lightSky = new SkyMesh();
   lightSky.scale.setScalar(2000);
   lightSky.showSunDisc.value = 0;
+  for (const s of [sky, lightSky]) {
+    s.mieCoefficient.value = SKY.mieCoefficient;
+    s.mieDirectionalG.value = SKY.mieDirectionalG;
+  }
+  sky.showSunDisc.value = SKY.sunDisc;  // SkyMesh multiplies the disc's brightness by it
   const lightScene = new THREE.Scene();
   lightScene.add(lightSky);
   let lit = null, litFor = null, litClouds = -1;
@@ -63,7 +72,7 @@ export function createPlace(scene, pmrem, { camera, sun: light, renderer, compil
   let land = null;
   const groundOf = (x, z) => land ? land.groundAt(x, z) : 0;
   const plantState = { extent: 0 };
-  const scatter = Scatter.create({ camera, terrain: groundOf, layers: [] });
+  const scatter = Scatter.create({ camera, terrain: groundOf, layers: [], maxDistance: VIEW });  // no further than the land is drawn
   // Where the biome holds the ground, off the cast's ground.
   const density = (name, x, z) => Math.hypot(x, z) < plantState.extent + CAST_CLEARING ? 0 : land.plantsAt(x, z);
   const status = { baking: 0 };  // plant sets being made (their impostors bake meanwhile)
@@ -71,7 +80,7 @@ export function createPlace(scene, pmrem, { camera, sun: light, renderer, compil
   // Compiles the plants' shaders before they show: a scatter that is never drawn makes
   // one of each mesh the real one can draw (every level of detail and impostor).
   const precompile = async built => {
-    const probe = new Scatter({ camera, terrain: groundOf, layers: built });
+    const probe = new Scatter({ camera, terrain: groundOf, layers: built, maxDistance: VIEW });
     built.forEach((layer, i) => { for (let level = 0; level < layer.lods.length + (layer.impostor ? 1 : 0); level++) probe.ensurePool(i, level, 1); });
     try { await compile(probe.object); } finally { probe.dispose(); }
   };
@@ -154,7 +163,7 @@ export function createPlace(scene, pmrem, { camera, sun: light, renderer, compil
       for (const s of [sky, lightSky]) {
         s.sunPosition.value.copy(sun);
         s.turbidity.value = turbidity;
-        s.rayleigh.value = sun.y < 0 ? .3 : 2;
+        s.rayleigh.value = sun.y < 0 ? .3 : SKY.rayleigh;
         s.cloudCoverage.value = damp(s.cloudCoverage.value, clouds * .85, 1, dt);
         s.cloudDensity.value = .3 + .5 * clouds;
         s.cloudSpeed.value = .00002 * (1 + 8 * wind);

@@ -18,7 +18,7 @@ const SEED = 'jev';
 // beaches rise out of the sea within a few dozen metres, above the waves, rather than
 // lying flat for hundreds.
 const COAST = { continents: { curve: [[-1, -140], [-.45, -70], [-.2, -12], [-.01, -2], [0, 0], [.01, 3], [.15, 8], [.45, 30], [1, 70]] }, rules: { coastHeight: 4 } };
-const VIEW = 1000;                    // metres of land drawn round the camera
+export const VIEW = 300;              // metres of land drawn round the camera
 const TERRAIN = { viewDistance: VIEW, receiveShadow: true, material: { haze: 0 } };  // haze: the stage's own fog
 // The stage spot is chosen from a survey of the world: a grid of SURVEY.step metres out
 // to SURVEY.reach round the origin.

@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { fog, uniform, exp, float, positionView, positionWorld } from 'three/tsl';
+import { fog, uniform, densityFogFactor, exponentialHeightFogFactor } from 'three/tsl';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { byId } from '/shared/catalog/index.js';
@@ -31,9 +31,12 @@ const DRAFT = [.1, .3, 2];  // how deep water a floating model needs: this share
 const draft = height => THREE.MathUtils.clamp(DRAFT[0] * height, DRAFT[1], DRAFT[2]);
 // An orbit turns this far round the scene (radians, about 70°), easing in and out like the push-in.
 const ORBIT_ARC = 1.2;
+// The sun's shadows reach at least this far (metres) each way round the stage, so the trees and
+// buildings round it cast them too; SHADOW_MAP pixels across keep them sharp at that size.
+const SHADOW_REACH = 50, SHADOW_MAP = 4096;
+const EXPOSURE = .87;  // all light presets' exposure scaled by this (tuned on the SkyMesh sky)
 const FAR_SIGHT = 10000, NEAR_SIGHT = 12;  // metres seen through clear air and through the densest fog
 const MIST_HEIGHT = 1.2, MIST = .006;
-const AUTO_EXPOSURE = { adapt: .6, range: [.5, 2] };  // share of the metered correction applied, and its limits
 // The reader can fly the camera: arrows or WASD move along the ground, Space or E rises,
 // Shift or Q sinks (FLY_SPEED m/s, faster the higher it flies).
 const FLY_KEYS = { forward: ['ArrowUp', 'KeyW'], back: ['ArrowDown', 'KeyS'], left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], up: ['Space', 'KeyE'], down: ['ShiftLeft', 'ShiftRight', 'KeyQ'] };
@@ -129,15 +132,11 @@ export async function createStage(canvas) {
   const studio = pmrem.fromScene(new RoomEnvironment(), .04).texture;
   scene.environment = studio;
   scene.background = STUDIO_BACKDROP.clone();
-  // One fog over everything: haze that thickens with distance (light haze lets far
-  // mountains show faintly; dense fog hides the stage's edge), plus mist lying low
-  // over the ground.
+  // One fog over everything, from three.js's own fog: haze that thickens with distance
+  // (light haze lets far mountains show faintly; dense fog hides the stage's edge), and
+  // height fog for mist lying up to MIST_HEIGHT above the stage's level.
   const air = { color: uniform(new THREE.Color(0xc9d3dc)), haze: uniform(0), mist: uniform(0) };
-  const haze = exp(positionView.z.mul(air.haze)).oneMinus();
-  // The mist is at most MIST_HEIGHT deep over any ground, the land below the stage included
-  // (three.js's exponentialHeightFogFactor, measured from the point rather than from y = 0).
-  const misty = float(MIST_HEIGHT).sub(positionWorld.y).clamp(0, MIST_HEIGHT).mul(positionView.z.negate());
-  scene.fogNode = fog(air.color, haze.max(exp(air.mist.mul(air.mist).mul(misty).mul(misty).negate()).oneMinus()));
+  scene.fogNode = fog(air.color, densityFogFactor(air.haze).max(exponentialHeightFogFactor(air.mist, MIST_HEIGHT)));
 
   // Lights: the sun (key), sky fill, a rim light from behind, a spotlight for the
   // main subject, and a fixed pool of point lights for switched-on props (a fixed
@@ -145,7 +144,7 @@ export async function createStage(canvas) {
   // brightest prop's, casts shadows too.
   const key = new THREE.DirectionalLight(0xffffff, 2);
   key.castShadow = true;
-  key.shadow.mapSize.set(2048, 2048);
+  key.shadow.mapSize.set(SHADOW_MAP, SHADOW_MAP);
   key.shadow.normalBias = .02;
   const fill = new THREE.HemisphereLight(0xdde8ff, 0x3a3328, .4);
   const rim = new THREE.DirectionalLight(0xffffff, 0);
@@ -168,7 +167,7 @@ export async function createStage(canvas) {
   // Targets set by apply(); `now` eases toward them.
   const light = blendPresets(LIGHT_PRESETS, { daylight: 1 });
   const target = { light, fogColor: light.fogColor.clone(), grade: new THREE.Color(1, 1, 1), fov: 38 };
-  const now = { ...blendPresets(LIGHT_PRESETS, { daylight: 1 }), grade: new THREE.Color(1, 1, 1), fov: 38, tilt: 0, spot: 0, rim: 0, glow: 0, vignette: 0, flash: 0, wind: .1, rain: 0, snow: 0, hail: 0, fog: 0, mist: 0, auto: 1 };
+  const now = { ...blendPresets(LIGHT_PRESETS, { daylight: 1 }), grade: new THREE.Color(1, 1, 1), fov: 38, tilt: 0, spot: 0, rim: 0, glow: 0, vignette: 0, flash: 0, wind: .1, rain: 0, snow: 0, hail: 0, fog: 0, mist: 0 };
   const subjects = new Map();
   const stage = { pathLength: 6, circleRadius: 4, extent: 4 };
   let plan = null, order = [], anchors = new Set();
@@ -477,7 +476,7 @@ export async function createStage(canvas) {
     const dt = Math.min(clock.getDelta(), .1), time = clock.getElapsed();
     adaptResolution(dt, time);
     const p = plan;
-    for (const field of ['keyIntensity', 'elevation', 'fill', 'exposure', 'environment', 'skyElevation', 'turbidity', 'meter']) now[field] = damp(now[field], target.light[field], 2.5, dt);
+    for (const field of ['keyIntensity', 'elevation', 'fill', 'exposure', 'environment', 'skyElevation', 'turbidity']) now[field] = damp(now[field], target.light[field], 2.5, dt);
     for (const field of ['key', 'tint']) now[field].lerp(target.light[field], 1 - Math.exp(-2.5 * dt));
     now.fogColor.lerp(target.fogColor, 1 - Math.exp(-2.5 * dt));
     now.grade.lerp(target.grade, 1 - Math.exp(-2.5 * dt));
@@ -506,9 +505,10 @@ export async function createStage(canvas) {
     const lightAzimuth = goal.azimuth + Math.atan2(lx, lz);
     const elevation = THREE.MathUtils.degToRad(THREE.MathUtils.lerp(now.elevation, 80, direction.top ?? 0));
     const sun = new THREE.Vector3(Math.sin(lightAzimuth) * Math.cos(elevation), Math.sin(elevation), Math.cos(lightAzimuth) * Math.cos(elevation));
-    key.position.copy(center).addScaledVector(sun, size);
+    const reach = Math.max(size * .6, SHADOW_REACH);
+    key.position.copy(center).addScaledVector(sun, reach * 2);
     key.target.position.copy(center);
-    Object.assign(key.shadow.camera, { left: -size * .6, right: size * .6, top: size * .6, bottom: -size * .6, near: .1, far: size * 3 });
+    Object.assign(key.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: .1, far: reach * 4 });
     key.shadow.camera.updateProjectionMatrix();
     const dim = 1 - .75 * now.spot;
     key.color.copy(now.key);
@@ -526,16 +526,11 @@ export async function createStage(canvas) {
     }
     // As bright at the subject as a daylight key light, however high the spot hangs.
     spot.intensity = now.spot * SPOT_LUX * spot.position.distanceTo(spot.target.position) ** spot.decay;
-    // Automatic exposure, as a camera meters: part of the way from the light's own exposure
-    // toward the brightness its mood has on an ordinary scene, so pale sand or snow is
-    // toned down and a shaded forest floor brought up while night stays dark.
-    const metered = p && post.brightness ? THREE.MathUtils.clamp((now.meter / post.brightness) ** AUTO_EXPOSURE.adapt, ...AUTO_EXPOSURE.range) : 1;
-    now.auto = damp(now.auto, metered, 1.5, dt);
-    renderer.toneMappingExposure = (now.exposure + now.flash * .5) * now.auto;
+    renderer.toneMappingExposure = EXPOSURE * now.exposure + now.flash * .5;
     scene.environmentIntensity = now.environment * (1 - .6 * now.spot);
     air.color.value.copy(now.fogColor);
     // Seen to about 10 km in clear air, 12 m in the densest fog.
-    air.haze.value = 3 / (FAR_SIGHT * (NEAR_SIGHT / FAR_SIGHT) ** (now.fog ** 2));
+    air.haze.value = Math.sqrt(3) / (FAR_SIGHT * (NEAR_SIGHT / FAR_SIGHT) ** (now.fog ** 2));
     air.mist.value = MIST * now.mist;
 
     // The place, built from the answers (sky, land, water, plants). The sky's sun sits at
@@ -626,7 +621,7 @@ export async function createStage(canvas) {
     // Dutch angle: roll the camera after the controls have aimed it.
     camera.rotateZ(now.tilt * .2);
     post.render({
-      bloom: now.glow * 1.5, miniature: p?.look.miniature ?? 0, tint: now.grade, darkEdges: now.vignette + .4 * now.spot, time,
+      bloom: now.glow * 1.5, miniature: p?.look.miniature ?? 0, focus: camera.position.distanceTo(orbit.target), tint: now.grade, darkEdges: now.vignette + .4 * now.spot,
     });
   }
 

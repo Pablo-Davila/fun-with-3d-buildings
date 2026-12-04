@@ -3,24 +3,22 @@ import { Fn, uniform, vec2, vec3, vec4, dot, sin, normalize, positionLocal, mode
 
 /*
  * What Jev's answers look like. Each light preset sets the key (sun) light, fill,
- * exposure, how much the scene is tinted, fog colour, the sky's sun and the
- * brightness automatic exposure aims for (`meter`: what the
- * camera's meter reads on an ordinary meadow scene in that light); each shot preset sets camera distance, elevation and the height
- * it aims at. Shot distributions blend between them; the light is the likeliest preset.
+ * exposure, how much the scene is tinted, fog colour and the sky's sun; each shot preset
+ * sets camera distance, elevation and the height it aims at. Shot distributions blend between them; the light is the likeliest preset.
  */
-const light = (key, keyIntensity, elevation, fill, exposure, environment, tint, fogColor, skyElevation, turbidity, meter) =>
-  ({ key, keyIntensity, elevation, fill, exposure, environment, tint, fogColor, skyElevation, turbidity, meter });
+const light = (key, keyIntensity, elevation, fill, exposure, environment, tint, fogColor, skyElevation, turbidity) =>
+  ({ key, keyIntensity, elevation, fill, exposure, environment, tint, fogColor, skyElevation, turbidity });
 export const LIGHT_PRESETS = {
-  daylight: light(0xfff1e0, 2.4, 55, .45, 1, 1, 0xffffff, 0xc9d3dc, 45, 6, .18),
-  golden: light(0xffb370, 2.8, 16, .45, 1.05, 1, 0xffe9d1, 0xe6b98f, 6, 10, .068),
-  blue_hour: light(0x7f9cff, .8, 6, .35, .85, .55, 0x7d8fc4, 0x4a5a85, -2, 4, .014),
-  overcast: light(0xdfe5ee, .55, 65, .6, .92, 1, 0xc9ced6, 0xb4bbc4, 25, 20, .076),
-  night: light(0x8aa4ff, .35, 40, .1, .75, .3, 0x4a5878, 0x1b2233, -6, 2, .0081),
-  candlelit: light(0xff9a4a, .6, 20, .08, .8, .25, 0x6e4a33, 0x2a1d14, -8, 2, .011),
-  dramatic: light(0xc9d6ff, 2.8, 14, .12, .82, .45, 0x8794ad, 0x4c5566, 5, 18, .053),
-  spooky: light(0x9cffb0, .7, 25, .12, .75, .3, 0x4f6b5a, 0x2e4a3a, -4, 8, .021),
-  underwater: light(0x7fe0ff, 1.2, 80, .5, .85, .6, 0x5aa7b8, 0x1f6f86, 30, 20, .078),
-  neon: light(0xff4fd8, 1.6, 30, .3, .9, .4, 0x6b4a9a, 0x2a1a4a, -6, 2, .019),
+  daylight: light(0xfff1e0, 2.4, 55, .45, 1, 1, 0xffffff, 0xc9d3dc, 45, 6),
+  golden: light(0xffb370, 2.8, 16, .45, 1.05, 1, 0xffe9d1, 0xe6b98f, 6, 10),
+  blue_hour: light(0x7f9cff, .8, 6, .35, .85, .55, 0x7d8fc4, 0x4a5a85, -2, 4),
+  overcast: light(0xdfe5ee, .55, 65, .6, .92, 1, 0xc9ced6, 0xb4bbc4, 25, 20),
+  night: light(0x8aa4ff, .35, 40, .1, .75, .3, 0x4a5878, 0x1b2233, -6, 2),
+  candlelit: light(0xff9a4a, .6, 20, .08, .8, .25, 0x6e4a33, 0x2a1d14, -8, 2),
+  dramatic: light(0xc9d6ff, 2.8, 14, .12, .82, .45, 0x8794ad, 0x4c5566, 5, 18),
+  spooky: light(0x9cffb0, .7, 25, .12, .75, .3, 0x4f6b5a, 0x2e4a3a, -4, 8),
+  underwater: light(0x7fe0ff, 1.2, 80, .5, .85, .6, 0x5aa7b8, 0x1f6f86, 30, 20),
+  neon: light(0xff4fd8, 1.6, 30, .3, .9, .4, 0x6b4a9a, 0x2a1a4a, -6, 2),
 };
 // `focus` frames the main subject instead of everyone; `aim` is the height aimed at (share of the box);
 // `subject` is the least share of the frame's height the main subject fills when everyone is framed.
