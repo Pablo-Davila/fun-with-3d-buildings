@@ -1,5 +1,4 @@
 import * as THREE from 'three/webgpu';
-import { SkyMesh } from 'three/addons/objects/SkyMesh.js';
 import { Scatter, disposeLayers } from 'threejs-scatter';
 import { createVegetationLayers, setTreeEnvironment } from 'threejs-trees';
 import { DEFAULT_WIND } from 'threejs-water';
@@ -16,10 +15,6 @@ const CAST_CLEARING = 1;  // metres between the cast's reach and the nearest pla
 // held with some doubt and show nothing.
 const NONE_DOUBT = .1;
 const amount = level => Math.max(0, (level ?? 0) - NONE_DOUBT) / (1 - NONE_DOUBT);
-// SkyMesh's own settings, tuned down from its defaults so the sky and the light it gives
-// don't wash the scene out: blueness (default 1), the sun's glow (.005) and how tight it is
-// (.8), and the sun disc's brightness (1).
-const SKY = { rayleigh: .5, mieCoefficient: .0002, mieDirectionalG: .95, sunDisc: .001 };
 const likeliest = answer => Object.keys(answer).reduce((a, b) => answer[b] > answer[a] ? b : a);
 // Keeps the shader programs three.js frees until the returned function is called. Each
 // impostor bake builds its bake materials afresh and disposes them afterwards, so without
@@ -41,32 +36,17 @@ function holdShaders(renderer) {
 }
 
 /*
- * A place built from Jev's answers: outdoors, three.js's SkyMesh over the land (land.js:
- * a threejs-biomes world of the place's biome, with its sea, rivers and city) and the
- * biome's plants. A second SkyMesh, without its sun disc (which would glint on every
- * model), lights the scene as its environment map. Indoors nothing is drawn yet (the
+ * A place built from Jev's answers: outdoors, the land (land.js: a threejs-biomes world of
+ * the place's biome, with its sea, rivers and city) and the biome's plants. There is no sky
+ * yet (see docs/TODO.md). Indoors nothing is drawn yet (the
  * stage's studio backdrop shows). camera: what the land and plants stream round; sun:
  * the key light (lights the water, shines through leaves); renderer: computes the waves
  * and bakes the plants' impostors. compile(object): compiles an object's shaders before
  * it shows (post.js).
  */
-export function createPlace(scene, pmrem, { camera, sun: light, renderer, compile }) {
+export function createPlace(scene, { camera, sun: light, renderer, compile }) {
   const root = new THREE.Group();
   scene.add(root);
-
-  const sky = new SkyMesh();
-  sky.scale.setScalar(2000);
-  const lightSky = new SkyMesh();
-  lightSky.scale.setScalar(2000);
-  lightSky.showSunDisc.value = 0;
-  for (const s of [sky, lightSky]) {
-    s.mieCoefficient.value = SKY.mieCoefficient;
-    s.mieDirectionalG.value = SKY.mieDirectionalG;
-  }
-  sky.showSunDisc.value = SKY.sunDisc;  // SkyMesh multiplies the disc's brightness by it
-  const lightScene = new THREE.Scene();
-  lightScene.add(lightSky);
-  let lit = null, litFor = null, litClouds = -1;
 
   // The land is created the first time a place is outdoors.
   let land = null;
@@ -108,7 +88,7 @@ export function createPlace(scene, pmrem, { camera, sun: light, renderer, compil
       disposeLayers(old);
     });
   }
-  root.add(sky, scatter.object);
+  root.add(scatter.object);
 
   const state = { indoor: 0, snow: 0, wet: 0 };
   const makeLand = () => land ??= createLand(scene, { camera, renderer, sun: light });
@@ -125,20 +105,19 @@ export function createPlace(scene, pmrem, { camera, sun: light, renderer, compil
     /*
      * setting: the place's catalog entry (shared/catalog/settings.js), or null for no
      * place. build: how its land lies (plan.build: water, hills, mountains), or null for
-     * its defaults. ground: { snow, puddles, current } from plan.ground; clouds 0–1; wind
+     * its defaults. ground: { snow, puddles, current } from plan.ground; wind
      * 0–1 (eased); seaWind 0–1, the answer itself, which raises the sea's waves (the
      * stage's spot depends on how high they reach, so it must not drift while the wind
-     * eases). sun: unit vector toward the sun; turbidity from the light preset. side: the
+     * eases). side: the
      * camera side's azimuth (a new place puts its water opposite it). extent: how far the
-     * cast reaches. Returns the environment map that lights the scene, or null when
-     * nothing is drawn.
+     * cast reaches. Returns whether the place is outdoors (drawn).
      */
-    update(dt, { setting, build, ground, clouds, wind, seaWind, sun, turbidity, side, extent }) {
+    update(dt, { setting, build, ground, wind, seaWind, side, extent }) {
       state.indoor = damp(state.indoor, setting && !setting.biome ? 1 : 0, 3, dt);
       const outdoors = Boolean(setting?.biome) && state.indoor < .5;
       root.visible = outdoors;
       land?.update(dt, { visible: outdoors, snow: state.snow, current: ground.current, wind: seaWind });
-      if (!outdoors) return null;
+      if (!outdoors) return false;
 
       // The land: the place's biome, shaped by the likeliest options of its answers (so a
       // small drift in doubt doesn't move the stage).
@@ -159,24 +138,7 @@ export function createPlace(scene, pmrem, { camera, sun: light, renderer, compil
       // Impostors bake still: the wind is left as the bake set it meanwhile.
       setTreeEnvironment({ ...!status.baking && { windStrength: .05 + .6 * wind, windDirection: DEFAULT_WIND.direction }, sun: light, snow: state.snow, wetness: state.wet });
 
-      // Sky: the sun from the light preset; cloud cover and drift from the answers.
-      for (const s of [sky, lightSky]) {
-        s.sunPosition.value.copy(sun);
-        s.turbidity.value = turbidity;
-        s.rayleigh.value = sun.y < 0 ? .3 : SKY.rayleigh;
-        s.cloudCoverage.value = damp(s.cloudCoverage.value, clouds * .85, 1, dt);
-        s.cloudDensity.value = .3 + .5 * clouds;
-        s.cloudSpeed.value = .00002 * (1 + 8 * wind);
-      }
-      // Re-light the models only when the sun or the cloud cover has changed noticeably.
-      // The map is redrawn into the same render target: a new texture would make every
-      // material in the scene rebuild and recompile its shaders.
-      if (!litFor || litFor.angleTo(sun) > .05 || Math.abs(sky.cloudCoverage.value - litClouds) > .1) {
-        litFor = sun.clone();
-        litClouds = sky.cloudCoverage.value;
-        lit = pmrem.fromScene(lightScene, 0, .1, 100, { renderTarget: lit });
-      }
-      return lit.texture;
+      return true;
     },
   };
 }

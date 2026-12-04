@@ -34,7 +34,7 @@ const ORBIT_ARC = 1.2;
 // The sun's shadows reach at least this far (metres) each way round the stage, so the trees and
 // buildings round it cast them too; SHADOW_MAP pixels across keep them sharp at that size.
 const SHADOW_REACH = 50, SHADOW_MAP = 4096;
-const EXPOSURE = .87;  // all light presets' exposure scaled by this (tuned on the SkyMesh sky)
+const EXPOSURE = .87;  // all light presets' exposure scaled by this
 const FAR_SIGHT = 10000, NEAR_SIGHT = 12;  // metres seen through clear air and through the densest fog
 const MIST_HEIGHT = 1.2, MIST = .006;
 // The reader can fly the camera: arrows or WASD move along the ground, Space or E rises,
@@ -162,7 +162,7 @@ export async function createStage(canvas) {
   const intro = createIntro(scene);
   const particles = createParticles(scene);
   const horizon = createHorizon(scene);
-  const place = createPlace(scene, pmrem, { camera, sun: key, renderer, compile: post.compile });
+  const place = createPlace(scene, { camera, sun: key, renderer, compile: post.compile });
 
   // Targets set by apply(); `now` eases toward them.
   const light = blendPresets(LIGHT_PRESETS, { daylight: 1 });
@@ -476,7 +476,7 @@ export async function createStage(canvas) {
     const dt = Math.min(clock.getDelta(), .1), time = clock.getElapsed();
     adaptResolution(dt, time);
     const p = plan;
-    for (const field of ['keyIntensity', 'elevation', 'fill', 'exposure', 'environment', 'skyElevation', 'turbidity']) now[field] = damp(now[field], target.light[field], 2.5, dt);
+    for (const field of ['keyIntensity', 'elevation', 'fill', 'exposure', 'environment']) now[field] = damp(now[field], target.light[field], 2.5, dt);
     for (const field of ['key', 'tint']) now[field].lerp(target.light[field], 1 - Math.exp(-2.5 * dt));
     now.fogColor.lerp(target.fogColor, 1 - Math.exp(-2.5 * dt));
     now.grade.lerp(target.grade, 1 - Math.exp(-2.5 * dt));
@@ -533,22 +533,21 @@ export async function createStage(canvas) {
     air.haze.value = Math.sqrt(3) / (FAR_SIGHT * (NEAR_SIGHT / FAR_SIGHT) ** (now.fog ** 2));
     air.mist.value = MIST * now.mist;
 
-    // The place, built from the answers (sky, land, water, plants). The sky's sun sits at
-    // the light preset's sky height, in the key light's direction.
+    // The place, built from the answers (land, water, plants).
     tint.copy(white).lerp(now.tint, .7).multiplyScalar(1 + now.flash);
-    const skyElevation = THREE.MathUtils.degToRad(now.skyElevation);
-    const skySun = new THREE.Vector3(Math.sin(lightAzimuth) * Math.cos(skyElevation), Math.sin(skyElevation), Math.cos(lightAzimuth) * Math.cos(skyElevation));
     const shown = intro.weight < .5 && p?.setting;
-    const environment = place.update(dt, {
+    const outdoors = place.update(dt, {
       setting: shown ? byId.get(p.setting) ?? null : null, build: p?.build ?? null,
       ground: { snow: p?.ground.snow ?? 0, puddles: p?.ground.puddles ?? 0, current: p?.ground.current ?? 0 },
-      clouds: p?.sky.clouds ?? 0, wind: now.wind, seaWind: p?.wind ?? .1, sun: skySun, turbidity: now.turbidity, side: goal.side, extent: stage.extent,
+      wind: now.wind, seaWind: p?.wind ?? .1, side: goal.side, extent: stage.extent,
     });
-    scene.environment = environment ?? studio;
-    scene.background = environment ? null : STUDIO_BACKDROP.clone().multiply(tint);
+    // Outdoors there is no sky yet (docs/TODO.md): the fog's colour fills the background, and
+    // nothing lights the models from the sky.
+    scene.environment = outdoors ? null : studio;
+    scene.background = outdoors ? now.fogColor.clone() : STUDIO_BACKDROP.clone().multiply(tint);
     // The start screen's sky sits in front of the backdrop; the floating book casts no ground shadow.
     intro.update(dt, time, camera, view, scene.background ?? STUDIO_BACKDROP);
-    shadowCatcher.visible = !environment && intro.weight < .5;
+    shadowCatcher.visible = !outdoors && intro.weight < .5;
     if (place.version !== placedFor) layout();
 
     const sources = [];

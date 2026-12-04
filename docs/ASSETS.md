@@ -439,10 +439,10 @@ Models scene answers show around the subjects (sky, distant land, falling partic
 - **Effects** (`client/scene/effects.js`): wind sway and fish-swim vertex shaders, light presets, fog.
 - **Start screen** (`client/scene/intro.js`): the floating book, its rising sparkles and the animated night sky behind it are shaders.
 - **Model gallery** (`client/scene/gallery.js`): thumbnails and the preview are rendered live from the catalog models; nothing is pre-rendered.
-- **three.js 0.187** (MIT): WebGPU rendering (WebGL 2 fallback) and TSL shaders, glTF/Draco/Meshopt/KTX2 loaders, SkyMesh, CityGenerator (city streets), OrbitControls, render pipeline effects (bloom, depth of field, vignette, fog).
+- **three.js 0.187** (MIT): WebGPU rendering (WebGL 2 fallback) and TSL shaders, glTF/Draco/Meshopt/KTX2 loaders, CityGenerator (city streets), OrbitControls, render pipeline effects (bloom, depth of field, vignette, fog).
 - **three.quarks 0.18** (MIT): particle systems, WebGPU build (rain, snow, hail, fireflies, leaves, smoke, sparks, stars).
 - **threejs-biomes 0.1** and **threejs-water 0.1** (Apache-2.0): the land outdoors, one streamed world with its climate, relief, snow and ground, and its sea and rivers.
-- **threejs-trees 0.1** and **threejs-scatter 0.1** (Apache-2.0): every plant on the land, trees and low plants, the place's biome's own species, streamed round the camera (impostors far off).
+- **threejs-trees 0.1** and **threejs-scatter 0.1** (Apache-2.0): every plant on the land, trees and low plants, generated species streamed round the camera (trees with octahedral impostors far off), set up as the threejs-worldgen scatter demo.
 - **@pixiv/three-vrm 3.6** (MIT): VRM characters (expressions, spring bones); retargeting follows its humanoid animation example.
 - **TypeSafe Jev** (`jev-latest`, paid API): answers every question; the key stays in the server's `.env`.
 - **Dev only:** glTF-Transform, meshoptimizer, draco3dgltf and sharp (MIT/Apache-2.0) build `assets/`.
