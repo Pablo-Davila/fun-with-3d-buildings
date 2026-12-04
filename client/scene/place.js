@@ -7,9 +7,19 @@ import { createLand, afterFrame, VIEW } from './land.js';
 const damp = THREE.MathUtils.damp;
 // Plants: the biome's own scatter table (threejs-biomes) grown by threejs-trees and spread
 // by threejs-scatter round the camera. threejs-trees draws each plant full, then simplified,
-// then as an impostor (a baked picture) with distance; its triangle budget would pull those
-// distances in until nearby plants look coarse, so it is off.
-const DETAIL = { triangleBudget: Infinity };
+// then as an impostor (a baked picture) with distance, and pulls those distances in until
+// the triangles it expects fit its budget. The plants are grown one species per call, so
+// the biome's species share threejs-trees' default budget (3 million) between them.
+const TRIANGLE_BUDGET = 3e6;
+// No dithered band between a plant's levels (threejs-trees' default .12): its dots show as
+// see-through speckles; plants switch level outright instead.
+const CROSSFADE = 0;
+// Where each level ends for a 15 m tree, before the budget scales them (threejs-trees'
+// default [35, 110, 600]); each species scales them by its size. Only the full level casts
+// shadows, so its longer range carries the trees' shadows farther. Plants under the budget
+// (ferns, rocks) keep these ranges, so they stay meshes twice as far as the default; the
+// trees are over it, so the budget alone sets theirs.
+const LOD_DISTANCES = [120, 220, 1200];
 const CAST_CLEARING = 1;  // metres between the cast's reach and the nearest plant
 // An amount whose lowest option is "None" (snow): answers up to NONE_DOUBT are a "None"
 // held with some doubt and show nothing.
@@ -78,7 +88,7 @@ export function createPlace(scene, { camera, sun: light, renderer, compile }) {
         for (const entry of biome.scatter) {
           await afterFrame();
           if (!current()) break;
-          built.push(...await createVegetationLayers({ ...DETAIL, species: [{ name: entry.species, spacing: entry.spacing, density: entry.probability }], density, renderer }));
+          built.push(...await createVegetationLayers({ triangleBudget: TRIANGLE_BUDGET / biome.scatter.length, crossfade: CROSSFADE, lodDistances: LOD_DISTANCES, species: [{ name: entry.species, spacing: entry.spacing, density: entry.probability }], density, renderer }));
         }
         if (current() && built.length) await precompile(built);
       } finally { status.baking--; release(); }

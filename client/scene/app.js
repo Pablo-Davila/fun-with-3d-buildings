@@ -11,7 +11,7 @@ import { prepareWork } from './prepare-work.js';
 import { loadFile } from './subject.js';
 import { storySceneBody, workParticipants, fixtureFor, WORK_FIXTURES } from './story-work.js';
 
-const DEBOUNCE_MS = 250;
+const DEBOUNCE_MS = 500;
 const EXAMPLES = [
   'A girl and her dog walked along the beach at sunset',
   'On a sunny farm, a brown horse ate grass while the farmer chopped wood',

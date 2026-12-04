@@ -26,13 +26,13 @@ export const LIGHT_PRESETS = {
 // camera height above the ground beneath it, in metres (default SHOT_FLOOR).
 export const SHOT_FLOOR = 1;
 export const SHOT_PRESETS = {
-  wide: { distance: 2.1, elevation: 12, aim: .7, subject: .23 },
-  medium: { distance: 1.6, elevation: 9, aim: .75, subject: .42 },
-  close: { distance: 1.15, elevation: 6, aim: .7, focus: true },
-  extreme_close: { distance: .6, elevation: 3, aim: .95, focus: true },
-  low: { distance: 1.4, elevation: -2, aim: .75, floor: .25, subject: .42 },
-  high: { distance: 1.9, elevation: 50, aim: .6, subject: .2 },
-  ground: { distance: 1.3, elevation: 1, aim: .15, floor: .1, subject: .27 },
+  wide: { distance: 2.5, elevation: 12, aim: .7, subject: .19 },
+  medium: { distance: 1.9, elevation: 9, aim: .75, subject: .35 },
+  close: { distance: 1.4, elevation: 6, aim: .7, focus: true },
+  extreme_close: { distance: .7, elevation: 3, aim: .95, focus: true },
+  low: { distance: 1.7, elevation: -2, aim: .75, floor: .25, subject: .35 },
+  high: { distance: 2.3, elevation: 50, aim: .6, subject: .17 },
+  ground: { distance: 1.55, elevation: 1, aim: .15, floor: .1, subject: .22 },
 };
 // Lens score 0–4 → vertical field of view in degrees.
 export const LENS_FOV = [70, 52, 38, 24, 15];
