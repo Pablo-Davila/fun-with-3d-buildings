@@ -1,5 +1,5 @@
 import { subjects, byId } from '/shared/catalog/index.js';
-import { sceneQuestions, presenceQuestions, detailQuestions, placeQuestions, mainQuestion } from '/shared/questions.js';
+import { sceneQuestions, presenceQuestions, detailQuestions, placeQuestions, placementQuestions, mainQuestion } from '/shared/questions.js';
 
 // Every question the server can ask, so any answer can be labelled.
 // Work questions are opt-in on the server. The panel still has to know them,
@@ -45,7 +45,9 @@ function collapsible(className, bodyClass, open = true) {
 // collapsed: choice → option bars, score → level bars + value, noul → one bar.
 function answerBlock(parent, key, answer) {
   // The main-subject choice's options are the page's cast.
-  const question = QUESTIONS[key] ?? mainQuestion(Object.keys(answer.probabilities ?? {}).filter(id => byId.has(id)))[key];
+  // The main-subject and placement choices' options are the page's cast.
+  const cast = Object.keys(answer.probabilities ?? {}).filter(id => byId.has(id)), owner = byId.get(key.split('.')[0]);
+  const question = QUESTIONS[key] ?? mainQuestion(cast)[key] ?? (owner && placementQuestions(owner, key.endsWith('.by_side') ? subjects.slice(0, 2).map(s => s.id) : cast)[key]);
   const name = key.split('.').at(-1);
   const block = keyed(parent, key, () => collapsible('answer', 'bars', false));
   const [title, bars] = block.children;

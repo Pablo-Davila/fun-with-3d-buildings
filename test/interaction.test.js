@@ -45,7 +45,8 @@ test('Jev pipeline carries relations without extra requests, including newly arr
       const answers = Object.fromEntries(Object.entries(questions).map(([key, q]) => {
         if (q.type === 'noul') return [key, { type: q.type, noul: ['fox.present', 'horse.present'].includes(key) ? .99 : 0 }];
         if (q.type === 'score') return [key, { type: q.type, score: 2 }];
-        const value = key === 'fox.interaction' ? 'follow' : key === 'fox.target' ? 'horse' : Object.keys(q.criteria)[0];
+        // The casting slots name the fox, then the horse, as Jev does in mention order.
+        const value = key === 'fox.interaction' ? 'follow' : key === 'fox.target' ? 'horse' : key === 'cast.slot1' ? 'fox' : key.startsWith('cast.slot') ? 'horse' : Object.keys(q.criteria)[0];
         assert.ok(Object.hasOwn(q.criteria, value));
         return [key, choice(value)];
       }));

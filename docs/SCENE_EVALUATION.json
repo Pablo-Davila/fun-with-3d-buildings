@@ -1377,7 +1377,7 @@
     },
     {
       "id": "high-stool",
-      "title": "Ground-supported sitting on a high stool",
+      "title": "Sitting on a high stool, feet on its footrest",
       "objects": [
         {
           "id": "person",
@@ -1397,7 +1397,7 @@
       "beats": [
         {
           "id": "sit",
-          "text": "A farmer sits on a high stool with both feet on the floor.",
+          "text": "A farmer sits on a high stool.",
           "interactions": [
             {
               "id": "sit:person:seat",
@@ -1416,16 +1416,27 @@
           "checks": [
             {
               "kind": "phase",
-              "equals": "blocked"
+              "equals": "acting"
+            },
+            {
+              "kind": "field",
+              "entity": "person",
+              "field": "pose",
+              "equals": "seated"
+            },
+            {
+              "kind": "rendered",
+              "entities": [
+                "person",
+                "seat"
+              ]
             }
           ],
           "settleS": 2.4,
-          "expectPlanner": "ready",
-          "expectedSafetyBlock": true
+          "expectPlanner": "ready"
         }
       ],
-      "mode": "capability_limit",
-      "note": "Footrests are not evaluated by this ground-only profile; the seating goal is not achieved."
+      "mode": "scene"
     },
     {
       "id": "invalid-target",
@@ -2779,8 +2790,8 @@
     "passedBeats": 25,
     "failedBeats": 8,
     "unsupported": 15,
-    "achievedGoals": 22,
-    "safeRejections": 2,
+    "achievedGoals": 23,
+    "safeRejections": 1,
     "measuredJevScenes": 0,
     "measuredFullScenes": 0
   },
@@ -4545,7 +4556,7 @@
               "status": "pass",
               "reason": null,
               "gapM": 1.2412670766236366e-16,
-              "groundErrorM": 0.05426367855969681,
+              "groundErrorM": 5.653394419269375e-13,
               "attachmentDriftM": null,
               "cycleDepthM": null,
               "eventPhase": 0,
@@ -4562,15 +4573,15 @@
     },
     {
       "id": "high-stool",
-      "title": "Ground-supported sitting on a high stool",
-      "mode": "capability_limit",
+      "title": "Sitting on a high stool, feet on its footrest",
+      "mode": "scene",
       "status": "pass",
       "semantic": "unmeasured",
       "fullScene": "unmeasured",
       "beats": [
         {
           "beatId": "sit",
-          "text": "A farmer sits on a high stool with both feet on the floor.",
+          "text": "A farmer sits on a high stool.",
           "planner": "ready",
           "resolvedPlan": {
             "status": "ready",
@@ -4596,32 +4607,62 @@
             },
             {
               "kind": "phase",
-              "equals": "blocked",
-              "actual": "blocked",
+              "equals": "acting",
+              "actual": "acting",
+              "pass": true
+            },
+            {
+              "kind": "field",
+              "entity": "person",
+              "field": "pose",
+              "equals": "seated",
+              "actual": "seated",
+              "pass": true
+            },
+            {
+              "kind": "rendered",
+              "entities": [
+                "person",
+                "seat"
+              ],
+              "actual": [
+                true,
+                true
+              ],
               "pass": true
             }
           ],
           "actual": {
-            "phase": "blocked",
+            "phase": "acting",
             "preparations": 1,
-            "objects": {},
+            "objects": {
+              "person": {
+                "rendered": true,
+                "scale": 1,
+                "pose": "seated"
+              },
+              "seat": {
+                "rendered": true,
+                "scale": 1
+              }
+            },
             "holding": null,
             "geometry": {
-              "status": "fail",
+              "status": "pass",
               "reason": null,
               "gapM": 1.1102230246251565e-16,
-              "groundErrorM": 0.3194358499743379,
+              "groundErrorM": 0.02630961084339395,
               "attachmentDriftM": null,
               "cycleDepthM": null,
               "eventPhase": 0,
               "scope": "Contact/attachment and ground proxies only. No full-interaction score."
             },
-            "pace": null,
+            "pace": 1.0000000000000009,
             "replayedFall": false
           },
-          "goalAchieved": false,
-          "expectedSafetyBlock": true,
-          "scope": "Safe rejection, not achievement of the requested story action."
+          "goalAchieved": true,
+          "expectedSafetyBlock": false,
+          "scope": "Gold-input controller/geometry execution, not language accuracy."
         }
       ]
     },
@@ -4775,7 +4816,7 @@
           "planner": "blocked",
           "resolvedPlan": {
             "status": "blocked",
-            "reason": "This prototype executes one object interaction at a time."
+            "reason": "This prototype executes one object interaction at a time, or several people sitting on one seat."
           },
           "execution": "unsupported",
           "missing": [
@@ -5466,7 +5507,7 @@
               "status": "pass",
               "reason": null,
               "gapM": 1.2412670766236366e-16,
-              "groundErrorM": 0.05426367855969681,
+              "groundErrorM": 5.653394419269375e-13,
               "attachmentDriftM": null,
               "cycleDepthM": null,
               "eventPhase": 0,

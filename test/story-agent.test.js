@@ -73,6 +73,10 @@ test('planner questions are opt-in and only apply to supported humanoid rigs',()
   assert.ok(!detailQuestions(byId.get('fox'),{work:true})['fox.work']);
   assert.ok(!detailQuestions({id:'vrm_fixture',label:'VRM fixture',actions:'humanoid',rig:'vrm'},{work:true})['vrm_fixture.work']);
 });
+test('work targets are offered only among the cast drawn on the page',()=>{
+  const options=Object.keys(detailQuestions(byId.get('farmer'),{work:true,cast:['farmer','plain_chair','laptop']})['farmer.work_target'].criteria);
+  assert.deepEqual(options.sort(),['laptop','none','plain_chair']);
+});
 test('Jev pipeline carries typed work in the existing one/two requests without a new agent call',async()=>{
   for(const active of [[],['farmer','apple','crate']]){
     const calls=[];
@@ -139,4 +143,20 @@ test('a new profile cannot silently discard a prop already held by the actor',as
   await agent.apply(plan(),agent.invalidate());rig.held=true;
   await agent.apply(plan('sit','support'),agent.invalidate());
   assert.equal(calls,1);assert.equal(rig.disposed,false);assert.equal(agent.state.phase,'blocked');assert.match(agent.state.message,/holding a prop/);
+});
+test('several people sitting on the same seat plan one shared fit; other mixes stay blocked',()=>{
+  const a={...answers('sit','sofa'),'witch.work':choice('sit'),'witch.work_target':choice('sofa')};
+  const p=compileWorkPlan(scene('farmer','witch','sofa'),a);
+  assert.equal(p.status,'ready');assert.equal(p.intent.actorId,'farmer');assert.deepEqual(p.intent.companions,[{actorId:'witch',actorScale:1}]);
+  assert.equal(compileWorkPlan(scene('farmer','witch','sofa','wooden_chair'),{...a,'witch.work_target':choice('wooden_chair')}).status,'blocked');
+});
+test('two of the same person sitting on one seat plan a shared fit, one sitter each',()=>{
+  const p=compileWorkPlan(scene(entity('farmer',{count:2}),'sofa'),answers('sit','sofa'));
+  assert.equal(p.status,'ready');assert.equal(p.intent.actorId,'farmer');assert.deepEqual(p.intent.companions,[{actorId:'farmer',actorScale:1}]);
+  assert.equal(compileWorkPlan(scene(entity('farmer',{count:2}),'apple'),answers()).status,'blocked','other actions still need one instance');
+});
+test('two people sitting on two of a seat plan one seat each; more seats than sitters stays blocked',()=>{
+  const p=compileWorkPlan(scene(entity('farmer',{count:2}),entity('plain_chair',{count:2})),answers('sit','plain_chair'));
+  assert.equal(p.status,'ready');assert.equal(p.intent.seats,2);
+  assert.equal(compileWorkPlan(scene(entity('farmer',{count:2}),entity('plain_chair',{count:3})),answers('sit','plain_chair')).status,'blocked');
 });

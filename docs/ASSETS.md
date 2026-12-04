@@ -89,7 +89,7 @@ Generic word: "person or character".
 | `dancer` | young woman | all 47 humanoid actions; travels | Mixamo (mixamo.com), as redistributed in the three.js examples | 0.8 |
 | `mannequin` | mannequin figure | all 47 humanoid actions; travels; gestures | Mixamo (mixamo.com), as redistributed in the three.js examples | 0.8 |
 | `robot` | cartoon robot | Idle Walking Running Dance Sitting Jump Wave Punch Yes No ThumbsUp Death; travels; facial expressions | Tomás Laulhé (CC0), modifications by Don McCurdy (CC0) | 0.2 |
-| `knight` | knight | all 47 humanoid actions; Idle_swordRight Run_swordAttack swordAttackJump; travels | Quaternius (quaternius.com), CC0 1.0 | 0.2 |
+| `knight` | knight | all 47 humanoid actions; Idle_swordRight Run_swordAttack swordAttackJump; travels | Quaternius (quaternius.com), CC0 1.0 | 0.1 |
 | `bunny_kid` | kid in a bunny suit | Idle Walk Run Jump Wave Yes No Punch Duck HitReact Death; travels | Quaternius (quaternius.com), CC0 1.0 | 0.2 |
 | `casual_man` | man in casual clothes | all 47 humanoid actions; travels | Quaternius (quaternius.com), CC0 1.0 | 0.2 |
 | `businessman` | man in a suit | all 47 humanoid actions; travels | Quaternius (quaternius.com), CC0 1.0 | 0.2 |

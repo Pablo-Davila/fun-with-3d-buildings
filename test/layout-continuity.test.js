@@ -99,3 +99,46 @@ test('background reflow keeps the existing travel loop while a target really wal
     assert.ok(horizontalDistance(pos(a.subjects.get('horse')),pos(b.subjects.get('horse')))<1e-6,'background cannot resize the horse path');
   }finally{a.dispose();b.dispose();}
 });
+
+test('a subject on top of another rests on its top; one beside it stands at its front, turned toward it',async()=>{
+  for(const id of ['desk','laptop','wooden_chair'])if(!models.has(id))models.set(id,await loadModel(byId.get(id).file));
+  const pick=value=>({choice:value,probabilities:{[value]:1}});
+  const next=interpret({'desk.present':{noul:1},'laptop.present':{noul:1},'wooden_chair.present':{noul:1},
+    'laptop.on':pick('desk'),'wooden_chair.by':pick('desk'),'wooden_chair.by_side':pick('front'),'laptop.faces':pick('wooden_chair')});
+  const subjects=new Map(next.subjects.map(p=>{const s=new Subject(byId.get(p.id),models.get(p.id));s.setPlan(p);return [p.id,s];}));
+  layoutSubjects(subjects,next.subjects.map(p=>p.id),{pathLength:6,circleRadius:4});
+  const desk=subjects.get('desk'),laptop=subjects.get('laptop'),chair=subjects.get('wooden_chair');
+  assert.ok(Math.abs(laptop.home.y-desk.footprint.height)<.02,'the laptop sits at the desk top');
+  assert.ok(horizontalDistance(laptop.home,desk.home)<desk.footprint.width/2);
+  const front=new (desk.home.constructor)(Math.sin(desk.heading),0,Math.cos(desk.heading));
+  const offset=chair.home.clone().sub(desk.home);
+  assert.ok(offset.dot(front)>desk.footprint.depth/2,'the chair stands off the desk front');
+  assert.ok(Math.cos(chair.heading-Math.atan2(-offset.x,-offset.z))>.99,'the chair turns toward the desk');
+  assert.ok(Math.cos(laptop.heading-Math.atan2(chair.home.x-laptop.home.x,chair.home.z-laptop.home.z))>.99,'the laptop faces the chair');
+  for(const s of subjects.values())s.dispose();
+});
+
+test('things set on a sofa rest on its cushions, side by side, not on its back',async()=>{
+  for(const id of ['sofa','shiba','frog'])if(!models.has(id))models.set(id,await loadModel(byId.get(id).file));
+  const pick=value=>({choice:value,probabilities:{[value]:1}});
+  const next=interpret({'sofa.present':{noul:1},'shiba.present':{noul:1},'frog.present':{noul:1},'shiba.on':pick('sofa'),'frog.on':pick('sofa')});
+  const subjects=new Map(next.subjects.map(p=>{const s=new Subject(byId.get(p.id),models.get(p.id));s.setPlan(p);return [p.id,s];}));
+  layoutSubjects(subjects,next.subjects.map(p=>p.id),{pathLength:6,circleRadius:4});
+  const sofa=subjects.get('sofa'),cat=subjects.get('shiba'),dog=subjects.get('frog');
+  for(const pet of [cat,dog])assert.ok(pet.home.y>.25&&pet.home.y<sofa.footprint.height*.6,`${pet.def.id} rests on the cushions`);
+  assert.ok(horizontalDistance(cat.home,dog.home)>.5,'they share the seat side by side');
+  for(const s of subjects.values())s.dispose();
+});
+
+test('several beside the same side of a model stand one after another, not in one spot',async()=>{
+  for(const id of ['plain_chair','farmer','witch'])if(!models.has(id))models.set(id,await loadModel(byId.get(id).file));
+  const pick=value=>({choice:value,probabilities:{[value]:1}});
+  const next=interpret({'plain_chair.present':{noul:1},'farmer.present':{noul:1},'witch.present':{noul:1},
+    'farmer.by':pick('plain_chair'),'farmer.by_side':pick('right'),'witch.by':pick('plain_chair'),'witch.by_side':pick('right')});
+  const subjects=new Map(next.subjects.map(p=>{const s=new Subject(byId.get(p.id),models.get(p.id));s.setPlan(p);return [p.id,s];}));
+  layoutSubjects(subjects,next.subjects.map(p=>p.id),{pathLength:6,circleRadius:4});
+  const chair=subjects.get('plain_chair'),farmer=subjects.get('farmer'),witch=subjects.get('witch');
+  assert.ok(horizontalDistance(farmer.home,witch.home)>.3,'they do not stand in one spot');
+  for(const s of [farmer,witch])assert.ok(horizontalDistance(s.home,chair.home)>chair.footprint.width/2,'beside the chair, not on it');
+  for(const s of subjects.values())s.dispose();
+});

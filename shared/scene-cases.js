@@ -92,9 +92,9 @@ export const SCENE_CASES = [
   scenario('sit-chair','Seated contact and ground support',[person('mannequin'),seat()],[
     beat('sit','A mannequin sits on a dining chair.',[sitting()],{},[phase('acting'),check('field',{entity:'person',field:'pose',equals:'seated'}),rendered('person','seat')]),
   ]),
-  scenario('high-stool','Ground-supported sitting on a high stool',[person(),seat('bar_stool')],[
-    beat('sit','A farmer sits on a high stool with both feet on the floor.',[sitting()],{},[phase('blocked')],{expectedSafetyBlock:true}),
-  ],{mode:'capability_limit',note:'Footrests are not evaluated by this ground-only profile; the seating goal is not achieved.'}),
+  scenario('high-stool','Sitting on a high stool, feet on its footrest',[person(),seat('bar_stool')],[
+    beat('sit','A farmer sits on a high stool.',[sitting()],{},[phase('acting'),check('field',{entity:'person',field:'pose',equals:'seated'}),rendered('person','seat')]),
+  ]),
   scenario('invalid-target','Chopping an apple has no compatible adapter',[person(),fruit(),axe()],[
     beat('bad','A farmer chops an apple with an axe.',[action('chop',{actor:'person',target:'fruit',tool:'axe'})],{},[phase('blocked')],{expectPlanner:'blocked'}),
   ],{mode:'negative'}),

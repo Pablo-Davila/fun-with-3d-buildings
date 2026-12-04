@@ -195,11 +195,20 @@ export async function createStage(canvas) {
   function syncWork() {
     for (const [id, subject] of subjects) if (subject?.root) subject.root.visible = !workHidden.has(id);
     const anchor = workAnchor && subjects.get(workAnchor);
-    if (workRoot && anchor?.home) workRoot.position.set(anchor.home.x, 0, anchor.home.z);
+    // The rig stands in for its anchor (the seat sat on), so it goes and turns where that would.
+    if (workRoot && anchor?.home) { workRoot.position.set(anchor.state.x, anchor.state.y, anchor.state.z); workRoot.rotation.y = anchor.state.yaw; }
   }
 
   // Loads a subject (or a new form of one on stage, which then replaces the old
   // form as it shrinks away). `loading` stops a second load of the same thing.
+  // Who stands aside rather than doing an interaction that failed (see standAside), and beside what.
+  let aside = null;
+  function asideOf(subjectPlan) {
+    if (!aside?.ids.includes(subjectPlan.id) || subjectPlan.id === aside.target || !plan?.subjects.some(s => s.id === aside.target)) return subjectPlan;
+    const clips = Object.fromEntries(Object.keys(subjectPlan.clips ?? {}).map(name => [name, name === 'idle' ? 1 : 0]));
+    const { on, ...rest } = subjectPlan;
+    return { ...rest, clips, by: { target: aside.target, side: 'right', toward: false }, faces: undefined, travel: 0 };
+  }
   const retiring = [], loading = new Set();
   async function addSubject(subjectPlan) {
     const def = byId.get(subjectPlan.id), key = def.id + ':' + (subjectPlan.form ?? '');
@@ -223,7 +232,7 @@ export async function createStage(canvas) {
       if (!current) { subject.dispose(); if (!subjects.get(def.id)) subjects.delete(def.id); return; }
       const old = subjects.get(def.id);
       if (old) { old.leaving = true; retiring.push(old); subject.state.scale = old.state.scale; subject.home.copy(old.home); }
-      subject.setPlan(current);
+      subject.setPlan(asideOf(current));
       subjects.set(def.id, subject);
       subject.root.visible = !workHidden.has(def.id);
       scene.add(subject.root);
@@ -243,6 +252,7 @@ export async function createStage(canvas) {
     anchors = samePage ? continuingParticipants(subjects, next) : new Set();
     plan = next;
     shown = page;
+    aside = null;
     if (held && (held.story !== page?.story || held.index !== page?.index)) hold(null);
     // The likeliest light (the answer's other options are doubt, not a mix: half golden
     // hour, half daylight would be neither); a change of light still eases in.
@@ -306,7 +316,7 @@ export async function createStage(canvas) {
     const p = s.footprint;
     return s.def.travel === 'circle'
       ? new THREE.Box3(new THREE.Vector3(-stage.circleRadius * .5, 0, -stage.circleRadius * .5), new THREE.Vector3(stage.circleRadius * .5, s.elevation + p.height + .5, stage.circleRadius * .5))
-      : new THREE.Box3(new THREE.Vector3(s.home.x - p.width / 2, s.elevation, s.home.z - p.depth / 2), new THREE.Vector3(s.home.x + p.width / 2, p.height, s.home.z + p.depth / 2));
+      : new THREE.Box3(new THREE.Vector3(s.home.x - p.width / 2, s.elevation + s.home.y, s.home.z - p.depth / 2), new THREE.Vector3(s.home.x + p.width / 2, p.height + s.home.y, s.home.z + p.depth / 2));
   };
   // Where a subject is drawn: inside the fitted rig when the rig stands in for it,
   // otherwise its laid-out footprint. Null when the rig draws it as part of another
@@ -665,6 +675,13 @@ export async function createStage(canvas) {
 
   return {
     apply,
+    // Those who could not do the interaction (a seat too narrow for them all) stand
+    // beside its target instead: their idle clip, at its side rather than on it.
+    standAside(ids, target) {
+      aside = { ids, target };
+      for (const subjectPlan of plan?.subjects ?? []) subjects.get(subjectPlan.id)?.setPlan(asideOf(subjectPlan));
+      layout();
+    },
     // Shows a fitted rig (or removes it) and hides the catalog models it stands in for.
     // The rig shows once its shaders are compiled, so its first frame doesn't stall; until
     // then the models it stands in for stay in view.

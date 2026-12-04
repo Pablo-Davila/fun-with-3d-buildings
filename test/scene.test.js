@@ -190,6 +190,33 @@ test('long stories keep only their most recent pages as context', () => {
   assert.deepEqual(recentPages(['short']), ['short']);
 });
 
+test('selection: a sibling no casting slot names is the same thing judged twice', () => {
+  // "A man sits on a wooden chair in front of a desk…": the slots name each thing once
+  // (and repeat the laptop), so the plain chair is a second reading of the wooden one.
+  const chairs = { 'casual_man.present': noul(.9), 'wooden_chair.present': noul(.85), 'plain_chair.present': noul(.95), 'desk.present': noul(.97),
+    ...slots(['casual_man', .93], ['wooden_chair', .95], ['desk', .91], ['desk', .9]) };
+  assert.deepEqual([...selectSubjects(chairs)].sort(), ['casual_man', 'desk', 'wooden_chair']);
+  // Already on stage, it stays (later pages need not mention it again).
+  assert.ok(selectSubjects(chairs, new Set(['plain_chair'])).has('plain_chair'));
+});
+
+test('placement: on top of, beside and facing another cast member; circular links are broken', () => {
+  const pick = (value, p = 1) => ({ type: 'choice', choice: value, probabilities: { [value]: p } });
+  const plan = interpret({
+    'wooden_chair.present': noul(1), 'desk.present': noul(1), 'laptop.present': noul(1), 'casual_man.present': noul(1),
+    'laptop.on': pick('desk'), 'laptop.faces': pick('casual_man', .9),
+    'wooden_chair.by': pick('desk', .98), 'wooden_chair.by_side': pick('front', .6),
+    'desk.by': pick('wooden_chair', .89), 'desk.on': pick('ground'),
+    'casual_man.on': pick('laptop', .3),
+  });
+  const of = id => plan.subjects.find(s => s.id === id);
+  assert.equal(of('laptop').on, 'desk');
+  assert.equal(of('laptop').faces, 'casual_man');
+  assert.deepEqual(of('wooden_chair').by, { target: 'desk', side: 'front' });
+  assert.equal(of('desk').by, undefined, 'the less certain half of a circle is dropped');
+  assert.equal(of('casual_man').on, undefined, 'an unsure answer places nothing');
+});
+
 test('every outdoor place is a threejs-biomes biome', async () => {
   const { BIOMES } = await import('threejs-biomes');
   const ids = new Set(Object.values(BIOMES).map(b => b.id));

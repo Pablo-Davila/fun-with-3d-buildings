@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {inferSeat} from './profile-fit.js';
 
 // Preserve established participants on unrelated edits. A new explicit target
 // side/depth can request relocation; weak probability drift cannot.
@@ -27,7 +28,13 @@ export function layoutSubjects(subjects, order, stage, {room = 16, anchors = new
     if (anchors.has(id)) subject.layoutPathLength ??= stage.pathLength;
     else delete subject.layoutPathLength;
   }
-  const row = order.map(id => subjects.get(id)).filter(s => s && !s.leaving && s.def.travel !== 'circle');
+  const present = order.map(id => subjects.get(id)).filter(s => s && !s.leaving && s.def.travel !== 'circle');
+  // Subjects placed on or beside another one go where that one is, not in the row.
+  const holder = s => {
+    const id = s.plan.on ?? s.plan.by?.target, other = id && subjects.get(id);
+    return other && other !== s && present.includes(other) ? other : null;
+  };
+  const row = present.filter(s => !holder(s));
   row.sort((a, b) => (a.plan.side.value * a.plan.side.weight) - (b.plan.side.value * b.plan.side.weight) || order.indexOf(a.def.id) - order.indexOf(b.def.id));
   const prints = row.map(s => s.footprint);
   const gap = .6 + .3 * Math.max(0, ...prints.map(p => Math.min(p.width, 3)));
@@ -62,8 +69,61 @@ export function layoutSubjects(subjects, order, stage, {room = 16, anchors = new
     if (!anchors.has(subject.def.id) && !subject.plan.interaction && !subject.interaction && subject.def.travel === 'line' && subject.plan.travel > .5 && Math.abs(Math.sin(subject.heading)) > .7)
       subject.home.z = Math.max(subject.home.z, front + subject.footprint.depth / 2 + .5);
   }
+  // Then those placed relative to another, holders first.
+  const done = new Set(row), sharing = new Map();
+  const relate = (subject, depth = 0) => {
+    if (done.has(subject)) return;
+    const other = holder(subject);
+    if (other && depth < present.length) relate(other, depth + 1);
+    done.add(subject);
+    if (!other || anchors.has(subject.def.id) || subject.interaction) return;
+    const yaw = other.heading, mine = subject.footprint, theirs = other.footprint;
+    if (subject.plan.on) {
+      // On top: on the holder's broadest upward surface (a desk's top, a sofa's cushions),
+      // side by side across it when several share it.
+      const group = sharing.get(other) ?? present.filter(s => holder(s) === other && s.plan.on);
+      sharing.set(other, group);
+      const top = surfaceOf(other), scale = other.plan.scale, n = group.length;
+      const x = (top.left + (group.indexOf(subject) + .5) * (top.right - top.left) / n) * scale, z = top.z * scale;
+      subject.home.set(other.home.x + Math.cos(yaw) * x + Math.sin(yaw) * z, other.home.y + other.elevation + top.y * scale, other.home.z - Math.sin(yaw) * x + Math.cos(yaw) * z);
+      subject.heading = yaw;
+    } else {
+      // Beside: off the holder's front, back, left or right, by both half-extents, turned
+      // toward it; several on the same side stand one after another, further out.
+      const side = subject.plan.by.side, turn = { front: 0, back: Math.PI, left: Math.PI / 2, right: -Math.PI / 2 }[side] ?? 0;
+      const along = turn === 0 || turn === Math.PI, extent = s => (along ? s.footprint.depth : s.footprint.width);
+      const queue = present.filter(s => holder(s) === other && !s.plan.on && s.plan.by?.side === side);
+      const before = queue.slice(0, queue.indexOf(subject)).reduce((sum, s) => sum + extent(s) + .1, 0);
+      const distance = (along ? theirs.depth : theirs.width) / 2 + .1 + before + extent(subject) / 2;
+      subject.home.set(other.home.x + Math.sin(yaw + turn) * distance, other.home.y, other.home.z + Math.cos(yaw + turn) * distance);
+      subject.heading = subject.plan.by.toward === false ? yaw : yaw + turn + Math.PI; // or facing the way it does
+    }
+  };
+  for (const subject of present) relate(subject);
+  // Turned toward the subject Jev says it faces.
+  for (const subject of present) {
+    const other = subject.plan.faces && subjects.get(subject.plan.faces);
+    if (!other || other === subject || other.leaving || subject.interaction || (subject.def.travel === 'line' && subject.plan.travel > .5)) continue;
+    const dx = other.home.x - subject.home.x, dz = other.home.z - subject.home.z;
+    if (Math.hypot(dx, dz) > 1e-3) subject.heading = Math.atan2(dx, dz);
+  }
   stage.pathLength = Math.max(half + 4, 7);
   stage.circleRadius = Math.max(half + 1, 3.5);
 }
 
 const angleBetween = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
+
+// A subject's broadest upward surface at catalog size, in its own frame: where things
+// set on it rest. Measured once; a model without one is topped by its bounding box.
+const surfaces = new WeakMap();
+function surfaceOf(subject) {
+  if (!surfaces.has(subject)) {
+    let top = { y: subject.size.y, left: -subject.size.x / 2, right: subject.size.x / 2, z: 0 };
+    try {
+      const seat = inferSeat(subject.template, 1.01);
+      top = { y: seat.point.y, left: seat.left, right: seat.right, z: seat.point.z };
+    } catch { /* no broad upward patch */ }
+    surfaces.set(subject, top);
+  }
+  return surfaces.get(subject);
+}

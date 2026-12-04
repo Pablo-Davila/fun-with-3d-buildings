@@ -64,6 +64,15 @@ export function selectSubjects(answers, previous = new Set()) {
     const plain = !s.group && p >= (was ? T.keep : T.show);
     if (cast || explicit(s) || plain) active.add(s.id);
   }
+  // The casting slots name each thing the page mentions once, in order. When they ran
+  // out of new things (a slot repeats one), every mention was cast, so a sibling no slot
+  // picked is the same thing judged twice by presence ("a wooden chair" is also a plain
+  // chair) and is left out.
+  const distinct = new Set([...picks].filter(([, p]) => p >= T.slot).map(([id]) => id));
+  if (distinct.size < SLOTS) for (const s of subjects) {
+    if (!active.has(s.id) || !s.group || previous.has(s.id) || (picks.get(s.id) ?? 0) >= T.keepSlot) continue;
+    if (subjects.some(o => o.group === s.group && o.id !== s.id && distinct.has(o.id) && active.has(o.id))) active.delete(s.id);
+  }
   for (const group of GROUPS) {
     const members = subjects.filter(s => s.group === group);
     if (members.some(s => active.has(s.id))) continue;
@@ -110,6 +119,45 @@ function likeliest(answer, options) {
 function argmaxNumber(answer, fallback) {
   const value = Number(answer?.choice);
   return Number.isFinite(value) ? value : fallback;
+}
+
+/*
+ * Placement among the cast: `on` (rests on top of another subject), `by` ({ target, side }:
+ * right beside it) and `faces` (turns toward it), from Jev's answers. A subject hangs off
+ * one other at most (on before by); when links run in a circle (the chair is by the desk,
+ * the desk by the chair), the least certain one is dropped.
+ */
+function place(plans, answers) {
+  const sure = (key, ids) => {
+    const answer = answers[key], top = answer?.choice;
+    const p = answer?.probabilities?.[top] ?? (answer ? 1 : 0);
+    return ids.has(top) && p >= .5 ? { target: top, p } : null;
+  };
+  const links = new Map();
+  for (const plan of plans) {
+    const def = subjects.find(s => s.id === plan.id);
+    const others = new Set(plans.filter(p => p.id !== plan.id && p.count === 1).map(p => p.id));
+    const faces = sure(plan.id + '.faces', others);
+    if (faces) plan.faces = faces.target;
+    if (def.travel === 'circle' || def.place === 'air' || plan.travel > .5) continue;
+    const on = sure(plan.id + '.on', others), by = !on && sure(plan.id + '.by', others);
+    if (on) links.set(plan.id, { ...on, kind: 'on' });
+    else if (by) links.set(plan.id, { ...by, kind: 'by', side: likeliest(answers[plan.id + '.by_side'], ['front', 'back', 'left', 'right']) });
+  }
+  for (;;) {
+    const loop = [...links.keys()].map(start => {
+      const seen = [];
+      for (let id = start; links.has(id); id = links.get(id).target) { if (seen.includes(id)) return seen.slice(seen.indexOf(id)); seen.push(id); }
+      return null;
+    }).find(Boolean);
+    if (!loop) break;
+    links.delete(loop.reduce((a, b) => links.get(b).p < links.get(a).p ? b : a));
+  }
+  for (const plan of plans) {
+    const link = links.get(plan.id);
+    if (link?.kind === 'on') plan.on = link.target;
+    if (link?.kind === 'by') plan.by = { target: link.target, side: link.side };
+  }
 }
 
 function subjectPlan(subject, answers) {
@@ -198,6 +246,7 @@ export function interpret(answers, previous = {}) {
     return false;
   });
   for (const plan of cyclic) delete plan.interaction;
+  place(plans, answers);
   return {
     setting,
     // Metres where the place's sky begins, the expectation over the surroundings score.

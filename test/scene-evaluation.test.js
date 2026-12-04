@@ -75,7 +75,7 @@ test('changing the selected scene stops further live requests and discards stale
 });
 test('real asset sequence run exposes continuity gaps and separates safe rejection from goal achievement',async()=>{
   const report=await evaluateAllScenes(),find=id=>report.results.find(r=>r.id===id);
-  assert.deepEqual(report.summary,{scenes:28,sequentialScenes:17,beats:48,executed:33,passedBeats:25,failedBeats:8,unsupported:15,achievedGoals:22,safeRejections:2,measuredJevScenes:0,measuredFullScenes:0});
+  assert.deepEqual(report.summary,{scenes:28,sequentialScenes:17,beats:48,executed:33,passedBeats:25,failedBeats:8,unsupported:15,achievedGoals:23,safeRejections:1,measuredJevScenes:0,measuredFullScenes:0});
   assert.ok(find('chop-fall-persist').beats.every(b=>b.execution==='pass'));
   assert.equal(find('late-response').beats[1].actual.objects.tree.posture,'fallen');
   assert.equal(find('pickup-persist').beats[1].execution,'fail');
