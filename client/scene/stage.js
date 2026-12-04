@@ -495,7 +495,7 @@ export async function createStage(canvas) {
     const environment = place.update(dt, {
       setting: shown ? byId.get(p.setting) ?? null : null, build: p?.build ?? null,
       ground: { snow: p?.ground.snow ?? 0, puddles: p?.ground.puddles ?? 0, current: p?.ground.current ?? 0 },
-      clouds: p?.sky.clouds ?? 0, wind: now.wind, sun: skySun, turbidity: now.turbidity, side: goal.side, extent: stage.extent,
+      clouds: p?.sky.clouds ?? 0, wind: now.wind, seaWind: p?.wind ?? .1, sun: skySun, turbidity: now.turbidity, side: goal.side, extent: stage.extent,
     });
     scene.environment = environment ?? studio;
     scene.background = environment ? null : STUDIO_BACKDROP.clone().multiply(tint);
