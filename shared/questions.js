@@ -88,7 +88,6 @@ export const CAMERA_MOVES = {
   handheld: 'Shaky and handheld: chaos, panic, action',
 };
 export const GRADES = { neutral: 'Natural colours', warm: 'Warm, golden', cool: 'Cool, blue', green: 'Sickly green', pink: 'Soft pink, dreamy', purple: 'Purple, magical' };
-export const FOG_COLORS = { natural: 'Natural for the light', green: 'Eerie green', purple: 'Purple', pink: 'Pink, dreamy', yellow: 'Dusty yellow or sandy', blue: 'Cold blue' };
 export const MOONS = { none: 'No moon', full: 'Full moon', crescent: 'Crescent moon' };
 export const PRECIPITATION = { clear: 'Nothing: dry weather', rain: 'Rain', snow: 'Snow', hail: 'Hail' };
 // Water beside the stage, behind it as the camera first sees it (client/scene/land.js).
@@ -105,7 +104,6 @@ export const SUBJECT_LIGHTS = {
 };
 export const SUBJECT_EMISSIONS = { none: 'Nothing', smoke: 'Smoke', sparks: 'Sparks', steam: 'Steam', sparkles: 'Magic sparkles', bubbles: 'Bubbles' };
 // Surroundings height score → metres where the place's sky begins.
-export const SKYLINE = [1, 4, 10, 18, 30];
 export const COLORS = {
   original: 'Its own original color (no color stated for it)', white: 'White', black: 'Black', red: 'Red', orange: 'Orange',
   yellow: 'Yellow', green: 'Green', blue: 'Blue', purple: 'Purple', pink: 'Pink', brown: 'Brown', gray: 'Grey or silver', gold: 'Gold',
@@ -122,12 +120,11 @@ export function sceneQuestions() {
   return {
     'scene.place.setting': choice('What kind of place is this scene in? When the text does not say, infer it from who is there and what they are doing.',
       Object.fromEntries(settings.map(s => [s.id, s.label + ': ' + s.describe]))),
-    'scene.place.skyline': score('How high do the surroundings rise around the scene?', ['Open horizon: sea, plains, sky', 'Low hills, bushes or fields', 'Trees or houses nearby', 'Tall forest or buildings', 'Enclosed: a room, cave or dense forest']),
     'scene.lighting.mood': choice('Which lighting best tells this moment (time of day and mood)?', LIGHTS),
     'scene.lighting.direction': choice('Where should the main light come from to suit the mood?', LIGHT_DIRECTIONS),
     'scene.lighting.rim': score('How strongly should a rim light from behind outline the subjects?', ['None', 'Faint', 'Noticeable', 'Strong', 'Glowing outlines']),
-    'scene.lighting.spotlight': noul('Should a spotlight pick out the main subject, with the rest darker?'),
-    'scene.camera.shot': choice('Which shot best tells this moment?', SHOTS),
+    'scene.lighting.spotlight': noul('Should a theatre-style spotlight pick out the main subject, with the rest darker? Only for a stage, a show or a dramatic reveal; sunlight, moonlight and lamps are not spotlights.'),
+    'scene.camera.shot': choice('Which shot best tells this moment? Go wide only when the place itself has much to show (a forest, mountains, a beach, snowy land, a town); in an open, empty place frame the subjects closer.', SHOTS),
     'scene.camera.side': choice('From which side would a director film this moment?', CAMERA_SIDES),
     'scene.camera.lens': score('Which lens suits this moment?', ['Very wide angle, distorted', 'Wide angle', 'Normal lens', 'Zoomed in, telephoto', 'Strongly zoomed in, flattened']),
     'scene.camera.tilt': noul('Should the camera tilt to a slanted, uneasy (Dutch) angle?'),
@@ -138,7 +135,6 @@ export function sceneQuestions() {
     'scene.look.miniature': noul('Should the scene have a tiny toy-world (tilt-shift) look?'),
     'scene.fog.density': score('How foggy or hazy is the air? Clear unless the text says or clearly implies fog, mist, haze or smoke.', ['Clear air', 'Slight haze', 'Misty', 'Foggy', 'Dense fog']),
     'scene.fog.ground': noul('Does the text say or clearly imply low mist lying on the ground (a misty morning, a foggy moor)?'),
-    'scene.fog.color': choice('What colour should the fog or haze be?', FOG_COLORS),
     'scene.sky.clouds': score('How cloudy should the visible sky be (clear when no sky is visible)?', ['Clear sky', 'A few clouds', 'Partly cloudy', 'Mostly cloudy', 'Completely overcast']),
     'scene.sky.moon': choice('Which moon, if any, should show in the visible sky?', MOONS),
     'scene.sky.stars': noul('Should stars show in the visible sky?'),

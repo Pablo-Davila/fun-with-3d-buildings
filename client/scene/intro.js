@@ -40,7 +40,7 @@ const fbm = p => {
 /*
  * Full-screen quad drawn before everything else: dusk gradient, drifting clouds,
  * aurora ribbons, twinkling stars and a warm glow behind the book. `uniforms`
- * holds time, mix (0 = the backdrop colour, 1 = the sky), base (the backdrop),
+ * holds time, its opacity (0 shows the stage's own background through it),
  * resolution and the book's screen position (0–1).
  */
 function skyMaterial(u) {
@@ -52,7 +52,8 @@ function skyMaterial(u) {
     const star = smoothstep(0, .14, length(f.sub(offset.mul(.6)))).oneMinus().mul(twinkle);
     return select(h.lessThan(1 - density), float(0), star);
   };
-  const material = new THREE.MeshBasicNodeMaterial({ depthTest: false, depthWrite: false, fog: false });
+  const material = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
+  material.opacityNode = u.opacity;
   material.vertexNode = vec4(positionGeometry.xy, .9999, 1);
   material.colorNode = Fn(() => {
     const aspect = u.resolution.x.div(u.resolution.y);
@@ -78,7 +79,7 @@ function skyMaterial(u) {
     const r = length(p.sub(vec2(u.center.x.mul(aspect), u.center.y)));
     col.addAssign(vec3(1, .74, .42).mul(exp(r.mul(r).mul(-6))).mul(sin(u.time.mul(1.3)).mul(.05).add(.32)));
     col.mulAssign(mix(1, .62, smoothstep(.45, 1.15, length(st.sub(.5).mul(vec2(aspect, 1))))));
-    return mix(u.base, col, u.mix);
+    return col;
   })();
   return material;
 }
@@ -108,7 +109,7 @@ function sparkleMaterial(u) {
 }
 
 export function createIntro(scene) {
-  const skyUniforms = { time: uniform(0), mix: uniform(0), base: uniform(new THREE.Color()), resolution: uniform(new THREE.Vector2(1, 1)), center: uniform(new THREE.Vector2(.5, .5)) };
+  const skyUniforms = { time: uniform(0), opacity: uniform(0), resolution: uniform(new THREE.Vector2(1, 1)), center: uniform(new THREE.Vector2(.5, .5)) };
   const sky = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), skyMaterial(skyUniforms));
   sky.frustumCulled = false;
   sky.renderOrder = -10;
@@ -149,7 +150,7 @@ export function createIntro(scene) {
     book.add(model);
   }).catch(error => console.error('Could not load the storybook', error));
 
-  const anchor = new THREE.Vector3(), base = new THREE.Color();
+  const anchor = new THREE.Vector3();
   const intro = {
     active: false,
     weight: 0,
@@ -164,8 +165,7 @@ export function createIntro(scene) {
     setZoom(on) { intro.zooming = on; },
     // Whether the camera should stay close on the pages (zoomed in, or diving through them).
     get close() { return intro.active ? intro.zoom : intro.diving && intro.weight > 0 ? 1 : 0; },
-    // backdrop: the colour behind the stage when the sky is gone.
-    update(dt, time, camera, view, backdrop) {
+    update(dt, time, camera, view) {
       // Fades in gently; leaves on a fixed clock, so the book is fully gone before the camera turns to the scene.
       intro.weight = intro.active ? damp(intro.weight, 1, 1.6, dt) : Math.max(0, intro.weight - dt / (intro.diving ? EXIT.dive : EXIT.fade));
       intro.zoom = damp(intro.zoom, (intro.active && intro.zooming) || intro.diving ? 1 : 0, 2.2, dt);
@@ -192,8 +192,7 @@ export function createIntro(scene) {
       sparkleUniforms.opacity.value = opacity * (1 + .4 * z);
       sparkleUniforms.sizeScale.value = 1 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
 
-      skyUniforms.mix.value = w;
-      skyUniforms.base.value.copy(base.copy(backdrop).convertLinearToSRGB());
+      skyUniforms.opacity.value = w;
       skyUniforms.resolution.value.set(view.width, view.height);
       anchor.copy(root.position).setY(root.position.y + .25).project(camera);
       skyUniforms.center.value.set((anchor.x + 1) / 2, (anchor.y + 1) / 2);

@@ -1,6 +1,6 @@
 import { quaternius, polypizza, polypizzaSet } from './sources.js';
 
-// Plants bend in the wind (`sway`; stiffer bends less). `forms` are one plant in
+// Plants bend in the wind (`sway`; stiffer bends less; `rigid` parts don't flutter). `forms` are one plant in
 // different states (seasons); Jev picks the form, and each form is its own file.
 // Outdoor plants come from Quaternius's Ultimate Stylized Nature pack and Stylized
 // Nature MegaKit; each file holds several shapes of a plant (`shapes`), so rows of
@@ -28,15 +28,15 @@ export default {
       forms: { plain: { source: quaternius('nature_pack/Cactus_1.glb'), describe: 'plain green cactus' }, flowering: { source: quaternius('nature_pack/CactusFlowers_2.glb'), describe: 'cactus in flower' } } },
   ],
   'plants/trees': [
-    { id: 'oak_tree', label: 'broadleaf tree', describe: 'broadleaf tree (oak, maple, any ordinary tree); leafy summer, red autumn and bare dead versions', sway: { stiffness: 2.5 },
+    { id: 'oak_tree', label: 'broadleaf tree', describe: 'broadleaf tree (oak, maple, any ordinary tree); leafy summer, red autumn and bare dead versions', sway: { stiffness: 2.5, rigid: ['NormalTree_Bark', 'MapleTree_Bark'] },
       forms: {
         summer: { source: TREES, shapes: numbered('NormalTree', 5), describe: 'fresh green leaves' },
         autumn: { source: MAPLES, shapes: numbered('MapleTree', 5), describe: 'red and orange autumn leaves' },
         dead: { source: DEAD, shapes: numbered('DeadTree', 5), describe: 'bare, dead branches' },
       } },
-    { id: 'birch_tree', source: nature('R7qMWzb7nk', '457b2397-4bfb-41c4-862d-82d1592b2a5f'), shapes: numbered('BirchTree', 5), label: 'birch tree', describe: 'birch tree with a white trunk and yellow-green leaves', sway: { stiffness: 2.5 } },
+    { id: 'birch_tree', source: nature('R7qMWzb7nk', '457b2397-4bfb-41c4-862d-82d1592b2a5f'), shapes: numbered('BirchTree', 5), label: 'birch tree', describe: 'birch tree with a white trunk and yellow-green leaves', sway: { stiffness: 2.5, rigid: ['BirchTree_Bark'] } },
     { id: 'pine_tree', source: polypizzaSet('Stylized-Nature-MegaKit-T34GZFA0fm', ['3fc02c15-0e5e-4757-a553-2d065e3d0f44', '712aaefa-ae7f-4cb3-8834-a1b8860df3b2', '082c2026-56af-4e3f-bea7-9ae5de71101f', 'c55b8641-4679-4a85-8bd8-2a20e79abecd', 'be462d46-2e48-401e-8da9-2f4d9bc9df0c'], 'Quaternius'),
-      shapes: numbered('Pine', 5), label: 'pine tree', describe: 'tall dark-green evergreen pine tree', sway: { stiffness: 3 } },
-    { id: 'palm_tree', source: nature('VYslw9DEi6', '88fb0209-5e1e-4cb0-9d11-112e6140ab13'), shapes: numbered('PalmTree', 5), label: 'palm tree', describe: 'tropical palm tree', sway: { stiffness: 2 } },
+      shapes: numbered('Pine', 5), label: 'pine tree', describe: 'tall dark-green evergreen pine tree', sway: { stiffness: 3, rigid: ['Bark_NormalTree'] } },
+    { id: 'palm_tree', source: nature('VYslw9DEi6', '88fb0209-5e1e-4cb0-9d11-112e6140ab13'), shapes: numbered('PalmTree', 5), label: 'palm tree', describe: 'tropical palm tree', sway: { stiffness: 2, rigid: ['PalmTree_Trunk'] } },
   ],
 };

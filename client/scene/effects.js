@@ -3,23 +3,23 @@ import { Fn, uniform, vec2, vec3, vec4, dot, sin, normalize, positionLocal, mode
 
 /*
  * What Jev's answers look like. Each light preset sets the key (sun) light, fill,
- * exposure, how much the scene is tinted, fog colour and the sky (@pmndrs/sky): how high
+ * exposure, how much the scene is tinted and the sky (@pmndrs/sky): how high
  * its sun stands, in degrees (below 0 is dusk and night), and how hazy its air is; each shot preset
  * sets camera distance, elevation and the height it aims at. Shot distributions blend between them; the light is the likeliest preset.
  */
-const light = (key, keyIntensity, elevation, fill, exposure, environment, tint, fogColor, skySun, skyHaze) =>
-  ({ key, keyIntensity, elevation, fill, exposure, environment, tint, fogColor, skySun, skyHaze });
+const light = (key, keyIntensity, elevation, fill, exposure, environment, tint, skySun, skyHaze) =>
+  ({ key, keyIntensity, elevation, fill, exposure, environment, tint, skySun, skyHaze });
 export const LIGHT_PRESETS = {
-  daylight: light(0xfff1e0, 2.4, 55, .45, 1, 1, 0xffffff, 0xc9d3dc, 50, .4),
-  golden: light(0xffffff, 2.8, 16, .45, 1.05, 1, 0xffe9d1, 0xe6b98f, 5, 1.5),
-  blue_hour: light(0x7f9cff, .8, 6, .35, .85, .55, 0x7d8fc4, 0x4a5a85, -5, 1),
-  overcast: light(0xdfe5ee, .55, 65, .6, .92, 1, 0xc9ced6, 0xb4bbc4, 45, 8),
-  night: light(0x8aa4ff, .35, 40, .1, .75, .3, 0x4a5878, 0x1b2233, -20, 1),
-  candlelit: light(0xff9a4a, .6, 20, .08, .8, .25, 0x6e4a33, 0x2a1d14, -20, 1),
-  dramatic: light(0xc9d6ff, 2.8, 14, .12, .82, .45, 0x8794ad, 0x4c5566, 10, 3),
-  spooky: light(0x9cffb0, .7, 25, .12, .75, .3, 0x4f6b5a, 0x2e4a3a, -10, 4),
-  underwater: light(0x7fe0ff, 1.2, 80, .5, .85, .6, 0x5aa7b8, 0x1f6f86, 60, 1),
-  neon: light(0xff4fd8, 1.6, 30, .3, .9, .4, 0x6b4a9a, 0x2a1a4a, -20, 1),
+  daylight: light(0xfff1e0, 2.4, 55, .45, 1, 1, 0xffffff, 50, .4),
+  golden: light(0xffffff, 2.8, 16, .45, 1.05, 1, 0xffe9d1, 5, 1.5),
+  blue_hour: light(0x7f9cff, .8, 6, .35, .85, .55, 0x7d8fc4, -5, 1),
+  overcast: light(0xdfe5ee, .55, 65, .6, .92, 1, 0xc9ced6, 45, 8),
+  night: light(0x8aa4ff, .35, 40, .1, .75, .3, 0x4a5878, -20, 1),
+  candlelit: light(0xff9a4a, .6, 20, .08, .8, .25, 0x6e4a33, -20, 1),
+  dramatic: light(0xc9d6ff, 2.8, 14, .12, .82, .45, 0x8794ad, 10, 3),
+  spooky: light(0x9cffb0, .7, 25, .12, .75, .3, 0x4f6b5a, -10, 4),
+  underwater: light(0x7fe0ff, 1.2, 80, .5, .85, .6, 0x5aa7b8, 60, 1),
+  neon: light(0xff4fd8, 1.6, 30, .3, .9, .4, 0x6b4a9a, -20, 1),
 };
 // `focus` frames the main subject instead of everyone; `aim` is the height aimed at (share of the box);
 // `subject` is the least share of the frame's height the main subject fills when everyone is framed.
@@ -49,14 +49,12 @@ export const LENS_FOV = [70, 52, 38, 24, 15];
 // Colour grades (multiplied over the picture) and subjects' light colours.
 export const GRADE_TINTS = { neutral: 0xffffff, warm: 0xfff0dc, cool: 0xe6eeff, green: 0xe6ffe9, pink: 0xfff0f6, purple: 0xf2e8ff };
 export const SUBJECT_LIGHT_COLORS = { fire: 0xff8a3a, warm: 0xffb36b, white: 0xfff4e0, cool: 0x8fb8ff, magic: 0xd36bff };
-// Fog colours other than "natural"; natural keeps the light preset's.
-export const FOG_TINTS = { green: 0x3f7a4a, purple: 0x5a3a7a, pink: 0xe6a5c8, yellow: 0xc9a86a, blue: 0x5a7ab0 };
 export const PALETTE = {
   white: 0xf2f2f2, black: 0x111111, red: 0xb3121b, orange: 0xe8701a, yellow: 0xf2c014, green: 0x1f8a3a,
   blue: 0x1d4fd6, purple: 0x6d2fb3, pink: 0xf07ab0, brown: 0x6b4226, gray: 0x8c9196, gold: 0xc9a227,
 };
 
-const COLOR_FIELDS = new Set(['key', 'tint', 'fogColor']);
+const COLOR_FIELDS = new Set(['key', 'tint']);
 // Weighted average of numeric fields and hex colors across presets.
 // A colour table blended by an answer's probabilities.
 export function blendColors(table, weights) {
@@ -84,25 +82,25 @@ export function blendPresets(presets, weights) {
 export const motionUniforms = { uTime: uniform(0), uWind: uniform(0) };
 
 /*
- * Wind sway: bends vertices in world space by their height above the ground,
- * so the base stays put and the top moves, with a faster flutter on leaves.
- * Works for any node transform and instance; `height` is a uniform holding the
- * plant's world height.
+ * Wind sway: bends vertices in world space by their height above the plant's
+ * base, so the base stays put and the top moves; `flutter` adds a faster flutter
+ * (leaves, not bark). Works for any node transform and instance; `height` and
+ * `base` are uniforms holding the plant's world height and the height it stands at.
  */
-export function addSway(material, height, stiffness) {
+export function addSway(material, height, base, stiffness, flutter = true) {
   const { uTime: time, uWind: wind } = motionUniforms;
   material.positionNode = Fn(() => {
     const world = modelWorldMatrix.mul(vec4(positionLocal, 1)).xyz;
-    const h = world.y.div(height.max(.01)).clamp(0, 1);
+    const h = world.y.sub(base).div(height.max(.01)).clamp(0, 1);
     const phase = dot(world.xz, vec2(.7, .4));
     const gust = sin(time.mul(.7).add(phase.mul(.3))).mul(.45).add(.55);
     const bend = wind.mul(gust).mul(h).mul(h).div(stiffness);
-    const flutter = sin(time.mul(9).add(world.x.mul(13)).add(world.z.mul(11))).mul(height).mul(.012).mul(wind.add(.15)).mul(h).div(stiffness);
+    const shake = flutter ? sin(time.mul(9).add(world.x.mul(13)).add(world.z.mul(11))).mul(height).mul(.012).mul(wind.add(.15)).mul(h).div(stiffness) : 0;
     const offset = vec3(
       height.mul(bend.mul(.16).add(bend.mul(.03).mul(sin(time.mul(2.1).add(phase))))),
       0,
       height.mul(.05).mul(bend).mul(sin(time.mul(1.6).add(phase.mul(1.3)))),
-    ).add(flutter);
+    ).add(shake);
     return positionLocal.add(modelWorldMatrixInverse.mul(vec4(offset, 0)).xyz);
   })();
   material.needsUpdate = true;

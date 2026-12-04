@@ -99,6 +99,7 @@ export class Subject {
     this.root.userData.subjectId = def.id;  // finds the model again inside a fitted rig
     this.instances = [];
     this.swayHeight = uniform(1);
+    this.swayBase = uniform(0);
     this.swimPace = uniform(1);
     this.burning = uniform(0);
     this.template = this.prepare(this.vrm ? gltf.scene : cloneSkinned(gltf.scene), shape);
@@ -164,7 +165,7 @@ export class Subject {
       if (!node.isMesh) return;
       const adopt = source => {
         const material = this.vrm ? source : source.clone();
-        if (def.sway) addSway(material, this.swayHeight, def.sway.stiffness);
+        if (def.sway) addSway(material, this.swayHeight, this.swayBase, def.sway.stiffness, !def.sway.rigid?.includes(source.name));
         if (def.swim) addSwim(material, node.geometry, this.swimPace);
         if (def.flames?.includes(material.name)) {
           node.updateWorldMatrix(true, false);
@@ -355,7 +356,8 @@ export class Subject {
     s.rock = damp(s.rock ?? 0, plan.rock ?? 0, 2, dt);
     // Afloat by the plan, unless the stage found it no water to float on (`onWater` false).
     s.afloat = damp(s.afloat ?? 1, this.onWater === false ? 0 : plan.afloat ?? 1, 2, dt);
-    s.light = damp(s.light ?? 0, 1 - (plan.light?.none ?? 1), 3, dt);
+    // Lit only as Jev grows sure it gives off light (the same curve as what it gives off).
+    s.light = damp(s.light ?? 0, sure(1 - (plan.light?.none ?? 1)), 3, dt);
     // Firelight flickers: its light and glow waver together.
     const fire = (plan.light?.fire ?? 0) / Math.max(1e-3, 1 - (plan.light?.none ?? 1));
     this.flicker = 1 - .2 * fire * (1 - Math.sin(time * 13.1) * Math.sin(time * 7.3 + 1));
@@ -364,6 +366,7 @@ export class Subject {
       material.emissiveIntensity = 2;
     }
     this.swayHeight.value = this.size.y * s.scale;
+    this.swayBase.value = this.root.getWorldPosition(this.rootPosition ??= new THREE.Vector3()).y;
     this.swimPace.value = s.pace;
     this.burning.value = s.light;
 

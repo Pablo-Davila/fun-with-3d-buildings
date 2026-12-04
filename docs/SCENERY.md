@@ -23,7 +23,7 @@ Everything in a scene besides its subjects. Each section's Jev questions are key
 ## Part 2: Atmosphere
 
 ### Fog · `scene.fog.*`
-- [x] `density` (haze), `ground` mist (height fog), `color`
+- [x] `density` (haze), `ground` mist (height fog)
 
 ### Sky · `scene.sky.*`
 - [ ] `clouds` (the sky, @pmndrs/sky, has none: docs/TODO.md)
@@ -45,7 +45,7 @@ Everything in a scene besides its subjects. Each section's Jev questions are key
 ## Part 3: Setting
 
 ### Place · `scene.place.*`
-- [x] `setting` (inferred when the text does not say) and `skyline` (how high the surroundings are)
+- [x] `setting` (inferred when the text does not say)
 - [x] `setting` is a kind of place: a threejs-biomes biome (its own climate and plants), a city street, open water or indoors (studio backdrop)
 - [x] Asked when a place on land changes: `water` (none, river, shore), `hills`, `mountains`
 

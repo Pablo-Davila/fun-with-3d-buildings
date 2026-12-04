@@ -5,13 +5,14 @@ import { dof } from 'three/addons/tsl/display/DepthOfFieldNode.js';
 import { vignette } from 'three/addons/tsl/display/CRT.js';
 
 /*
- * Finishing effects on three.js's render pipeline, from three.js's own add-ons: glow around
- * bright lights (bloom), the toy-world look (depth of field: sharp at the subject, blurred
+ * Finishing effects on three.js's render pipeline: the sky's fog (@pmndrs/sky: geometry fades
+ * toward the sky behind it with distance; its amount is set on the sky), then, from three.js's
+ * own add-ons, glow around bright lights (bloom), the toy-world look (depth of field: sharp at the subject, blurred
  * nearer and farther), a colour grade (the picture times the grade colour) and a vignette.
  * Effects whose amount is near zero are left out of the pipeline.
  */
 
-export function createPost(renderer, scene, camera) {
+export function createPost(renderer, scene, camera, sky) {
   const pipeline = new THREE.RenderPipeline(renderer);
   const scenePass = pass(scene, camera);
   // Glow comes from the light surfaces give off (flames, bulbs, the moon, the sun),
@@ -24,7 +25,7 @@ export function createPost(renderer, scene, camera) {
   let glow = null, built = '';
 
   function build(on) {
-    let node = color;
+    let node = sky.applyFog(color, { scenePass });
     glow = null;
     if (on.glow) { glow = bloom(light, 0, .6, 0); node = node.add(glow); }
     if (on.miniature) node = dof(node, scenePass.getViewZNode(), u.focus, u.blurReach, u.bokeh);

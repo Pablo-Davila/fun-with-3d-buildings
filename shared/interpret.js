@@ -6,7 +6,7 @@
  * against the previous plan to stop flicker while typing.
  */
 import { settings, subjects } from './catalog/index.js';
-import { SLOTS, GROUPS, COLORS, LIGHTS, LIGHT_DIRECTIONS, SHOTS, CAMERA_SIDES, CAMERA_MOVES, GRADES, FOG_COLORS, MOONS, PRECIPITATION, WATERS, PARTICLES, SUBJECT_LIGHTS, SUBJECT_EMISSIONS, SKYLINE } from './questions.js';
+import { SLOTS, GROUPS, COLORS, LIGHTS, LIGHT_DIRECTIONS, SHOTS, CAMERA_SIDES, CAMERA_MOVES, GRADES, MOONS, PRECIPITATION, WATERS, PARTICLES, SUBJECT_LIGHTS, SUBJECT_EMISSIONS } from './questions.js';
 
 // Presence thresholds. "keep" values apply to subjects already on stage.
 export const THRESHOLDS = { show: .5, keep: .35, strong: .85, keepStrong: .7, slot: .5, keepSlot: .35, namedSlot: .9, support: .3, groupSupport: .15, groupSlot: .25 };
@@ -250,7 +250,6 @@ export function interpret(answers, previous = {}) {
   return {
     setting,
     // Metres where the place's sky begins, the expectation over the surroundings score.
-    skyline: interpolate(SKYLINE, level('place.skyline', 1)),
     lighting: {
       mood: distribution(scene('lighting.mood'), Object.keys(LIGHTS), 'daylight'),
       direction: distribution(scene('lighting.direction'), Object.keys(LIGHT_DIRECTIONS), 'front'),
@@ -268,7 +267,7 @@ export function interpret(answers, previous = {}) {
       glow: level('look.glow'), vignette: level('look.vignette'),
       grade: distribution(scene('look.grade'), Object.keys(GRADES), 'neutral'), miniature: likely(scene('look.miniature')),
     },
-    fog: { density: level('fog.density'), ground: likely(scene('fog.ground')), color: distribution(scene('fog.color'), Object.keys(FOG_COLORS), 'natural') },
+    fog: { density: level('fog.density'), ground: likely(scene('fog.ground')) },
     sky: {
       clouds: level('sky.clouds'),
       moon: distribution(scene('sky.moon'), Object.keys(MOONS), 'none'),
@@ -292,12 +291,6 @@ export function interpret(answers, previous = {}) {
     unlisted: answers['cast.unlisted']?.noul ?? 0,
     subjects: plans,
   };
-}
-
-// Value at a 0–1 position along evenly spaced stops.
-function interpolate(stops, t) {
-  const x = t * (stops.length - 1), i = Math.min(Math.floor(x), stops.length - 2);
-  return stops[i] + (stops[i + 1] - stops[i]) * (x - i);
 }
 
 export const activeIds = plan => new Set(plan.subjects.map(s => s.id));

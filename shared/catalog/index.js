@@ -34,7 +34,8 @@
  *   clock     { hour, minute, second, axis, up }: hands that show the real time; axis
  *             is the dial's facing direction and up its 12 o'clock, in model space
  *   glass     material names to render as clear glass (sources that ship it opaque)
- *   sway      wind bends the mesh (plants); higher stiffness bends less
+ *   sway      { stiffness, rigid }: wind bends the mesh (plants); higher stiffness bends less;
+ *             materials named in `rigid` (bark, trunks) bend but don't flutter like leaves
  *   swim      the body undulates like a fish
  *   emotions  emotion -> { morph or VRM expression: weight }; Jev's emotion distribution blends them
  *   reacts    also shown for a personal message, wearing its recipient's reaction
@@ -105,7 +106,7 @@ export const modelFiles = [
 ];
 
 // Particle sprites (Kenney Particle Pack, white on transparent; tinted per effect).
-export const PARTICLE_SPRITES = ['circle_05', 'light_01', 'magic_02', 'smoke_01', 'smoke_08', 'spark_05', 'star_06', 'star_08', 'trace_01'];
+export const PARTICLE_SPRITES = ['circle_05', 'light_01', 'magic_02', 'smoke_01', 'smoke_08', 'spark_05', 'star_06', 'trace_01'];
 export const textures = {
   ...Object.fromEntries(PARTICLE_SPRITES.map(name => [name, { file: `particles/${name}.png`, source: kenneyPack('particle-pack', `PNG (Transparent)/${name}.png`) }])),
 };
