@@ -127,12 +127,14 @@ export function createIntro(scene) {
   sparkles.position.y = .02;
   root.add(sparkles);
 
-  const glow = new THREE.PointLight(0xffcf86, 0, 3, 2);
-  glow.position.set(0, .5, .2);
-  root.add(glow);
-  scene.add(sky, root);
+  // The glow stays in the scene, dark once the book is gone: a light leaving the scene
+  // changes every material's shader, which would recompile them all.
+  const glow = new THREE.PointLight(0xffcf86, 0, 3, 2), GLOW_AT = new THREE.Vector3(0, .5, .2);
+  scene.add(sky, root, glow);
 
   // The pages glow softly and the gold trim shines; the model's own materials stay untouched.
+  // They are always transparent (alike at full opacity), so fading the book out doesn't
+  // switch them and recompile their shaders.
   const pages = [], materials = [];
   loadFile(UI_MODELS.storybook.file).then(gltf => {
     const model = gltf.scene.clone(true);
@@ -142,7 +144,7 @@ export function createIntro(scene) {
     model.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
     model.traverse(node => {
       if (!node.isMesh) return;
-      node.material = node.material.clone();
+      node.material = Object.assign(node.material.clone(), { transparent: true });
       materials.push(node.material);
       if (/beige/i.test(node.material.name)) { node.material.emissive.set(0xffd9a0); pages.push(node.material); }
       if (/gold/i.test(node.material.name)) Object.assign(node.material, { metalness: .85, roughness: .3 });
@@ -171,14 +173,11 @@ export function createIntro(scene) {
       intro.zoom = damp(intro.zoom, (intro.active && intro.zooming) || intro.diving ? 1 : 0, 2.2, dt);
       const w = intro.weight, shown = w > 0;
       sky.visible = root.visible = shown;
-      if (!shown) { intro.diving = false; return; }
+      if (!shown) { intro.diving = false; glow.intensity = 0; return; }
 
       // Leaving, the book and its sparkles fade out (a dive also grows the book past the camera).
       const opacity = intro.active ? 1 : THREE.MathUtils.smoothstep(w, 0, intro.diving ? .7 : 1);
-      for (const material of materials) {
-        if (material.transparent !== opacity < 1) { material.transparent = opacity < 1; material.needsUpdate = true; }
-        material.opacity = opacity;
-      }
+      for (const material of materials) material.opacity = opacity;
 
       // Zoomed in, the book settles to face the camera and its pages glow brighter.
       const z = THREE.MathUtils.smootherstep(intro.zoom, 0, 1), calm = 1 - .85 * z;
@@ -186,6 +185,7 @@ export function createIntro(scene) {
       root.scale.setScalar(intro.diving ? 1 + 4 * (1 - w) ** 2 : .6 + .4 * THREE.MathUtils.smootherstep(w, 0, 1));
       book.rotation.set(.45 + .03 * calm * Math.sin(time * .9), .2 * calm * Math.sin(time * .37), .035 * calm * Math.sin(time * .7));
       for (const material of pages) material.emissiveIntensity = (.12 + .1 * z + .05 * Math.sin(time * 1.6)) * w;
+      glow.position.copy(GLOW_AT).multiplyScalar(root.scale.x).add(root.position);
       glow.intensity = (.9 + .5 * z + .2 * Math.sin(time * 1.6)) * opacity;
 
       skyUniforms.time.value = time;

@@ -9,7 +9,7 @@ import { settings, subjects } from './catalog/index.js';
 import { SLOTS, GROUPS, COLORS, LIGHTS, LIGHT_DIRECTIONS, SHOTS, CAMERA_SIDES, CAMERA_MOVES, GRADES, MOONS, PRECIPITATION, WATERS, PARTICLES, SUBJECT_LIGHTS, SUBJECT_EMISSIONS } from './questions.js';
 
 // Presence thresholds. "keep" values apply to subjects already on stage.
-export const THRESHOLDS = { show: .5, keep: .35, strong: .85, keepStrong: .7, slot: .5, keepSlot: .35, namedSlot: .9, support: .3, groupSupport: .15, groupSlot: .25 };
+export const THRESHOLDS = { samePlace: .5, show: .5, keep: .35, strong: .85, keepStrong: .7, slot: .5, keepSlot: .35, namedSlot: .9, support: .3, groupSupport: .15, groupSlot: .25 };
 
 const presence = (answers, id) => answers[id + '.present']?.noul ?? 0;
 // How strongly to show something Jev gives this chance (a yes/no, or one option of a
@@ -90,8 +90,10 @@ export function selectSubjects(answers, previous = new Set()) {
 }
 
 // Every page takes place somewhere: Jev's likeliest setting, inferred when the text
-// doesn't say. Stay on the current one unless another clearly overtakes it.
+// doesn't say. Stay on the current one when Jev says the page is in the same place as the
+// last, or unless another clearly overtakes it.
 export function chooseSetting(answers, previous) {
+  if (previous && (answers['scene.place.same']?.noul ?? 0) >= THRESHOLDS.samePlace) return previous;
   const answer = answers['scene.place.setting'], top = answer?.choice, probabilities = answer?.probabilities ?? {};
   if (!settings.some(s => s.id === top)) return previous;
   if (previous && (probabilities[previous] ?? 0) >= (probabilities[top] ?? 0) - .15) return previous;

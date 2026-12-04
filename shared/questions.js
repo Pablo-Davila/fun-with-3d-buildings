@@ -166,6 +166,10 @@ export function mainQuestion(ids) {
  * mountains rise in the distance. Its climate and what grows there are its biome's own
  * (shared/catalog/settings.js).
  */
+// Asked when the story has earlier pages: whether this page stays where the last one was. If
+// so the place is kept as built (see chooseSetting in interpret.js) rather than chosen afresh.
+export const samePlaceQuestion = () => ({ 'scene.place.same': noul('Does this page take place in the same place as the previous page?') });
+
 export function placeQuestions(setting) {
   const place = byId.get(setting);
   if (!place?.biome || place.land === false) return {};

@@ -1,10 +1,10 @@
 import { subjects, byId } from '/shared/catalog/index.js';
-import { sceneQuestions, presenceQuestions, detailQuestions, placeQuestions, placementQuestions, mainQuestion } from '/shared/questions.js';
+import { sceneQuestions, samePlaceQuestion, presenceQuestions, detailQuestions, placeQuestions, placementQuestions, mainQuestion } from '/shared/questions.js';
 
 // Every question the server can ask, so any answer can be labelled.
 // Work questions are opt-in on the server. The panel still has to know them,
 // or an answer such as farmer.work has no question and the readings crash.
-const QUESTIONS = { ...sceneQuestions(), ...presenceQuestions(), ...placeQuestions(), ...Object.assign({}, ...subjects.map(s => detailQuestions(s, { work: true }))) };
+const QUESTIONS = { ...sceneQuestions(), ...samePlaceQuestion(), ...presenceQuestions(), ...placeQuestions(), ...Object.assign({}, ...subjects.map(s => detailQuestions(s, { work: true }))) };
 const PRICE_PER_TOKEN = .042 / 1e6; // TypeSafe jev-1.14 input price, USD
 const MAX_OPTIONS = 5;
 

@@ -9,7 +9,9 @@ import { vignette } from 'three/addons/tsl/display/CRT.js';
  * toward the sky behind it with distance; its amount is set on the sky), then, from three.js's
  * own add-ons, glow around bright lights (bloom), the toy-world look (depth of field: sharp at the subject, blurred
  * nearer and farther), a colour grade (the picture times the grade colour) and a vignette.
- * Effects whose amount is near zero are left out of the pipeline.
+ * Glow and vignette are always in the pipeline (at zero they change nothing), so turning them
+ * on doesn't rebuild its shaders mid-story; depth of field, which costs several full-screen
+ * passes, is in it only while the miniature look is on.
  */
 
 export function createPost(renderer, scene, camera, sky) {
@@ -22,15 +24,13 @@ export function createPost(renderer, scene, camera, sky) {
   const u = {
     focus: uniform(10), blurReach: uniform(4), bokeh: uniform(0), tint: uniform(new THREE.Color(1, 1, 1)), darkness: uniform(0),
   };
-  let glow = null, built = '';
+  const glow = bloom(light, 0, .6, 0);
+  let built = null;
 
-  function build(on) {
-    let node = sky.applyFog(color, { scenePass });
-    glow = null;
-    if (on.glow) { glow = bloom(light, 0, .6, 0); node = node.add(glow); }
-    if (on.miniature) node = dof(node, scenePass.getViewZNode(), u.focus, u.blurReach, u.bokeh);
-    node = vec4(node.rgb.mul(u.tint), 1);
-    if (on.vignette) node = vec4(vignette(node.rgb, u.darkness), 1);
+  function build(miniature) {
+    let node = sky.applyFog(color, { scenePass }).add(glow);
+    if (miniature) node = dof(node, scenePass.getViewZNode(), u.focus, u.blurReach, u.bokeh);
+    node = vec4(vignette(node.rgb.mul(u.tint), u.darkness), 1);
     pipeline.outputNode = node;
     pipeline.needsUpdate = true;
   }
@@ -52,12 +52,16 @@ export function createPost(renderer, scene, camera, sky) {
      * Compiles the shaders `object` needs to be drawn into `scene` by this pipeline (as
      * three.js's PassNode.compileAsync does for a whole pass), in the background, so the
      * frame it first shows in doesn't stall on them. Everything in it is compiled, also
-     * what is off screen or hidden now. Resolves when done.
+     * what is off screen or hidden now, for the lights on now. `look` ({ environment,
+     * background }) compiles it as the scene would draw it with those (they are part of the
+     * shaders), rather than as now. Resolves when done.
      */
-    compile: object => inTurn(() => {
-      const previous = { target: renderer.getRenderTarget(), mrt: renderer.getMRT() }, hidden = [], culled = [];
+    compile: (object, look = {}) => inTurn(() => {
+      const previous = { target: renderer.getRenderTarget(), mrt: renderer.getMRT(), environment: scene.environment, background: scene.background }, hidden = [], culled = [];
+      Object.assign(scene, look);
       object.traverse(node => {
-        if (!node.visible) { node.visible = true; hidden.push(node); }
+        // Hidden lights stay hidden: which lights are on is part of every shader.
+        if (!node.visible && !node.isLight) { node.visible = true; hidden.push(node); }
         if (node.frustumCulled) { node.frustumCulled = false; culled.push(node); }
       });
       scenePass.renderTarget.samples = scenePass.options.samples ?? renderer.samples;
@@ -69,17 +73,21 @@ export function createPost(renderer, scene, camera, sky) {
       try { return compileAsync(object, camera, scene).finally(() => renderer.setMRT(previous.mrt)); } finally {
         renderer.setRenderTarget(previous.target);
         renderer.setMRT(previous.mrt);
+        Object.assign(scene, { environment: previous.environment, background: previous.background });
         for (const node of hidden) node.visible = false;
         for (const node of culled) node.frustumCulled = true;
       }
     }),
+    // Resolves once no compile is running or waiting. A compile leaves the scene pass's render
+    // targets set on the renderer while it waits, so other renders into targets of their own
+    // (plant impostor bakes) should start after it.
+    settled: () => turn,
     setSize() {},  // the pipeline follows the renderer's size
     // Bloom strength; miniature 0–1; focus: metres from the camera to the subject; grade colour; vignette 0–1.
     render({ bloom: strength, miniature, focus, tint, darkEdges }) {
-      const on = { glow: strength > .01, miniature: miniature > .01, vignette: darkEdges > .01 };
-      const key = JSON.stringify(on);
-      if (key !== built) { built = key; build(on); }
-      if (glow) glow.strength.value = strength;
+      const on = miniature > .01;
+      if (on !== built) { built = on; build(on); }
+      glow.strength.value = strength;
       // Depth of field: fully blurred this share of the focus distance nearer or farther, more blur the stronger the look.
       u.focus.value = focus;
       u.blurReach.value = focus * .4;

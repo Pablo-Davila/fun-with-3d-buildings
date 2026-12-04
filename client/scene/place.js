@@ -20,6 +20,7 @@ const CROSSFADE = 0;
 // (ferns, rocks) keep these ranges, so they stay meshes twice as far as the default; the
 // trees are over it, so the budget alone sets theirs.
 const LOD_DISTANCES = [120, 220, 1200];
+const TILE = 24;          // metres per scatter tile (see the scatter below)
 const CAST_CLEARING = 1;  // metres between the cast's reach and the nearest plant
 // Floor plants (a threejs-trees species under this `height`, metres: ferns, flowers, grass
 // tufts) grow right up to the cast's reach, without the clearing.
@@ -50,14 +51,14 @@ function holdShaders(renderer) {
 
 /*
  * A place built from Jev's answers: outdoors, the land (land.js: a threejs-biomes world of
- * the place's biome, with its sea, rivers and city) and the biome's plants. There is no sky
- * yet (see docs/TODO.md). Indoors nothing is drawn yet (the
- * stage's studio backdrop shows). camera: what the land and plants stream round; sun:
- * the key light (lights the water, shines through leaves); renderer: computes the waves
+ * the place's biome, with its sea, rivers and city) and the biome's plants (the stage draws
+ * the sky). Indoors nothing is drawn yet (the stage's studio backdrop shows). camera: what
+ * the land and plants stream round; sun: the key light (lights the water, shines through
+ * leaves); environment: the sky's light, which the sea reflects; renderer: computes the waves
  * and bakes the plants' impostors. compile(object): compiles an object's shaders before
- * it shows (post.js).
+ * it shows; settled(): resolves once no compile is running, so a bake can start (post.js).
  */
-export function createPlace(scene, { camera, sun: light, renderer, compile }) {
+export function createPlace(scene, { camera, sun: light, environment, renderer, compile, settled }) {
   const root = new THREE.Group();
   scene.add(root);
 
@@ -65,12 +66,15 @@ export function createPlace(scene, { camera, sun: light, renderer, compile }) {
   let land = null;
   const groundOf = (x, z) => land ? land.groundAt(x, z) : 0;
   const plantState = { extent: 0 };
-  const scatter = Scatter.create({ camera, terrain: groundOf, layers: [], maxDistance: VIEW });  // no further than the land is drawn
+  // No further than the land is drawn. Tiles are generated within threejs-scatter's per-frame
+  // build budget, but a tile is never split: smaller tiles than its default (64 m) keep each
+  // one's work inside a frame, so plants stream in without stalls.
+  const scatter = Scatter.create({ camera, terrain: groundOf, layers: [], maxDistance: VIEW, tileSize: TILE });
   // Where the biome holds the ground, off the cast's ground.
   const clearing = name => (species[name]?.height ?? Infinity) < FLOOR_PLANT ? 0 : CAST_CLEARING;
   const density = (name, x, z) => Math.hypot(x, z) < plantState.extent + clearing(name) ? 0 : land.plantsAt(x, z);
   const status = { baking: 0 };  // plant sets being made (their impostors bake meanwhile)
-  let layers = [], grownFor = null, plantedFor = '', bakes = Promise.resolve();
+  let layers = [], grownFor = null, plantedFor = -1, bakes = Promise.resolve();
   // Compiles the plants' shaders before they show: a scatter that is never drawn makes
   // one of each mesh the real one can draw (every level of detail and impostor).
   const precompile = async built => {
@@ -91,6 +95,7 @@ export function createPlace(scene, { camera, sun: light, renderer, compile }) {
       try {
         for (const entry of biome.scatter) {
           await afterFrame();
+          await settled();
           if (!current()) break;
           built.push(...await createVegetationLayers({ triangleBudget: TRIANGLE_BUDGET / biome.scatter.length, crossfade: CROSSFADE, lodDistances: LOD_DISTANCES, species: [{ name: entry.species, spacing: entry.spacing, density: entry.probability }], density, renderer }));
         }
@@ -105,7 +110,7 @@ export function createPlace(scene, { camera, sun: light, renderer, compile }) {
   root.add(scatter.object);
 
   const state = { indoor: 0, snow: 0, wet: 0 };
-  const makeLand = () => land ??= createLand(scene, { camera, renderer, sun: light });
+  const makeLand = () => land ??= createLand(scene, { camera, renderer, sun: light, environment });
   return {
     // Makes the land ahead (call it while the start screen shows), so the first page
     // outdoors doesn't wait for it. It stays hidden until a page is outdoors.
@@ -141,10 +146,11 @@ export function createPlace(scene, { camera, sun: light, renderer, compile }) {
         water: likeliest(build?.water ?? { none: 1 }),
         hills: Math.round((build?.hills ?? 0) * 4) / 4, mountains: Math.round((build?.mountains ?? 0) * 4) / 4,
       }, side, seaWind);
-      // The biome's plants: grown again for a new biome, placed again when the land or the cast's reach changes.
+      // The biome's plants: grown again for a new biome, placed again when the land changes or
+      // the cast reaches into them (a smaller cast keeps its clearing, so plants don't vanish and regrow).
       if (land.biome && land.biome !== grownFor) grow(land.biome);
-      const planted = JSON.stringify([land.version, Math.round(extent)]);
-      if (planted !== plantedFor) { plantedFor = planted; plantState.extent = extent; scatter.regenerate(); }
+      const reach = Math.ceil(extent);
+      if (land.version !== plantedFor || reach > plantState.extent) { plantedFor = land.version; plantState.extent = reach; scatter.regenerate(); }
       scatter.update();
       // Snow builds up and plants dry off over several seconds.
       state.snow = damp(state.snow, amount(ground.snow), .25, dt);

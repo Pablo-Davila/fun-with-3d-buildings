@@ -51,6 +51,9 @@ const FAR_SIGHT = 10000, NEAR_SIGHT = 12, HAZE_HEIGHT = 300, MIST_HEIGHT = 1.2, 
 // lower evens them out), how much they twinkle (0–1; most near the horizon) and the Milky Way's glow.
 // Package defaults 1, .7, 40, .75, .25, .25.
 const STARS = { intensity: 4, size: 1.5, contrast: 2, magnitudeContrast: .5, twinkle: .6, milkyWay: 0 };
+// The Milky Way is off (milkyWay 0), so the sky gets a blank map (its `milkyWayTexture` option)
+// rather than drawing its own procedural one (~0.1 s) the first time stars show.
+const NO_MILKY_WAY = Object.assign(new THREE.DataTexture(new Float32Array(4), 1, 1, THREE.RGBAFormat, THREE.FloatType), { needsUpdate: true });
 // STAR_COUNT white stars spread evenly over the sky: the package's catalog (brightnesses and the
 // bright named stars) with its faint stars, which it crowds along the Milky Way, moved to even places,
 // and every star's tone (0 warm, 1 cool; past 1 bluer still) at STAR_TONE: white once the air has
@@ -176,7 +179,8 @@ export async function createStage(canvas) {
   // The key is the sky's sunlight (@pmndrs/sky): it follows the sky's sun and takes its colour
   // and strength from the sky, dimmer and redder as the sun sets, out once it has set; the light
   // preset scales and tints it. At night outdoors the sky's moonlight (a moon in the sky, its
-  // light and a night fill) takes over, its phase from the moon answer.
+  // light and a night fill) takes over, its phase from the moon answer. It stays in the scene,
+  // dark indoors: adding or removing a light changes every material's shader, so all would recompile.
   const sunlight = sky.createSun({ physical: true, castShadow: true, shadowMapSize: SHADOW_MAP, shadowNormalBias: .02, target: new THREE.Object3D() });
   const key = sunlight.light;
   // A storybook night: a dark sky (its glow, `skyBrightness`, below the package's default 1) over a
@@ -184,6 +188,7 @@ export async function createStage(canvas) {
   // default 1.2, light it like a dim sun); the night fill stays whole without a moon (`moonlessFloor`).
   const moonlight = sky.createMoonlight({ castShadow: true, intensity: 2.2, moonIntensity: 4, skyBrightness: .8, moonlessFloor: 1 });
   moonlight.grade.updateKey(0, { fill: NIGHT_SKY });
+  const MOONLIGHT = moonlight.intensity;
   const fill = new THREE.HemisphereLight(0xdde8ff, 0x3a3328, .4);
   const rim = new THREE.DirectionalLight(0xffffff, 0);
   const spot = new THREE.SpotLight(0xfff4e0, 0, 14, .32, .6, 1.5);
@@ -191,6 +196,8 @@ export async function createStage(canvas) {
   propLights[0].shadow.mapSize.set(1024, 1024);
   propLights[0].shadow.normalBias = .02;
   sunlight.attach(scene);
+  moonlight.attach(scene);
+  moonlight.setIntensity(0);
   scene.add(key.target, fill, rim, rim.target, spot, spot.target, ...propLights);
   // Shadow catcher for when there is no built ground: draws only shadows and writes no depth.
   const shadowCatcher = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.ShadowMaterial({ opacity: .32, depthWrite: false }));
@@ -200,7 +207,7 @@ export async function createStage(canvas) {
   scene.add(shadowCatcher);
   const intro = createIntro(scene);
   const particles = createParticles(scene);
-  const place = createPlace(scene, { camera, sun: key, renderer, compile: post.compile });
+  const place = createPlace(scene, { camera, sun: key, environment: sky.environmentTexture, renderer, compile: post.compile, settled: post.settled });
 
   // Targets set by apply(); `now` eases toward them.
   const light = blendPresets(LIGHT_PRESETS, { daylight: 1 });
@@ -442,8 +449,21 @@ export async function createStage(canvas) {
     return box;
   }
 
-  // The land is made while the start screen shows.
-  (globalThis.requestIdleCallback ?? setTimeout)(() => place.prepare().catch(error => console.error('Could not prepare the land', error)));
+  // While the start screen shows, the land is made and then every shader the scene can draw is
+  // compiled in the background (the sky's parts and stars, the sea, the ground, the effects),
+  // indoors and outdoors (under the sky's light and background), so the first page doesn't
+  // stall on them. The stars are made then too, dark, and put away once compiled (unless a
+  // page has called for them meanwhile).
+  const starCatalog = evenStars();
+  (globalThis.requestIdleCallback ?? setTimeout)(async () => {
+    try {
+      await sky.enableStars({ ...STARS, milkyWayTexture: NO_MILKY_WAY, catalog: starCatalog, intensity: 0 });
+      await place.prepare();
+      await post.compile(scene);
+      await post.compile(scene, { environment: sky.environmentTexture, background: sky.texture });
+      if (!skyShown.stars) sky.disableStars();
+    } catch (error) { console.error('Could not prepare the scene', error); }
+  });
 
   new ResizeObserver(() => {
     const { width, height } = canvas.getBoundingClientRect();
@@ -594,7 +614,7 @@ export async function createStage(canvas) {
     // Outdoors the sky fills the background, its sun where the key light comes from; it re-bakes
     // only when its sun or haze has moved; it also lights the models softly.
     if (outdoors !== skyShown.outdoors) {
-      if (outdoors) moonlight.attach(scene); else moonlight.detach();
+      moonlight.setIntensity(outdoors ? MOONLIGHT : 0);
       skyShown.outdoors = outdoors;
     }
     if (outdoors) {
@@ -617,7 +637,7 @@ export async function createStage(canvas) {
     const stars = outdoors ? Math.round(now.stars * 100) / 100 : 0;
     if (stars !== skyShown.stars) {
       if (!stars) sky.disableStars();
-      else if (!skyShown.stars) sky.enableStars({ ...STARS, catalog: evenStars(), intensity: STARS.intensity * stars });
+      else if (!skyShown.stars) sky.enableStars({ ...STARS, milkyWayTexture: NO_MILKY_WAY, catalog: starCatalog, intensity: STARS.intensity * stars });
       else sky.setStarsIntensity(STARS.intensity * stars);
       skyShown.stars = stars;
     }

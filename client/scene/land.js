@@ -49,19 +49,21 @@ export const afterFrame = () => new Promise(resolve => requestAnimationFrame(() 
 // How strongly the world's one biome holds a sampled point (0 where its rule doesn't place it).
 const strength = sample => sample.count ? sample.weights[0] : 0;
 
-export function createLand(scene, { camera, renderer, sun }) {
+export function createLand(scene, { camera, renderer, sun, environment }) {
   const world = new World({ seed: SEED, ...COAST });
   const scratch = createSample();
   const root = new THREE.Group();
   scene.add(root);
-  const state = { key: '', biome: null, spot: null, city: null, cityBounds: null, flatten: null, seaNear: false, riverNear: false, temperature: 0, wind: -1, version: 0 };
+  const state = { key: '', crest: 0, biome: null, spot: null, city: null, cityBounds: null, flatten: null, seaNear: false, riverNear: false, temperature: 0, wind: -1, version: 0 };
   let terrain = null, ocean = null, rivers = null;
   // Each part is made between frames.
   const ready = (async () => {
     terrain = await WorldTerrain.create({ world, camera, scene, ...TERRAIN, createWorker: () => new Worker('/vendor/threejs-biomes/worker.js', { type: 'module' }) });
     await afterFrame();
-    // The sea and rivers update only while some lie within sight (see `update`).
-    ocean = await Ocean.create({ world, camera, renderer, sun });
+    // The sea and rivers update only while some lie within sight (see `update`). The sea
+    // reflects the sky's light (`environment`), not whatever the scene's is at the moment,
+    // which would rebuild its material when a page moves outdoors.
+    ocean = await Ocean.create({ world, camera, renderer, sun, environment });
     await afterFrame();
     rivers = await Rivers.create({ world, camera, renderer, sun, maxDistance: VIEW });
     terrain.object.removeFromParent();
@@ -224,17 +226,19 @@ export function createLand(scene, { camera, renderer, sun }) {
      * changes). place: { biome: a threejs-biomes biome id, city: true for a city street,
      * open: true out on open water, water: 'none' | 'river' | 'shore', hills 0–1,
      * mountains 0–1 }; facing: the camera side's azimuth,
-     * so the water lies behind the stage; wind 0–1, the answer (not an eased value, so the
-     * spot is chosen once per place and wind).
+     * so the water lies behind the stage; wind 0–1, the answer (not an eased value). A new
+     * wind only changes the waves; the spot is chosen again only if they would reach it.
      */
     shape(place, facing, wind) {
       // How high the sea's waves reach (threejs-water's own waves at the answered wind):
       // the stage waits for the sea.
       if (!ocean) return;
-      const key = JSON.stringify([place, setWind(wind)]);
-      if (key === state.key) return;
-      state.key = key;
+      setWind(wind);
       const crest = ocean.surfaceWaves.reduce((sum, wave) => sum + Math.abs(wave.amplitude), 0);
+      const key = JSON.stringify(place);
+      if (key === state.key && (crest <= state.crest || state.spot.afloat || state.spot.h >= world.options.seaLevel + crest)) return;
+      state.key = key;
+      state.crest = crest;
       const biome = state.biome = BIOMES.find(b => b.id === place.biome);
       const needs = NEEDS[biome.placement] ?? {};
       world.set({
