@@ -1,0 +1,55 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { storybookFile, storybookFileName, parseStorybook, mergeStories, FORMAT } from '../client/scene/stories.js';
+
+const story = (id, ...texts) => ({ id, created: 1, updated: 2, pages: texts.map(text => ({ text, plan: { setting: 'forest' } })) });
+
+test('an exported storybook reads back to the same stories', () => {
+  const stories = [story('a1', 'Once upon a time.', 'The end.'), story('b2', 'A fox runs.')];
+  const file = storybookFile(stories, 0);
+  assert.equal(JSON.parse(file).format, FORMAT);
+  const { stories: read, skipped } = parseStorybook(file);
+  assert.deepEqual(read, stories);
+  assert.deepEqual(skipped, []);
+});
+
+test('a bare list or a single story is accepted too', () => {
+  assert.equal(parseStorybook(JSON.stringify([story('a', 'Hi.')])).stories.length, 1);
+  assert.equal(parseStorybook(JSON.stringify(story('a', 'Hi.'))).stories[0].pages[0].text, 'Hi.');
+});
+
+test('files that are not storybooks are refused with a readable reason', () => {
+  assert.throws(() => parseStorybook('not json'), /not valid JSON/);
+  assert.throws(() => parseStorybook('{"hello":1}'), /not a jev-and-3d storybook/);
+  assert.throws(() => parseStorybook(JSON.stringify({ format: 'other', stories: [] })), /not a jev-and-3d storybook/);
+  assert.throws(() => parseStorybook(JSON.stringify({ format: FORMAT, version: 99, stories: [] })), /newer version/);
+  assert.throws(() => parseStorybook(JSON.stringify({ format: FORMAT, version: 1, stories: [] })), /no stories/);
+  assert.throws(() => parseStorybook(JSON.stringify([{ pages: [{ text: 5 }] }])), /page 1 of story 1 has no text/);
+});
+
+test('unreadable stories are skipped and fields are cleaned', () => {
+  const { stories, skipped } = parseStorybook(JSON.stringify([
+    { id: '../evil', pages: [{ text: 'Ok.', extra: 1 }] },
+    { pages: [] },
+    { pages: [{ text: 'Bad plan.', plan: 'x' }] },
+  ]));
+  assert.equal(stories.length, 1);
+  assert.deepEqual(stories[0].pages, [{ text: 'Ok.', plan: null }]);
+  assert.equal(stories[0].id, null);
+  assert.equal(skipped.length, 2);
+});
+
+test('importing never overwrites a story and skips ones already saved', () => {
+  const saved = [story('a', 'Mine.')];
+  const { stories, added, unchanged } = mergeStories(saved, [story('a', 'Mine.'), story('a', 'Theirs.'), story(null, 'New.')]);
+  assert.equal(unchanged, 1);
+  assert.equal(added.length, 2);
+  assert.equal(stories.length, 3);
+  assert.equal(new Set(stories.map(s => s.id)).size, 3);
+  assert.ok(stories.some(s => s.id === 'a' && s.pages[0].text === 'Mine.'));
+});
+
+test('file names come from the first page of a single story', () => {
+  assert.equal(storybookFileName([story('a', 'The Little Red Fox ran!')], 0), 'the-little-red-fox-ran-1970-01-01.json');
+  assert.equal(storybookFileName([story('a', 'x'), story('b', 'y')], 0), 'storybook-1970-01-01.json');
+});
