@@ -5,7 +5,7 @@ import { compileWorkPlan } from '/shared/work-plan.js';
 import { createStage } from './stage.js';
 import { createPanel } from './panel.js';
 import { createGallery } from './gallery.js';
-import { loadStories, saveStory, deleteStory, deleteAllStories, newStoryId } from './stories.js';
+import { loadStories, saveStory, deleteStory, deleteAllStories, newStoryId, storybookFile, storybookFileName, parseStorybook, importStories, MAX_IMPORT_BYTES } from './stories.js';
 import { createStoryAgent } from './story-agent.js';
 import { prepareWork } from './prepare-work.js';
 import { loadFile } from './subject.js';
@@ -283,7 +283,7 @@ function addPage() {
 }
 
 // Opens a saved story at its latest page, or a blank one.
-function openStory(saved) {
+function openStory(saved, keepLibrary = false) {
   generation++;
   queue = [];
   requested = drawn = null;
@@ -291,8 +291,8 @@ function openStory(saved) {
   story = saved ? structuredClone(saved) : { id: null, created: 0, pages: [] };
   input.value = '';
   onInput();
-  setLibrary(false);
-  input.focus();
+  if (keepLibrary) renderLibrary();
+  else { setLibrary(false); input.focus(); }
 }
 
 function renderLibrary() {
@@ -300,6 +300,7 @@ function renderLibrary() {
   const list = library.querySelector('#stories');
   library.querySelector('#no-stories').hidden = stories.length > 0;
   library.querySelector('#delete-all').hidden = !stories.length;
+  library.querySelector('#export-all').hidden = !stories.length;
   list.replaceChildren(...stories.map(saved => {
     const item = document.createElement('li');
     if (saved.id === story.id) item.className = 'current';
@@ -316,13 +317,55 @@ function renderLibrary() {
       if (saved.id === story.id) openStory(null);
       setLibrary(true);
     });
-    item.append(open, remove);
+    const exportOne = Object.assign(document.createElement('button'), { type: 'button', className: 'export', title: 'Export this story' });
+    exportOne.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>';
+    exportOne.setAttribute('aria-label', 'Export story: ' + (saved.pages[0]?.text ?? 'Untitled'));
+    exportOne.addEventListener('click', () => exportStories([saved]));
+    item.append(open, exportOne, remove);
     return item;
   }));
 }
 
+function libraryNote(text, error = false) {
+  const note = library.querySelector('#library-note');
+  note.textContent = text ?? '';
+  note.classList.toggle('error', error);
+  note.hidden = !text;
+}
+
+// Downloads stories as a storybook file (stories.js describes the format).
+function exportStories(stories) {
+  if (!stories.length) return;
+  const url = URL.createObjectURL(new Blob([storybookFile(stories)], { type: 'application/json' }));
+  const link = Object.assign(document.createElement('a'), { href: url, download: storybookFileName(stories) });
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+async function importFile(file) {
+  if (!file) return;
+  try {
+    if (file.size > MAX_IMPORT_BYTES) throw new Error('This file is too large to be a storybook.');
+    const { stories, skipped } = parseStorybook(await file.text());
+    const result = importStories(stories);
+    if (!result) throw new Error('Could not save the imported stories: browser storage is full or disabled.');
+    const { added, unchanged } = result;
+    const parts = [];
+    if (added.length) parts.push(`Imported ${added.length === 1 ? '1 story' : added.length + ' stories'}.`);
+    if (unchanged) parts.push(`${unchanged === 1 ? '1 story was' : unchanged + ' stories were'} already here.`);
+    if (skipped.length) parts.push(`Skipped ${skipped.length} that could not be read (${skipped[0]}).`);
+    renderLibrary();
+    libraryNote(parts.join(' '));
+    if (added.length === 1 && !pages().length) openStory(added[0], true);
+  } catch (error) {
+    libraryNote(error.message || 'Could not read this file.', true);
+  }
+}
+
 function setLibrary(open) {
-  if (open) renderLibrary();
+  if (open) renderLibrary(); else libraryNote(null);
   library.classList.toggle('hidden', !open);
   document.querySelector('#library-toggle').setAttribute('aria-expanded', open);
 }
@@ -342,6 +385,10 @@ document.querySelector('#delete-all').addEventListener('click', () => {
   openStory(null);
   setLibrary(true);
 });
+document.querySelector('#export-all').addEventListener('click', () => exportStories(loadStories()));
+const importInput = document.querySelector('#import-file');
+document.querySelector('#import-stories').addEventListener('click', () => importInput.click());
+importInput.addEventListener('change', () => { importFile(importInput.files[0]); importInput.value = ''; });
 addEventListener('keydown', event => { if (event.key === 'Escape') setLibrary(false); });
 // A press anywhere outside the drawer (other than its own toggle) closes it.
 addEventListener('pointerdown', event => {
