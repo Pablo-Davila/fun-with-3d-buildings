@@ -81,6 +81,13 @@ export function createLand(scene, { camera, renderer, sun }) {
     return b && b.blocks.some(([x0, z0, x1, z1]) => x > x0 && x < x1 && z > z0 && z < z1);
   };
 
+  // Sets the sea's wind (whole metres per second, so the waves are rebuilt only on a real change); returns the speed.
+  function setWind(wind) {
+    const speed = Math.round(lerp(...WIND, wind));
+    if (speed !== state.wind) { state.wind = speed; ocean.set({ wind: { speed } }); }
+    return speed;
+  }
+
   // The temperature below which snow lies, for a snow answer: from well below the stage's own to well above it.
   const snowLine = snow => state.temperature - SNOW_SPREAD + 2 * SNOW_SPREAD * snow;
 
@@ -226,16 +233,17 @@ export function createLand(scene, { camera, renderer, sun }) {
      * changes). place: { biome: a threejs-biomes biome id, city: true for a city street,
      * open: true out on open water, water: 'none' | 'river' | 'shore', lie: 'valley' |
      * 'slope' | 'summit', hills 0–1, mountains 0–1 }; facing: the camera side's azimuth,
-     * so the water lies behind the stage.
+     * so the water lies behind the stage; wind 0–1, the answer (not an eased value, so the
+     * spot is chosen once per place and wind).
      */
-    shape(place, facing) {
-      // How high the sea's waves reach (threejs-water's own waves at the current wind):
-      // the stage waits for the sea, and moves when the waves grow or calm noticeably.
+    shape(place, facing, wind) {
+      // How high the sea's waves reach (threejs-water's own waves at the answered wind):
+      // the stage waits for the sea.
       if (!ocean) return;
-      const crest = ocean.surfaceWaves.reduce((sum, wave) => sum + Math.abs(wave.amplitude), 0);
-      const key = JSON.stringify([place, Math.round(crest * 2) / 2]);
+      const key = JSON.stringify([place, setWind(wind)]);
       if (key === state.key) return;
       state.key = key;
+      const crest = ocean.surfaceWaves.reduce((sum, wave) => sum + Math.abs(wave.amplitude), 0);
       const biomes = world.options.biomes, index = biomes.findIndex(b => b.id === place.biome), biome = biomes[index];
       const needs = NEEDS[biome.placement] ?? {};
       world.set({
@@ -284,8 +292,7 @@ export function createLand(scene, { camera, renderer, sun }) {
       if (root.visible && state.seaNear) ocean.update(dt);
       if (root.visible && state.riverNear) rivers.update(dt);
       terrain.uniforms.snowTemperature.value = snowLine(snow);
-      const speed = Math.round(lerp(...WIND, wind));
-      if (speed !== state.wind) { state.wind = speed; ocean.set({ wind: { speed } }); }
+      setWind(wind);
       rivers.set({ flowSpeed: lerp(...FLOW, current) });
     },
     // The biomes round the stage (threejs-biomes biome definitions), whose plants grow there.

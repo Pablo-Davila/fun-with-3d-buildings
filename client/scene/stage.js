@@ -35,9 +35,13 @@ const FAR_SIGHT = 10000, NEAR_SIGHT = 12;  // metres seen through clear air and 
 const MIST_HEIGHT = 1.2, MIST = .006;
 const AUTO_EXPOSURE = { adapt: .6, range: [.5, 2] };  // share of the metered correction applied, and its limits
 // The reader can fly the camera: arrows or WASD move along the ground, Space or E rises,
-// Shift or Q sinks (FLY_SPEED m/s, faster the higher it flies), never below FLY_CLEARANCE.
+// Shift or Q sinks (FLY_SPEED m/s, faster the higher it flies).
 const FLY_KEYS = { forward: ['ArrowUp', 'KeyW'], back: ['ArrowDown', 'KeyS'], left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], up: ['Space', 'KeyE'], down: ['ShiftLeft', 'ShiftRight', 'KeyQ'] };
-const FLY_SPEED = 4, FLY_CLEARANCE = .3;
+const FLY_SPEED = 4;
+// However it moves (flying, dragging, zooming, or the automatic framing easing between shots),
+// the camera stays CLEARANCE metres above the ground or water within CLEARANCE_REACH of it,
+// so the near plane never cuts into a slope; what it looks at stays TARGET_CLEARANCE above it.
+const CLEARANCE = .3, CLEARANCE_REACH = .5, TARGET_CLEARANCE = .05;
 // Resolution follows the frame rate: while frames take longer than SLOW_FRAME seconds it
 // steps down toward one pixel per screen point, and back up (to at most 2) once they are
 // quicker than FAST_FRAME. A step up waits RAISE_WAIT seconds after a step down.
@@ -101,8 +105,23 @@ export async function createStage(canvas) {
     step.normalize().multiplyScalar(FLY_SPEED * Math.max(1, above / 5) * dt);
     camera.position.add(step);
     orbit.target.add(step);
-    const floor = place.heightAt(camera.position.x, camera.position.z) + FLY_CLEARANCE;
+    const floor = cameraFloor(camera.position);
     if (camera.position.y < floor) { orbit.target.y += floor - camera.position.y; camera.position.y = floor; }
+  }
+  // The lowest height the camera may have at a point: the highest ground or water near it, plus CLEARANCE.
+  const cameraFloor = ({ x, z }) => {
+    let top = place.heightAt(x, z);
+    for (let i = 0; i < 4; i++) top = Math.max(top, place.heightAt(x + CLEARANCE_REACH * Math.cos(i * Math.PI / 2), z + CLEARANCE_REACH * Math.sin(i * Math.PI / 2)));
+    return top + CLEARANCE;
+  };
+  // Lifts the aim and then the camera above the ground, keeping the aim (the orbit reads both next frame).
+  function keepAboveGround() {
+    const aim = place.heightAt(orbit.target.x, orbit.target.z) + TARGET_CLEARANCE;
+    if (orbit.target.y < aim) orbit.target.y = aim;
+    const floor = cameraFloor(camera.position);
+    if (camera.position.y >= floor) return;
+    camera.position.y = floor;
+    camera.lookAt(orbit.target);
   }
   const post = createPost(renderer, scene, camera);
 
@@ -370,6 +389,8 @@ export async function createStage(canvas) {
       goal.position.copy(INTRO_VIEW.position).sub(INTRO_VIEW.target).multiplyScalar(Math.max(1, 2 / visibleWidth)).add(INTRO_VIEW.target)
         .lerp(CLOSE_VIEW.position, close);
     }
+    // The shoulder, follow and shake moves can carry the framing over higher ground.
+    if (!intro.active && !(close > 0)) goal.position.y = Math.max(goal.position.y, cameraFloor(goal.position));
     goal.azimuth = azimuth;
     goal.main = main;
     return box;
@@ -526,7 +547,7 @@ export async function createStage(canvas) {
     const environment = place.update(dt, {
       setting: shown ? byId.get(p.setting) ?? null : null, build: p?.build ?? null,
       ground: { snow: p?.ground.snow ?? 0, puddles: p?.ground.puddles ?? 0, current: p?.ground.current ?? 0 },
-      clouds: p?.sky.clouds ?? 0, wind: now.wind, sun: skySun, turbidity: now.turbidity, side: goal.side, extent: stage.extent,
+      clouds: p?.sky.clouds ?? 0, wind: now.wind, seaWind: p?.wind ?? .1, sun: skySun, turbidity: now.turbidity, side: goal.side, extent: stage.extent,
     });
     scene.environment = environment ?? studio;
     scene.background = environment ? null : STUDIO_BACKDROP.clone().multiply(tint);
@@ -601,6 +622,7 @@ export async function createStage(canvas) {
     fly(dt);
     offsetView();
     orbit.update();
+    keepAboveGround();
     // Dutch angle: roll the camera after the controls have aimed it.
     camera.rotateZ(now.tilt * .2);
     post.render({

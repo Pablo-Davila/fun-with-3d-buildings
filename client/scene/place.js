@@ -50,6 +50,25 @@ function fitDetail(made) {
   layers.forEach(({ layer }, i) => layer.lods.forEach((lod, j) => { lod.distance = fit.distances[i][j]; }));
 }
 
+// Keeps the shader programs three.js frees until the returned function is called. Each
+// impostor bake builds its bake materials afresh and disposes them afterwards, so without
+// this every tree variant would recompile the same shaders. The function frees whatever
+// is still unused by then.
+function holdShaders(renderer) {
+  const pipelines = renderer._pipelines;
+  if (!pipelines) return () => {};
+  const held = new Map();  // pipeline or program → the method that frees it
+  for (const method of ['_releasePipeline', '_releaseProgram']) {
+    const release = pipelines[method];
+    pipelines[method] = item => held.set(item, release);
+  }
+  return () => {
+    delete pipelines._releasePipeline;
+    delete pipelines._releaseProgram;
+    for (const [item, release] of held) if (item.usedTimes === 0) release.call(pipelines, item);
+  };
+}
+
 /*
  * A place built from Jev's answers: outdoors, a physical sky with its own clouds
  * (three.js SkyMesh) over the land (land.js: a threejs-biomes world with its sea, rivers
@@ -125,7 +144,7 @@ export function createPlace(scene, pmrem, { camera, sun: light, renderer, compil
       const names = JSON.stringify(sets), current = () => names === kinds;
       if (!current()) return;  // the land moved on meanwhile
       status.baking++;
-      const built = [];
+      const built = [], release = holdShaders(renderer);
       try {
         for (const { species, impostors } of sets) {
           const made = [];
@@ -139,7 +158,7 @@ export function createPlace(scene, pmrem, { camera, sun: light, renderer, compil
           fitDetail(made);
         }
         if (current() && built.length) await precompile(built);
-      } finally { status.baking--; }
+      } finally { status.baking--; release(); }
       if (!current()) return disposeLayers(built);
       const old = layers;
       scatter.set({ layers: layers = built });
@@ -203,16 +222,18 @@ export function createPlace(scene, pmrem, { camera, sun: light, renderer, compil
      * setting: the place's catalog entry (shared/catalog/settings.js), or null for no
      * place. build: how its land lies (plan.build: water, lie, hills, mountains), or null
      * for its defaults. ground: { snow, puddles, current } from plan.ground; clouds 0–1;
-     * wind 0–1. sun: unit vector toward the sun; turbidity from the light preset. side:
+     * wind 0–1 (eased); seaWind 0–1, the answer itself, which raises the sea's waves (the
+     * stage's spot depends on how high they reach, so it must not drift while the wind
+     * eases). sun: unit vector toward the sun; turbidity from the light preset. side:
      * the camera side's azimuth (plants leave a lane toward it; a new place puts its
      * water opposite it). extent: how far the cast reaches. Returns the environment map
      * that lights the scene, or null when nothing is drawn.
      */
-    update(dt, { setting, build, ground, clouds, wind, sun, turbidity, side, extent }) {
+    update(dt, { setting, build, ground, clouds, wind, seaWind, sun, turbidity, side, extent }) {
       state.indoor = damp(state.indoor, setting && !setting.biome ? 1 : 0, 3, dt);
       const outdoors = Boolean(setting?.biome) && state.indoor < .5;
       root.visible = outdoors;
-      land?.update(dt, { visible: outdoors, snow: state.snow, current: ground.current, wind });
+      land?.update(dt, { visible: outdoors, snow: state.snow, current: ground.current, wind: seaWind });
       if (!outdoors) return null;
 
       // The land: the place's biome, shaped by the likeliest options of its answers (so a
@@ -222,7 +243,7 @@ export function createPlace(scene, pmrem, { camera, sun: light, renderer, compil
         biome: setting.biome, city: Boolean(setting.city), open: setting.land === false,
         water: likeliest(build?.water ?? { none: 1 }), lie: likeliest(build?.lie ?? { valley: 1 }),
         hills: Math.round((build?.hills ?? 0) * 4) / 4, mountains: Math.round((build?.mountains ?? 0) * 4) / 4,
-      }, side);
+      }, side, seaWind);
       // Snow builds up and plants dry off over several seconds.
       state.snow = damp(state.snow, amount(ground.snow), .25, dt);
       state.wet = damp(state.wet, ground.puddles ?? 0, .25, dt);
@@ -240,8 +261,9 @@ export function createPlace(scene, pmrem, { camera, sun: light, renderer, compil
         s.cloudDensity.value = .3 + .5 * clouds;
         s.cloudSpeed.value = .00002 * (1 + 8 * wind);
       }
-      // Re-light the models only when the sun or the cloud cover has changed noticeably,
-      // into the same texture: a new one would rebuild every material's shader.
+      // Re-light the models only when the sun or the cloud cover has changed noticeably.
+      // The map is redrawn into the same render target: a new texture would make every
+      // material in the scene rebuild and recompile its shaders.
       if (!litFor || litFor.angleTo(sun) > .05 || Math.abs(sky.cloudCoverage.value - litClouds) > .1) {
         litFor = sun.clone();
         litClouds = sky.cloudCoverage.value;
