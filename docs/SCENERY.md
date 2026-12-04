@@ -45,7 +45,7 @@ Everything in a scene besides its subjects. Each section's Jev questions are key
 ### Place · `scene.place.*`
 - [x] `setting` (inferred when the text does not say) and `skyline` (how high the surroundings are)
 - [x] `setting` is a kind of place: a threejs-biomes biome (its own climate and plants), a city street, open water or indoors (studio backdrop)
-- [x] Asked when a place on land changes: `water` (none, river, shore), `lie` (valley, hillside or summit), `hills`, `mountains`
+- [x] Asked when a place on land changes: `water` (none, river, shore), `hills`, `mountains`
 
 ### Ground · `scene.ground.*`
 - [x] `snow` (snow line), `puddles` (wet plants), `current` (how fast the river flows)

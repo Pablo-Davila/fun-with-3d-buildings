@@ -151,11 +151,11 @@ test('one request while typing; one follow-up only for arriving subjects or a ne
   requests.length = 0;
   await decideScene({ page: 'A fox in a place.', active: ['fox'] }, 'key', jev(['fox', 'scene']));
   assert.equal(requests.length, 2);
-  assert.ok(requests[1].includes('scene.place.lie'));
+  assert.ok(requests[1].includes('scene.place.water'));
   requests.length = 0;
   await decideScene({ page: 'A fox in a place.', active: ['fox'], setting: place }, 'key', jev(['fox', 'scene']));
   assert.equal(requests.length, 1);
-  assert.ok(!requests[0].some(key => key.startsWith('scene.place.lie')));
+  assert.ok(!requests[0].includes('scene.place.water'));
 });
 
 test('earlier pages reach Jev as context; the page being drawn is sent separately', async () => {

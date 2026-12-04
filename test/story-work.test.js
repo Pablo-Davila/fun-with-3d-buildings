@@ -7,7 +7,7 @@ import { storySceneBody, workParticipants, fixtureFor, WORK_FIXTURES } from '../
 test('the story request opts into work questions', () => {
   const body = storySceneBody(
     { text: 'A farmer chops an oak tree.', story: ['Once there was a farm.'] },
-    { active: new Set(['farmer']), setting: 'grassland', build: { lie: { valley: 1 } } },
+    { active: new Set(['farmer']), setting: 'grassland', build: { water: { none: 1 } } },
   );
   assert.equal(body.work, true);
   assert.equal(body.page, 'A farmer chops an oak tree.');
