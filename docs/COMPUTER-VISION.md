@@ -14,7 +14,7 @@ text → Jev → scene settings → render ──┐
 |---|---|---|---|
 | 1 | Choose the camera from renders | Render 4–8 candidate views offscreen; score each by the main subject's visible area (ID mask), cropping at the frame edge, occlusion, saliency and placement | Hand-tuned framing rules; would catch the hidden and cropped-subject bugs automatically |
 | 2 | Text–image match | CLIP similarity between the page text and the rendered frame, used to pick between candidate scenes or settings | Judging scenes by eye |
-| 3 | Automatic exposure (done: `post.js` meters, `stage.js` adapts) | Centre-weighted log-average luminance of the frame, exposure moved toward each light preset's `meter` (as a camera does) | Per-scene brightness tuning of the presets |
+| 3 | Automatic exposure (removed 2026-12-04: it lifted dark scenes such as forest floors too much; each mood's own exposure is used) | Centre-weighted log-average luminance of the frame, exposure moved toward each light preset's `meter` (as a camera does) | Per-scene brightness tuning of the presets |
 | 4 | Evaluation | CLIP score and VQA checks ("is there a fox?", "is it snowing?") over a fixed test set | Anecdotal screenshots |
 | 5 | Missing assets | Single-image-to-3D (e.g. TripoSR) for things the catalog lacks | The "not in the model library yet" note |
 

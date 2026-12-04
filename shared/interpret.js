@@ -6,7 +6,7 @@
  * against the previous plan to stop flicker while typing.
  */
 import { settings, subjects } from './catalog/index.js';
-import { SLOTS, GROUPS, COLORS, LIGHTS, LIGHT_DIRECTIONS, SHOTS, CAMERA_SIDES, CAMERA_MOVES, GRADES, FOG_COLORS, MOONS, PRECIPITATION, WATERS, PARTICLES, SUBJECT_LIGHTS, SUBJECT_EMISSIONS, SKYLINE, LIES } from './questions.js';
+import { SLOTS, GROUPS, COLORS, LIGHTS, LIGHT_DIRECTIONS, SHOTS, CAMERA_SIDES, CAMERA_MOVES, GRADES, FOG_COLORS, MOONS, PRECIPITATION, WATERS, PARTICLES, SUBJECT_LIGHTS, SUBJECT_EMISSIONS, SKYLINE } from './questions.js';
 
 // Presence thresholds. "keep" values apply to subjects already on stage.
 export const THRESHOLDS = { show: .5, keep: .35, strong: .85, keepStrong: .7, slot: .5, keepSlot: .35, namedSlot: .9, support: .3, groupSupport: .15, groupSlot: .25 };
@@ -284,9 +284,8 @@ export function interpret(answers, previous = {}) {
       snow: level('ground.snow'), puddles: level('ground.puddles'), current: level('ground.current', 2),
     },
     // How the place's land lies, answered when the place changes and kept while it stays.
-    build: answers['scene.place.lie'] ? {
+    build: answers['scene.place.water'] ? {
       water: distribution(scene('place.water'), Object.keys(WATERS), 'none'),
-      lie: distribution(scene('place.lie'), Object.keys(LIES), 'valley'),
       hills: level('place.hills'),
       mountains: likely(scene('place.mountains')),
     } : setting === previous.setting ? previous.build ?? null : null,
@@ -302,7 +301,7 @@ function interpolate(stops, t) {
 }
 
 export const activeIds = plan => new Set(plan.subjects.map(s => s.id));
-// What the next request carries over from a plan: hysteresis and the place's background models.
+// What the next request carries over from a plan: hysteresis, and the place with how its land lies.
 export const remember = plan => ({ active: activeIds(plan), setting: plan.setting, build: plan.build ?? null });
 
 /*
@@ -319,7 +318,7 @@ export function upgradePlan(plan) {
     const water = plan.ground?.water ?? {};
     plan = { ...plan, build: {
       water: { none: water.none ?? 1, river: water.river ?? 0, shore: water.sea ?? 0 },
-      lie: plan.build.lie ?? { valley: 1 }, hills: plan.build.hills ?? 0, mountains: plan.ground?.mountains ?? 0,
+      hills: plan.build.hills ?? 0, mountains: plan.ground?.mountains ?? 0,
     } };
   }
   if (plan.setting && !settings.some(s => s.id === plan.setting)) plan = { ...plan, setting: RENAMED_SETTINGS[plan.setting] ?? 'indoors' };

@@ -24,7 +24,13 @@
     <button id="library-close" type="button" aria-label="Close stories">×</button>
   </div>
   <button class="new-story" type="button"><span aria-hidden="true">+</span> New story</button>
-  <button id="delete-all" type="button">Delete all stories</button>
+  <div id="library-tools">
+    <button id="import-stories" type="button" title="Add stories from a storybook file">Import</button>
+    <button id="export-all" type="button" title="Save every story to a storybook file">Export all</button>
+    <button id="delete-all" type="button">Delete all stories</button>
+    <input id="import-file" type="file" accept=".json,application/json" hidden>
+  </div>
+  <p id="library-note" role="status" hidden></p>
   <p id="no-stories">No stories yet.<br>Write a page and press Enter to start one.</p>
   <ol id="stories"></ol>
 </aside>

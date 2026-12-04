@@ -3,6 +3,7 @@ import * as Q from 'three.quarks/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { scenery } from '/shared/catalog/index.js';
 import { loadFile } from './subject.js';
+import { DEFAULT_WIND } from 'threejs-water';
 
 /*
  * Particle effects, run by three.quarks. Each effect is a preset: a sprite (Kenney
@@ -68,7 +69,8 @@ function build(preset, map, geometry) {
     new Q.SizeOverLife(preset.twinkle ? curve(.2, 1.6, -.4, 1) : curve(.6, 1, 1, .8)),
   ];
   if (preset.gravity) behaviors.push(new Q.ApplyForce(v3(0, -1, 0), new Q.ConstantValue(preset.gravity)));
-  if (preset.wind) behaviors.push(new Q.ApplyForce(v3(1, 0, .25), wind));
+  // Blown the way the sea's waves run (threejs-water's wind direction), as the trees sway.
+  if (preset.wind) behaviors.push(new Q.ApplyForce(v3(DEFAULT_WIND.direction[0], 0, DEFAULT_WIND.direction[1]).normalize(), wind));
   if (preset.wander) behaviors.push(new Q.Noise(new Q.ConstantValue(.4), new Q.ConstantValue(preset.wander)));
   if (preset.spin && geometry) behaviors.push(new Q.Rotation3DOverLife(new Q.AxisAngleGenerator(v3(.3, 1, .5).normalize(), new Q.ConstantValue(preset.spin))));
   else if (preset.spin) behaviors.push(new Q.RotationOverLife(new Q.ConstantValue(preset.spin)));

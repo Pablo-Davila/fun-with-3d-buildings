@@ -3,38 +3,38 @@ import { Fn, uniform, vec2, vec3, vec4, dot, sin, normalize, positionLocal, mode
 
 /*
  * What Jev's answers look like. Each light preset sets the key (sun) light, fill,
- * exposure, how much the scene is tinted, fog colour, the sky's sun and the
- * brightness automatic exposure aims for (`meter`: what the
- * camera's meter reads on an ordinary meadow scene in that light); each shot preset sets camera distance, elevation and the height
- * it aims at. Shot distributions blend between them; the light is the likeliest preset.
+ * exposure, how much the scene is tinted and fog colour; each shot preset
+ * sets camera distance, elevation and the height it aims at. Shot distributions blend between them; the light is the likeliest preset.
  */
-const light = (key, keyIntensity, elevation, fill, exposure, environment, tint, fogColor, skyElevation, turbidity, meter) =>
-  ({ key, keyIntensity, elevation, fill, exposure, environment, tint, fogColor, skyElevation, turbidity, meter });
+const light = (key, keyIntensity, elevation, fill, exposure, environment, tint, fogColor) =>
+  ({ key, keyIntensity, elevation, fill, exposure, environment, tint, fogColor });
 export const LIGHT_PRESETS = {
-  daylight: light(0xfff1e0, 2.4, 55, .45, 1, 1, 0xffffff, 0xc9d3dc, 45, 6, .18),
-  golden: light(0xffb370, 2.8, 16, .45, 1.05, 1, 0xffe9d1, 0xe6b98f, 6, 10, .068),
-  blue_hour: light(0x7f9cff, .8, 6, .35, .85, .55, 0x7d8fc4, 0x4a5a85, -2, 4, .014),
-  overcast: light(0xdfe5ee, .55, 65, .6, .92, 1, 0xc9ced6, 0xb4bbc4, 25, 20, .076),
-  night: light(0x8aa4ff, .35, 40, .1, .75, .3, 0x4a5878, 0x1b2233, -6, 2, .0081),
-  candlelit: light(0xff9a4a, .6, 20, .08, .8, .25, 0x6e4a33, 0x2a1d14, -8, 2, .011),
-  dramatic: light(0xc9d6ff, 2.8, 14, .12, .82, .45, 0x8794ad, 0x4c5566, 5, 18, .053),
-  spooky: light(0x9cffb0, .7, 25, .12, .75, .3, 0x4f6b5a, 0x2e4a3a, -4, 8, .021),
-  underwater: light(0x7fe0ff, 1.2, 80, .5, .85, .6, 0x5aa7b8, 0x1f6f86, 30, 20, .078),
-  neon: light(0xff4fd8, 1.6, 30, .3, .9, .4, 0x6b4a9a, 0x2a1a4a, -6, 2, .019),
+  daylight: light(0xfff1e0, 2.4, 55, .45, 1, 1, 0xffffff, 0xc9d3dc),
+  golden: light(0xffb370, 2.8, 16, .45, 1.05, 1, 0xffe9d1, 0xe6b98f),
+  blue_hour: light(0x7f9cff, .8, 6, .35, .85, .55, 0x7d8fc4, 0x4a5a85),
+  overcast: light(0xdfe5ee, .55, 65, .6, .92, 1, 0xc9ced6, 0xb4bbc4),
+  night: light(0x8aa4ff, .35, 40, .1, .75, .3, 0x4a5878, 0x1b2233),
+  candlelit: light(0xff9a4a, .6, 20, .08, .8, .25, 0x6e4a33, 0x2a1d14),
+  dramatic: light(0xc9d6ff, 2.8, 14, .12, .82, .45, 0x8794ad, 0x4c5566),
+  spooky: light(0x9cffb0, .7, 25, .12, .75, .3, 0x4f6b5a, 0x2e4a3a),
+  underwater: light(0x7fe0ff, 1.2, 80, .5, .85, .6, 0x5aa7b8, 0x1f6f86),
+  neon: light(0xff4fd8, 1.6, 30, .3, .9, .4, 0x6b4a9a, 0x2a1a4a),
 };
 // `focus` frames the main subject instead of everyone; `aim` is the height aimed at (share of the box);
 // `subject` is the least share of the frame's height the main subject fills when everyone is framed.
 // elevation: degrees above the aim point (near eye level unless the shot is a high one); floor: lowest
 // camera height above the ground beneath it, in metres (default SHOT_FLOOR).
 export const SHOT_FLOOR = 1;
+// Overall camera distance: every shot (and the least size of the main subject) is scaled by it.
+export const SHOT_REACH = 1.3;
 export const SHOT_PRESETS = {
-  wide: { distance: 2.1, elevation: 12, aim: .4, subject: .23 },
-  medium: { distance: 1.6, elevation: 9, aim: .5, subject: .42 },
-  close: { distance: 1.15, elevation: 6, aim: .55, focus: true },
-  extreme_close: { distance: .6, elevation: 3, aim: .85, focus: true },
-  low: { distance: 1.4, elevation: -2, aim: .75, floor: .25, subject: .42 },
-  high: { distance: 1.9, elevation: 50, aim: .3, subject: .2 },
-  ground: { distance: 1.3, elevation: 1, aim: .15, floor: .1, subject: .27 },
+  wide: { distance: 2.5, elevation: 12, aim: .7, subject: .19 },
+  medium: { distance: 1.9, elevation: 9, aim: .75, subject: .35 },
+  close: { distance: 1.4, elevation: 6, aim: .7, focus: true },
+  extreme_close: { distance: .7, elevation: 3, aim: .95, focus: true },
+  low: { distance: 1.7, elevation: -2, aim: .75, floor: .25, subject: .35 },
+  high: { distance: 2.3, elevation: 50, aim: .6, subject: .17 },
+  ground: { distance: 1.55, elevation: 1, aim: .15, floor: .1, subject: .22 },
 };
 // Lens score 0–4 → vertical field of view in degrees.
 export const LENS_FOV = [70, 52, 38, 24, 15];

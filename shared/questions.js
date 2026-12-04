@@ -8,8 +8,8 @@
  *
  * Request plan: the scene and cast questions and one presence question per subject are
  * always asked; a subject's detail questions are asked only while it is on
- * stage or has just been detected, and the background slots only when the place
- * changes (see server/scene-decision.js).
+ * stage or has just been detected, and the place's land questions only when the
+ * place changes (see server/scene-decision.js).
  */
 import { settings, subjects, byId, CATEGORIES } from './catalog/index.js';
 import {assetStateQuestions} from './asset-state.js';
@@ -104,8 +104,6 @@ export const SUBJECT_LIGHTS = {
   white: 'Bright white light', cool: 'Cool blue light (screen, moonlight)', magic: 'Coloured or magical glow',
 };
 export const SUBJECT_EMISSIONS = { none: 'Nothing', smoke: 'Smoke', sparks: 'Sparks', steam: 'Steam', sparkles: 'Magic sparkles', bubbles: 'Bubbles' };
-// Where the scene lies in the land round it (a spot in the world, client/scene/land.js).
-export const LIES = { valley: 'Low ground: a valley floor, plain, shore or meadow', slope: 'Partway up a hillside or slope', summit: 'High up: a hilltop, ridge or mountain top' };
 // Surroundings height score → metres where the place's sky begins.
 export const SKYLINE = [1, 4, 10, 18, 30];
 export const COLORS = {
@@ -169,16 +167,15 @@ export function mainQuestion(ids) {
 
 /*
  * How the land of a new place lies, asked only when the place changes and only for a
- * place on land: whether water is beside it, how high it lies, how hilly the land is
- * and whether mountains rise in the distance. Its climate and what grows there are its
- * biome's own (shared/catalog/settings.js).
+ * place on land: whether water is beside it, how hilly the land is and whether
+ * mountains rise in the distance. Its climate and what grows there are its biome's own
+ * (shared/catalog/settings.js).
  */
 export function placeQuestions(setting) {
   const place = byId.get(setting);
   if (!place?.biome || place.land === false) return {};
   return {
     'scene.place.water': choice('Is the scene beside water?', WATERS),
-    'scene.place.lie': choice('Where does the scene lie in the land around it?', LIES),
     'scene.place.hills': score('How hilly is the land around the scene?', ['Flat', 'Gently rolling', 'Hilly', 'Steep hills', 'Mountainous']),
     'scene.place.mountains': noul('Do mountains rise in the distance?'),
   };

@@ -5,7 +5,7 @@ Everything in a scene besides its subjects. Each section's Jev questions are key
 ## Part 1: Cinematography
 
 ### Lighting · `scene.lighting.*`
-- [x] `mood`: 10 presets (daylight, golden, blue hour, overcast, night, candlelit, dramatic, spooky, underwater, neon); the likeliest one is drawn, with automatic exposure
+- [x] `mood`: 10 presets (daylight, golden, blue hour, overcast, night, candlelit, dramatic, spooky, underwater, neon); the likeliest one is drawn
 - [x] `direction` (front, side, back, top), `rim` backlight, `spotlight` on the main subject
 - [x] Light sources: per subject, `<id>.light` makes its `glow` materials shine and lights the scene (fire flickers)
 
@@ -17,7 +17,7 @@ Everything in a scene besides its subjects. Each section's Jev questions are key
 - [ ] Camera among dense patches, e.g. a forest (see [TODO.md](TODO.md))
 
 ### Look · `scene.look.*`
-- [x] `glow` (bloom), `vignette`, `grade`, `miniature` (tilt-shift); no background blur (depth of field was removed)
+- [x] `glow` (bloom), `vignette`, `grade`, `miniature` (three.js depth of field focused on the cast, so what is nearer and farther blurs)
 - [ ] Stylized rendering (toon shading, outlines), if wanted
 
 ## Part 2: Atmosphere
@@ -26,7 +26,8 @@ Everything in a scene besides its subjects. Each section's Jev questions are key
 - [x] `density` (haze), `ground` mist (height fog), `color`
 
 ### Sky · `scene.sky.*`
-- [x] `clouds` (the sky's own), `moon`, `stars`, `shooting_stars`, `rainbow`
+- [ ] `clouds` (no sky yet: docs/TODO.md)
+- [x] `moon`, `stars`, `shooting_stars`, `rainbow`
 - [ ] Aurora; time of day on a continuous scale
 
 ### Precipitation · `scene.precipitation.*`
@@ -45,7 +46,7 @@ Everything in a scene besides its subjects. Each section's Jev questions are key
 ### Place · `scene.place.*`
 - [x] `setting` (inferred when the text does not say) and `skyline` (how high the surroundings are)
 - [x] `setting` is a kind of place: a threejs-biomes biome (its own climate and plants), a city street, open water or indoors (studio backdrop)
-- [x] Asked when a place on land changes: `water` (none, river, shore), `lie` (valley, hillside or summit), `hills`, `mountains`
+- [x] Asked when a place on land changes: `water` (none, river, shore), `hills`, `mountains`
 
 ### Ground · `scene.ground.*`
 - [x] `snow` (snow line), `puddles` (wet plants), `current` (how fast the river flows)

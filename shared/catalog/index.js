@@ -47,11 +47,8 @@
  *   footrest  { height, reach }: metres (at catalog size) above the floor and in front
  *             of the seat's centre where seated feet rest (a bar stool's rung)
  *   shapes    node names of one model's alternative shapes in its file (tree variants); each
- *             copy shows one, so background rows vary. A form may list its own
+ *             copy shows one, so copies vary. A form may list its own
  *   patch     plants scattered per counted patch (ground cover)
- *   backdrop  false: never offered as a background model. Kinds the place itself draws
- *             (PLACE_DRAWN) are never offered either: they are cast only when the page is about one
-
  */
 import settingGroups from './settings.js';
 import sceneryModels from './scenery.js';
@@ -80,17 +77,12 @@ export const CATEGORIES = {
   'objects/street': 'street or outdoor object',
 };
 
-// Categories whose kind the place itself draws (the land's plants: threejs-trees), so they
-// are never background models.
-const PLACE_DRAWN = new Set(['plants/garden', 'plants/trees']);
-
 export const settings = Object.entries(settingGroups).flatMap(([category, list]) => list.map(s => ({ ...s, category })));
 
 const library = Object.fromEntries(Object.entries(HUMANOID_ACTIONS).map(([key, spec]) => [key, { ...spec, library: 'humanoid' }]));
 export const subjects = [animals, people, plants, vehicles, objects].flatMap(module => Object.entries(module).flatMap(([category, list]) =>
   list.map(def => ({
     ...def, category, group: list.length > 1 ? category : undefined,
-    backdrop: PLACE_DRAWN.has(category) ? false : def.backdrop,
     file: def.forms ? undefined : `${category}/${def.id}.${def.vrm ? 'vrm' : 'glb'}`,
     forms: def.forms && Object.fromEntries(Object.entries(def.forms).map(([form, spec]) => [form, { ...spec, file: `${category}/${def.id}.${form}.glb` }])),
     clips: def.actions === 'humanoid' ? { ...library, ...def.clips } : def.clips,
