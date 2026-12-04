@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu';
 import { Fn, uniform, vec2, vec3, vec4, dot, sin, normalize, positionLocal, modelWorldMatrix, modelWorldMatrixInverse } from 'three/tsl';
 
 /*
- * What Jev's answers look like. Each light preset sets the key (sun) light, fill,
+ * What Jev's answers look like. Each light preset (one per time of day) sets the key (sun) light, fill,
  * exposure, how much the scene is tinted and the sky (@pmndrs/sky): how high
  * its sun stands, in degrees (below 0 is dusk and night), and how hazy its air is; each shot preset
  * sets camera distance, elevation and the height it aims at. Shot distributions blend between them; the light is the likeliest preset.
@@ -10,16 +10,10 @@ import { Fn, uniform, vec2, vec3, vec4, dot, sin, normalize, positionLocal, mode
 const light = (key, keyIntensity, elevation, fill, exposure, environment, tint, skySun, skyHaze) =>
   ({ key, keyIntensity, elevation, fill, exposure, environment, tint, skySun, skyHaze });
 export const LIGHT_PRESETS = {
-  daylight: light(0xfff1e0, 2.4, 55, .45, 1, 1, 0xffffff, 50, .4),
+  day: light(0xfff1e0, 2.4, 55, .45, 1, 1, 0xffffff, 50, .4),
   golden: light(0xffffff, 2.8, 16, .45, 1.05, 1, 0xffe9d1, 5, 1.5),
-  blue_hour: light(0x7f9cff, .8, 6, .35, .85, .55, 0x7d8fc4, -5, 1),
-  overcast: light(0xdfe5ee, .55, 65, .6, .92, 1, 0xc9ced6, 45, 8),
+  dusk: light(0x7f9cff, .8, 6, .35, .85, .55, 0x7d8fc4, -5, 1),
   night: light(0x8aa4ff, .35, 40, .1, .75, .3, 0x4a5878, -20, 1),
-  candlelit: light(0xff9a4a, .6, 20, .08, .8, .25, 0x6e4a33, -20, 1),
-  dramatic: light(0xc9d6ff, 2.8, 14, .12, .82, .45, 0x8794ad, 10, 3),
-  spooky: light(0x9cffb0, .7, 25, .12, .75, .3, 0x4f6b5a, -10, 4),
-  underwater: light(0x7fe0ff, 1.2, 80, .5, .85, .6, 0x5aa7b8, 60, 1),
-  neon: light(0xff4fd8, 1.6, 30, .3, .9, .4, 0x6b4a9a, -20, 1),
 };
 // `focus` frames the main subject instead of everyone; `aim` is the height aimed at (share of the box);
 // `subject` is the least share of the frame's height the main subject fills when everyone is framed.

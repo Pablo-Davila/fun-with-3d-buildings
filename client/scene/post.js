@@ -46,6 +46,10 @@ export function createPost(renderer, scene, camera, sky) {
     return done;
   };
   renderer.compileAsync = (...args) => inTurn(() => compileAsync(...args));
+  // The renderer as a job in its turn uses it: its compiles run straight away, not after the job.
+  const unqueued = new Proxy(renderer, {
+    get: (target, key) => key === 'compileAsync' ? compileAsync : typeof target[key] === 'function' ? target[key].bind(target) : target[key],
+  });
 
   return {
     /*
@@ -68,9 +72,11 @@ export function createPost(renderer, scene, camera, sky) {
       renderer.setRenderTarget(scenePass.renderTarget);
       renderer.setMRT(scenePass.getMRT());
       // compileAsync gathers what it compiles before it first waits, so the settings are put
-      // back straight away; it sets the MRT again each time it pauses, so that is put back
-      // once more at the end (the frames in between set their own, see stage.js).
-      try { return compileAsync(object, camera, scene).finally(() => renderer.setMRT(previous.mrt)); } finally {
+      // back straight away; it sets the render target and MRT again each time it resumes, so
+      // those are put back once more at the end (each frame restores the target it found, so a
+      // target left set would stay for good, and impostor bakes would compile for it).
+      const restore = () => { renderer.setRenderTarget(previous.target); renderer.setMRT(previous.mrt); };
+      try { return compileAsync(object, camera, scene).finally(restore); } finally {
         renderer.setRenderTarget(previous.target);
         renderer.setMRT(previous.mrt);
         Object.assign(scene, { environment: previous.environment, background: previous.background });
@@ -78,10 +84,11 @@ export function createPost(renderer, scene, camera, sky) {
         for (const node of culled) node.frustumCulled = true;
       }
     }),
-    // Resolves once no compile is running or waiting. A compile leaves the scene pass's render
-    // targets set on the renderer while it waits, so other renders into targets of their own
-    // (plant impostor bakes) should start after it.
-    settled: () => turn,
+    // Runs job(renderer) (it may be async) in the compiles' turn: no other compile runs while it
+    // does. A compile leaves the scene pass's render targets set on the renderer while it waits,
+    // so renders into targets of their own (plant impostor bakes) take a turn too. Resolves with
+    // its result.
+    inTurn: job => inTurn(() => job(unqueued)),
     setSize() {},  // the pipeline follows the renderer's size
     // Bloom strength; miniature 0–1; focus: metres from the camera to the subject; grade colour; vignette 0–1.
     render({ bloom: strength, miniature, focus, tint, darkEdges }) {

@@ -39,8 +39,9 @@ const RELIEF = { hills: [6, 120], mountains: 1400 };
 const NEEDS = { volcanic: { volcanoes: { chance: 1, regionSize: 6000 } }, alpine: { mountains: 1 }, peaks: { mountains: 1 } };
 const SNOW_SPREAD = 20;               // °C round the stage's own temperature over which the snow answer moves the snow line
 const FLOW = [.3, 2.5];               // river flow speed for the still … rapids answers
-const WIND = [2, 16];                 // ocean wind speed (m/s) for still air … a gale
-const CITY = { seed: 94, blocksX: 2, blocksZ: 2 };
+const WIND = [2, 24];                 // ocean wind speed (m/s) for still air … a storm (Beaufort 10)
+const SWELL = [.25, 3];               // metres the sea's longest swell rises (threejs-water `waves.amplitude`, default .25) in still air … a storm
+const CITY = { seed: 94, blocksX: 2, blocksZ: 2, lotsX: 2, lotsZ: 2 };  // the smallest grid round a crossroads; 2 × 2 lots a block (three.js's default is 3 × 2)
 const RIVER = .02;                    // river strength from which water is a river rather than the sea (threejs-water's own)
 
 const lerp = THREE.MathUtils.lerp;
@@ -51,7 +52,7 @@ const strength = sample => sample.count ? sample.weights[0] : 0;
 
 export function createLand(scene, { camera, renderer, sun, environment }) {
   const world = new World({ seed: SEED, ...COAST });
-  const scratch = createSample();
+  const scratch = createSample(), wave = { depth: 0, height: 0, surface: [0, 0, 0], normal: [0, 1, 0] };
   const root = new THREE.Group();
   scene.add(root);
   const state = { key: '', crest: 0, biome: null, spot: null, city: null, cityBounds: null, flatten: null, seaNear: false, riverNear: false, temperature: 0, wind: -1, version: 0 };
@@ -83,10 +84,15 @@ export function createLand(scene, { camera, renderer, sun, environment }) {
     return b && b.blocks.some(([x0, z0, x1, z1]) => x > x0 && x < x1 && z > z0 && z < z1);
   };
 
-  // Sets the sea's wind (whole metres per second, so the waves are rebuilt only on a real change); returns the speed.
+  // Sets the sea's wind and, with it, how high its swell rolls (whole metres per second, so the
+  // waves are rebuilt only on a real change); returns the speed.
   function setWind(wind) {
     const speed = Math.round(lerp(...WIND, wind));
-    if (speed !== state.wind) { state.wind = speed; ocean.set({ wind: { speed } }); }
+    if (speed !== state.wind) {
+      state.wind = speed;
+      const strength = (speed - WIND[0]) / (WIND[1] - WIND[0]);
+      ocean.set({ wind: { speed }, waves: { amplitude: lerp(...SWELL, strength * strength) } });
+    }
     return speed;
   }
 
@@ -298,6 +304,16 @@ export function createLand(scene, { camera, renderer, sun, environment }) {
     },
     // Water at local (x, z): its depth and surface height above the stage (depth 0 on dry land).
     waterAt(x, z) { const w = waterAt(wx(x), wz(z)); return { depth: w.depth, level: w.depth > 0 ? w.level - base() : 0 }; },
+    // Whether local (x, z) is open sea (not land, a river or a lake).
+    seaAt(x, z) {
+      if (!state.spot || !state.seaNear) return false;
+      const w = waterAt(wx(x), wz(z));
+      return w.depth > 0 && w.river < RIVER;
+    },
+    // How high the sea's waves stand at local (x, z) now, metres above the still sea
+    // (threejs-water's own waves, which the sea draws), wherever the sea is (see `seaAt`);
+    // 0 with no sea near. Local is the sea's render space: its origin is the stage spot.
+    waveAt: (x, z) => state.spot && state.seaNear ? ocean.waterAt(x, 0, z, wave).height : 0,
     // How strongly the biome holds local (x, z), 0–1: 0 in water, in the city's blocks and where its rule doesn't place it.
     plantsAt(x, z) {
       if (!state.spot || inCity(x, z)) return 0;

@@ -20,14 +20,13 @@ import { DEFAULT_WIND } from 'threejs-water';
  *   max             most particles alive at once (default 2000)
  *   colors          two hex colours each particle picks between
  *   alpha           peak opacity
- *   shape           'area' (square of `width` at `height`), 'sphere' (`radius`), 'ring' (round the stage, `radius` away,
+ *   shape           'area' (a disc `width` across at `height`, emitting straight down or up by `speed`), 'sphere' (`radius`), 'ring' (round the stage, `radius` away,
  *                   `thickness` thick, at `height`), 'sky' (dome of `radius`), 'up' (narrow upward cone)
  *   gravity         m/s² downward (negative rises); wind: how strongly wind pushes it
  *   wander          random drift; drift: how often it turns (default .4; lower is longer, smoother paths); spin: tumbling (radians/s); stretch: streaks along motion, this long per m/s
  *   twinkle         size pulses; otherwise size and opacity fade in and out
  */
 export const PRESETS = {
-  rain: { sprite: 'trace_01', rate: 5000, life: [1.2, 1.4], size: [.02, .03], speed: [-14, -12], colors: [0xaebfd0, 0xc6d2de], alpha: .45, shape: 'area', width: 36, height: 17, wind: 2, stretch: .04, max: 8000 },
   snow: { sprite: 'circle_05', rate: 700, life: [11, 15], size: [.05, .1], speed: [-1.2, -.8], colors: [0xffffff, 0xf2f6ff], alpha: .9, shape: 'area', width: 36, height: 12, wind: 1.5, wander: .4, max: 11000 },
   hail: { sprite: 'circle_05', rate: 2500, life: [1.1, 1.3], size: [.03, .05], speed: [-14, -11], colors: [0xffffff, 0xeef4ff], alpha: .95, shape: 'area', width: 36, height: 15, wind: .5, max: 3500 },
   fireflies: { sprite: 'light_01', additive: true, rate: 20, life: [6, 10], size: [.1, .22], speed: [0, .03], colors: [0xd4ff5a, 0xfff07a], shape: 'ring', radius: 10, thickness: 3, height: 1, wander: .3, drift: .15, twinkle: true },
@@ -50,7 +49,9 @@ const curve = (...points) => new Q.PiecewiseBezier([[new Q.Bezier(...points), 0]
 
 function shapeOf(preset) {
   switch (preset.shape) {
-    case 'area': return new Q.RectangleEmitter({ width: preset.width, height: preset.width });
+    // A cone with no spread: a filled disc whose particles leave along its axis (three.quarks'
+    // RectangleEmitter starts them on its edge, moving outward across the rectangle).
+    case 'area': return new Q.ConeEmitter({ radius: preset.width / 2, angle: 0, thickness: 1 });
     case 'sphere': return new Q.SphereEmitter({ radius: preset.radius });
     case 'ring': return new Q.DonutEmitter({ radius: preset.radius, donutRadius: preset.thickness / 2 });
     case 'sky': return new Q.HemisphereEmitter({ radius: preset.radius, thickness: 0 });
@@ -63,7 +64,7 @@ function build(preset, map, geometry) {
   const material = geometry
     ? new THREE.MeshStandardMaterial({ side: THREE.DoubleSide })
     : new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending, side: THREE.DoubleSide });
-  const rate = new Q.ConstantValue(0), wind = new Q.ConstantValue(0);
+  const rate = new Q.ConstantValue(0), wind = new Q.ConstantValue(0), speed = range(preset.speed);
   const peak = preset.alpha ?? 1;
   const behaviors = [
     new Q.ColorOverLife(new Q.Gradient([[v3(1, 1, 1), 0], [v3(1, 1, 1), 1]], [[0, 0], [peak, .15], [peak, .75], [0, 1]])),
@@ -78,7 +79,7 @@ function build(preset, map, geometry) {
   const system = new Q.ParticleSystem({
     looping: true, duration: 10, worldSpace: true, maxParticle: preset.max ?? 2000,
     shape: shapeOf(preset), material,
-    startLife: range(preset.life), startSize: range(preset.size), startSpeed: range(preset.speed),
+    startLife: range(preset.life), startSize: range(preset.size), startSpeed: speed,
     startColor: new Q.RandomColor(v4(preset.colors[0]), v4(preset.colors[1])),
     startRotation: geometry ? new Q.RandomQuatGenerator() : new Q.IntervalValue(0, Math.PI * 2),
     emissionOverTime: rate, behaviors,
@@ -88,7 +89,7 @@ function build(preset, map, geometry) {
   });
   // Emitters face +Z; areas, rings and cones turn to face up, the sky dome too.
   if (preset.shape !== 'sphere') system.emitter.rotation.x = -Math.PI / 2;
-  return { system, rate, wind };
+  return { system, rate, wind, speed };
 }
 
 // A scenery model as one particle shape, scaled to its catalog size.
@@ -132,20 +133,25 @@ export function createParticles(scene) {
 
   return {
     /*
-     * wanted: [{ key, effect, amount, position }] — every effect that should run now.
+     * wanted: [{ key, effect, amount, position, scale }] — every effect that should run now.
      * Ambient effects sit at `position` (the stage centre); prop effects at the prop.
+     * `scale` (default 1) grows the effect's area, particle size, speed and wind together, so
+     * it looks the same on screen from a camera that much farther away (three.quarks scales a
+     * world-space particle's place and size by its emitter's scale as it spawns, not its speed).
      * Effects not listed stop emitting and their particles finish their lives.
      */
     update(dt, wanted, wind) {
       const seen = new Set();
-      for (const { key, effect, amount, position } of wanted) {
+      for (const { key, effect, amount, position, scale = 1 } of wanted) {
         seen.add(key);
         const entry = live.get(key);
         if (!entry) { if (!loading.has(key) && amount > .01) create(key, effect); continue; }
         entry.rate.value = PRESETS[effect].rate * amount;
-        entry.wind.value = (entry.preset.wind ?? 0) * wind * 3;
-        const y = ['area', 'sphere', 'ring'].includes(entry.preset.shape) ? entry.preset.height : 0;
+        entry.wind.value = (entry.preset.wind ?? 0) * wind * 3 * scale;
+        const y = ['area', 'sphere', 'ring'].includes(entry.preset.shape) ? entry.preset.height * scale : 0;
         entry.system.emitter.position.set(position.x, position.y + y, position.z);
+        entry.system.emitter.scale.setScalar(scale);
+        [entry.speed.a, entry.speed.b] = entry.preset.speed.map(v => v * scale);
       }
       for (const [key, entry] of live) if (!seen.has(key)) entry.rate.value = 0;
       batch.update(dt);

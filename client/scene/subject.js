@@ -13,6 +13,7 @@ import { describeRig, describeVrm, retarget } from './retarget.js';
 
 const damp = (current, target, lambda, dt) => THREE.MathUtils.damp(current, target, lambda, dt);
 const AXES = { x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 1, 0), z: new THREE.Vector3(0, 0, 1) };
+const floatPoint = new THREE.Vector3();  // a point under a floating hull, in world space
 // 'z' or '-z' → unit vector.
 const axisVector = name => AXES[name.at(-1)].clone().multiplyScalar(name.startsWith('-') ? -1 : 1);
 const SPACING = 1.25, ELEVATION = { air: 2.6, hang: 1.7 };
@@ -419,11 +420,19 @@ export class Subject {
       if (def.flap) instance.model.scale[def.flap.axis] = .2 + .8 * Math.abs(Math.sin(time * Math.PI / def.flap.period + instance.phase));
       if (def.rock) pivot.rotation[def.rock.axis] = s.rock * THREE.MathUtils.degToRad(def.rock.degrees) * Math.sin(time * Math.PI * 2 / def.rock.period * s.pace + instance.phase);
       if (def.bob) {
-        // Floating: a gentle heave, roll and pitch, scaled to the hull; still when it rests on land.
-        const t = time + instance.phase, height = this.size.y * s.scale, sway = s.afloat;
-        pivot.position.y += .04 * sway * height * Math.sin(t * 1.1);
-        pivot.rotation.z = .05 * sway * Math.sin(t * .8);
-        pivot.rotation.x = .025 * sway * Math.sin(t * .63 + 1);
+        // Afloat on the sea: it rides the sea's own waves (stage.waveAt), raised to their mean
+        // height under its bow, stern and sides and tilted to the slope between them; level on
+        // land, rivers and lakes.
+        const length = this.size.z * s.scale, width = this.size.x * s.scale, cos = Math.cos(s.yaw), sin = Math.sin(s.yaw);
+        const wave = (along, across) => {
+          floatPoint.set(pivot.position.x + sin * along + cos * across, pivot.position.y, pivot.position.z + cos * along - sin * across);
+          this.root.localToWorld(floatPoint);
+          return this.onSea ? stage.waveAt(floatPoint.x, floatPoint.z) : 0;
+        };
+        const bow = wave(length / 2, 0), stern = wave(-length / 2, 0), left = wave(0, -width / 2), right = wave(0, width / 2);
+        pivot.position.y += s.afloat * (bow + stern + left + right) / 4;
+        pivot.rotation.x += s.afloat * Math.atan2(stern - bow, length);
+        pivot.rotation.z += s.afloat * Math.atan2(right - left, width);
       }
 
       for (const [name, action] of Object.entries(instance.actions)) action.setEffectiveWeight(s.clips[name] ?? 0);

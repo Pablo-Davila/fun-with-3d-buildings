@@ -52,17 +52,11 @@ export const EMOTIONS = {
 };
 export const INTENSITY = ['Barely registers', 'A slight flicker of the feeling', 'Clearly felt', 'Strongly felt', 'Overwhelming'];
 
-export const LIGHTS = {
-  daylight: 'Bright, ordinary daylight',
-  golden: 'Warm low sun: sunrise, sunset or golden hour',
-  blue_hour: 'Deep blue dusk just after sunset or before dawn',
-  overcast: 'Soft, grey, cloudy or rainy-day light',
-  night: 'Dark night, moonlight or street lamps',
-  candlelit: 'Warm, dim candle or firelight in the dark',
-  dramatic: 'High-contrast, ominous or stormy light',
-  spooky: 'Eerie, haunted, spooky light',
-  underwater: 'Blue-green light filtered through water',
-  neon: 'Colourful neon, party or disco lights',
+export const TIMES = {
+  day: 'Daytime',
+  golden: 'Sunrise or sunset: warm, low sun',
+  dusk: 'Twilight just after sunset or before dawn',
+  night: 'Night',
 };
 export const LIGHT_DIRECTIONS = {
   front: 'From in front: even and clear', side: 'From one side: shape and long shadows',
@@ -120,9 +114,8 @@ export function sceneQuestions() {
   return {
     'scene.place.setting': choice('What kind of place is this scene in? When the text does not say, infer it from who is there and what they are doing.',
       Object.fromEntries(settings.map(s => [s.id, s.label + ': ' + s.describe]))),
-    'scene.lighting.mood': choice('Which lighting best tells this moment (time of day and mood)?', LIGHTS),
-    'scene.lighting.direction': choice('Where should the main light come from to suit the mood?', LIGHT_DIRECTIONS),
-    'scene.lighting.rim': score('How strongly should a rim light from behind outline the subjects?', ['None', 'Faint', 'Noticeable', 'Strong', 'Glowing outlines']),
+    'scene.lighting.time': choice('What time of day is it? When the text does not say, infer the most likely.', TIMES),
+    'scene.lighting.direction': choice('Where should the main light come from?', LIGHT_DIRECTIONS),
     'scene.lighting.spotlight': noul('Should a theatre-style spotlight pick out the main subject, with the rest darker? Only for a stage, a show or a dramatic reveal; sunlight, moonlight and lamps are not spotlights.'),
     'scene.camera.shot': choice('Which shot best tells this moment? Go wide only when the place itself has much to show (a forest, mountains, a beach, snowy land, a town); in an open, empty place frame the subjects closer.', SHOTS),
     'scene.camera.side': choice('From which side would a director film this moment?', CAMERA_SIDES),

@@ -41,7 +41,7 @@ function collapsible(className, bodyClass, open = true) {
   return block;
 }
 
-// One block per answer, titled with its result ("mood → night"); its probability bars start
+// One block per answer, titled with its result ("time → night"); its probability bars start
 // collapsed: choice → option bars, score → level bars + value, noul → one bar.
 function answerBlock(parent, key, answer) {
   // The main-subject choice's options are the page's cast.
@@ -88,7 +88,7 @@ export function createPanel(root) {
   return {
     render(body, plan, latency) {
       const answers = body.answers;
-      // Scenery grouped by section: scene.lighting.mood → "lighting" › "mood".
+      // Scenery grouped by section: scene.lighting.time → "lighting" › "time".
       const sceneKeys = Object.keys(answers).filter(k => k.startsWith('scene.'));
       const sceneSections = new Set(sceneKeys.map(k => k.split('.')[1]));
       for (const section of sceneSections) {

@@ -56,9 +56,9 @@ function holdShaders(renderer) {
  * the land and plants stream round; sun: the key light (lights the water, shines through
  * leaves); environment: the sky's light, which the sea reflects; renderer: computes the waves
  * and bakes the plants' impostors. compile(object): compiles an object's shaders before
- * it shows; settled(): resolves once no compile is running, so a bake can start (post.js).
+ * it shows; inTurn(job): runs job(renderer) (a bake) while no other compile runs (post.js).
  */
-export function createPlace(scene, { camera, sun: light, environment, renderer, compile, settled }) {
+export function createPlace(scene, { camera, sun: light, environment, renderer, compile, inTurn }) {
   const root = new THREE.Group();
   scene.add(root);
 
@@ -95,9 +95,8 @@ export function createPlace(scene, { camera, sun: light, environment, renderer, 
       try {
         for (const entry of biome.scatter) {
           await afterFrame();
-          await settled();
           if (!current()) break;
-          built.push(...await createVegetationLayers({ triangleBudget: TRIANGLE_BUDGET / biome.scatter.length, crossfade: CROSSFADE, lodDistances: LOD_DISTANCES, species: [{ name: entry.species, spacing: entry.spacing, density: entry.probability }], density, renderer }));
+          built.push(...await inTurn(renderer => createVegetationLayers({ triangleBudget: TRIANGLE_BUDGET / biome.scatter.length, crossfade: CROSSFADE, lodDistances: LOD_DISTANCES, species: [{ name: entry.species, spacing: entry.spacing, density: entry.probability }], density, renderer })));
         }
         if (current() && built.length) await precompile(built);
       } finally { status.baking--; release(); }
@@ -117,6 +116,10 @@ export function createPlace(scene, { camera, sun: light, environment, renderer, 
     prepare: () => makeLand().ready,
     // Height of the ground or water at local (x, z), in metres above the stage (0 indoors and with no place).
     heightAt: (x, z) => root.visible && land ? land.heightAt(x, z) : 0,
+    // Whether local (x, z) is open sea, and how high its waves stand there now (metres above
+    // the still sea; see land.js).
+    seaAt: (x, z) => root.visible && land ? land.seaAt(x, z) : false,
+    waveAt: (x, z) => root.visible && land ? land.waveAt(x, z) : 0,
     // Where a model fits nearest local (x, z) (see land.js `settle`); null where nothing fits or there is no land.
     settle: (x, z, options) => root.visible && land ? land.settle(x, z, options) : null,
     // Changes whenever the land moves or changes shape, so placements are redone.

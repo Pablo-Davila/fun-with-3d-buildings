@@ -2,6 +2,7 @@ import { subjects } from '/shared/catalog/index.js';
 import { interpret, upgradePlan, remember } from '/shared/interpret.js';
 import { recentPages } from '/shared/questions.js';
 import { compileWorkPlan } from '/shared/work-plan.js';
+import Stats from 'three/addons/libs/stats.module.js';
 import { createStage } from './stage.js';
 import { createPanel } from './panel.js';
 import { createGallery } from './gallery.js';
@@ -31,6 +32,11 @@ const library = document.querySelector('#library');
 const panelElement = document.querySelector('#panel');
 const toggle = document.querySelector('#panel-toggle');
 const stage = await createStage(document.querySelector('#stage'));
+// Frame rate (three.js's Stats; click it for frame time and memory), bottom left.
+const stats = new Stats();
+Object.assign(stats.dom.style, { top: 'auto', bottom: '12px', left: '12px' });
+document.body.append(stats.dom);
+(function count() { stats.update(); requestAnimationFrame(count); })();
 const panel = createPanel(panelElement);
 createGallery(document.querySelector('#gallery'));
 // Once the reader moves the camera it stays put; this button hands it back to the automatic camera.

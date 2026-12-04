@@ -10,6 +10,8 @@ import { LIGHT_PRESETS, SUN_LUX, moonPhase, SHOT_PRESETS, SHOT_FLOOR, SHOT_REACH
 import { createPost } from './post.js';
 import { Sky, generateStarCatalog } from '@pmndrs/sky';
 import { createParticles } from './particles.js';
+import { createRain } from './rain.js';
+import { DEFAULT_WIND } from 'threejs-water';
 import { createPlace } from './place.js';
 import { createIntro, INTRO_VIEW, CLOSE_VIEW } from './intro.js';
 
@@ -41,6 +43,10 @@ const ORBIT_ARC = 1.2;
 // buildings round it cast them too; SHADOW_MAP pixels across keep them sharp at that size.
 const SHADOW_REACH = 50, SHADOW_MAP = 4096;
 const EXPOSURE = .87;  // all light presets' exposure scaled by this
+// Rain, snow and hail are sized for a camera this far (metres) from what it looks at; from
+// farther away they grow with the distance (area, drops and fall speed), so a wide shot
+// still shows them as it would a close one (rain.js, particles.js).
+const WEATHER_NEAR = 10;
 // Fog (the sky's own, sky-coloured): metres seen through clear air and through the densest fog;
 // the height the air thins over (metres: high haze, and low mist lying on the ground); ground
 // mist's density at full mist (per km: half-hides the ground 20 m off).
@@ -172,7 +178,7 @@ export async function createStage(canvas) {
   // The finishing effects, and over the picture the sky's fog (outdoors only).
   const post = createPost(renderer, scene, camera, sky);
 
-  // Lights: the sun (key), sky fill, a rim light from behind, a spotlight for the
+  // Lights: the sun (key), sky fill, a spotlight for the
   // main subject, and a fixed pool of point lights for switched-on props (a fixed
   // count, because adding lights recompiles every material); the first, the
   // brightest prop's, casts shadows too.
@@ -190,15 +196,18 @@ export async function createStage(canvas) {
   moonlight.grade.updateKey(0, { fill: NIGHT_SKY });
   const MOONLIGHT = moonlight.intensity;
   const fill = new THREE.HemisphereLight(0xdde8ff, 0x3a3328, .4);
-  const rim = new THREE.DirectionalLight(0xffffff, 0);
   const spot = new THREE.SpotLight(0xfff4e0, 0, 14, .32, .6, 1.5);
   const propLights = Array.from({ length: PROP_LIGHTS }, () => new THREE.PointLight(0xffffff, 0, 7, 2));
+  // The first always casts shadows (switching that rebuilds every material's shader); its shadow
+  // map is drawn only while a prop lights it (three.js's `shadow.autoUpdate`).
+  propLights[0].castShadow = true;
+  propLights[0].shadow.autoUpdate = false;
   propLights[0].shadow.mapSize.set(1024, 1024);
   propLights[0].shadow.normalBias = .02;
   sunlight.attach(scene);
   moonlight.attach(scene);
   moonlight.setIntensity(0);
-  scene.add(key.target, fill, rim, rim.target, spot, spot.target, ...propLights);
+  scene.add(key.target, fill, spot, spot.target, ...propLights);
   // Shadow catcher for when there is no built ground: draws only shadows and writes no depth.
   const shadowCatcher = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.ShadowMaterial({ opacity: .32, depthWrite: false }));
   shadowCatcher.rotation.x = -Math.PI / 2;
@@ -207,14 +216,16 @@ export async function createStage(canvas) {
   scene.add(shadowCatcher);
   const intro = createIntro(scene);
   const particles = createParticles(scene);
-  const place = createPlace(scene, { camera, sun: key, environment: sky.environmentTexture, renderer, compile: post.compile, settled: post.settled });
+  const rain = createRain(scene, renderer);
+  const place = createPlace(scene, { camera, sun: key, environment: sky.environmentTexture, renderer, compile: post.compile, inTurn: post.inTurn });
 
   // Targets set by apply(); `now` eases toward them.
-  const light = blendPresets(LIGHT_PRESETS, { daylight: 1 });
+  const light = blendPresets(LIGHT_PRESETS, { day: 1 });
   const target = { light, grade: new THREE.Color(1, 1, 1), fov: 38 };
-  const now = { ...blendPresets(LIGHT_PRESETS, { daylight: 1 }), grade: new THREE.Color(1, 1, 1), fov: 38, tilt: 0, spot: 0, rim: 0, glow: 0, vignette: 0, flash: 0, wind: .1, rain: 0, snow: 0, hail: 0, fog: 0, mist: 0, stars: 0 };
+  const now = { ...blendPresets(LIGHT_PRESETS, { day: 1 }), grade: new THREE.Color(1, 1, 1), fov: 38, tilt: 0, spot: 0, glow: 0, vignette: 0, flash: 0, wind: .1, rain: 0, snow: 0, hail: 0, fog: 0, mist: 0, stars: 0 };
   const subjects = new Map();
-  const stage = { pathLength: 6, circleRadius: 4, extent: 4 };
+  // waveAt(x, z): the sea's wave height there (see place.js), which subjects afloat on the sea ride.
+  const stage = { pathLength: 6, circleRadius: 4, extent: 4, waveAt: (x, z) => place.waveAt(x, z) };
   let plan = null, order = [], anchors = new Set();
   // A fitted interaction rig replaces the catalog copies of its participants.
   let workRoot = null, workAnchor = null, workTick = () => {};
@@ -281,10 +292,10 @@ export async function createStage(canvas) {
     shown = page;
     aside = null;
     if (held && (held.story !== page?.story || held.index !== page?.index)) hold(null);
-    // The likeliest light (the answer's other options are doubt, not a mix: half golden
-    // hour, half daylight would be neither); a change of light still eases in.
-    const moods = next.lighting.mood, mood = Object.keys(moods).reduce((a, b) => moods[b] > moods[a] ? b : a);
-    target.light = blendPresets(LIGHT_PRESETS, { [mood]: 1 });
+    // The likeliest time of day (the answer's other options are doubt, not a mix: half
+    // sunset, half day would be neither); a change of light still eases in.
+    const times = next.lighting.time, time = Object.keys(times).reduce((a, b) => times[b] > times[a] ? b : a);
+    target.light = blendPresets(LIGHT_PRESETS, { [time]: 1 });
     target.grade = blendColors(GRADE_TINTS, next.look.grade);
     // Lens: the score (0–1) steps through the field-of-view table.
     const lens = next.camera.lens * (LENS_FOV.length - 1), low = Math.floor(lens);
@@ -319,6 +330,7 @@ export async function createStage(canvas) {
       if (spot) subject.home.set(spot.x, 0, spot.z);
       subject.root.position.y = spot ? spot.y : place.heightAt(subject.home.x, subject.home.z);
       subject.onWater = floats && Boolean(spot);
+      subject.onSea = subject.onWater && place.seaAt(spot.x, spot.z);
     }
     stage.extent = Math.max(4, ...[...subjects.values()].filter(s => s && !s.leaving).map(s => s.home.length() + Math.max(s.footprint.width, s.footprint.depth) / 2 + (s.def.travel === 'line' && !s.interaction ? (s.layoutPathLength ?? stage.pathLength) / 2 : 0)));
   }
@@ -481,7 +493,7 @@ export async function createStage(canvas) {
     propLights.forEach((light, i) => {
       const source = lit[i];
       light.intensity = source ? 6 * source.light * source.flicker : 0;
-      if (i === 0 && light.castShadow !== !!source) light.castShadow = !!source;
+      if (i === 0) light.shadow.autoUpdate = !!source;
       if (!source) return;
       light.position.copy(source.position);
       light.color.copy(source.color);
@@ -546,7 +558,7 @@ export async function createStage(canvas) {
     for (const field of ['keyIntensity', 'elevation', 'fill', 'exposure', 'environment', 'skySun', 'skyHaze']) now[field] = damp(now[field], target.light[field], 2.5, dt);
     for (const field of ['key', 'tint']) now[field].lerp(target.light[field], 1 - Math.exp(-2.5 * dt));
     now.grade.lerp(target.grade, 1 - Math.exp(-2.5 * dt));
-    for (const [field, value] of Object.entries({ rim: p?.lighting.rim ?? 0, glow: p?.look.glow ?? 0, vignette: p?.look.vignette ?? 0 })) now[field] = damp(now[field], value, 2.5, dt);
+    for (const [field, value] of Object.entries({ glow: p?.look.glow ?? 0, vignette: p?.look.vignette ?? 0 })) now[field] = damp(now[field], value, 2.5, dt);
     const weatherNow = { wind: p?.wind ?? .1, rain: p?.precipitation.rain ?? 0, snow: p?.precipitation.snow ?? 0, hail: p?.precipitation.hail ?? 0, fog: p?.fog.density ?? 0, mist: p?.fog.ground ?? 0, stars: p?.sky.stars ?? 0 };
     for (const [field, value] of Object.entries(weatherNow)) now[field] = damp(now[field], value, 2, dt);
     now.fov = damp(now.fov, target.fov, 2, dt);
@@ -564,14 +576,14 @@ export async function createStage(canvas) {
     const stageBox = frame(time);
     const center = stageBox.getCenter(new THREE.Vector3()), size = Math.max(8, stageBox.getSize(new THREE.Vector3()).length());
 
-    // Key light: its height from the mood, its direction relative to the camera.
+    // Key light: its height from the time of day, its direction relative to the camera.
     let lx = 0, lz = 0;
     const direction = p?.lighting.direction ?? { front: 1 };
     for (const [name, w] of Object.entries(direction)) { lx += w * Math.sin(LIGHT_AZIMUTH[name]); lz += w * Math.cos(LIGHT_AZIMUTH[name]); }
     const lightAzimuth = goal.azimuth + Math.atan2(lx, lz);
     const elevation = THREE.MathUtils.degToRad(THREE.MathUtils.lerp(now.elevation, 80, direction.top ?? 0));
     const reach = Math.max(size * .6, SHADOW_REACH);
-    // The sky's sun: outdoors as high as the mood's sky sun, indoors as high as its key light.
+    // The sky's sun: outdoors as high as the time of day's sky sun, indoors as high as its key light.
     // Moving it re-bakes the sky, so only when it has moved.
     const sunHeight = skyShown.outdoors ? now.skySun : THREE.MathUtils.radToDeg(elevation);
     if (!(Math.abs(sunHeight - skyShown.sun) <= .1 && Math.abs(angleBetween(THREE.MathUtils.degToRad(skyShown.azimuth), lightAzimuth)) <= .002)) {
@@ -588,10 +600,6 @@ export async function createStage(canvas) {
     // Indoors the fill lights the room; outdoors the sky does (moonlight's fill at night), and
     // the fill only carries lightning.
     fill.intensity = (skyShown.outdoors ? 0 : now.fill * dim) + now.flash;
-    rim.color.copy(now.key);
-    rim.intensity = now.rim * 1.5 * now.keyIntensity * dim;
-    rim.position.copy(center).add(new THREE.Vector3(-Math.sin(goal.azimuth), .45, -Math.cos(goal.azimuth)).multiplyScalar(size));
-    rim.target.position.copy(center);
     const focusBox = goal.main && drawnBox(goal.main);
     if (focusBox) {
       const top = focusBox.getCenter(new THREE.Vector3());
@@ -688,7 +696,9 @@ export async function createStage(canvas) {
     const floor = new THREE.Vector3(orbit.target.x, 0, orbit.target.z);
     const wanted = Object.entries(p?.particles ?? {}).map(([effect, amount]) => ({ key: effect, effect, amount, position: floor }));
     wanted.push({ key: 'shootingStars', effect: 'shootingStars', amount: p?.sky.shootingStars ?? 0, position: floor });
-    for (const effect of ['rain', 'snow', 'hail']) wanted.push({ key: effect, effect, amount: now[effect], position: floor });
+    const weatherScale = Math.max(1, camera.position.distanceTo(orbit.target) / WEATHER_NEAR);
+    for (const effect of ['snow', 'hail']) wanted.push({ key: effect, effect, amount: now[effect], position: floor, scale: weatherScale });
+    rain.update({ amount: now.rain, center: floor, scale: weatherScale, wind: now.wind, direction: DEFAULT_WIND.direction, place });
     for (const source of sources) for (const { effect, amount } of source.emit) wanted.push({ key: source.key + ':' + effect, effect, amount, position: source.position });
     particles.update(dt, wanted, now.wind);
 
@@ -718,6 +728,9 @@ export async function createStage(canvas) {
     keepAboveGround();
     // Dutch angle: roll the camera after the controls have aimed it.
     camera.rotateZ(now.tilt * .2);
+    // The sky's night fill hides itself while it is dark (by day, indoors) and @pmndrs/sky has no
+    // option to keep it; a light coming or going rebuilds every material's shader, so it stays (dark).
+    moonlight.ambient.light.visible = true;
     post.render({
       bloom: now.glow * 1.5, miniature: p?.look.miniature ?? 0, focus: camera.position.distanceTo(orbit.target), tint: now.grade, darkEdges: now.vignette + .4 * now.spot,
     });

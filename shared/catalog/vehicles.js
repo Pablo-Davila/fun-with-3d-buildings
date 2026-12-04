@@ -1,7 +1,7 @@
 import { quaternius, kenney, polypizza } from './sources.js';
 
 // Cars drive along their heading at `speed` m/s with rolling wheels (nodes named
-// wheel_…); boats bob and roll on the water (`bob`) while they sail.
+// wheel_…); boats ride the sea's waves (`bob`) while they sail.
 const car = (id, name, label, size, radius = .35) => ({
   id, source: kenney(name), label, size, travel: 'line',
   describe: `low-poly toy-like ${label} whose wheels roll when it drives`,

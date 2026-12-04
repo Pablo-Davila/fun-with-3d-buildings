@@ -6,7 +6,7 @@
  * against the previous plan to stop flicker while typing.
  */
 import { settings, subjects } from './catalog/index.js';
-import { SLOTS, GROUPS, COLORS, LIGHTS, LIGHT_DIRECTIONS, SHOTS, CAMERA_SIDES, CAMERA_MOVES, GRADES, MOONS, PRECIPITATION, WATERS, PARTICLES, SUBJECT_LIGHTS, SUBJECT_EMISSIONS } from './questions.js';
+import { SLOTS, GROUPS, COLORS, TIMES, LIGHT_DIRECTIONS, SHOTS, CAMERA_SIDES, CAMERA_MOVES, GRADES, MOONS, PRECIPITATION, WATERS, PARTICLES, SUBJECT_LIGHTS, SUBJECT_EMISSIONS } from './questions.js';
 
 // Presence thresholds. "keep" values apply to subjects already on stage.
 export const THRESHOLDS = { samePlace: .5, show: .5, keep: .35, strong: .85, keepStrong: .7, slot: .5, keepSlot: .35, namedSlot: .9, support: .3, groupSupport: .15, groupSlot: .25 };
@@ -253,9 +253,8 @@ export function interpret(answers, previous = {}) {
     setting,
     // Metres where the place's sky begins, the expectation over the surroundings score.
     lighting: {
-      mood: distribution(scene('lighting.mood'), Object.keys(LIGHTS), 'daylight'),
+      time: distribution(scene('lighting.time'), Object.keys(TIMES), 'day'),
       direction: distribution(scene('lighting.direction'), Object.keys(LIGHT_DIRECTIONS), 'front'),
-      rim: level('lighting.rim'),
       spotlight: likely(scene('lighting.spotlight')),
     },
     camera: {
@@ -304,6 +303,16 @@ export const remember = plan => ({ active: activeIds(plan), setting: plan.settin
  * current one, with defaults for everything it lacks.
  */
 // Places saved plans may name that are no longer offered, and the place each now is.
+// The light moods saved plans may hold, and the time of day each now is.
+const MOOD_TIMES = {
+  daylight: 'day', golden: 'golden', blue_hour: 'dusk', overcast: 'day', night: 'night',
+  candlelit: 'night', dramatic: 'day', spooky: 'night', underwater: 'day', neon: 'night',
+};
+const timeOf = moods => {
+  const time = Object.fromEntries(Object.keys(TIMES).map(t => [t, 0]));
+  for (const [mood, w] of Object.entries(moods ?? { daylight: 1 })) time[MOOD_TIMES[mood] ?? 'day'] += w;
+  return time;
+};
 const RENAMED_SETTINGS = {
   meadow: 'grassland', autumn_forest: 'deciduousForest', snow_field: 'tundra', mountain: 'alpineMeadow', beach: 'coast',
   lake_dawn: 'grassland', night_street: 'city', courtyard: 'city', sunset_path: 'grassland', storm: 'grassland', open_water: 'deepOcean',
@@ -318,12 +327,13 @@ export function upgradePlan(plan) {
   }
   if (plan.setting && !settings.some(s => s.id === plan.setting)) plan = { ...plan, setting: RENAMED_SETTINGS[plan.setting] ?? 'indoors' };
   if (plan.dressing) { const { dressing, ...rest } = plan; plan = rest; }
+  if (plan.lighting && !plan.lighting.time) { const { mood, rim, ...lighting } = plan.lighting; plan = { ...plan, lighting: { ...lighting, time: timeOf(mood) } }; }
   if (plan.lighting) return plan;
   const base = interpret({});
   return {
     ...base,
     setting: plan.setting ?? null, unlisted: plan.unlisted ?? 0, wind: plan.wind ?? base.wind,
-    lighting: { ...base.lighting, mood: plan.light ?? base.lighting.mood },
+    lighting: { ...base.lighting, time: plan.light ? timeOf(plan.light) : base.lighting.time },
     camera: { ...base.camera, shot: plan.shot ?? base.camera.shot },
     fog: { ...base.fog, density: plan.fog ?? 0 },
     precipitation: { ...base.precipitation, rain: plan.rain ?? 0, snow: plan.snow ?? 0 },

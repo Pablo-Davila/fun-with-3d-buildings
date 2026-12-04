@@ -28,7 +28,7 @@
  *   flames    material names of flames: they lick and flicker while the subject gives off light
  *   spin      { nodes, axis, ask, rps }: parts that spin while the answer is yes
  *   rock      { axis, degrees, period, ask }: the whole subject rocks while the answer is yes
- *   bob       floats: bobs and rolls gently (boats)
+ *   bob       floats: rides the sea's waves (boats)
  *   flap      { axis, period }: the model folds and opens along an axis (butterfly wings)
  *   wheels    { prefix, axis, radius }: nodes that roll with travel speed
  *   clock     { hour, minute, second, axis, up }: hands that show the real time; axis
