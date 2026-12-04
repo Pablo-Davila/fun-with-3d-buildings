@@ -1,8 +1,8 @@
 # To do
 
-## Sky (none outdoors yet)
+## Sky: clouds
 
-three.js's SkyMesh was removed: lighting the models from it washed their colours out. Outdoors the fog colour fills the background until a new sky is in. Candidate: [@takram/three-atmosphere](https://github.com/takram-design-engineering/three-geospatial) (Bruneton precomputed scattering; sky, sun, moon, stars, aerial perspective and sky light). Its WebGPU/TSL version (`@takram/three-atmosphere/webgpu`, three ≥ 0.182) is still being rewritten; see the WebGPU Storybook linked from the [Storybook README](https://takram-design-engineering.github.io/three-geospatial/). Check the look, license, what the WebGPU version covers, and that it works with the camera near the ground. The `scene.sky.clouds` answer is kept for it.
+The sky outdoors is [@pmndrs/sky](https://github.com/pmndrs/sky) (WebGPU/TSL): background, soft light on the models, the sunlight (its `SkySun`, scaled and tinted by the light preset) and, outdoors at night, its moonlight (phase from `scene.sky.moon`). The sun's height comes from the light preset (`skySun`, `skyHaze` in effects.js). It has no clouds. Checked and rejected: threejs-sky (stepped clouds), three-clouds-webgpu (too slow), SkyMesh's clouds (look). The `scene.sky.clouds` answer is kept for a cloud asset.
 
 ## Art style: replace the blocky low-poly models (assets)
 

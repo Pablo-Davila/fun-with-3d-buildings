@@ -14,7 +14,7 @@ export const THRESHOLDS = { show: .5, keep: .35, strong: .85, keepStrong: .7, sl
 const presence = (answers, id) => answers[id + '.present']?.noul ?? 0;
 // How strongly to show something Jev gives this chance (a yes/no, or one option of a
 // choice): 0 below 0.35, 1 above 0.75, eased between, so a hesitant answer doesn't
-// leave a half-visible rainbow or a few stray raindrops.
+// leave a few stray raindrops.
 export const sure = chance => { const t = Math.min(1, Math.max(0, (chance - .35) / .4)); return t * t * (3 - 2 * t); };
 const likely = answer => sure(answer?.noul ?? 0);
 
@@ -223,7 +223,7 @@ export function interpret(answers, previous = {}) {
     sky: {
       clouds: level('sky.clouds'),
       moon: distribution(scene('sky.moon'), Object.keys(MOONS), 'none'),
-      stars: likely(scene('sky.stars')), shootingStars: likely(scene('sky.shooting_stars')), rainbow: likely(scene('sky.rainbow')),
+      stars: likely(scene('sky.stars')), shootingStars: likely(scene('sky.shooting_stars')),
     },
     precipitation: Object.fromEntries([
       ...Object.keys(PRECIPITATION).filter(k => k !== 'clear').map(k => [k, sure(falling[k] ?? 0) * amount]),

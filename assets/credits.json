@@ -894,21 +894,6 @@
   "credit": "jeremy, CC-BY 3.0, via Poly Pizza",
   "page": "https://poly.pizza/m/ekFiuxhSR2i"
  },
- "models/scenery/moon_crescent.glb": {
-  "label": "crescent moon",
-  "credit": "jeremy, CC-BY 3.0, via Poly Pizza",
-  "page": "https://poly.pizza/m/fvTF0KVsPAa"
- },
- "models/scenery/moon_full.glb": {
-  "label": "full moon",
-  "credit": "Poly by Google, CC-BY 3.0, via Poly Pizza",
-  "page": "https://poly.pizza/m/exMi1Wb_iEU"
- },
- "models/scenery/rainbow.glb": {
-  "label": "rainbow",
-  "credit": "jeremy, CC-BY 3.0, via Poly Pizza",
-  "page": "https://poly.pizza/m/cdaoZ3DWU9F"
- },
  "models/ui/storybook.glb": {
   "label": "Open storybook (start screen)",
   "credit": "Quaternius (quaternius.com), CC0 1.0",

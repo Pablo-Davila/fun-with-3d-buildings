@@ -26,8 +26,9 @@ Everything in a scene besides its subjects. Each section's Jev questions are key
 - [x] `density` (haze), `ground` mist (height fog), `color`
 
 ### Sky · `scene.sky.*`
-- [ ] `clouds` (no sky yet: docs/TODO.md)
-- [x] `moon`, `stars`, `shooting_stars`, `rainbow`
+- [ ] `clouds` (the sky, @pmndrs/sky, has none: docs/TODO.md)
+- [x] `stars`, `shooting_stars`
+- [ ] `moon` (no moon drawn: docs/TODO.md)
 - [ ] Aurora; time of day on a continuous scale
 
 ### Precipitation · `scene.precipitation.*`

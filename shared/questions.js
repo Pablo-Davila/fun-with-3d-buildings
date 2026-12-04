@@ -143,7 +143,6 @@ export function sceneQuestions() {
     'scene.sky.moon': choice('Which moon, if any, should show in the visible sky?', MOONS),
     'scene.sky.stars': noul('Should stars show in the visible sky?'),
     'scene.sky.shooting_stars': noul('Should shooting stars cross the visible sky?'),
-    'scene.sky.rainbow': noul('Should a rainbow show in the visible sky?'),
     'scene.precipitation.type': choice('What, if anything, should be falling from the sky?', PRECIPITATION),
     'scene.precipitation.amount': score('How heavy should the rain, snow or hail be?', ['None', 'Light', 'Moderate', 'Heavy', 'Downpour or blizzard']),
     'scene.precipitation.lightning': noul('Should there be thunder and lightning?'),
@@ -153,7 +152,7 @@ export function sceneQuestions() {
     'scene.ground.puddles': score('How wet should the ground be?', ['Dry', 'Damp', 'A few puddles', 'Many puddles', 'Flooded']),
     'scene.ground.current': score('If there is a river or stream, how fast does it flow?', ['Still', 'Slow', 'Gently flowing', 'Fast', 'Rushing rapids']),
     'cast.unlisted': noul('Does the text name a person, creature or object to show that none of these models could stand for: ' +
-      subjects.map(s => s.label).join(', ') + '? The place, ground, water, sky (sun, moon, stars, clouds, rainbow), light and weather don\'t count.'),
+      subjects.map(s => s.label).join(', ') + '? The place, ground, water, sky (sun, moon, stars, clouds), light and weather don\'t count.'),
     ...slotQuestions(),
     ...groupQuestions(),
   };

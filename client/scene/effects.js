@@ -3,22 +3,23 @@ import { Fn, uniform, vec2, vec3, vec4, dot, sin, normalize, positionLocal, mode
 
 /*
  * What Jev's answers look like. Each light preset sets the key (sun) light, fill,
- * exposure, how much the scene is tinted and fog colour; each shot preset
+ * exposure, how much the scene is tinted, fog colour and the sky (@pmndrs/sky): how high
+ * its sun stands, in degrees (below 0 is dusk and night), and how hazy its air is; each shot preset
  * sets camera distance, elevation and the height it aims at. Shot distributions blend between them; the light is the likeliest preset.
  */
-const light = (key, keyIntensity, elevation, fill, exposure, environment, tint, fogColor) =>
-  ({ key, keyIntensity, elevation, fill, exposure, environment, tint, fogColor });
+const light = (key, keyIntensity, elevation, fill, exposure, environment, tint, fogColor, skySun, skyHaze) =>
+  ({ key, keyIntensity, elevation, fill, exposure, environment, tint, fogColor, skySun, skyHaze });
 export const LIGHT_PRESETS = {
-  daylight: light(0xfff1e0, 2.4, 55, .45, 1, 1, 0xffffff, 0xc9d3dc),
-  golden: light(0xffb370, 2.8, 16, .45, 1.05, 1, 0xffe9d1, 0xe6b98f),
-  blue_hour: light(0x7f9cff, .8, 6, .35, .85, .55, 0x7d8fc4, 0x4a5a85),
-  overcast: light(0xdfe5ee, .55, 65, .6, .92, 1, 0xc9ced6, 0xb4bbc4),
-  night: light(0x8aa4ff, .35, 40, .1, .75, .3, 0x4a5878, 0x1b2233),
-  candlelit: light(0xff9a4a, .6, 20, .08, .8, .25, 0x6e4a33, 0x2a1d14),
-  dramatic: light(0xc9d6ff, 2.8, 14, .12, .82, .45, 0x8794ad, 0x4c5566),
-  spooky: light(0x9cffb0, .7, 25, .12, .75, .3, 0x4f6b5a, 0x2e4a3a),
-  underwater: light(0x7fe0ff, 1.2, 80, .5, .85, .6, 0x5aa7b8, 0x1f6f86),
-  neon: light(0xff4fd8, 1.6, 30, .3, .9, .4, 0x6b4a9a, 0x2a1a4a),
+  daylight: light(0xfff1e0, 2.4, 55, .45, 1, 1, 0xffffff, 0xc9d3dc, 50, .4),
+  golden: light(0xffffff, 2.8, 16, .45, 1.05, 1, 0xffe9d1, 0xe6b98f, 5, 1.5),
+  blue_hour: light(0x7f9cff, .8, 6, .35, .85, .55, 0x7d8fc4, 0x4a5a85, -5, 1),
+  overcast: light(0xdfe5ee, .55, 65, .6, .92, 1, 0xc9ced6, 0xb4bbc4, 45, 8),
+  night: light(0x8aa4ff, .35, 40, .1, .75, .3, 0x4a5878, 0x1b2233, -20, 1),
+  candlelit: light(0xff9a4a, .6, 20, .08, .8, .25, 0x6e4a33, 0x2a1d14, -20, 1),
+  dramatic: light(0xc9d6ff, 2.8, 14, .12, .82, .45, 0x8794ad, 0x4c5566, 10, 3),
+  spooky: light(0x9cffb0, .7, 25, .12, .75, .3, 0x4f6b5a, 0x2e4a3a, -10, 4),
+  underwater: light(0x7fe0ff, 1.2, 80, .5, .85, .6, 0x5aa7b8, 0x1f6f86, 60, 1),
+  neon: light(0xff4fd8, 1.6, 30, .3, .9, .4, 0x6b4a9a, 0x2a1a4a, -20, 1),
 };
 // `focus` frames the main subject instead of everyone; `aim` is the height aimed at (share of the box);
 // `subject` is the least share of the frame's height the main subject fills when everyone is framed.
@@ -36,6 +37,13 @@ export const SHOT_PRESETS = {
   high: { distance: 2.3, elevation: 50, aim: .6, subject: .17 },
   ground: { distance: 1.55, elevation: 1, aim: .15, floor: .1, subject: .22 },
 };
+// The sky's sunlight (@pmndrs/sky, physical) at a high sun and the package's default exposure
+// (40), in three.js light units: a light preset's keyIntensity is relative to it, and the sky's
+// exposure (stage.js) scales it from there.
+export const SUN_LUX = 35;
+// The moon answer → the sky moon's phase (0 new, .5 full); weighted by the answer's chances.
+const MOON_PHASES = { none: 0, crescent: .12, full: .5 };
+export const moonPhase = moon => Math.round(100 * Object.entries(moon).reduce((sum, [name, w]) => sum + w * (MOON_PHASES[name] ?? 0), 0)) / 100;
 // Lens score 0–4 → vertical field of view in degrees.
 export const LENS_FOV = [70, 52, 38, 24, 15];
 // Colour grades (multiplied over the picture) and subjects' light colours.

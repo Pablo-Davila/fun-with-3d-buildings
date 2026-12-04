@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { Scatter, disposeLayers } from 'threejs-scatter';
-import { createVegetationLayers, setTreeEnvironment } from 'threejs-trees';
+import { createVegetationLayers, setTreeEnvironment, species } from 'threejs-trees';
 import { DEFAULT_WIND } from 'threejs-water';
 import { createLand, afterFrame, VIEW } from './land.js';
 
@@ -21,6 +21,9 @@ const CROSSFADE = 0;
 // trees are over it, so the budget alone sets theirs.
 const LOD_DISTANCES = [120, 220, 1200];
 const CAST_CLEARING = 1;  // metres between the cast's reach and the nearest plant
+// Floor plants (a threejs-trees species under this `height`, metres: ferns, flowers, grass
+// tufts) grow right up to the cast's reach, without the clearing.
+const FLOOR_PLANT = 1;
 // An amount whose lowest option is "None" (snow): answers up to NONE_DOUBT are a "None"
 // held with some doubt and show nothing.
 const NONE_DOUBT = .1;
@@ -64,7 +67,8 @@ export function createPlace(scene, { camera, sun: light, renderer, compile }) {
   const plantState = { extent: 0 };
   const scatter = Scatter.create({ camera, terrain: groundOf, layers: [], maxDistance: VIEW });  // no further than the land is drawn
   // Where the biome holds the ground, off the cast's ground.
-  const density = (name, x, z) => Math.hypot(x, z) < plantState.extent + CAST_CLEARING ? 0 : land.plantsAt(x, z);
+  const clearing = name => (species[name]?.height ?? Infinity) < FLOOR_PLANT ? 0 : CAST_CLEARING;
+  const density = (name, x, z) => Math.hypot(x, z) < plantState.extent + clearing(name) ? 0 : land.plantsAt(x, z);
   const status = { baking: 0 };  // plant sets being made (their impostors bake meanwhile)
   let layers = [], grownFor = null, plantedFor = '', bakes = Promise.resolve();
   // Compiles the plants' shaders before they show: a scatter that is never drawn makes

@@ -7,16 +7,15 @@ import { sure } from '/shared/interpret.js';
 import { Subject, setupLoader, prefetch } from './subject.js';
 import {updateInteractions} from './interaction.js';
 import {continuingParticipants, layoutSubjects} from './layout.js';
-import { LIGHT_PRESETS, SHOT_PRESETS, SHOT_FLOOR, SHOT_REACH, LENS_FOV, FOG_TINTS, GRADE_TINTS, blendPresets, blendColors, motionUniforms } from './effects.js';
+import { LIGHT_PRESETS, SUN_LUX, moonPhase, SHOT_PRESETS, SHOT_FLOOR, SHOT_REACH, LENS_FOV, FOG_TINTS, GRADE_TINTS, blendPresets, blendColors, motionUniforms } from './effects.js';
 import { createPost } from './post.js';
+import { Sky } from '@pmndrs/sky';
 import { createParticles } from './particles.js';
-import { createHorizon } from './horizon.js';
 import { createPlace } from './place.js';
 import { createIntro, INTRO_VIEW, CLOSE_VIEW } from './intro.js';
 
 const damp = THREE.MathUtils.damp;
 const STUDIO_BACKDROP = new THREE.Color(0x3b424b);
-const HORIZON_DISTANCE = 34;  // metres off that the moon and rainbow hang
 const PROP_LIGHTS = 4;
 const SPOT_LUX = 3;
 // Camera azimuth for each side (0 looks from +Z, the front); key-light azimuth relative to the camera.
@@ -26,6 +25,10 @@ const LIGHT_AZIMUTH = { front: .45, side: Math.PI / 2, back: Math.PI, top: .64, 
 // current one by MAIN_MARGIN; a framing change larger than CUT (share of the viewing
 // distance, in one frame) is a cut, taken once the framing has held for SETTLE seconds;
 // a new page's framing waits up to CAST_WAIT seconds for its cast to load.
+const SKY_EXPOSURE = 24;
+// The sky's blue: @pmndrs/sky's Rayleigh scattering per km (red, green, blue). Earth's is
+// (5.802e-3, 13.558e-3, 33.1e-3); more blue and green than that is a bluer, storybook sky.
+const SKY_RAYLEIGH = [5.802e-3, 15e-3, 45e-3];
 const MAIN_MARGIN = .15, CUT = .12, SETTLE = .35, CAST_WAIT = 6;
 // The camera eases toward a new framing at this rate (per second); on a follow it also
 // moves with the subject at the subject's own speed, so it keeps pace however fast.
@@ -135,6 +138,14 @@ export async function createStage(canvas) {
   const studio = pmrem.fromScene(new RoomEnvironment(), .04).texture;
   scene.environment = studio;
   scene.background = STUDIO_BACKDROP.clone();
+  // The sky outdoors (@pmndrs/sky): the background, and soft light from it on the models
+  // (its environment map, at the light preset's `environment` strength).
+  // Its exposure (the package's default is 40) sets how bright the sky, its sunlight and its light
+  // on the models are: lower is a deeper blue and a softer sun.
+  const sky = new Sky(renderer, { exposure: SKY_EXPOSURE, atmosphere: { rayleighScattering: SKY_RAYLEIGH }, sunDirection: { elevation: 50, azimuth: 0, raw: true } });
+  sky.attach(scene, { background: false, environment: false });
+  sky.compileAsync().catch(error => console.error('Could not prepare the sky', error));
+  const skyShown = { sun: NaN, azimuth: NaN, haze: NaN, disc: null, outdoors: false };
   // One fog over everything, from three.js's own fog: haze that thickens with distance
   // (light haze lets far mountains show faintly; dense fog hides the stage's edge), and
   // height fog for mist lying up to MIST_HEIGHT above the stage's level.
@@ -145,17 +156,22 @@ export async function createStage(canvas) {
   // main subject, and a fixed pool of point lights for switched-on props (a fixed
   // count, because adding lights recompiles every material); the first, the
   // brightest prop's, casts shadows too.
-  const key = new THREE.DirectionalLight(0xffffff, 2);
-  key.castShadow = true;
-  key.shadow.mapSize.set(SHADOW_MAP, SHADOW_MAP);
-  key.shadow.normalBias = .02;
+  // The key is the sky's sunlight (@pmndrs/sky): it follows the sky's sun and takes its colour
+  // and strength from the sky, dimmer and redder as the sun sets, out once it has set; the light
+  // preset scales and tints it. At night outdoors the sky's moonlight (a moon in the sky, its
+  // light and a night fill) takes over, its phase from the moon answer.
+  const sunlight = sky.createSun({ physical: true, castShadow: true, shadowMapSize: SHADOW_MAP, shadowNormalBias: .02, target: new THREE.Object3D() });
+  const key = sunlight.light;
+  // A storybook night stays readable without a moon: the night fill stays whole (`moonlessFloor`).
+  const moonlight = sky.createMoonlight({ castShadow: true, moonlessFloor: 1 });
   const fill = new THREE.HemisphereLight(0xdde8ff, 0x3a3328, .4);
   const rim = new THREE.DirectionalLight(0xffffff, 0);
   const spot = new THREE.SpotLight(0xfff4e0, 0, 14, .32, .6, 1.5);
   const propLights = Array.from({ length: PROP_LIGHTS }, () => new THREE.PointLight(0xffffff, 0, 7, 2));
   propLights[0].shadow.mapSize.set(1024, 1024);
   propLights[0].shadow.normalBias = .02;
-  scene.add(key, key.target, fill, rim, rim.target, spot, spot.target, ...propLights);
+  sunlight.attach(scene);
+  scene.add(key.target, fill, rim, rim.target, spot, spot.target, ...propLights);
   // Shadow catcher for when there is no built ground: draws only shadows and writes no depth.
   const shadowCatcher = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.ShadowMaterial({ opacity: .32, depthWrite: false }));
   shadowCatcher.rotation.x = -Math.PI / 2;
@@ -164,7 +180,6 @@ export async function createStage(canvas) {
   scene.add(shadowCatcher);
   const intro = createIntro(scene);
   const particles = createParticles(scene);
-  const horizon = createHorizon(scene);
   const place = createPlace(scene, { camera, sun: key, renderer, compile: post.compile });
 
   // Targets set by apply(); `now` eases toward them.
@@ -481,7 +496,7 @@ export async function createStage(canvas) {
     const dt = Math.min(clock.getDelta(), .1), time = clock.getElapsed();
     adaptResolution(dt, time);
     const p = plan;
-    for (const field of ['keyIntensity', 'elevation', 'fill', 'exposure', 'environment']) now[field] = damp(now[field], target.light[field], 2.5, dt);
+    for (const field of ['keyIntensity', 'elevation', 'fill', 'exposure', 'environment', 'skySun', 'skyHaze']) now[field] = damp(now[field], target.light[field], 2.5, dt);
     for (const field of ['key', 'tint']) now[field].lerp(target.light[field], 1 - Math.exp(-2.5 * dt));
     now.fogColor.lerp(target.fogColor, 1 - Math.exp(-2.5 * dt));
     now.grade.lerp(target.grade, 1 - Math.exp(-2.5 * dt));
@@ -509,16 +524,24 @@ export async function createStage(canvas) {
     for (const [name, w] of Object.entries(direction)) { lx += w * Math.sin(LIGHT_AZIMUTH[name]); lz += w * Math.cos(LIGHT_AZIMUTH[name]); }
     const lightAzimuth = goal.azimuth + Math.atan2(lx, lz);
     const elevation = THREE.MathUtils.degToRad(THREE.MathUtils.lerp(now.elevation, 80, direction.top ?? 0));
-    const sun = new THREE.Vector3(Math.sin(lightAzimuth) * Math.cos(elevation), Math.sin(elevation), Math.cos(lightAzimuth) * Math.cos(elevation));
     const reach = Math.max(size * .6, SHADOW_REACH);
-    key.position.copy(center).addScaledVector(sun, reach * 2);
+    // The sky's sun: outdoors as high as the mood's sky sun, indoors as high as its key light.
+    // Moving it re-bakes the sky, so only when it has moved.
+    const sunHeight = skyShown.outdoors ? now.skySun : THREE.MathUtils.radToDeg(elevation);
+    if (!(Math.abs(sunHeight - skyShown.sun) <= .1 && Math.abs(angleBetween(THREE.MathUtils.degToRad(skyShown.azimuth), lightAzimuth)) <= .002)) {
+      sky.setSunDirection({ elevation: sunHeight, azimuth: THREE.MathUtils.radToDeg(lightAzimuth), raw: true });
+      skyShown.sun = sunHeight; skyShown.azimuth = THREE.MathUtils.radToDeg(lightAzimuth);
+    }
     key.target.position.copy(center);
-    Object.assign(key.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: .1, far: reach * 4 });
-    key.shadow.camera.updateProjectionMatrix();
+    sunlight.setDistance(reach * 2);
+    const shadowBox = new THREE.Box3(center.clone().subScalar(reach), center.clone().addScalar(reach));
+    sunlight.fitShadowToBox(shadowBox);
     const dim = 1 - .75 * now.spot;
-    key.color.copy(now.key);
-    key.intensity = now.keyIntensity * dim + now.flash * 8;
-    fill.intensity = now.fill * dim + now.flash;
+    sunlight.setColor(now.key);
+    sunlight.setIntensity((now.keyIntensity * dim + now.flash * 8) / SUN_LUX);
+    // Indoors the fill lights the room; outdoors the sky does (moonlight's fill at night), and
+    // the fill only carries lightning.
+    fill.intensity = (skyShown.outdoors ? 0 : now.fill * dim) + now.flash;
     rim.color.copy(now.key);
     rim.intensity = now.rim * 1.5 * now.keyIntensity * dim;
     rim.position.copy(center).add(new THREE.Vector3(-Math.sin(goal.azimuth), .45, -Math.cos(goal.azimuth)).multiplyScalar(size));
@@ -546,12 +569,24 @@ export async function createStage(canvas) {
       ground: { snow: p?.ground.snow ?? 0, puddles: p?.ground.puddles ?? 0, current: p?.ground.current ?? 0 },
       wind: now.wind, seaWind: p?.wind ?? .1, side: goal.side, extent: stage.extent,
     });
-    // Outdoors there is no sky yet (docs/TODO.md): the fog's colour fills the background, and
-    // nothing lights the models from the sky.
-    scene.environment = outdoors ? null : studio;
-    scene.background = outdoors ? now.fogColor.clone() : STUDIO_BACKDROP.clone().multiply(tint);
+    // Outdoors the sky fills the background, its sun where the key light comes from; it re-bakes
+    // only when its sun or haze has moved; it also lights the models softly.
+    if (outdoors !== skyShown.outdoors) {
+      if (outdoors) moonlight.attach(scene); else moonlight.detach();
+      skyShown.outdoors = outdoors;
+    }
+    if (outdoors) {
+      if (!(Math.abs(now.skyHaze - skyShown.haze) <= .02)) sky.setTurbidity(skyShown.haze = now.skyHaze);
+      const phase = moonPhase(p?.sky.moon ?? {});
+      if (phase !== skyShown.phase) moonlight.setPhase(skyShown.phase = phase);
+      moonlight.fitShadowToBox(shadowBox);
+    }
+    sky.update(camera);
+    if (skyShown.disc !== outdoors) sky.setSunDisc(skyShown.disc = outdoors);
+    scene.environment = outdoors ? sky.environmentTexture : studio;
+    scene.background = outdoors ? sky.texture : STUDIO_BACKDROP.clone().multiply(tint);
     // The start screen's sky sits in front of the backdrop; the floating book casts no ground shadow.
-    intro.update(dt, time, camera, view, scene.background ?? STUDIO_BACKDROP);
+    intro.update(dt, time, camera, view, outdoors ? now.fogColor : scene.background);
     shadowCatcher.visible = !outdoors && intro.weight < .5;
     if (place.version !== placedFor) layout();
 
@@ -589,9 +624,8 @@ export async function createStage(canvas) {
     }
     lightProps(sources);
 
-    // Around the stage: the moon and rainbow, and particles (weather, ambient effects, props').
+    // Around the stage: particles (weather, ambient effects, props').
     const floor = new THREE.Vector3(orbit.target.x, 0, orbit.target.z);
-    horizon.update(dt, { sky: p?.sky ?? { moon: {}, rainbow: 0 }, view: goal.azimuth, camera, distance: HORIZON_DISTANCE, skyline: p?.skyline ?? 3 });
     const wanted = Object.entries(p?.particles ?? {}).map(([effect, amount]) => ({ key: effect, effect, amount, position: floor }));
     for (const effect of ['stars', 'shootingStars']) wanted.push({ key: effect, effect, amount: p?.sky[effect] ?? 0, position: floor });
     for (const effect of ['rain', 'snow', 'hail']) wanted.push({ key: effect, effect, amount: now[effect], position: floor });

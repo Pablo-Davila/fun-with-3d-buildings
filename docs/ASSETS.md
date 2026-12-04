@@ -428,9 +428,6 @@ Models scene answers show around the subjects (sky, distant land, falling partic
 
 | id | what | source | MB |
 |---|---|---|---|
-| `moon_full` | full moon | Poly by Google, CC-BY 3.0, via Poly Pizza | 0.0 |
-| `moon_crescent` | crescent moon | jeremy, CC-BY 3.0, via Poly Pizza | 0.0 |
-| `rainbow` | rainbow | jeremy, CC-BY 3.0, via Poly Pizza | 0.0 |
 | `leaf` | falling leaf | jeremy, CC-BY 3.0, via Poly Pizza | 0.0 |
 | `blossom` | falling blossom | Quaternius, CC0 1.0, via Poly Pizza | 0.1 |
 

@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "scripts": {
     "test": "node --test test/*.test.js",
-    "build": "rm -rf dist && mkdir -p dist/vendor && cp -r client shared assets dist/ && cp client/scene/index.html dist/index.html && cp -r node_modules/three dist/vendor/three && cp -r node_modules/@pixiv/three-vrm dist/vendor/three-vrm && cp -r node_modules/three.quarks/dist dist/vendor/quarks && cp -r node_modules/quarks.core/dist dist/vendor/quarks.core && cp -r node_modules/threejs-heightfield/dist dist/vendor/threejs-heightfield && cp -r node_modules/threejs-trees/dist dist/vendor/threejs-trees && cp -r node_modules/threejs-scatter/dist dist/vendor/threejs-scatter && cp -r node_modules/threejs-biomes/dist dist/vendor/threejs-biomes && cp -r node_modules/threejs-water/dist dist/vendor/threejs-water",
+    "build": "rm -rf dist && mkdir -p dist/vendor && cp -r client shared assets dist/ && cp client/scene/index.html dist/index.html && cp -r node_modules/three dist/vendor/three && cp -r node_modules/@pixiv/three-vrm dist/vendor/three-vrm && cp -r node_modules/three.quarks/dist dist/vendor/quarks && cp -r node_modules/quarks.core/dist dist/vendor/quarks.core && cp -r node_modules/threejs-heightfield/dist dist/vendor/threejs-heightfield && cp -r node_modules/threejs-trees/dist dist/vendor/threejs-trees && cp -r node_modules/threejs-scatter/dist dist/vendor/threejs-scatter && cp -r node_modules/threejs-biomes/dist dist/vendor/threejs-biomes && cp -r node_modules/threejs-water/dist dist/vendor/threejs-water && cp -r node_modules/@pmndrs/sky/dist dist/vendor/pmndrs-sky",
     "start": "node --watch server/index.js",
     "assets": "node scripts/fetch-assets.js && node scripts/asset-docs.js",
     "probe": "node scripts/probe.js",
@@ -20,6 +20,7 @@
   "type": "module",
   "dependencies": {
     "@pixiv/three-vrm": "3.6.0",
+    "@pmndrs/sky": "^0.6.0",
     "three": "0.187.0",
     "three.quarks": "0.18.0",
     "threejs-biomes": "^0.1.0",
