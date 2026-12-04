@@ -163,7 +163,7 @@ export async function createStage(canvas) {
   const intro = createIntro(scene);
   const particles = createParticles(scene);
   const horizon = createHorizon(scene);
-  const place = createPlace(scene, pmrem, { camera, sun: key, renderer });
+  const place = createPlace(scene, pmrem, { camera, sun: key, renderer, compile: post.compile });
 
   // Targets set by apply(); `now` eases toward them.
   const light = blendPresets(LIGHT_PRESETS, { daylight: 1 });
@@ -192,8 +192,18 @@ export async function createStage(canvas) {
     if (!previous) subjects.set(def.id, null);
     try {
       const subject = await Subject.create(def, subjectPlan.form);
-      const current = plan?.subjects.find(s => s.id === def.id);
-      if (!current || (current.form ?? null) !== (subjectPlan.form ?? null)) { subject.dispose(); if (!subjects.get(def.id)) subjects.delete(def.id); return; }
+      const wanted = () => {
+        const current = plan?.subjects.find(s => s.id === def.id);
+        return current && (current.form ?? null) === (subjectPlan.form ?? null) ? current : null;
+      };
+      // It joins the scene once its shaders are compiled (one copy shows what they all need),
+      // so its first frame doesn't stall.
+      if (wanted()) {
+        if (!subject.instances.length) subject.addInstance();
+        await post.compile(subject.root);
+      }
+      const current = wanted();
+      if (!current) { subject.dispose(); if (!subjects.get(def.id)) subjects.delete(def.id); return; }
       const old = subjects.get(def.id);
       if (old) { old.leaving = true; retiring.push(old); subject.state.scale = old.state.scale; subject.home.copy(old.home); }
       subject.setPlan(current);
@@ -386,6 +396,9 @@ export async function createStage(canvas) {
     return box;
   }
 
+  // The land is made while the start screen shows.
+  (globalThis.requestIdleCallback ?? setTimeout)(() => place.prepare().catch(error => console.error('Could not prepare the land', error)));
+
   new ResizeObserver(() => {
     const { width, height } = canvas.getBoundingClientRect();
     view.width = width; view.height = height;
@@ -440,8 +453,26 @@ export async function createStage(canvas) {
   const clock = new THREE.Timer();
   clock.connect(document);
   const white = new THREE.Color(1, 1, 1), tint = new THREE.Color();
+  // Plants' far impostors bake and shaders compile through this renderer while the scene
+  // keeps drawing (place.js, post.js): each frame draws to the screen with the stage's own
+  // settings, then hands back the render target, MRT and clear settings it found.
+  const own = { color: renderer.getClearColor(new THREE.Color()), alpha: renderer.getClearAlpha() };
+  const found = { color: new THREE.Color() };
   renderer.setAnimationLoop(() => {
-    if (place.baking) return;
+    Object.assign(found, { target: renderer.getRenderTarget(), mrt: renderer.getMRT(), autoClear: renderer.autoClear, alpha: renderer.getClearAlpha() });
+    renderer.getClearColor(found.color);
+    renderer.setRenderTarget(null);
+    renderer.setMRT(null);
+    renderer.autoClear = true;
+    renderer.setClearColor(own.color, own.alpha);
+    try { drawFrame(); } finally {
+      renderer.setRenderTarget(found.target);
+      renderer.setMRT(found.mrt);
+      renderer.autoClear = found.autoClear;
+      renderer.setClearColor(found.color, found.alpha);
+    }
+  });
+  function drawFrame() {
     clock.update();
     const dt = Math.min(clock.getDelta(), .1), time = clock.getElapsed();
     adaptResolution(dt, time);
@@ -597,19 +628,29 @@ export async function createStage(canvas) {
     post.render({
       bloom: now.glow * 1.5, miniature: p?.look.miniature ?? 0, tint: now.grade, darkEdges: now.vignette + .4 * now.spot, time,
     });
-  });
+  }
 
   return {
     apply,
     // Shows a fitted rig (or removes it) and hides the catalog models it stands in for.
+    // The rig shows once its shaders are compiled, so its first frame doesn't stall; until
+    // then the models it stands in for stay in view.
     mountWork(rig, { hide = [], anchor = null } = {}) {
       if (workRoot) workRoot.removeFromParent();
-      workRoot = rig?.root ?? null;
+      const root = workRoot = rig?.root ?? null;
       workAnchor = anchor;
       workHidden.clear();
-      for (const id of hide) workHidden.add(id);
-      if (workRoot) { scene.add(workRoot); workRoot.visible = true; }
       syncWork();
+      if (!root) return;
+      const show = () => {
+        if (workRoot !== root) return;
+        root.visible = true;
+        for (const id of hide) workHidden.add(id);
+        syncWork();
+      };
+      root.visible = false;
+      scene.add(root);
+      post.compile(root).then(show, show);
     },
     setWorkTick(fn) { workTick = fn; },
     // Shows or hides the start screen (the floating book and its sky).

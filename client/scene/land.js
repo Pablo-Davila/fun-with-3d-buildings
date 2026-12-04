@@ -45,6 +45,8 @@ const CITY = { seed: 94, blocksX: 2, blocksZ: 2 };
 const RIVER = .02;                    // river strength from which water is a river rather than the sea (threejs-water's own)
 
 const lerp = THREE.MathUtils.lerp;
+// Waits until a frame has been drawn, then a little more, so work that follows runs between frames.
+export const afterFrame = () => new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve)));
 const weightOf = (sample, index) => { for (let k = 0; k < sample.count; k++) if (sample.biomes[k] === index) return sample.weights[k]; return 0; };
 
 export function createLand(scene, { camera, renderer, sun }) {
@@ -54,10 +56,13 @@ export function createLand(scene, { camera, renderer, sun }) {
   scene.add(root);
   const state = { key: '', spot: null, city: null, cityBounds: null, flatten: null, seaNear: false, riverNear: false, temperature: 0, wind: -1, near: [], version: 0 };
   let terrain = null, ocean = null, rivers = null;
+  // Each part is made between frames.
   const ready = (async () => {
     terrain = await WorldTerrain.create({ world, camera, scene, ...TERRAIN, createWorker: () => new Worker('/vendor/threejs-biomes/worker.js', { type: 'module' }) });
+    await afterFrame();
     // The sea and rivers update only while some lie within sight (see `update`).
     ocean = await Ocean.create({ world, camera, renderer, sun, ...OCEAN });
+    await afterFrame();
     rivers = await Rivers.create({ world, camera, renderer, sun, maxDistance: VIEW });
     terrain.object.removeFromParent();
     root.add(terrain.object, ocean.object, rivers.object);
