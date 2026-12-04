@@ -25,6 +25,8 @@ export const LIGHT_PRESETS = {
 // elevation: degrees above the aim point (near eye level unless the shot is a high one); floor: lowest
 // camera height above the ground beneath it, in metres (default SHOT_FLOOR).
 export const SHOT_FLOOR = 1;
+// Overall camera distance: every shot (and the least size of the main subject) is scaled by it.
+export const SHOT_REACH = 1.3;
 export const SHOT_PRESETS = {
   wide: { distance: 2.5, elevation: 12, aim: .7, subject: .19 },
   medium: { distance: 1.9, elevation: 9, aim: .75, subject: .35 },

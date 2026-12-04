@@ -104,6 +104,7 @@ export class Subject {
     this.template = this.prepare(this.vrm ? gltf.scene : cloneSkinned(gltf.scene), shape);
     this.state = { scale: 0, x: 0, z: 0, yaw: 0, pace: 1, travel: 0, toggle: 0, spin: 0, wheel: 0, clips: {}, gestures: {}, pose: {}, color: new THREE.Color() };
     this.travelled = 0;
+    this.velocity = new THREE.Vector3();  // the first one's travel over the ground (m/s), from the asset's speed
     this.leaving = false;
     this.home = new THREE.Vector3();
     this.heading = 0;
@@ -369,6 +370,7 @@ export class Subject {
     const clipSpeed = Object.entries(def.clips ?? {}).reduce((sum, [name, spec]) => sum + (s.clips[name] ?? 0) * (spec.speed ?? 0), 0);
     const speed = (def.speed ?? clipSpeed) * s.pace * s.travel;
     this.travelled += speed * dt;
+    this.velocity.set(0, 0, 0);
     s.wheel += speed * dt / (def.wheels?.radius ?? 1);
 
     // Clips missing from the plan ease out like any other.
@@ -399,12 +401,14 @@ export class Subject {
         // Walk along the heading and wrap around the stage, shrinking at the edges.
         const along = ((this.travelled + instance.phase * 3) % (2 * path) + 2 * path) % (2 * path) - path;
         pivot.position.addScaledVector(new THREE.Vector3(Math.sin(s.yaw), 0, Math.cos(s.yaw)), along * s.travel);
+        if (i === 0) this.velocity.set(Math.sin(s.yaw), 0, Math.cos(s.yaw)).multiplyScalar(speed * s.travel);
         pivot.scale.multiplyScalar(THREE.MathUtils.lerp(1, THREE.MathUtils.smoothstep(path - Math.abs(along), 0, 1.5), s.travel));
       } else if (def.travel === 'circle') {
         // Big swimmers and fliers circle wider, so they don't sweep through the middle of the stage.
         const radius = Math.max(stage.circleRadius, 1.2 * Math.max(this.size.x, this.size.z) * s.scale) + (i % 3) * .8, angle = this.travelled / radius + instance.phase;
         pivot.position.set(Math.cos(angle) * radius, this.elevation + .6 * Math.sin(time * .8 + instance.phase) + (i % 2) * .9, Math.sin(angle) * radius);
         pivot.rotation.y = -angle;
+        if (i === 0) this.velocity.set(-Math.sin(angle), 0, Math.cos(angle)).multiplyScalar(speed);
       }
       pivot.rotation.x = pivot.rotation.z = 0;
       // Wings fold and open: the model squashes along the flap axis.

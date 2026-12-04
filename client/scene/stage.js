@@ -7,7 +7,7 @@ import { sure } from '/shared/interpret.js';
 import { Subject, setupLoader, prefetch } from './subject.js';
 import {updateInteractions} from './interaction.js';
 import {continuingParticipants, layoutSubjects} from './layout.js';
-import { LIGHT_PRESETS, SHOT_PRESETS, SHOT_FLOOR, LENS_FOV, FOG_TINTS, GRADE_TINTS, blendPresets, blendColors, motionUniforms } from './effects.js';
+import { LIGHT_PRESETS, SHOT_PRESETS, SHOT_FLOOR, SHOT_REACH, LENS_FOV, FOG_TINTS, GRADE_TINTS, blendPresets, blendColors, motionUniforms } from './effects.js';
 import { createPost } from './post.js';
 import { createParticles } from './particles.js';
 import { createHorizon } from './horizon.js';
@@ -27,6 +27,9 @@ const LIGHT_AZIMUTH = { front: .45, side: Math.PI / 2, back: Math.PI, top: .64, 
 // distance, in one frame) is a cut, taken once the framing has held for SETTLE seconds;
 // a new page's framing waits up to CAST_WAIT seconds for its cast to load.
 const MAIN_MARGIN = .15, CUT = .12, SETTLE = .35, CAST_WAIT = 6;
+// The camera eases toward a new framing at this rate (per second); on a follow it also
+// moves with the subject at the subject's own speed, so it keeps pace however fast.
+const CAMERA_EASE = 2;
 const DRAFT = [.1, .3, 2];  // how deep water a floating model needs: this share of its height, within these metres
 const draft = height => THREE.MathUtils.clamp(DRAFT[0] * height, DRAFT[1], DRAFT[2]);
 // An orbit turns this far round the scene (radians, about 70°), easing in and out like the push-in.
@@ -280,7 +283,7 @@ export async function createStage(canvas) {
     camera.setViewOffset(view.width, view.height, view.right / 2, view.bottom / 2, view.width, view.height);
     camera.updateProjectionMatrix();
   }
-  const goal = { position: new THREE.Vector3(0, 1.6, 7), target: new THREE.Vector3(0, .9, 0), azimuth: .18, side: .18, main: null, shoulder: null };
+  const goal = { position: new THREE.Vector3(0, 1.6, 7), target: new THREE.Vector3(0, .9, 0), azimuth: .18, side: .18, main: null, shoulder: null, ride: new THREE.Vector3() };
   let moveStarted = 0, easeUntil = 0, castFrom = 0;
   // The last frame's framing, and when a pending cut is taken (0 for none).
   const cut = { position: new THREE.Vector3(), target: new THREE.Vector3(), at: 0 };
@@ -341,12 +344,12 @@ export async function createStage(canvas) {
       const size = b.getSize(new THREE.Vector3()), center = b.getCenter(new THREE.Vector3());
       const visible = 1 - view.bottom / Math.max(1, view.height);
       const fit = Math.max(size.y / 2 / (tan * visible), size.x / 2 / (tan * aspect * visible), .3) * 1.3 + size.z / 2;
-      let distance = fit * preset.distance * reach;
+      let distance = fit * preset.distance * reach * SHOT_REACH;
       const look = new THREE.Vector3(center.x, b.min.y + size.y * preset.aim, center.z);
       // Keep the main subject large enough: when the whole stage would leave it too
       // small, come closer and turn toward it.
       if (preset.subject && main) {
-        const own = focus.getSize(new THREE.Vector3()), near = (own.y / (2 * tan * visible * preset.subject) + own.z / 2) * reach;
+        const own = focus.getSize(new THREE.Vector3()), near = (own.y / (2 * tan * visible * preset.subject) + own.z / 2) * reach * SHOT_REACH;
         if (near < distance) {
           look.lerp(focus.getCenter(new THREE.Vector3()).setY(focus.min.y + own.y * preset.aim), 1 - near / distance);
           distance = near;
@@ -372,7 +375,9 @@ export async function createStage(canvas) {
     }
     // Follow: aim at where the main subject actually is as it travels (a rig plays in place).
     const follow = m.follow ?? 0;
+    goal.ride.set(0, 0, 0);
     if (follow > .01 && main?.instances[0] && !workHidden.has(main.def.id)) {
+      goal.ride.copy(main.velocity).multiplyScalar(follow);
       const shift = main.instances[0].pivot.position.clone().setY(0).sub(main.home.clone().setY(0)).multiplyScalar(follow);
       goal.position.add(shift); goal.target.add(shift);
     }
@@ -608,8 +613,8 @@ export async function createStage(canvas) {
         orbit.target.copy(goal.target);
         cut.at = 0;
       } else if (!cut.at) {
-        camera.position.lerp(goal.position, 1 - Math.exp(-2 * dt));
-        orbit.target.lerp(goal.target, 1 - Math.exp(-2 * dt));
+        camera.position.addScaledVector(goal.ride, dt).lerp(goal.position, 1 - Math.exp(-CAMERA_EASE * dt));
+        orbit.target.addScaledVector(goal.ride, dt).lerp(goal.target, 1 - Math.exp(-CAMERA_EASE * dt));
       }
     }
     if (!held) camera.fov = now.fov;
