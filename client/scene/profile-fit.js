@@ -254,17 +254,38 @@ export function fitProfile(rig,method) {
   const met=maxGap<=rig.profile.gapLimit&&groundError<=rig.profile.groundLimit&&drift<=.03&&legPose;
   const loose=['kick','water','push','throw'].includes(c.profile);
   rig.result={status:met||loose?'pass':'fail',reason:legPose?null:chained?'leg_pose':'leg_rig',gapM:maxGap,groundErrorM:groundError,attachmentDriftM:c.profile==='grasp'&&allowed?drift:null,cycleDepthM:null,eventPhase:phase,scope:'Contact/attachment and ground proxies only. No full-interaction score.'};
+  const reach=Number.isFinite(c.reach)&&c.reach>0?c.reach:1;
+  const ordinary=c.profile==='kick'?2.6:c.profile==='push'?2:2.5;
+  const arc=(c.profile==='throw'?c.height==='low'?.25:c.height==='high'?2.2:.8:c.height==='high'?.9:0)*Math.max(.55,Math.sqrt(reach));
+  let aim=null;
+  const heading=from=>{
+    if(aim){
+      const toward=new THREE.Vector3(aim.x-from.x,0,aim.z-from.z);
+      if(toward.lengthSq()>1e-6)return toward.normalize();
+    }
+    const dir=new THREE.Vector3(0,0,1).applyAxisAngle(UP,yaw);
+    const turn=c.bearing==='left'?Math.PI/2:c.bearing==='right'?-Math.PI/2:c.bearing==='back'?Math.PI:0;
+    if(turn)dir.applyAxisAngle(UP,turn);
+    return dir;
+  };
+  // A named place sets the direction. Far goes to it; a short action only starts that way.
+  const span=full=>!Number.isFinite(full)?ordinary*reach:reach>=2?full*.92:reach>=.9?full*.75:Math.min(full*.75,ordinary*reach);
+  rig.placeDestination=(x,z)=>{aim={x,z};};
   if(c.profile==='kick'||c.profile==='push'){
-    const base=rig.pose,dir=new THREE.Vector3(0,0,1).applyAxisAngle(UP,yaw),shove=maxGap<=Math.max(rig.profile.gapLimit,.45),distance=c.profile==='kick'?1.1:.8;
+    const base=rig.pose,home=rig.target.position.clone(),shove=maxGap<=Math.max(rig.profile.gapLimit,.45);
     rig.pose=time=>{
       base(time);
+      rig.target.position.copy(home);
       if(!shove)return;
-      const u=Math.min(1,Math.max(0,(time-phase*rig.duration)/Math.max(.25,rig.duration*.4)));
-      rig.target.position.addScaledVector(dir,distance*u);
+      const full=aim?Math.hypot(aim.x-home.x,aim.z-home.z):undefined;
+      // Travel while the leg or the hands are out, not after the body has stood back up.
+      const u=Math.min(1,Math.max(0,(time/rig.duration-.12)/.5));
+      rig.target.position.addScaledVector(heading(home),span(full)*u);
+      if(arc)rig.target.position.y=home.y+Math.sin(u*Math.PI)*arc;
     };
   }
   if(c.profile==='throw'){
-    const hand=rig.bone('rightHand'),dir=new THREE.Vector3(0,0,1).applyAxisAngle(UP,yaw),release=phase*rig.duration;
+    const hand=rig.bone('rightHand'),release=phase*rig.duration;
     rig.rawPose(Math.min(rig.duration*.15,Math.max(release,1e-3)));
     rig.root.updateMatrixWorld(true);
     rig.target.position.copy(rig.target.parent.worldToLocal(hand.getWorldPosition(V())));
@@ -275,14 +296,16 @@ export function fitProfile(rig,method) {
     rig.pose=time=>{
       rig.rawPose(Math.min(Math.max(time,0),rig.duration-1e-4));
       rig.root.updateMatrixWorld(true);
-      if(time<release){
+      if(time<=release){
         const local=rig.target.parent.matrixWorld.clone().invert().multiply(hand.matrixWorld).multiply(heldLocal);
         local.decompose(rig.target.position,rig.target.quaternion,rig.target.scale);
         releaseFrom=rig.target.position.clone();rig.held=true;return;
       }
+      const from=releaseFrom??rig.target.position;
+      const full=aim?Math.hypot(aim.x-from.x,aim.z-from.z):undefined;
       const u=Math.min(1,(time-release)/.6);
-      rig.target.position.copy(releaseFrom??rig.target.position).addScaledVector(dir,2.5*u);
-      rig.target.position.y+=Math.sin(u*Math.PI)*.8;rig.held=u<1;
+      rig.target.position.copy(from).addScaledVector(heading(from),span(full)*u);
+      rig.target.position.y=from.y+Math.sin(u*Math.PI)*arc;rig.held=u<1;
     };
   }
   rig.pose(phase*rig.duration);return rig.result;

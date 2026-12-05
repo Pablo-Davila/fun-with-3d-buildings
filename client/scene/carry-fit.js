@@ -4,7 +4,8 @@ import { createProfileRig, fitProfile } from './profile-fit.js';
 import { describeRig, retarget } from './retarget.js';
 import { Subject } from './subject.js';
 
-// How far the actor walks when the page names no place, and how long the hand takes to let go.
+// How far the actor walks when the page names no place, before the distance answer scales it,
+// and how long the hand takes to let go.
 const TRAVEL = 2.4;
 const SETTLE = 0.45;
 
@@ -76,11 +77,14 @@ export function createCarryRig(assets, intent) {
   const away = start.clone().setY(0);
   if (away.lengthSq() < 1e-4) away.set(1, 0, 0);
   else away.normalize();
+  const turn = intent.bearing === 'left' ? Math.PI / 2 : intent.bearing === 'right' ? -Math.PI / 2 : intent.bearing === 'back' ? Math.PI : 0;
+  if (turn) away.applyAxisAngle(new THREE.Vector3(0, 1, 0), turn);
+  const reach = Number.isFinite(intent.reach) && intent.reach > 0 ? intent.reach : 1;
   const speed = Math.max(.4, spec.speed * (intent.actorScale ?? 1));
   let yaw = Math.atan2(away.x, away.z);
-  let stand = start.clone().addScaledVector(away, TRAVEL);
+  let stand = start.clone().addScaledVector(away, TRAVEL * reach);
   stand.y = 0;
-  let walkDuration = TRAVEL / speed;
+  let walkDuration = TRAVEL * reach / speed;
   let surfaceLocal = null;
   let releaseStart = pickupDuration + walkDuration;
   let releaseFrom = null;

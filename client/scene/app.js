@@ -50,6 +50,7 @@ follow.addEventListener('click', () => stage.followCamera());
 let pendingIntent = null;
 const workAgent = createStoryAgent({
   prepare: intent => prepareWork(intent, loadFile),
+  loop: true,
   mount(rig) {
     stage.mountWork(rig, { hide: workParticipants(pendingIntent), anchor: pendingIntent?.targetId ?? null });
   },
@@ -321,7 +322,8 @@ function addPage() {
   clearTimeout(debounce);
   const current = job(text);
   if (!sameJob(requested, current)) evaluate(current);
-  pages().push({ text, plan: sameJob(drawn, current) ? drawn.plan : null });
+  const drawnNow = sameJob(drawn, current) ? drawn : null;
+  pages().push({ text, plan: drawnNow?.plan ?? null, work: drawnNow?.work?.status === 'ready' ? drawnNow.work : null });
   persist();
   input.value = '';
   onInput();

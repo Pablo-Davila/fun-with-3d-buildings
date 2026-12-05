@@ -19,7 +19,9 @@ export function workParticipants(intent) {
   const ids = [intent.actorId, intent.targetId];
   if (intent.pedestal) ids.push(intent.pedestal);
   if (intent.profile === 'strike') ids.push('axe');
-  if (intent.destination) ids.push(intent.destination);
+  // A carry builds its own copy of the place the object is set on. A kick, push or throw
+  // moves toward the model already in the scene, so that model stays visible.
+  if (intent.profile === 'carry' && intent.destination) ids.push(intent.destination);
   for (const companion of intent.companions ?? []) ids.push(companion.actorId);
   return [...new Set(ids.filter(Boolean))];
 }
@@ -32,7 +34,11 @@ export const WORK_FIXTURES = [
   { text: 'A farmer picks up an apple from a coffee table.', present: ['farmer', 'apple', 'coffee_table'], actor: 'farmer', action: 'pick_up', target: 'apple', support: 'coffee_table' },
   { text: 'A mannequin sits on a wooden chair.', present: ['mannequin', 'wooden_chair'], actor: 'mannequin', action: 'sit', target: 'wooden_chair' },
   { text: 'A farmer picks up an apple from a coffee table and carries it to a wooden crate.', present: ['farmer', 'apple', 'coffee_table', 'crate'], actor: 'farmer', action: 'carry', target: 'apple', support: 'coffee_table', destination: 'crate' },
-  { text: 'A farmer kicks a wooden crate.', present: ['farmer', 'crate'], actor: 'farmer', action: 'kick', target: 'crate' },
+  { text: 'A farmer kicks a wooden crate.', present: ['farmer', 'crate'], actor: 'farmer', action: 'kick', target: 'crate', camera: 'right' },
+  { text: 'A farmer kicks a wooden crate far.', present: ['farmer', 'crate'], actor: 'farmer', action: 'kick', target: 'crate', distance: 3, camera: 'right' },
+  { text: 'A farmer throws an apple high.', present: ['farmer', 'apple'], actor: 'farmer', action: 'throw', target: 'apple', height: 'high', camera: 'right' },
+  { text: 'A farmer pushes a wooden crate to the left.', present: ['farmer', 'crate'], actor: 'farmer', action: 'push', target: 'crate', bearing: 'left', camera: 'right' },
+  { text: 'A farmer kicks a wooden crate toward a wooden chair.', present: ['farmer', 'crate', 'wooden_chair'], actor: 'farmer', action: 'kick', target: 'crate', destination: 'wooden_chair', camera: 'right' },
   { text: 'A farmer waters a snake plant.', present: ['farmer', 'snake_plant'], actor: 'farmer', action: 'water', target: 'snake_plant' },
 ];
 
@@ -45,5 +51,9 @@ export function fixtureFor(text) {
   answers[fixture.actor + '.work_target'] = choice(fixture.target);
   if (fixture.support) answers[fixture.actor + '.work_support'] = choice(fixture.support);
   if (fixture.destination) answers[fixture.actor + '.work_destination'] = choice(fixture.destination);
+  if (Number.isFinite(fixture.distance)) answers[fixture.actor + '.work_distance'] = { type: 'score', score: fixture.distance };
+  if (fixture.height) answers[fixture.actor + '.work_height'] = choice(fixture.height);
+  if (fixture.bearing) answers[fixture.actor + '.work_bearing'] = choice(fixture.bearing);
+  if (fixture.camera) answers['scene.camera.side'] = choice(fixture.camera);
   return { text: fixture.text, answers };
 }
