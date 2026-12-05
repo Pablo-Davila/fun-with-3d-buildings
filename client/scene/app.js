@@ -14,7 +14,7 @@ import { storySceneBody, workParticipants, fixtureFor, WORK_FIXTURES } from './s
 const DEBOUNCE_MS = 500;
 const EXAMPLES = [
   'A girl and her dog walked along the beach at sunset',
-  'On a sunny farm, a brown horse ate grass while the farmer chopped wood',
+  'On a sunny farm, a brown horse ate grass while the farmer chopped down a tree',
   'A pirate ship sailed across the stormy sea',
   'One rainy night, a lonely robot sat under a street lamp',
 ];

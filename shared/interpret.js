@@ -12,6 +12,9 @@ import { SLOTS, GROUPS, COLORS, LIGHTS, LIGHT_DIRECTIONS, SHOTS, CAMERA_SIDES, C
 export const THRESHOLDS = { show: .5, keep: .35, strong: .85, keepStrong: .7, slot: .5, keepSlot: .35, namedSlot: .9, support: .3, groupSupport: .15, groupSlot: .25 };
 
 const presence = (answers, id) => answers[id + '.present']?.noul ?? 0;
+// A group's answer: the chance it is there at all, and that the text names several kinds of it.
+export const groupPresent = (answers, group) => { const a = answers['group.' + group + '.present']; return a?.probabilities ? 1 - (a.probabilities.none ?? 0) : a?.noul ?? 0; };
+const severalKinds = (answers, group) => answers['group.' + group + '.present']?.probabilities?.several ?? 0;
 // How strongly to show something Jev gives this chance (a yes/no, or one option of a
 // choice): 0 below 0.35, 1 above 0.75, eased between, so a hesitant answer doesn't
 // leave a half-visible rainbow or a few stray raindrops.
@@ -62,15 +65,20 @@ export function selectSubjects(answers, previous = new Set()) {
     const slotNeeded = named.has(s.group) && !explicit(s) ? T.namedSlot : was ? T.keepSlot : T.slot;
     const cast = (picks.get(s.id) ?? 0) >= slotNeeded && p >= T.support;
     const plain = !s.group && p >= (was ? T.keep : T.show);
-    if (cast || explicit(s) || plain) active.add(s.id);
+    // When Jev counts several kinds in the group, a member it clearly sees is one of them,
+    // even if the slots skipped it.
+    const another = s.group && severalKinds(answers, s.group) >= T.show && p >= T.keepStrong;
+    if (cast || explicit(s) || plain || another) active.add(s.id);
   }
   // The casting slots name each thing the page mentions once, in order. When they ran
   // out of new things (a slot repeats one), every mention was cast, so a sibling no slot
   // picked is the same thing judged twice by presence ("a wooden chair" is also a plain
-  // chair) and is left out.
+  // chair) and is left out, unless Jev counts several kinds of it in the text (the slots
+  // can skip a seat they take for part of the room: "on the sofa next to an armchair").
   const distinct = new Set([...picks].filter(([, p]) => p >= T.slot).map(([id]) => id));
   if (distinct.size < SLOTS) for (const s of subjects) {
     if (!active.has(s.id) || !s.group || previous.has(s.id) || (picks.get(s.id) ?? 0) >= T.keepSlot) continue;
+    if (severalKinds(answers, s.group) >= T.show) continue;
     if (subjects.some(o => o.group === s.group && o.id !== s.id && distinct.has(o.id) && active.has(o.id))) active.delete(s.id);
   }
   for (const group of GROUPS) {
@@ -80,7 +88,7 @@ export function selectSubjects(answers, previous = new Set()) {
     let eligible = members.filter(s => presence(answers, s.id) >= (previous.has(s.id) ? T.keep : T.show));
     // Groups overlap ("any outdoor plant" is true beside a tree), so a fallback member
     // needs its own evidence too: some presence plus a casting slot, or clear presence.
-    if (!eligible.length && (answers['group.' + group + '.present']?.noul ?? 0) >= (wasShown ? T.keep : T.show))
+    if (!eligible.length && groupPresent(answers, group) >= (wasShown ? T.keep : T.show))
       eligible = members.filter(s => presence(answers, s.id) >= T.groupSupport && (picks.get(s.id) ?? 0) >= T.groupSlot || presence(answers, s.id) >= T.support);
     const fit = s => presence(answers, s.id) + (picks.get(s.id) ?? 0);
     const best = eligible.find(s => previous.has(s.id)) ?? eligible.reduce((a, b) => (!a || fit(b) > fit(a) ? b : a), null);

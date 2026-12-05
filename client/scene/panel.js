@@ -1,5 +1,6 @@
 import { subjects, byId } from '/shared/catalog/index.js';
 import { sceneQuestions, presenceQuestions, detailQuestions, placeQuestions, placementQuestions, mainQuestion } from '/shared/questions.js';
+import { groupPresent } from '/shared/interpret.js';
 
 // Every question the server can ask, so any answer can be labelled.
 // Work questions are opt-in on the server. The panel still has to know them,
@@ -103,7 +104,7 @@ export function createPanel(root) {
       // Presence of every subject that got any support, strongest first; on-stage ones lead.
       const active = new Set(plan.subjects.map(s => s.id));
       const present = subjects.map(s => [s.id, answers[s.id + '.present']?.noul ?? 0]).filter(([id, p]) => p >= .1 || active.has(id)).sort((a, b) => b[1] - a[1]).slice(0, 8);
-      const groups = Object.keys(answers).filter(k => k.startsWith('group.')).map(k => [k, answers[k].noul]).filter(([, p]) => p >= .1);
+      const groups = Object.keys(answers).filter(k => k.startsWith('group.')).map(k => [k, groupPresent(answers, k.slice(6, -8))]).filter(([, p]) => p >= .1);
       for (const [key, p] of groups) bar(sections.cast, key, 'any ' + key.split('.')[1], p, p >= .5);
       for (const [id, p] of present) bar(sections.cast, id, byId.get(id).label, p, active.has(id));
       const unlisted = answers['cast.unlisted']?.noul ?? 0;

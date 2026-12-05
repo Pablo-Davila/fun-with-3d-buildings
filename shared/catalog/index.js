@@ -63,10 +63,13 @@ import { quaternius, kenneyPack } from './sources.js';
 export { HUMANOID_ACTIONS, HUMANOID_SOURCES };
 
 // The generic word for each category, used when the text names no specific model.
+// Humanoid rigs the contact fits (sit, grasp, strike, carry) are measured for.
+export const CONTACT_RIGS = ['quaternius', 'mixamo', 'biped'];
+
 export const CATEGORIES = {
   'animals/mammals': 'animal (mammal)', 'animals/dinosaurs': 'dinosaur',
   'animals/critters': 'small creature (frog, rat, crab, snake, spider or insect)', 'animals/birds': 'bird',
-  'animals/sea': 'fish or sea creature', people: 'person or character',
+  'animals/sea': 'fish or sea creature', people: 'human person or humanlike character (not an animal)',
   'plants/houseplants': 'houseplant or potted plant', 'plants/garden': 'outdoor plant, grass or flowers', 'plants/trees': 'tree',
   'vehicles/cars': 'car or truck', 'vehicles/boats': 'boat or ship',
   'objects/furniture/seating': 'chair, sofa or other seat', 'objects/furniture/tables': 'table or desk',

@@ -33,7 +33,7 @@ Requests run one at a time. While one is in flight, the queue keeps the latest d
 A new page's scene fills in over several frames rather than all at once, so the frame rate holds:
 
 - Each model joins the scene once its shaders are compiled in the background (`post.compile`, three.js's `compileAsync` in the render pipeline's scene pass), and a fitted interaction rig the same way; until then the camera waits for the cast as before.
-- The plants are made one species per frame, their far impostors bake while the scene keeps drawing, and the whole set shows at once when its shaders are compiled. The stage hands each bake back its render settings after every frame.
+- The plants are made one species per frame, their far impostors bake while the scene keeps drawing, and the whole set shows at once when its shaders are compiled. The stage hands each bake back its render settings after every frame, and each species bakes in a compile turn of its own (`post.exclusive`), so no model's shader compile is paused halfway meanwhile. threejs-scatter 0.1.0 stores its impostor pictures upside down for three.js r187; `place.js` flips them back after each bake.
 - The land (terrain, sea and rivers) is made while the start screen shows, one part per frame.
 
 ## Start screen
@@ -55,6 +55,9 @@ Each subject is shown when any of these holds. The numbers are in `THRESHOLDS` i
 | Its own `present` answer is ≥ 0.85 (or ≥ 0.5 when it is alone in its category). | "a red sports car" → car 0.98 |
 | A casting slot picked it ("which model best depicts the Nth character or thing the page is about?"), and its own presence is ≥ 0.3. If a sibling in its group was named outright, the slot must be ≥ 0.9, because later slots tend to re-cast the same thing ("a witch dances" would also cast the dancer at 0.6). | "an angry robot and a sad witch" |
 | Its category's "any …?" answer is yes, and it is the best-fitting member with some evidence of its own (presence ≥ 0.15 plus a casting slot ≥ 0.25, or presence ≥ 0.3). | "a person walking" → casual man |
+| Its category's answer counts several kinds ("how many different kinds of …?"), and its own presence is ≥ 0.7. The slots sometimes skip a thing they take for part of the room. | "sat on the sofa next to an armchair" → sofa and armchair |
+
+When the slots ran out of new things (one repeats), a member no slot picked is left out as a second reading of a sibling that was picked ("a wooden chair" is also a plain chair), unless the category's answer counts several kinds.
 
 Each category is a group, and its generic word comes from `CATEGORIES` in `shared/catalog/index.js` ("a chair" → `objects/furniture/seating`). Within a group, a generic word shows only one member: "a bird" gives one bird, not three. Subjects already on stage need less to stay (hysteresis), so they don't flicker while you type. Something the catalog lacks ("a camel") selects nothing, and a note above the text box says so.
 
@@ -64,7 +67,7 @@ Distributions are blended rather than snapped to the top answer, as jev-face doe
 
 | Question (type) | Asked for | Mapping |
 |---|---|---|
-| `scene.place.setting` (choice) | always | The kind of place (`shared/catalog/settings.js`): one of threejs-biomes' biomes (grassland, woodland, coast, desert, ice…), a city street, open water or indoors, inferred from who is there and what they do when the text doesn't say. It changes only when another overtakes the current one by 0.15. Outdoors (`place.js`, `land.js`): a threejs-biomes world made of that one biome, drawn 300 m round the camera, with threejs-water's sea and rivers. The biome's own temperature and moisture set the world's climate, and the stage stands nearest the origin where the biome is; open water puts it out at sea far from land, a city street adds three.js's CityGenerator. The plants are the biome's own scatter table, grown by threejs-trees and spread by threejs-scatter as far as the land is drawn: full meshes near, simplified and then impostors (baked pictures) farther off; none grow on the cast, in water or in the city. Indoors the studio backdrop shows |
+| `scene.place.setting` (choice) | always | The kind of place (`shared/catalog/settings.js`): one of threejs-biomes' biomes (grassland, woodland, coast, desert, ice…), a city street, open water or indoors, inferred from who is there and what they do when the text doesn't say. It changes only when another overtakes the current one by 0.15. Outdoors (`place.js`, `land.js`): a threejs-biomes world made of that one biome, drawn 300 m round the camera, with threejs-water's sea and rivers. The biome's own temperature and moisture set the world's climate, and the stage stands nearest the origin where the biome is; open water puts it out at sea far from land, a city street adds three.js's CityGenerator. The plants are the biome's own scatter table, grown by threejs-trees and spread by threejs-scatter as far as the land is drawn: full meshes near, simplified and then impostors (baked pictures) farther off; none grow on the cast, between the cast and where the shot stands, in water or in the city. Indoors the studio backdrop shows |
 | `scene.place.water` (choice), `hills` (score), `mountains` (yes/no) | when a place on land changes | How its land lies: water behind the stage as the camera first sees it (a river, or the sea's shore 12 m off), how hilly the land is, mountains far off. Models that float settle on water deep enough for their size; the rest on dry ground |
 | `scene.place.skyline` (score) | always | Height of what surrounds the place, which sets how high the moon and rainbow sit |
 | `scene.lighting.mood` (choice) | always | The likeliest of 10 presets: sun colour, height and intensity; fill; exposure; environment strength; tint; fog colour; ocean sun |
@@ -79,7 +82,7 @@ Distributions are blended rather than snapped to the top answer, as jev-face doe
 | `scene.particles.*` (yes/no each) | always | Fireflies, falling leaves or petals, bubbles, dust, sparkles, confetti |
 | `scene.ground.snow` / `puddles` / `current` (score) | always | Snow lying above a snow line that falls as the answer grows, wet plants, the river's flow speed |
 | `cast.unlisted` (yes/no) | always | A note above the text box when the page names a person, creature or object no model can show (Jev at least 0.75 sure) |
-| `cast.slot1–5` (choice of model) + `group.*.present` (yes/no) | always | Casting (see above) |
+| `cast.slot1–5` (choice of model) + `group.*.present` (none, one or several kinds) | always | Casting (see above) |
 | `<id>.present` (yes/no) | every subject | On stage or not ("one of who or what the page is about, not only part of the place?"); shown in the panel. Scenery is never cast: a forest's trees or a meadow's flowers come from the place answers, drawn by the place itself |
 | `count` (choice 1/2/3/4/6/8) | details | Number of instances, in a jittered grid, or scattered patches for ground cover |
 | `side` / `depth` (choice) | details | Probability-weighted position. "Unspecified" leaves the automatic row layout. |

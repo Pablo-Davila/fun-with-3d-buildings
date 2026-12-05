@@ -2,7 +2,7 @@
  * Builds Jev questions from the catalog. Keys are dotted paths:
  *   scene.<section>.<control>   scenery (sections as in docs/SCENERY.md: place, lighting, camera, fog…)
  *   cast.<control>              which models the text asks for (slots, unlisted)
- *   group.<category>.present    "any bird?" and the like
+ *   group.<category>.present    "any bird?" and the like, and how many kinds
  *   <subject id>.<control>      one subject's presence and details
  * The same builders run on the server (to ask) and in the browser (to label the readings panel).
  *
@@ -11,7 +11,7 @@
  * stage or has just been detected, and the place's land questions only when the
  * place changes (see server/scene-decision.js).
  */
-import { settings, subjects, byId, CATEGORIES } from './catalog/index.js';
+import { settings, subjects, byId, CATEGORIES, CONTACT_RIGS } from './catalog/index.js';
 import {assetStateQuestions} from './asset-state.js';
 
 const noul = (instructions, criteria) => ({ type: 'noul', instructions, ...(criteria && { criteria }) });
@@ -184,9 +184,12 @@ export function placeQuestions(setting) {
 // "Is there any bird / person / plant…?": lets a generic word pick its best model
 // even when no single model looks like a strong match (see interpret.js).
 export const GROUPS = [...new Set(subjects.map(s => s.group).filter(Boolean))];
+// It also counts the kinds the text names, so two different seats ("a sofa and an armchair")
+// are told apart from one seat two models both match ("a wooden chair" is also a plain chair).
+export const GROUP_KINDS = { none: 'None: absent, removed or negated', one: 'One kind', several: 'Two or more different kinds' };
 function groupQuestions() {
-  return Object.fromEntries(GROUPS.map(group => ['group.' + group + '.present', noul(
-    `Does the final scene include any ${CATEGORIES[group]} at all, of any kind? Answer no if it is absent, removed or negated.`)]));
+  return Object.fromEntries(GROUPS.map(group => ['group.' + group + '.present', choice(
+    `How many different kinds of ${CATEGORIES[group]} does the final scene include? Count kinds, not copies.`, GROUP_KINDS)]));
 }
 
 /*
@@ -225,7 +228,7 @@ export const moves = subject => Boolean(subject.clips || subject.travel || subje
 // is chosen among them (default: the whole catalog, for the debug panel).
 export function workQuestions(subject, cast = subjects.map(s => s.id)) {
   const id = subject.id, name = 'the ' + subject.label, q = {};
-  if (!(subject.actions === 'humanoid' && ['quaternius','mixamo'].includes(subject.rig))) return q;
+  if (!(subject.actions === 'humanoid' && CONTACT_RIGS.includes(subject.rig))) return q;
   q[id + '.work'] = choice(`Which current object interaction does ${name} perform? Later words override earlier ones. Use none for absent, negated or cancelled instructions; unsupported for a different object interaction.`, {
     none: 'No current object interaction', chop: 'Chop a tree with an axe', pick_up: 'Pick up a small loose object and keep holding it', sit: 'Sit on a seat', carry: 'Pick up a small object, walk with it to another place, and set it down', unsupported: 'Another object interaction, such as give, hug, kick or open',
   });

@@ -1,4 +1,4 @@
-import { three, quaternius, polypizza, MIXAMO } from './sources.js';
+import { three, quaternius, polypizza, MIXAMO, rocketbox } from './sources.js';
 import { creatureClips } from './actions.js';
 
 /*
@@ -20,6 +20,13 @@ const outfit = (id, file, label, describe, size = 1.75, more = {}) => ({
   label, describe: `low-poly ${describe}`, ...more,
 });
 const woman = (id, file, label, describe) => outfit(id, file, label, describe, 1.65, { reparent: THIGHS_ON_HIPS });
+
+// Microsoft Rocketbox: realistic everyday people (Biped rig, A-pose bind with a built TPose rest clip).
+// Biped hangs the thighs off the spine, which would swing the legs whenever the spine bends.
+const BIPED_THIGHS = { Bip_L_Thigh: 'Bip_Pelvis', Bip_R_Thigh: 'Bip_Pelvis' };
+const avatar = (id, path, label, describe, size) => ({
+  id, source: rocketbox(path), rig: 'biped', rest: 'TPose', actions: 'humanoid', reparent: BIPED_THIGHS, size, travel: 'line', label, describe: `realistic ${describe}`,
+});
 
 export default {
   people: [
@@ -46,16 +53,18 @@ export default {
     { id: 'bunny_kid', source: quaternius('platformer_game_pack/Character.glb'), size: 1, travel: 'line',
       label: 'kid in a bunny suit', describe: 'cute cartoon child in a blue bunny costume',
       clips: creatureClips('CharacterArmature', ['Idle', 'Walk', 'Run', 'Jump', 'Wave', 'Yes', 'No', 'Punch', 'Duck', 'HitReact', 'Death'], 1) },
-    outfit('casual_man', 'modular_men/Casual.glb', 'man in casual clothes', 'boy or man in a t-shirt and jeans, for any everyday boy or man'),
-    outfit('businessman', 'modular_men/Suit.glb', 'man in a suit', 'businessman in a suit and tie'),
-    outfit('farmer', 'modular_men/Farmer.glb', 'farmer', 'farmer in overalls and a straw hat'),
+    avatar('casual_man', 'Adults/Male_Adult_08', 'man in casual clothes', 'man in a light blue shirt and jeans, for any everyday man', 1.78),
+    avatar('businessman', 'Professions/Business_Male_02', 'man in a suit', 'businessman in a dark suit and tie', 1.8),
+    avatar('farmer', 'Professions/Gardener_Male_01', 'farmer or gardener', 'farmer or gardener in brown work clothes, gloves and rubber boots', 1.78),
     outfit('king', 'modular_men/King.glb', 'king', 'king with a crown and a royal robe'),
     outfit('astronaut', 'modular_men/Spacesuit.glb', 'astronaut', 'astronaut in a white spacesuit'),
-    outfit('police_officer', 'modular_men/Swat.glb', 'SWAT police officer', 'police officer in black SWAT gear'),
-    outfit('construction_worker', 'modular_men/Worker.glb', 'construction worker', 'construction worker in a hard hat and safety vest'),
+    avatar('police_officer', 'Professions/Police_Male_03', 'police officer', 'police officer in a dark uniform and cap', 1.8),
+    avatar('construction_worker', 'Professions/Construction_Male_02', 'construction worker', 'construction worker in blue overalls and a white hard hat', 1.8),
     outfit('explorer', 'modular_men/Adventurer.glb', 'explorer', 'adventurer or explorer with a backpack'),
-    woman('casual_woman', 'modular_women/Casual.glb', 'woman in casual clothes', 'girl or woman in casual clothes, for any everyday girl or woman'),
-    woman('businesswoman', 'modular_women/Suit.glb', 'woman in a suit', 'businesswoman in a suit'),
+    avatar('casual_woman', 'Adults/Female_Adult_01', 'woman in casual clothes', 'woman in a pink blouse and jeans, for any everyday woman', 1.68),
+    avatar('boy', 'Children/Male_Child_01', 'boy', 'boy in a blue sweatshirt and jeans, for any everyday boy', 1.4),
+    avatar('girl', 'Children/Female_Child_01', 'girl', 'girl in a pink top and jeans, for any everyday girl', 1.4),
+    avatar('businesswoman', 'Professions/Business_Female_01', 'woman in a suit', 'businesswoman in a black suit', 1.7),
     woman('noblewoman', 'modular_women/Medieval.glb', 'medieval woman', 'medieval woman in a long dress'),
     woman('witch', 'modular_women/Witch.glb', 'witch', 'witch with a pointed hat'),
     woman('scifi_woman', 'modular_women/SciFi.glb', 'sci-fi woman', 'futuristic woman in a sci-fi outfit'),

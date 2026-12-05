@@ -56,7 +56,7 @@ test('stateful stories preserve item identity, dependencies, and ordered joint g
 });
 test('asset variants include multiple human skeletons without changing interaction roles',()=>{
   const c=get('chop','actor_rig_swap');assert.equal(byId.get(c.entities[0].asset).rig,'mixamo');
-  assert.equal(byId.get(get('chop').entities[0].asset).rig,'quaternius');
+  assert.equal(byId.get(get('chop').entities[0].asset).rig,'biped');
   assert.deepEqual(c.steps,get('chop').steps);
   assert.ok(!get('approach','actor_rig_swap'));
 });

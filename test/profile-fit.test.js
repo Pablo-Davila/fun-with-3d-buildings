@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {byId,HUMANOID_ACTIONS,HUMANOID_SOURCES} from '../shared/catalog/index.js';
+import {byId,HUMANOID_ACTIONS,HUMANOID_SOURCES,CONTACT_RIGS} from '../shared/catalog/index.js';
 import {PROFILE_CASES,profileFiles} from '../shared/interaction-profiles.js';
 import {createProfileRig,fitProfile,inferSeat} from '../client/scene/profile-fit.js';
 import report from '../shared/profile-results.js';
@@ -53,7 +53,8 @@ test('successful pickup preserves the prop transform at attachment and replays d
     rig.pose(event);assert.equal(rig.held,true);assert.ok(rig.target.getWorldPosition(new THREE.Vector3()).distanceTo(before)<1e-7);
     const transforms=[];
     for(const phase of [.6,.7,.9]){rig.pose(rig.duration*phase);transforms.push(rig.bone('rightHand').matrixWorld.clone().invert().multiply(rig.target.matrixWorld));}
-    assert.ok(transforms.every(m=>m.elements.every((v,i)=>Math.abs(v-transforms[0].elements[i])<1e-7)),'full relative transform, not only position, stays fixed');
+    // Relative tolerance: a rig in centimetres (bones scaled by .01) has hand-relative values around 100.
+    assert.ok(transforms.every(m=>m.elements.every((v,i)=>Math.abs(v-transforms[0].elements[i])<1e-6*Math.max(1,Math.abs(v)))),'full relative transform, not only position, stays fixed');
     const end=rig.target.getWorldPosition(new THREE.Vector3());rig.pose(.1*rig.duration);assert.equal(rig.held,false);
     assert.ok(rig.target.getWorldPosition(new THREE.Vector3()).distanceTo(end)>.1);
     rig.pose(.9*rig.duration);assert.ok(rig.target.getWorldPosition(new THREE.Vector3()).distanceTo(end)<1e-8);
@@ -83,7 +84,7 @@ test('root fitting is stable under repeated fits and rigid scene transformations
 
 test('profile report keeps unreachable pickup failures, negative cases and unmeasured full interactions',()=>{
   assert.equal(report.results.length,PROFILE_CASES.length*2);assert.equal(report.fullInteractionScore,'unmeasured');
-  assert.equal(report.results.find(r=>r.caseId==='grasp-crate'&&r.method==='fit').status,'fail');
+  assert.equal(report.results.find(r=>r.caseId==='grasp-ground'&&r.method==='fit').status,'fail');
   for(const row of report.summary){const c=PROFILE_CASES.filter(c=>c.profile===row.profile&&c.expected!=='declined');assert.equal(row.positive,c.length);assert.equal(row.errors,0);}
 });
 
@@ -92,7 +93,7 @@ test('every humanoid that can sit has its legs chained from the hips',async()=>{
   // root ignores its shin. Catalog `rename`/`reparent` fix such files at build time.
   const {subjects}=await import('../shared/catalog/index.js');
   const {RIGS}=await import('../client/scene/retarget.js');
-  for(const def of subjects.filter(s=>s.actions==='humanoid'&&['quaternius','mixamo'].includes(s.rig))){
+  for(const def of subjects.filter(s=>s.actions==='humanoid'&&CONTACT_RIGS.includes(s.rig))){
     const gltf=await get(def.file),bone=k=>gltf.scene.getObjectByName(RIGS[def.rig][k]);
     for(const side of ['left','right']){
       assert.equal(bone(side+'UpperLeg').parent,bone('hips'),`${def.id}: ${side} thigh hangs off the hips`);

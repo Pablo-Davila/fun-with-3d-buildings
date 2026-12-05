@@ -2787,10 +2787,10 @@
     "sequentialScenes": 17,
     "beats": 48,
     "executed": 33,
-    "passedBeats": 25,
-    "failedBeats": 8,
+    "passedBeats": 29,
+    "failedBeats": 4,
     "unsupported": 15,
-    "achievedGoals": 23,
+    "achievedGoals": 27,
     "safeRejections": 1,
     "measuredJevScenes": 0,
     "measuredFullScenes": 0
@@ -2889,8 +2889,8 @@
             "holding": null,
             "geometry": {
               "status": "pass",
-              "gapM": 9.222205069512407e-16,
-              "cycleDepthM": 2.220446049250313e-16,
+              "gapM": 9.006673595595123e-16,
+              "cycleDepthM": 0,
               "groundErrorM": null,
               "attachmentDriftM": null,
               "eventPhase": 0.275,
@@ -2957,7 +2957,7 @@
               },
               "tree": {
                 "rendered": true,
-                "scale": 0.9999999999999999,
+                "scale": 1,
                 "form": "summer",
                 "posture": "fallen"
               },
@@ -2968,8 +2968,8 @@
             "holding": null,
             "geometry": {
               "status": "pass",
-              "gapM": 9.222205069512407e-16,
-              "cycleDepthM": 2.220446049250313e-16,
+              "gapM": 9.006673595595123e-16,
+              "cycleDepthM": 0,
               "groundErrorM": null,
               "attachmentDriftM": null,
               "eventPhase": 0.275,
@@ -3030,7 +3030,7 @@
               },
               "tree": {
                 "rendered": true,
-                "scale": 0.9999999999999999,
+                "scale": 1,
                 "form": "summer",
                 "posture": "fallen"
               },
@@ -3041,8 +3041,8 @@
             "holding": null,
             "geometry": {
               "status": "pass",
-              "gapM": 9.222205069512407e-16,
-              "cycleDepthM": 2.220446049250313e-16,
+              "gapM": 9.006673595595123e-16,
+              "cycleDepthM": 0,
               "groundErrorM": null,
               "attachmentDriftM": null,
               "eventPhase": 0.275,
@@ -3387,8 +3387,8 @@
             "holding": null,
             "geometry": {
               "status": "pass",
-              "gapM": 4.519081594273969e-16,
-              "cycleDepthM": 3.3306690738754696e-15,
+              "gapM": 3.433175098891678e-16,
+              "cycleDepthM": 0,
               "groundErrorM": null,
               "attachmentDriftM": null,
               "eventPhase": 0.275,
@@ -3462,8 +3462,8 @@
             "holding": null,
             "geometry": {
               "status": "pass",
-              "gapM": 4.519081594273969e-16,
-              "cycleDepthM": 3.3306690738754696e-15,
+              "gapM": 3.433175098891678e-16,
+              "cycleDepthM": 0,
               "groundErrorM": null,
               "attachmentDriftM": null,
               "eventPhase": 0.275,
@@ -3693,8 +3693,8 @@
             "holding": null,
             "geometry": {
               "status": "pass",
-              "gapM": 9.222205069512407e-16,
-              "cycleDepthM": 2.220446049250313e-16,
+              "gapM": 9.006673595595123e-16,
+              "cycleDepthM": 0,
               "groundErrorM": null,
               "attachmentDriftM": null,
               "eventPhase": 0.275,
@@ -3775,8 +3775,8 @@
             "holding": null,
             "geometry": {
               "status": "pass",
-              "gapM": 9.222205069512407e-16,
-              "cycleDepthM": 2.220446049250313e-16,
+              "gapM": 9.006673595595123e-16,
+              "cycleDepthM": 0,
               "groundErrorM": null,
               "attachmentDriftM": null,
               "eventPhase": 0.275,
@@ -3855,8 +3855,8 @@
             "holding": null,
             "geometry": {
               "status": "pass",
-              "gapM": 9.222205069512407e-16,
-              "cycleDepthM": 2.220446049250313e-16,
+              "gapM": 9.006673595595123e-16,
+              "cycleDepthM": 0,
               "groundErrorM": null,
               "attachmentDriftM": null,
               "eventPhase": 0.275,
@@ -3942,8 +3942,8 @@
             "holding": null,
             "geometry": {
               "status": "pass",
-              "gapM": 9.222205069512407e-16,
-              "cycleDepthM": 2.220446049250313e-16,
+              "gapM": 9.006673595595123e-16,
+              "cycleDepthM": 0,
               "groundErrorM": null,
               "attachmentDriftM": null,
               "eventPhase": 0.275,
@@ -4024,8 +4024,8 @@
             "holding": null,
             "geometry": {
               "status": "pass",
-              "gapM": 9.222205069512407e-16,
-              "cycleDepthM": 2.220446049250313e-16,
+              "gapM": 9.006673595595123e-16,
+              "cycleDepthM": 0,
               "groundErrorM": null,
               "attachmentDriftM": null,
               "eventPhase": 0.275,
@@ -4086,7 +4086,7 @@
               },
               "tree": {
                 "rendered": true,
-                "scale": 0.9999999999999999,
+                "scale": 1,
                 "form": "summer",
                 "posture": "fallen"
               },
@@ -4097,8 +4097,8 @@
             "holding": null,
             "geometry": {
               "status": "pass",
-              "gapM": 9.222205069512407e-16,
-              "cycleDepthM": 2.220446049250313e-16,
+              "gapM": 9.006673595595123e-16,
+              "cycleDepthM": 0,
               "groundErrorM": null,
               "attachmentDriftM": null,
               "eventPhase": 0.275,
@@ -4117,7 +4117,7 @@
       "id": "pickup-persist",
       "title": "Pickup → descriptive text → item stays held",
       "mode": "scene",
-      "status": "fail",
+      "status": "pass",
       "semantic": "unmeasured",
       "fullScene": "unmeasured",
       "beats": [
@@ -4139,7 +4139,7 @@
             },
             "pace": 1
           },
-          "execution": "fail",
+          "execution": "pass",
           "semantic": "unmeasured",
           "checks": [
             {
@@ -4151,15 +4151,18 @@
             {
               "kind": "phase",
               "equals": "completed",
-              "actual": "blocked",
-              "pass": false
+              "actual": "completed",
+              "pass": true
             },
             {
               "kind": "holding",
               "actor": "person",
               "target": "fruit",
-              "actual": null,
-              "pass": false
+              "actual": {
+                "actor": "farmer",
+                "target": "apple"
+              },
+              "pass": true
             },
             {
               "kind": "rendered",
@@ -4169,32 +4172,48 @@
                 "crate"
               ],
               "actual": [
-                false,
-                false,
-                false
+                true,
+                true,
+                true
               ],
-              "pass": false
+              "pass": true
             }
           ],
           "actual": {
-            "phase": "blocked",
+            "phase": "completed",
             "preparations": 1,
-            "objects": {},
-            "holding": null,
+            "objects": {
+              "person": {
+                "rendered": true,
+                "scale": 1,
+                "pose": "standing"
+              },
+              "fruit": {
+                "rendered": true,
+                "scale": 0.9999998936955266
+              },
+              "crate": {
+                "rendered": true
+              }
+            },
+            "holding": {
+              "actor": "farmer",
+              "target": "apple"
+            },
             "geometry": {
-              "status": "fail",
+              "status": "pass",
               "reason": null,
-              "gapM": 0.07508805516976802,
-              "groundErrorM": 0.06770327462761155,
-              "attachmentDriftM": null,
+              "gapM": 0.0029040933235906508,
+              "groundErrorM": 0.05688116507848516,
+              "attachmentDriftM": 3.113695637850019e-14,
               "cycleDepthM": null,
-              "eventPhase": 0.2,
+              "eventPhase": 0.21666666666666667,
               "scope": "Contact/attachment and ground proxies only. No full-interaction score."
             },
-            "pace": null,
+            "pace": 0.33333277702330966,
             "replayedFall": false
           },
-          "goalAchieved": false,
+          "goalAchieved": true,
           "expectedSafetyBlock": false,
           "scope": "Gold-input controller/geometry execution, not language accuracy."
         },
@@ -4216,7 +4235,7 @@
             },
             "pace": 1
           },
-          "execution": "fail",
+          "execution": "pass",
           "semantic": "unmeasured",
           "checks": [
             {
@@ -4229,35 +4248,54 @@
               "kind": "holding",
               "actor": "person",
               "target": "fruit",
-              "actual": null,
-              "pass": false
+              "actual": {
+                "actor": "farmer",
+                "target": "apple"
+              },
+              "pass": true
             },
             {
               "kind": "preparations",
               "equals": 1,
-              "actual": 2,
-              "pass": false
+              "actual": 1,
+              "pass": true
             }
           ],
           "actual": {
-            "phase": "blocked",
-            "preparations": 2,
-            "objects": {},
-            "holding": null,
+            "phase": "completed",
+            "preparations": 1,
+            "objects": {
+              "person": {
+                "rendered": true,
+                "scale": 1,
+                "pose": "standing"
+              },
+              "fruit": {
+                "rendered": true,
+                "scale": 0.9999998936955266
+              },
+              "crate": {
+                "rendered": true
+              }
+            },
+            "holding": {
+              "actor": "farmer",
+              "target": "apple"
+            },
             "geometry": {
-              "status": "fail",
+              "status": "pass",
               "reason": null,
-              "gapM": 0.07508805516976802,
-              "groundErrorM": 0.06770327462761155,
-              "attachmentDriftM": null,
+              "gapM": 0.0029040933235906508,
+              "groundErrorM": 0.05688116507848516,
+              "attachmentDriftM": 3.113695637850019e-14,
               "cycleDepthM": null,
-              "eventPhase": 0.2,
+              "eventPhase": 0.21666666666666667,
               "scope": "Contact/attachment and ground proxies only. No full-interaction score."
             },
-            "pace": null,
+            "pace": 0.33333277702330966,
             "replayedFall": false
           },
-          "goalAchieved": false,
+          "goalAchieved": true,
           "expectedSafetyBlock": false,
           "scope": "Gold-input controller/geometry execution, not language accuracy."
         }
@@ -4312,11 +4350,11 @@
             "geometry": {
               "status": "fail",
               "reason": null,
-              "gapM": 0.2524622082327256,
-              "groundErrorM": 0.06770327462761155,
+              "gapM": 0.2951265220635355,
+              "groundErrorM": 0.05688116507848516,
               "attachmentDriftM": null,
               "cycleDepthM": null,
-              "eventPhase": 0.48333333333333334,
+              "eventPhase": 0.5166666666666667,
               "scope": "Contact/attachment and ground proxies only. No full-interaction score."
             },
             "pace": null,
@@ -4460,8 +4498,8 @@
             "geometry": {
               "status": "fail",
               "reason": null,
-              "gapM": 0.24101268739887488,
-              "groundErrorM": 0.050777455970708575,
+              "gapM": 0.1672988749425236,
+              "groundErrorM": 0.042660873808863825,
               "attachmentDriftM": null,
               "cycleDepthM": null,
               "eventPhase": 0.2,
@@ -4555,8 +4593,8 @@
             "geometry": {
               "status": "pass",
               "reason": null,
-              "gapM": 1.2412670766236366e-16,
-              "groundErrorM": 5.653394419269375e-13,
+              "gapM": 1.241267385630732e-16,
+              "groundErrorM": 5.819927872963149e-13,
               "attachmentDriftM": null,
               "cycleDepthM": null,
               "eventPhase": 0,
@@ -4650,8 +4688,8 @@
             "geometry": {
               "status": "pass",
               "reason": null,
-              "gapM": 1.1102230246251565e-16,
-              "groundErrorM": 0.02630961084339395,
+              "gapM": 1.2412670766236366e-16,
+              "groundErrorM": 1.0750172735329855e-7,
               "attachmentDriftM": null,
               "cycleDepthM": null,
               "eventPhase": 0,
@@ -5034,7 +5072,7 @@
       "id": "pickup-carry-place",
       "title": "Pickup → carry → supported release",
       "mode": "scene",
-      "status": "fail",
+      "status": "partial",
       "semantic": "unmeasured",
       "fullScene": "unmeasured",
       "beats": [
@@ -5056,7 +5094,7 @@
             },
             "pace": 1
           },
-          "execution": "fail",
+          "execution": "pass",
           "semantic": "unmeasured",
           "checks": [
             {
@@ -5069,29 +5107,48 @@
               "kind": "holding",
               "actor": "person",
               "target": "fruit",
-              "actual": null,
-              "pass": false
+              "actual": {
+                "actor": "farmer",
+                "target": "apple"
+              },
+              "pass": true
             }
           ],
           "actual": {
-            "phase": "blocked",
+            "phase": "completed",
             "preparations": 1,
-            "objects": {},
-            "holding": null,
+            "objects": {
+              "person": {
+                "rendered": true,
+                "scale": 1,
+                "pose": "standing"
+              },
+              "fruit": {
+                "rendered": true,
+                "scale": 0.9999998936955266
+              },
+              "crate": {
+                "rendered": true
+              }
+            },
+            "holding": {
+              "actor": "farmer",
+              "target": "apple"
+            },
             "geometry": {
-              "status": "fail",
+              "status": "pass",
               "reason": null,
-              "gapM": 0.07508805516976802,
-              "groundErrorM": 0.06770327462761155,
-              "attachmentDriftM": null,
+              "gapM": 0.0029040933235906508,
+              "groundErrorM": 0.05688116507848516,
+              "attachmentDriftM": 3.113695637850019e-14,
               "cycleDepthM": null,
-              "eventPhase": 0.2,
+              "eventPhase": 0.21666666666666667,
               "scope": "Contact/attachment and ground proxies only. No full-interaction score."
             },
-            "pace": null,
+            "pace": 0.33333277702330966,
             "replayedFall": false
           },
-          "goalAchieved": false,
+          "goalAchieved": true,
           "expectedSafetyBlock": false,
           "scope": "Gold-input controller/geometry execution, not language accuracy."
         },
@@ -5290,7 +5347,7 @@
       "id": "handover",
       "title": "Ownership transfers from giver to receiver",
       "mode": "scene",
-      "status": "fail",
+      "status": "partial",
       "semantic": "unmeasured",
       "fullScene": "unmeasured",
       "beats": [
@@ -5312,7 +5369,7 @@
             },
             "pace": 1
           },
-          "execution": "fail",
+          "execution": "pass",
           "semantic": "unmeasured",
           "checks": [
             {
@@ -5325,29 +5382,48 @@
               "kind": "holding",
               "actor": "person",
               "target": "fruit",
-              "actual": null,
-              "pass": false
+              "actual": {
+                "actor": "farmer",
+                "target": "apple"
+              },
+              "pass": true
             }
           ],
           "actual": {
-            "phase": "blocked",
+            "phase": "completed",
             "preparations": 1,
-            "objects": {},
-            "holding": null,
+            "objects": {
+              "person": {
+                "rendered": true,
+                "scale": 1,
+                "pose": "standing"
+              },
+              "fruit": {
+                "rendered": true,
+                "scale": 0.9999998936955266
+              },
+              "crate": {
+                "rendered": true
+              }
+            },
+            "holding": {
+              "actor": "farmer",
+              "target": "apple"
+            },
             "geometry": {
-              "status": "fail",
+              "status": "pass",
               "reason": null,
-              "gapM": 0.07508805516976802,
-              "groundErrorM": 0.06770327462761155,
-              "attachmentDriftM": null,
+              "gapM": 0.0029040933235906508,
+              "groundErrorM": 0.05688116507848516,
+              "attachmentDriftM": 3.113695637850019e-14,
               "cycleDepthM": null,
-              "eventPhase": 0.2,
+              "eventPhase": 0.21666666666666667,
               "scope": "Contact/attachment and ground proxies only. No full-interaction score."
             },
-            "pace": null,
+            "pace": 0.33333277702330966,
             "replayedFall": false
           },
-          "goalAchieved": false,
+          "goalAchieved": true,
           "expectedSafetyBlock": false,
           "scope": "Gold-input controller/geometry execution, not language accuracy."
         },
@@ -5506,8 +5582,8 @@
             "geometry": {
               "status": "pass",
               "reason": null,
-              "gapM": 1.2412670766236366e-16,
-              "groundErrorM": 5.653394419269375e-13,
+              "gapM": 1.241267385630732e-16,
+              "groundErrorM": 5.819927872963149e-13,
               "attachmentDriftM": null,
               "cycleDepthM": null,
               "eventPhase": 0,
@@ -5759,8 +5835,8 @@
             "holding": null,
             "geometry": {
               "status": "pass",
-              "gapM": 9.222205069512407e-16,
-              "cycleDepthM": 2.220446049250313e-16,
+              "gapM": 9.006673595595123e-16,
+              "cycleDepthM": 0,
               "groundErrorM": null,
               "attachmentDriftM": null,
               "eventPhase": 0.275,
@@ -5813,8 +5889,8 @@
             "holding": null,
             "geometry": {
               "status": "pass",
-              "gapM": 9.222205069512407e-16,
-              "cycleDepthM": 2.220446049250313e-16,
+              "gapM": 9.006673595595123e-16,
+              "cycleDepthM": 0,
               "groundErrorM": null,
               "attachmentDriftM": null,
               "eventPhase": 0.275,

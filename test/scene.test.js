@@ -28,7 +28,7 @@ test('every catalog asset is installed and references parts that exist in its fi
       const gltf = await gltfJson(file);
       const own = [...Object.entries(s.clips ?? {}).filter(([, c]) => !c.library).map(([name]) => name), ...Object.keys(s.gestures ?? {}), ...(s.toggle ? [s.toggle.clip] : [])];
       for (const name of own) assert.ok(clipsOf(gltf).includes(name), `${s.id}: clip ${name}`);
-      if (s.actions) assert.ok(s.rig && gltf.nodes.some(n => n.name.replace(/[.:]/g, '') === RIGS[s.rig]?.hips || s.vrm), `${s.id}: ${s.rig} skeleton`);
+      if (s.actions) assert.ok(s.rig && gltf.nodes.some(n => (n.name ?? '').replace(/[.:]/g, '') === RIGS[s.rig]?.hips || s.vrm), `${s.id}: ${s.rig} skeleton`);
       if (s.vrm) for (const name of [...new Set(Object.values(s.emotions).flatMap(Object.keys)), ...(s.blink ?? [])])
         assert.ok(gltf.extensions.VRMC_vrm.expressions.preset[name], `${s.id}: expression ${name}`);
       const nodes = gltf.nodes.map(n => n.name);
@@ -198,6 +198,13 @@ test('selection: a sibling no casting slot names is the same thing judged twice'
   assert.deepEqual([...selectSubjects(chairs)].sort(), ['casual_man', 'desk', 'wooden_chair']);
   // Already on stage, it stays (later pages need not mention it again).
   assert.ok(selectSubjects(chairs, new Set(['plain_chair'])).has('plain_chair'));
+  // "…sat on the sofa next to an armchair…": the slots skip the sofa, but Jev counts two
+  // kinds of seat in the text, so the sofa is a seat of its own and stays.
+  const kinds = several => ({ type: 'choice', choice: several ? 'several' : 'one', probabilities: several ? { none: 0, one: .1, several: .9 } : { none: 0, one: .9, several: .1 } });
+  const seats = { 'casual_man.present': noul(.9), 'sofa.present': noul(.8), 'armchair.present': noul(.78), 'coffee_table.present': noul(.9),
+    ...slots(['casual_man', .94], ['armchair', .98], ['coffee_table', .96], ['coffee_table', .97]) };
+  assert.ok(selectSubjects({ ...seats, 'group.objects/furniture/seating.present': kinds(true) }).has('sofa'));
+  assert.ok(!selectSubjects({ ...chairs, 'group.objects/furniture/seating.present': kinds(false) }).has('plain_chair'));
 });
 
 test('placement: on top of, beside and facing another cast member; circular links are broken', () => {

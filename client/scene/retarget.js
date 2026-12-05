@@ -42,6 +42,15 @@ export const RIGS = {
       ...fingers(c, (f, i) => f === 'Thumb' ? (i ? `Thumb${i + 1}${L}` : null) : `${f === 'Little' ? 'Pinky' : f}${i + 2}${L}`),
     })),
   },
+  // 3ds Max Biped (Microsoft Rocketbox), its Bip01/Bip02 prefix shortened to Bip when built.
+  biped: {
+    hips: 'Bip_Pelvis', spine: 'Bip_Spine', chest: 'Bip_Spine1', upperChest: 'Bip_Spine2', neck: 'Bip_Neck', head: 'Bip_Head',
+    ...sided((c, S, s, L) => ({
+      [c + 'Shoulder']: `Bip_${L}_Clavicle`, [c + 'UpperArm']: `Bip_${L}_UpperArm`, [c + 'LowerArm']: `Bip_${L}_Forearm`, [c + 'Hand']: `Bip_${L}_Hand`,
+      [c + 'UpperLeg']: `Bip_${L}_Thigh`, [c + 'LowerLeg']: `Bip_${L}_Calf`, [c + 'Foot']: `Bip_${L}_Foot`, [c + 'Toes']: `Bip_${L}_Toe0`,
+      ...fingers(c, (f, i) => `Bip_${L}_Finger${FINGERS.indexOf(f)}${i ? i : ''}`),
+    })),
+  },
 };
 
 /*
