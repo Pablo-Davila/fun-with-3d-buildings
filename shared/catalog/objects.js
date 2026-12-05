@@ -59,7 +59,6 @@ export default {
       { place: 'hang', spin: { nodes: ['ceilingFan', 'ceilingFan_1'], axis: 'y', rps: 2.5, ask: 'Is the ceiling fan switched on with its blades spinning?' } }),
     prop('refrigerator', kr('fridge_A'), 'refrigerator', 'tall rounded kitchen refrigerator', 1.9),
     prop('microwave', polypizza('vUsvf2HGDv', '69b6d111-3ae6-4f6d-8f23-4ded92a021ab', 'Kenney'), 'microwave', 'microwave oven', .5, { yaw: Math.PI }),
-    prop('kettle', polypizza('vhYEWaQZvT', '40fe822f-4f0d-4361-b313-d84219ba511c', 'Isa Lousberg'), 'kettle', 'kettle', .25),
     prop('cash_register', polypizza('crXBxFOkCIp', '5a95f197-8be6-4dd7-a2d6-06ef6764bda2', GOOGLE, CC_BY), 'cash register', 'old-fashioned shop cash register', .45),
     prop('food_cart', polypizza('f_LuAcP2_Yh', '116d5231-487f-438c-8fa7-e98d401737ab', 'Alan Zimmerman', CC_BY), 'food cart', 'colorful street vendor cart with an umbrella', 2.2),
   ],
@@ -73,6 +72,7 @@ export default {
     prop('megaphone', polypizza('Sjgs1h5SU9', '4d99e841-1ba0-41ce-9b64-e0fdf9e2ae57', '4444ESOUSA', CC_BY), 'megaphone', 'megaphone', .4),
   ],
   'objects/kitchen': [
+    prop('kettle', polypizza('vhYEWaQZvT', '40fe822f-4f0d-4361-b313-d84219ba511c', 'Isa Lousberg'), 'kettle', 'kettle', .25),
     prop('teapot', polypizza('3pxNWuQ-iii', '320228e3-b013-4364-a06c-396081e6227a', GOOGLE, CC_BY), 'teapot', 'white teapot', .3),
     prop('bowl', kr('bowl'), 'bowl', 'white bowl', .2),
     prop('cooking_pot', kr('pot_A'), 'cooking pot', 'grey cooking pot with handles', .35),

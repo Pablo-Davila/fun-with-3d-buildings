@@ -1,17 +1,17 @@
 /*
  * Builds Jev questions from the catalog. Keys are dotted paths:
  *   scene.<section>.<control>   scenery (sections as in docs/SCENERY.md: place, lighting, camera, fog…)
- *   cast.<control>              which models the text asks for (slots, unlisted)
- *   group.<category>.present    "any bird?" and the like, and how many kinds
+ *   cast.<category>.<control>   casting: is the page about anything of a catalog category, and which model best shows it
+ *   cast.unlisted               something the catalog has no model for
  *   <subject id>.<control>      one subject's presence and details
  * The same builders run on the server (to ask) and in the browser (to label the readings panel).
  *
- * Request plan: the scene and cast questions and one presence question per subject are
- * always asked; a subject's detail questions are asked only while it is on
- * stage or has just been detected, and the place's land questions only when the
- * place changes (see server/scene-decision.js).
+ * Request plan (server/scene-decision.js): the scene questions and one question per catalog
+ * category are always asked; the models of a category are asked about only when the page
+ * may be about something of that kind; a subject's detail questions only while it is on
+ * stage or has just been cast, and the place's land questions only when the place changes.
  */
-import { settings, subjects, byId, CATEGORIES, CONTACT_RIGS } from './catalog/index.js';
+import { settings, subjects, byId, CATEGORIES, UNSTATED, CONTACT_RIGS } from './catalog/index.js';
 import {assetStateQuestions} from './asset-state.js';
 
 const noul = (instructions, criteria) => ({ type: 'noul', instructions, ...(criteria && { criteria }) });
@@ -23,6 +23,7 @@ export const STATE_TASK = 'A live 3D scene illustrates one page of a children\'s
   '"page" is the page being drawn; "story" holds the earlier pages, as context only. Questions about "the text" or "the final scene" mean this page\'s scene. ' +
   'Use the earlier pages to resolve what the page refers to (who "she" or "the dog" is, their colors) and keep the place, time and weather unless the page changes them. ' +
   'A character from earlier pages is in this scene only if the page includes or implies it. Later words can revise, replace or remove earlier ones. ' +
+  'Something introduced as new ("a flamingo" after "a bird") is a separate one; it is the same only when the text refers back to it ("the bird", "it", a name) or says so. ' +
   'When asked whether the scene includes a model, answer no if it is absent, removed, negated, only a metaphor, or a different kind of thing was asked for. ' +
   'Models are cast only for who and what the page is about: characters, and things they use or touch or that the text singles out. Whatever only makes up the place (a forest\'s trees, plants on the ground, rocks, the sea) is scenery, drawn from the questions about the place: answer no for it in cast and presence questions. ' +
   'Words about how the scene is filmed (the camera, lens, shot, angle, zoom) describe the view, not an object in the scene. ' +
@@ -138,8 +139,6 @@ export function sceneQuestions() {
     'scene.ground.current': score('If there is a river or stream, how fast does it flow?', ['Still', 'Slow', 'Gently flowing', 'Fast', 'Rushing rapids']),
     'cast.unlisted': noul('Does the text name a person, creature or object to show that none of these models could stand for: ' +
       subjects.map(s => s.label).join(', ') + '? The place, ground, water, sky (sun, moon, stars, clouds), light and weather don\'t count.'),
-    ...slotQuestions(),
-    ...groupQuestions(),
   };
 }
 
@@ -169,44 +168,49 @@ export function placeQuestions(setting) {
   };
 }
 
-// "Is there any bird / person / plant…?": lets a generic word pick its best model
-// even when no single model looks like a strong match (see interpret.js).
-export const GROUPS = [...new Set(subjects.map(s => s.group).filter(Boolean))];
-// It also counts the kinds the text names, so two different seats ("a sofa and an armchair")
-// are told apart from one seat two models both match ("a wooden chair" is also a plain chair).
-export const GROUP_KINDS = { none: 'None: absent, removed or negated', one: 'One kind', several: 'Two or more different kinds' };
-function groupQuestions() {
-  return Object.fromEntries(GROUPS.map(group => ['group.' + group + '.present', choice(
-    `How many different kinds of ${CATEGORIES[group]} does the final scene include? Count kinds, not copies.`, GROUP_KINDS)]));
-}
-
 /*
- * Casting slots: "which model best depicts the Nth thing mentioned?". They map
- * generic words ("a bird", "a person") to one model, which independent
- * presence questions cannot do; interpret.js accepts a slot pick only when the
- * subject's own presence answer gives it some support.
+ * Casting, in two rounds. First, for every catalog category, whether the page is about
+ * anything of that kind. Then, for each category that may be: one yes/no per model (any
+ * number can be yes: a dog and a wolf); how many different things of that kind the page
+ * is about, as two models can both fit one thing ("her dog" is a husky and a shiba); and
+ * which model fits best, which ranks the yeses and shows a thing named only by its general
+ * word ("a bird").
  */
-export const SLOTS = 5;
-const ORDINALS = ['1st', '2nd', '3rd', '4th', '5th'];
-function slotQuestions() {
-  // Labels only: descriptions are already in each presence question, and the
-  // slots list every subject, so they dominate the request size.
-  const cast = Object.fromEntries(subjects.map(s => [s.id, s.label]));
-  return Object.fromEntries(ORDINALS.slice(0, SLOTS).map((ordinal, i) => ['cast.slot' + (i + 1), choice(
-    `Only these 3D models can be shown. Which model best depicts the ${ordinal} character or thing the page is about, in the order the text mentions them? ` +
-    'Choose the closest available model even when details differ (breed, clothing, species).', cast)]));
+export const CATEGORY_IDS = Object.keys(CATEGORIES);
+export const membersOf = category => subjects.filter(s => s.category === category);
+const HOW_MANY = ['One', 'Two', 'Three', 'Four', 'Five or more'];
+
+// A kind the text may leave unstated (UNSTATED) is asked about apart: "is anyone whose gender
+// the text doesn't give on the page?", and its kinds' own questions leave that one out.
+export function categoryQuestions() {
+  const unstated = category => Object.values(UNSTATED).find(group => group.kinds.includes(category));
+  return {
+    ...Object.fromEntries(CATEGORY_IDS.map(category => ['cast.' + category + '.any', noul(
+      `Is any ${CATEGORIES[category]} (such as ${membersOf(category).map(s => s.label).join(', ')}) one of who or what the page is about, not only part of the place?` +
+      (unstated(category) ? ` Only one the text gives as a ${CATEGORIES[category]}, not one whose ${unstated(category).aspect} it does not give.` : ''))])),
+    ...Object.fromEntries(Object.entries(UNSTATED).map(([group, { word, aspect, examples, kinds }]) => ['cast.' + group + '.unstated', noul(
+      `Is any ${word} whose ${aspect} the text does not give (${examples}) one of who or what the page is about? ` +
+      `Not one these models show by what they are, whatever their ${aspect}: ${kinds.flatMap(membersOf).map(s => s.label).join(', ')}.`)])),
+  };
 }
 
-// Generic words ("a chair") are resolved by the casting slots and group questions,
-// so each presence question judges only its own model and stays short.
 export function presenceQuestion(subject) {
-  let text = `Is the ${subject.label} (model: ${subject.describe}) in the final scene as one of who or what the page is about, not only part of the place?`;
+  const group = Object.values(UNSTATED).find(g => g.kinds.includes(subject.category));
+  let text = `Is the ${subject.label} (model: ${subject.describe}) the closest model for one of who or what the page is about? Yes even when details differ (breed, clothing, species).` +
+    (group ? ` Not for one whose ${group.aspect} the text does not give.` : '');
   if (subject.reacts) text += ` Also yes when the text is a personal message to someone; the ${subject.label} then shows its recipient's reaction.`;
   return { [subject.id + '.present']: noul(text) };
 }
 
-export function presenceQuestions() {
-  return Object.assign({}, ...subjects.map(presenceQuestion));
+// The model questions of the given categories.
+export function castQuestions(categories) {
+  return Object.assign({}, ...categories.map(category => {
+    const members = membersOf(category), word = CATEGORIES[category];
+    return Object.assign(members.length > 1 ? {
+      ['cast.' + category + '.count']: score(`How many different kinds of ${word} is the page about? A group of one kind (three dogs, a flock of geese) counts as one.`, HOW_MANY.slice(0, members.length)),
+      ['cast.' + category + '.best']: choice(`Which of these models best shows the ${word} the page is about?`, Object.fromEntries(members.map(s => [s.id, s.label]))),
+    } : {}, ...members.map(presenceQuestion));
+  }));
 }
 
 const clipNames = subject => Object.keys(subject.clips ?? {});

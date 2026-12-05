@@ -5,16 +5,40 @@
  * answer. Discrete choices (setting, count, who is on stage) use hysteresis
  * against the previous plan to stop flicker while typing.
  */
-import { settings, subjects } from './catalog/index.js';
-import { SLOTS, GROUPS, COLORS, SKIES, LIGHT_DIRECTIONS, SHOTS, CAMERA_SIDES, CAMERA_MOVES, GRADES, PRECIPITATION, WATERS, PARTICLES, SUBJECT_LIGHTS, SUBJECT_EMISSIONS } from './questions.js';
+import { settings, subjects, byId, UNSTATED } from './catalog/index.js';
+import { CATEGORY_IDS, membersOf, COLORS, SKIES, LIGHT_DIRECTIONS, SHOTS, CAMERA_SIDES, CAMERA_MOVES, GRADES, PRECIPITATION, WATERS, PARTICLES, SUBJECT_LIGHTS, SUBJECT_EMISSIONS } from './questions.js';
 
-// Presence thresholds. "keep" values apply to subjects already on stage.
-export const THRESHOLDS = { samePlace: .5, show: .5, keep: .35, strong: .85, keepStrong: .7, slot: .5, keepSlot: .35, namedSlot: .9, support: .3, groupSupport: .15, groupSlot: .25 };
+// Casting thresholds: "keep" applies to what is already on stage; a category's models are
+// asked about from "ask", lower than "show", as one more question costs little and a
+// missed one leaves a character out; a category's best model stands in for a general word
+// only with "support" from its own question (a knife is a tool, but no axe); a model on stage
+// is ranked "stay" higher, enough to win a near-tie ("a bird" while typing), not to keep a
+// stork once the bird is said to be a flamingo.
+export const THRESHOLDS = { samePlace: .5, show: .5, keep: .35, ask: .3, support: .3, stay: .5 };
 
 const presence = (answers, id) => answers[id + '.present']?.noul ?? 0;
-// A group's answer: the chance it is there at all, and that the text names several kinds of it.
-export const groupPresent = (answers, group) => { const a = answers['group.' + group + '.present']; return a?.probabilities ? 1 - (a.probabilities.none ?? 0) : a?.noul ?? 0; };
-const severalKinds = (answers, group) => answers['group.' + group + '.present']?.probabilities?.several ?? 0;
+const any = (answers, category) => answers['cast.' + category + '.any']?.noul ?? 0;
+const unstated = (answers, group) => answers['cast.' + group + '.unstated']?.noul ?? 0;
+// The categories whose models are asked about: those the page may be about, and the kind
+// picked for someone it leaves unstated.
+export const wantedCategories = answers => CATEGORY_IDS.filter(category => any(answers, category) >= THRESHOLDS.ask ||
+  Object.keys(UNSTATED).some(group => answers['cast.' + group + '.as']?.choice === category && unstated(answers, group) >= THRESHOLDS.ask));
+
+/*
+ * The kind to show someone the text leaves unstated as ("a friend": a man or a woman), for
+ * each UNSTATED group the page may be about: the kind of one already on stage, so nobody
+ * swaps while typing, or else one at random. Picked once on the server and returned with
+ * Jev's answers as `cast.<group>.as`, so the browser casts the same.
+ */
+export function pickUnstated(answers, previous = new Set(), random = Math.random) {
+  const picks = {};
+  for (const [group, { kinds }] of Object.entries(UNSTATED)) {
+    if (unstated(answers, group) < THRESHOLDS.ask) continue;
+    const kind = kinds.find(k => membersOf(k).some(s => previous.has(s.id))) ?? kinds[Math.floor(random() * kinds.length)];
+    picks['cast.' + group + '.as'] = { type: 'choice', choice: kind, probabilities: { [kind]: 1 } };
+  }
+  return picks;
+}
 // How strongly to show something Jev gives this chance (a yes/no, or one option of a
 // choice): 0 below 0.35, 1 above 0.75, eased between, so a hesitant answer doesn't
 // leave a few stray raindrops.
@@ -39,60 +63,41 @@ export function distribution(answer, options, fallback) {
 }
 
 /*
- * Who is on stage. A subject appears when its presence answer is high, or when
- * a casting slot picked it and its presence answer gives some support. Within
- * a group, a generic word ("a bird") lifts several members moderately, so only
- * the best of them is shown unless one was asked for explicitly; when the group
- * itself is wanted but no member qualifies, its best-cast member is shown.
+ * Who is on stage (questions.js, castQuestions): in each category, the models Jev says yes
+ * to, as many as the page's different things of that kind, the best fits first (those
+ * already on stage win near-ties, so nothing swaps while typing). A category the page is about with no
+ * model said yes to (it names only the general kind: "a bird") shows its best model, if
+ * that model's own answer gives it some support. Someone the text leaves unstated ("a friend")
+ * is shown as the kind picked for them (pickUnstated), unless one of that kind is cast already.
  */
+// How many different things of a category the page is about: the likeliest level of the count answer (level 0 is one).
+function howMany(answer) {
+  if (!answer) return Infinity;
+  const levels = Object.entries(answer.probabilities ?? {});
+  return 1 + (levels.length ? Number(levels.reduce((a, b) => b[1] > a[1] ? b : a)[0]) : Math.round(answer.score));
+}
+
 export function selectSubjects(answers, previous = new Set()) {
-  const T = THRESHOLDS;
-  const picks = new Map();
-  for (let i = 1; i <= SLOTS; i++) {
-    const slot = answers['cast.slot' + i];
-    if (!slot) continue;
-    const p = slot.probabilities?.[slot.choice] ?? 0;
-    picks.set(slot.choice, Math.max(picks.get(slot.choice) ?? 0, p));
+  const T = THRESHOLDS, active = new Set();
+  for (const category of CATEGORY_IDS) {
+    const members = membersOf(category), shown = members.find(s => previous.has(s.id));
+    const best = answers['cast.' + category + '.best'], count = howMany(answers['cast.' + category + '.count']);
+    const fit = s => (previous.has(s.id) ? T.stay : 0) + (best?.probabilities?.[s.id] ?? (best?.choice === s.id ? 1 : 0)) + presence(answers, s.id);
+    const cast = members.filter(s => presence(answers, s.id) >= (previous.has(s.id) ? T.keep : T.show))
+      .sort((a, b) => fit(b) - fit(a)).slice(0, count);
+    if (!cast.length && any(answers, category) >= (shown ? T.keep : T.show)) {
+      const pick = shown ?? (members.length > 1 ? byId.get(best?.choice) : members[0]);
+      if (pick && (pick === shown || presence(answers, pick.id) >= T.support)) cast.push(pick);
+    }
+    for (const s of cast) active.add(s.id);
   }
-  const active = new Set();
-  const explicit = s => presence(answers, s.id) >= (previous.has(s.id) ? T.keepStrong : T.strong);
-  // When a group member is asked for by name, later slots often re-cast the same
-  // thing as a sibling with middling confidence ("a witch dances" → also the
-  // dancer at 0.6), while a sibling that is really mentioned is cast at ≥ 0.95.
-  const named = new Set(subjects.filter(s => s.group && explicit(s)).map(s => s.group));
-  for (const s of subjects) {
-    const was = previous.has(s.id), p = presence(answers, s.id);
-    const slotNeeded = named.has(s.group) && !explicit(s) ? T.namedSlot : was ? T.keepSlot : T.slot;
-    const cast = (picks.get(s.id) ?? 0) >= slotNeeded && p >= T.support;
-    const plain = !s.group && p >= (was ? T.keep : T.show);
-    // When Jev counts several kinds in the group, a member it clearly sees is one of them,
-    // even if the slots skipped it.
-    const another = s.group && severalKinds(answers, s.group) >= T.show && p >= T.keepStrong;
-    if (cast || explicit(s) || plain || another) active.add(s.id);
-  }
-  // The casting slots name each thing the page mentions once, in order. When they ran
-  // out of new things (a slot repeats one), every mention was cast, so a sibling no slot
-  // picked is the same thing judged twice by presence ("a wooden chair" is also a plain
-  // chair) and is left out, unless Jev counts several kinds of it in the text (the slots
-  // can skip a seat they take for part of the room: "on the sofa next to an armchair").
-  const distinct = new Set([...picks].filter(([, p]) => p >= T.slot).map(([id]) => id));
-  if (distinct.size < SLOTS) for (const s of subjects) {
-    if (!active.has(s.id) || !s.group || previous.has(s.id) || (picks.get(s.id) ?? 0) >= T.keepSlot) continue;
-    if (severalKinds(answers, s.group) >= T.show) continue;
-    if (subjects.some(o => o.group === s.group && o.id !== s.id && distinct.has(o.id) && active.has(o.id))) active.delete(s.id);
-  }
-  for (const group of GROUPS) {
-    const members = subjects.filter(s => s.group === group);
-    if (members.some(s => active.has(s.id))) continue;
-    const wasShown = members.some(s => previous.has(s.id));
-    let eligible = members.filter(s => presence(answers, s.id) >= (previous.has(s.id) ? T.keep : T.show));
-    // Groups overlap ("any outdoor plant" is true beside a tree), so a fallback member
-    // needs its own evidence too: some presence plus a casting slot, or clear presence.
-    if (!eligible.length && groupPresent(answers, group) >= (wasShown ? T.keep : T.show))
-      eligible = members.filter(s => presence(answers, s.id) >= T.groupSupport && (picks.get(s.id) ?? 0) >= T.groupSlot || presence(answers, s.id) >= T.support);
-    const fit = s => presence(answers, s.id) + (picks.get(s.id) ?? 0);
-    const best = eligible.find(s => previous.has(s.id)) ?? eligible.reduce((a, b) => (!a || fit(b) > fit(a) ? b : a), null);
-    if (best) active.add(best.id);
+  for (const group of Object.keys(UNSTATED)) {
+    const kind = answers['cast.' + group + '.as']?.choice;
+    if (!kind) continue;
+    const members = membersOf(kind), shown = members.find(s => previous.has(s.id));
+    if (members.some(s => active.has(s.id)) || unstated(answers, group) < (shown ? T.keep : T.show)) continue;
+    const pick = shown ?? byId.get(answers['cast.' + kind + '.best']?.choice);
+    if (pick) active.add(pick.id);
   }
   return active;
 }

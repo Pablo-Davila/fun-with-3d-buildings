@@ -371,10 +371,15 @@ export async function createStage(canvas) {
   let moveStarted = 0, easeUntil = 0, castFrom = 0;
   // The last frame's framing, and when a pending cut is taken (0 for none).
   const cut = { position: new THREE.Vector3(), target: new THREE.Vector3(), at: 0, now: null };
+  // A circling flier is framed where it flies: half its loop across, and the height band it rises and dips through.
+  const flightBox = s => {
+    const r = s.loopRadius(stage);
+    return new THREE.Box3(new THREE.Vector3(-r * .5, Math.max(0, s.elevation - .3 * r), -r * .5), new THREE.Vector3(r * .5, s.elevation + s.footprint.height + .55 * r, r * .5));
+  };
   const boxOf = s => {
     const p = s.footprint;
     return s.def.travel === 'circle'
-      ? new THREE.Box3(new THREE.Vector3(-stage.circleRadius * .5, 0, -stage.circleRadius * .5), new THREE.Vector3(stage.circleRadius * .5, s.elevation + p.height + .5, stage.circleRadius * .5))
+      ? flightBox(s)
       : new THREE.Box3(new THREE.Vector3(s.home.x - p.width / 2, s.elevation + s.home.y, s.home.z - p.depth / 2), new THREE.Vector3(s.home.x + p.width / 2, p.height + s.home.y, s.home.z + p.depth / 2));
   };
   // Where a subject is drawn: inside the fitted rig when the rig stands in for it,

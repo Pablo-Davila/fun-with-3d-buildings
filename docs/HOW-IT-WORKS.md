@@ -10,15 +10,17 @@ Every choice about the scene, stated or not, is a Jev answer: who is on stage, t
 
 ```
 page being typed + earlier pages (context)
-     ──► request 1: scene questions, casting slots, one "any …?" per category,
-              presence of every subject, and details of subjects on stage
-              │ interpret: who is on stage now? which place?
-              └─► request 2 (only if a subject just appeared or the place changed):
-                  the new subjects' details, and how a new place's land lies
+     ──► request 1: scene questions, one "any …?" per category, and the model
+              questions and details of what is on stage
+              │ interpret: which place? which categories may the page be about?
+              ├─► request 2 (only for a new category or place): those categories'
+              │   model questions, and how a new place's land lies
+              │ interpret: who is on stage now?
+              └─► request 3 (only if a subject just appeared): its details
 answers ──► plan (targets) ──► three.js eases toward them
 ```
 
-An update asks about 270 questions (about 26k input tokens, roughly $0.001, 200–450 ms). Earlier pages add up to about 1,500 tokens. A second request, when needed, adds about 10–40 questions (13–15k tokens, about 100–150 ms). Guidance shared by all presence questions sits once in the request's state (`STATE_TASK`) rather than in each question. `npm run probe -- "text"` prints the plan for any text; `npm run probe -- --story "page 1" "page 2"` draws pages in sequence.
+Request 1 asks about 60 questions (about 5k input tokens) on a new page, growing to 100–190 (12–27k) as categories with many models come on stage. Requests 2 and 3, when needed, add 5–60 questions each (1–15k tokens, about 70–150 ms). Earlier pages add up to about 1,500 tokens. Guidance shared by all questions sits once in the request's state (`STATE_TASK`) rather than in each question. `npm run probe -- "text"` prints the plan for any text; `npm run probe -- --story "page 1" "page 2"` draws pages in sequence.
 
 ## Story pages
 
@@ -50,18 +52,24 @@ The cube opens the model gallery (`client/scene/gallery.js`), which needs no Jev
 
 ## Who is on stage
 
-Each subject is shown when any of these holds. The numbers are in `THRESHOLDS` in `shared/interpret.js`.
+Casting runs in two rounds, so Jev never reads every model:
+
+1. **Categories.** One yes/no per catalog category: "Is any bird (such as flamingo, parrot, stork) one of who or what the page is about, not only part of the place?" The categories are the catalog's folders, their general words come from `CATEGORIES` in `shared/catalog/index.js`, and the examples are the models' labels.
+2. **Models**, only in categories at ≥ 0.3:
+   - one yes/no per model ("Is the shiba inu dog the closest model for one of who or what the page is about?"), with its `describe` text;
+   - how many different kinds of that thing the page is about (a score, 1 to 5);
+   - which model fits best (a choice).
+
+Who is on stage, per category (numbers in `THRESHOLDS` in `shared/interpret.js`):
 
 | Rule | Example |
 |---|---|
-| Its own `present` answer is ≥ 0.85 (or ≥ 0.5 when it is alone in its category). | "a red sports car" → car 0.98 |
-| A casting slot picked it ("which model best depicts the Nth character or thing the page is about?"), and its own presence is ≥ 0.3. If a sibling in its group was named outright, the slot must be ≥ 0.9, because later slots tend to re-cast the same thing ("a witch dances" would also cast the dancer at 0.6). | "an angry robot and a sad witch" |
-| Its category's "any …?" answer is yes, and it is the best-fitting member with some evidence of its own (presence ≥ 0.15 plus a casting slot ≥ 0.25, or presence ≥ 0.3). | "a person walking" → casual man |
-| Its category's answer counts several kinds ("how many different kinds of …?"), and its own presence is ≥ 0.7. The slots sometimes skip a thing they take for part of the room. | "sat on the sofa next to an armchair" → sofa and armchair |
+| The models said yes to (≥ 0.5), as many as the likeliest count, by best fit (a model already on stage wins a near-tie). Any number of categories and models can be cast. | "a dog and a wolf" → wolf, husky; "her dog" → shiba only, though the husky also said yes; "the sofa next to an armchair" → both |
+| A category said yes to (≥ 0.5) with no model said yes to: its best model, when its own yes/no gives it some support (≥ 0.3). | "a bird sat on a bench" → parrot; "she cut an apple" casts no axe, though a knife is a tool |
 
-When the slots ran out of new things (one repeats), a member no slot picked is left out as a second reading of a sibling that was picked ("a wooden chair" is also a plain chair), unless the category's answer counts several kinds.
+People are split by gender: men, women, and other figures (robot, mannequin). Someone the text gives no gender ("a friend", "the doctor") has their own yes/no (`cast.people.unstated`), and the men's and women's questions leave them out; if yes, the server picks man or woman at random (`cast.people.as`, keeping the kind of anyone already on stage) and that kind's best model is shown, unless one of that kind is cast already. Roles a model shows ("a farmer", "an astronaut") are not counted as unstated. Which kinds this applies to is data (`UNSTATED` in `shared/catalog/index.js`).
 
-Each category is a group, and its generic word comes from `CATEGORIES` in `shared/catalog/index.js` ("a chair" → `objects/furniture/seating`). Within a group, a generic word shows only one member: "a bird" gives one bird, not three. Subjects already on stage need less to stay (hysteresis), so they don't flicker while you type. Something the catalog lacks ("a camel") selects nothing, and a note above the text box says so.
+Subjects already on stage need less to stay (0.35), and a general word keeps the model already shown, so nothing flickers or swaps while you type. Something the catalog lacks ("a camel") selects nothing, and a note above the text box says so.
 
 ## Questions → mappings
 
@@ -83,8 +91,8 @@ Distributions are blended rather than snapped to the top answer, as jev-face doe
 | `scene.particles.*` (yes/no each) | always | Fireflies, falling leaves or petals, bubbles, dust, sparkles, confetti |
 | `scene.ground.snow` / `puddles` / `current` (score) | always | Snow lying above a snow line that falls as the answer grows, wet plants, the river's flow speed |
 | `cast.unlisted` (yes/no) | always | A note above the text box when the page names a person, creature or object no model can show (Jev at least 0.75 sure) |
-| `cast.slot1–5` (choice of model) + `group.*.present` (none, one or several kinds) | always | Casting (see above) |
-| `<id>.present` (yes/no) | every subject | On stage or not ("one of who or what the page is about, not only part of the place?"); shown in the panel. Scenery is never cast: a forest's trees or a meadow's flowers come from the place answers, drawn by the place itself |
+| `cast.<category>.any` (yes/no) | always | Whether to ask about the category's models (see above) |
+| `<id>.present` (yes/no), `cast.<category>.count` (score), `cast.<category>.best` (choice) | categories the page may be about | Casting (see above); shown in the panel. Scenery is never cast: a forest's trees or a meadow's flowers come from the place answers, drawn by the place itself |
 | `count` (choice 1/2/3/4/6/8) | details | Number of instances, in a jittered grid, or scattered patches for ground cover |
 | `side` / `depth` (choice) | details | Probability-weighted position. "Unspecified" leaves the automatic row layout. |
 | `size` (score) | details | Scale 0.35× … 2.8× real size (2^((score−2)·0.75)) |
@@ -114,7 +122,7 @@ The catalog prefers one model that can do many things over several that each do 
 
 ## How Jev tells similar models apart
 
-Every presence question includes the model's `describe` text, so `describe` is what separates similar models ("plain layered cake" vs "birthday cake with candles"). Casting slots list every model by label only, to keep the request small. When two models keep being picked for the same thing, make them one subject with `forms` (see the cake).
+Every model's yes/no includes its `describe` text, so `describe` is what separates similar models ("plain layered cake" vs "birthday cake with candles"). The category questions and the best-fit choice list models by label only, to keep the request small. Models that do the same job belong in one category (a kettle and a teapot in different categories can both be cast for one teapot). When two models keep being picked for the same thing, make them one subject with `forms` (see the cake).
 
 ## Adding an asset
 

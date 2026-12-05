@@ -1,11 +1,10 @@
-import { subjects, byId } from '/shared/catalog/index.js';
-import { sceneQuestions, samePlaceQuestion, presenceQuestions, detailQuestions, placeQuestions, placementQuestions, mainQuestion } from '/shared/questions.js';
-import { groupPresent } from '/shared/interpret.js';
+import { subjects, byId, CATEGORIES } from '/shared/catalog/index.js';
+import { sceneQuestions, samePlaceQuestion, categoryQuestions, castQuestions, CATEGORY_IDS, detailQuestions, placeQuestions, placementQuestions, mainQuestion } from '/shared/questions.js';
 
 // Every question the server can ask, so any answer can be labelled.
 // Work questions are opt-in on the server. The panel still has to know them,
 // or an answer such as farmer.work has no question and the readings crash.
-const QUESTIONS = { ...sceneQuestions(), ...samePlaceQuestion(), ...presenceQuestions(), ...placeQuestions(), ...Object.assign({}, ...subjects.map(s => detailQuestions(s, { work: true }))) };
+const QUESTIONS = { ...sceneQuestions(), ...samePlaceQuestion(), ...categoryQuestions(), ...castQuestions(CATEGORY_IDS), ...placeQuestions(), ...Object.assign({}, ...subjects.map(s => detailQuestions(s, { work: true }))) };
 const PRICE_PER_TOKEN = .042 / 1e6; // TypeSafe jev-1.14 input price, USD
 const MAX_OPTIONS = 5;
 
@@ -104,8 +103,8 @@ export function createPanel(root) {
       // Presence of every subject that got any support, strongest first; on-stage ones lead.
       const active = new Set(plan.subjects.map(s => s.id));
       const present = subjects.map(s => [s.id, answers[s.id + '.present']?.noul ?? 0]).filter(([id, p]) => p >= .1 || active.has(id)).sort((a, b) => b[1] - a[1]).slice(0, 8);
-      const groups = Object.keys(answers).filter(k => k.startsWith('group.')).map(k => [k, groupPresent(answers, k.slice(6, -8))]).filter(([, p]) => p >= .1);
-      for (const [key, p] of groups) bar(sections.cast, key, 'any ' + key.split('.')[1], p, p >= .5);
+      const groups = Object.keys(answers).filter(k => k.startsWith('cast.') && k.endsWith('.any')).map(k => [k, answers[k].noul]).filter(([, p]) => p >= .1);
+      for (const [key, p] of groups) bar(sections.cast, key, 'any ' + CATEGORIES[key.slice(5, -4)], p, p >= .5);
       for (const [id, p] of present) bar(sections.cast, id, byId.get(id).label, p, active.has(id));
       const unlisted = answers['cast.unlisted']?.noul ?? 0;
       bar(sections.cast, 'cast.unlisted', 'not in catalog', unlisted, unlisted >= .5);

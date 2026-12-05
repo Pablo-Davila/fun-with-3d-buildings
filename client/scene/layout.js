@@ -109,7 +109,8 @@ export function layoutSubjects(subjects, order, stage, {room = 16, anchors = new
   }
   // A traveller's loop: this far either side of where it stands, long enough to be a journey.
   stage.pathLength = 25 * Math.max(half + 4, 7);
-  stage.circleRadius = Math.max(half + 1, 3.5);
+  // Fliers loop round the subjects on the ground; with none, each loops by its own size (subject.js).
+  stage.circleRadius = present.length ? half + 1 : 0;
 }
 
 const angleBetween = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));

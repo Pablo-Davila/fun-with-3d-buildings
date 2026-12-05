@@ -274,11 +274,6 @@
   "credit": "Alan Zimmerman, CC-BY 3.0, via Poly Pizza",
   "page": "https://poly.pizza/m/f_LuAcP2_Yh"
  },
- "models/objects/appliances/kettle.glb": {
-  "label": "kettle",
-  "credit": "Isa Lousberg, CC0 1.0, via Poly Pizza",
-  "page": "https://poly.pizza/m/vhYEWaQZvT"
- },
  "models/objects/appliances/microwave.glb": {
   "label": "microwave",
   "credit": "Kenney, CC0 1.0, via Poly Pizza",
@@ -614,6 +609,11 @@
   "credit": "Poly by Google, CC-BY 3.0, via Poly Pizza",
   "page": "https://poly.pizza/m/7UhWqp0uQKV"
  },
+ "models/objects/kitchen/kettle.glb": {
+  "label": "kettle",
+  "credit": "Isa Lousberg, CC0 1.0, via Poly Pizza",
+  "page": "https://poly.pizza/m/vhYEWaQZvT"
+ },
  "models/objects/kitchen/teapot.glb": {
   "label": "teapot",
   "credit": "Poly by Google, CC-BY 3.0, via Poly Pizza",
@@ -769,157 +769,152 @@
   "credit": "CreativeTrio, CC0 1.0, via Poly Pizza",
   "page": "https://poly.pizza/m/POJHQLnLvB"
  },
- "models/people/astronaut.glb": {
+ "models/people/men/astronaut.glb": {
   "label": "astronaut",
   "credit": "Quaternius (quaternius.com), CC0 1.0",
   "page": "https://quaternius.com"
  },
- "models/people/boy.glb": {
+ "models/people/men/boy.glb": {
   "label": "boy",
   "credit": "Microsoft Rocketbox avatars, MIT License",
   "page": "https://github.com/microsoft/Microsoft-Rocketbox"
  },
- "models/people/bunny_kid.glb": {
-  "label": "kid in a bunny suit",
-  "credit": "Quaternius (quaternius.com), CC0 1.0",
-  "page": "https://quaternius.com"
- },
- "models/people/businessman.glb": {
+ "models/people/men/businessman.glb": {
   "label": "man in a suit",
   "credit": "Microsoft Rocketbox avatars, MIT License",
   "page": "https://github.com/microsoft/Microsoft-Rocketbox"
  },
- "models/people/businesswoman.glb": {
-  "label": "woman in a suit",
-  "credit": "Microsoft Rocketbox avatars, MIT License",
-  "page": "https://github.com/microsoft/Microsoft-Rocketbox"
- },
- "models/people/casual_man.glb": {
+ "models/people/men/casual_man.glb": {
   "label": "man in casual clothes",
   "credit": "Microsoft Rocketbox avatars, MIT License",
   "page": "https://github.com/microsoft/Microsoft-Rocketbox"
  },
- "models/people/casual_woman.glb": {
-  "label": "woman in casual clothes",
-  "credit": "Microsoft Rocketbox avatars, MIT License",
-  "page": "https://github.com/microsoft/Microsoft-Rocketbox"
- },
- "models/people/chef.glb": {
-  "label": "chef",
-  "credit": "Microsoft Rocketbox avatars, MIT License",
-  "page": "https://github.com/microsoft/Microsoft-Rocketbox"
- },
- "models/people/construction_worker.glb": {
+ "models/people/men/construction_worker.glb": {
   "label": "construction worker",
   "credit": "Microsoft Rocketbox avatars, MIT License",
   "page": "https://github.com/microsoft/Microsoft-Rocketbox"
  },
- "models/people/dancer.glb": {
-  "label": "young woman",
-  "credit": "Mixamo (mixamo.com), as redistributed in the three.js examples",
-  "page": "https://github.com/mrdoob/three.js/tree/r180/examples/models/gltf"
- },
- "models/people/doctor.glb": {
+ "models/people/men/doctor.glb": {
   "label": "doctor",
   "credit": "Microsoft Rocketbox avatars, MIT License",
   "page": "https://github.com/microsoft/Microsoft-Rocketbox"
  },
- "models/people/explorer.glb": {
+ "models/people/men/explorer.glb": {
   "label": "explorer",
   "credit": "Quaternius (quaternius.com), CC0 1.0",
   "page": "https://quaternius.com"
  },
- "models/people/farmer.glb": {
+ "models/people/men/farmer.glb": {
   "label": "farmer or gardener",
   "credit": "Microsoft Rocketbox avatars, MIT License",
   "page": "https://github.com/microsoft/Microsoft-Rocketbox"
  },
- "models/people/female_soldier.glb": {
-  "label": "female soldier",
-  "credit": "Microsoft Rocketbox avatars, MIT License",
-  "page": "https://github.com/microsoft/Microsoft-Rocketbox"
- },
- "models/people/firefighter.glb": {
+ "models/people/men/firefighter.glb": {
   "label": "firefighter",
   "credit": "Microsoft Rocketbox avatars, MIT License",
   "page": "https://github.com/microsoft/Microsoft-Rocketbox"
  },
- "models/people/footballer.glb": {
+ "models/people/men/footballer.glb": {
   "label": "football player",
   "credit": "Microsoft Rocketbox avatars, MIT License",
   "page": "https://github.com/microsoft/Microsoft-Rocketbox"
  },
- "models/people/girl.glb": {
-  "label": "girl",
-  "credit": "Microsoft Rocketbox avatars, MIT License",
-  "page": "https://github.com/microsoft/Microsoft-Rocketbox"
- },
- "models/people/king.glb": {
+ "models/people/men/king.glb": {
   "label": "king",
   "credit": "Quaternius (quaternius.com), CC0 1.0",
   "page": "https://quaternius.com"
  },
- "models/people/knight.glb": {
+ "models/people/men/knight.glb": {
   "label": "knight",
   "credit": "Quaternius (quaternius.com), CC0 1.0",
   "page": "https://quaternius.com"
  },
- "models/people/lumberjack.glb": {
+ "models/people/men/lumberjack.glb": {
   "label": "man in a plaid shirt",
   "credit": "Microsoft Rocketbox avatars, MIT License",
   "page": "https://github.com/microsoft/Microsoft-Rocketbox"
  },
- "models/people/mannequin.glb": {
-  "label": "mannequin figure",
-  "credit": "Mixamo (mixamo.com), as redistributed in the three.js examples",
-  "page": "https://github.com/mrdoob/three.js/tree/r180/examples/models/gltf"
- },
- "models/people/noblewoman.glb": {
-  "label": "medieval woman",
-  "credit": "Quaternius (quaternius.com), CC0 1.0",
-  "page": "https://quaternius.com"
- },
- "models/people/nurse.glb": {
-  "label": "nurse",
-  "credit": "Microsoft Rocketbox avatars, MIT License",
-  "page": "https://github.com/microsoft/Microsoft-Rocketbox"
- },
- "models/people/paramedic.glb": {
+ "models/people/men/paramedic.glb": {
   "label": "paramedic",
   "credit": "Microsoft Rocketbox avatars, MIT License",
   "page": "https://github.com/microsoft/Microsoft-Rocketbox"
  },
- "models/people/pilot.glb": {
+ "models/people/men/pilot.glb": {
   "label": "airline pilot",
   "credit": "Microsoft Rocketbox avatars, MIT License",
   "page": "https://github.com/microsoft/Microsoft-Rocketbox"
  },
- "models/people/police_officer.glb": {
+ "models/people/men/police_officer.glb": {
   "label": "police officer",
   "credit": "Microsoft Rocketbox avatars, MIT License",
   "page": "https://github.com/microsoft/Microsoft-Rocketbox"
  },
- "models/people/robot.glb": {
-  "label": "cartoon robot",
-  "credit": "Tomás Laulhé (CC0), modifications by Don McCurdy (CC0)",
-  "page": "https://github.com/mrdoob/three.js/tree/r180/examples/models/gltf"
- },
- "models/people/scifi_woman.glb": {
-  "label": "sci-fi woman",
-  "credit": "Quaternius (quaternius.com), CC0 1.0",
-  "page": "https://quaternius.com"
- },
- "models/people/security_guard.glb": {
+ "models/people/men/security_guard.glb": {
   "label": "security guard",
   "credit": "Microsoft Rocketbox avatars, MIT License",
   "page": "https://github.com/microsoft/Microsoft-Rocketbox"
  },
- "models/people/soldier.glb": {
+ "models/people/men/soldier.glb": {
   "label": "soldier",
   "credit": "Microsoft Rocketbox avatars, MIT License",
   "page": "https://github.com/microsoft/Microsoft-Rocketbox"
  },
- "models/people/witch.glb": {
+ "models/people/others/mannequin.glb": {
+  "label": "mannequin figure",
+  "credit": "Mixamo (mixamo.com), as redistributed in the three.js examples",
+  "page": "https://github.com/mrdoob/three.js/tree/r180/examples/models/gltf"
+ },
+ "models/people/others/robot.glb": {
+  "label": "cartoon robot",
+  "credit": "Tomás Laulhé (CC0), modifications by Don McCurdy (CC0)",
+  "page": "https://github.com/mrdoob/three.js/tree/r180/examples/models/gltf"
+ },
+ "models/people/women/businesswoman.glb": {
+  "label": "woman in a suit",
+  "credit": "Microsoft Rocketbox avatars, MIT License",
+  "page": "https://github.com/microsoft/Microsoft-Rocketbox"
+ },
+ "models/people/women/casual_woman.glb": {
+  "label": "woman in casual clothes",
+  "credit": "Microsoft Rocketbox avatars, MIT License",
+  "page": "https://github.com/microsoft/Microsoft-Rocketbox"
+ },
+ "models/people/women/chef.glb": {
+  "label": "chef",
+  "credit": "Microsoft Rocketbox avatars, MIT License",
+  "page": "https://github.com/microsoft/Microsoft-Rocketbox"
+ },
+ "models/people/women/dancer.glb": {
+  "label": "young woman",
+  "credit": "Mixamo (mixamo.com), as redistributed in the three.js examples",
+  "page": "https://github.com/mrdoob/three.js/tree/r180/examples/models/gltf"
+ },
+ "models/people/women/female_soldier.glb": {
+  "label": "female soldier",
+  "credit": "Microsoft Rocketbox avatars, MIT License",
+  "page": "https://github.com/microsoft/Microsoft-Rocketbox"
+ },
+ "models/people/women/girl.glb": {
+  "label": "girl",
+  "credit": "Microsoft Rocketbox avatars, MIT License",
+  "page": "https://github.com/microsoft/Microsoft-Rocketbox"
+ },
+ "models/people/women/noblewoman.glb": {
+  "label": "medieval woman",
+  "credit": "Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://quaternius.com"
+ },
+ "models/people/women/nurse.glb": {
+  "label": "nurse",
+  "credit": "Microsoft Rocketbox avatars, MIT License",
+  "page": "https://github.com/microsoft/Microsoft-Rocketbox"
+ },
+ "models/people/women/scifi_woman.glb": {
+  "label": "sci-fi woman",
+  "credit": "Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://quaternius.com"
+ },
+ "models/people/women/witch.glb": {
   "label": "witch",
   "credit": "Quaternius (quaternius.com), CC0 1.0",
   "page": "https://quaternius.com"

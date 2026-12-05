@@ -71,14 +71,14 @@ test('opt-in Jev pipeline asks object capabilities and compiles the explicit fal
   const request=async(url,options)=>{
     const {questions}=JSON.parse(options.body);calls.push(questions);
     const answers=Object.fromEntries(Object.entries(questions).map(([key,q])=>{
-      if(q.type==='noul')return [key,{noul:['farmer.present','oak_tree.present'].includes(key)?.99:0}];
+      if(q.type==='noul')return [key,{noul:['farmer.present','oak_tree.present','cast.people/men.any','cast.plants/trees.any'].includes(key)?.99:0}];
       if(q.type==='score')return [key,{score:2}];
       const value={'farmer.work':'chop','farmer.work_target':'oak_tree','oak_tree.state.posture':'fallen'}[key]??Object.keys(q.criteria)[0];
       assert.ok(Object.hasOwn(q.criteria,value));return [key,choice(value)];
     }));return Response.json({answers,usage:{input_tokens:10}});
   };
   const [status,body]=await decideScene('A farmer chops an oak tree. The tree fell down.',[],'test-key',request,{work:true});
-  assert.equal(status,200);assert.equal(calls.length,2);assert.ok(calls[1]['oak_tree.state.posture']);
+  assert.equal(status,200);assert.equal(calls.length,3);assert.ok(calls[2]['oak_tree.state.posture']);
   assert.equal(compileWorkPlan(interpret(body.answers),body.answers).worldState,'fallen');
 });
 

@@ -36,17 +36,16 @@ test('questions expose actions and catalog targets only for animated walkers', (
   assert.ok(!detailQuestions(byId.get('parrot'))['parrot.interaction']);
 });
 
-test('Jev pipeline carries relations without extra requests, including newly arriving targets', async () => {
+test('Jev pipeline carries relations, including newly arriving targets', async () => {
   for (const active of [[], ['fox'], ['fox', 'horse']]) {
     const calls = [];
     const mock = async (url, options) => {
       const { questions } = JSON.parse(options.body);
       calls.push(questions);
       const answers = Object.fromEntries(Object.entries(questions).map(([key, q]) => {
-        if (q.type === 'noul') return [key, { type: q.type, noul: ['fox.present', 'horse.present'].includes(key) ? .99 : 0 }];
+        if (q.type === 'noul') return [key, { type: q.type, noul: ['fox.present', 'horse.present', 'cast.animals/mammals.any'].includes(key) ? .99 : 0 }];
         if (q.type === 'score') return [key, { type: q.type, score: 2 }];
-        // The casting slots name the fox, then the horse, as Jev does in mention order.
-        const value = key === 'fox.interaction' ? 'follow' : key === 'fox.target' ? 'horse' : key === 'cast.slot1' ? 'fox' : key.startsWith('cast.slot') ? 'horse' : Object.keys(q.criteria)[0];
+        const value = key === 'fox.interaction' ? 'follow' : key === 'fox.target' ? 'horse' : Object.keys(q.criteria)[0];
         assert.ok(Object.hasOwn(q.criteria, value));
         return [key, choice(value)];
       }));
@@ -54,7 +53,8 @@ test('Jev pipeline carries relations without extra requests, including newly arr
     };
     const [status, body] = await decideScene({ page: 'A fox follows a horse.', active, setting: 'grassland' }, 'test-key', mock);
     assert.equal(status, 200);
-    assert.equal(calls.length, active.length === 2 ? 1 : 2);
+    // The mammals' models, then the arrivals' details; both ride along in the first request once on stage.
+    assert.equal(calls.length, [3, 2, 1][active.length]);
     assert.deepEqual(interpret(body.answers).subjects.find(s => s.id === 'fox').interaction, { kind: 'follow', target: 'horse' });
   }
 });

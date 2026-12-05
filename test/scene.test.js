@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { readFile, access } from 'node:fs/promises';
 import { settings, subjects, HUMANOID_ACTIONS, HUMANOID_SOURCES } from '../shared/catalog/index.js';
 import { RIGS } from '../client/scene/retarget.js';
-import { sceneQuestions, presenceQuestions, detailQuestions, placeQuestions, SLOTS, STORY_CHARS, recentPages } from '../shared/questions.js';
-import { interpret, selectSubjects, blendPose, upgradePlan, THRESHOLDS } from '../shared/interpret.js';
+import { sceneQuestions, categoryQuestions, castQuestions, CATEGORY_IDS, detailQuestions, placeQuestions, STORY_CHARS, recentPages } from '../shared/questions.js';
+import { interpret, selectSubjects, pickUnstated, blendPose, upgradePlan, THRESHOLDS } from '../shared/interpret.js';
 import { decideScene } from '../server/scene-decision.js';
 
 const asset = path => new URL('../assets/' + path, import.meta.url);
@@ -43,44 +43,52 @@ test('every catalog asset is installed and references parts that exist in its fi
   }
 });
 
-test('questions are well-formed and the always-asked request stays within Jev limits', () => {
-  const all = { ...sceneQuestions(), ...presenceQuestions(), ...Object.assign({}, ...subjects.map(detailQuestions)) };
+test('questions are well-formed and every request stays within Jev limits', () => {
+  const all = { ...sceneQuestions(), ...categoryQuestions(), ...castQuestions(CATEGORY_IDS), ...Object.assign({}, ...subjects.map(detailQuestions)) };
   for (const [key, q] of Object.entries(all)) {
     assert.ok(typeof q.instructions === 'string' && q.instructions.length > 10, key);
     if (q.type === 'choice') assert.ok(Object.keys(q.criteria).length >= 2 && Object.keys(q.criteria).length <= 255, key);
     else if (q.type === 'score') assert.ok(q.criteria.length >= 2 && q.criteria.length <= 10, key);
     else assert.equal(q.type, 'noul', key);
   }
-  // Asked on every update; details are added only for subjects on stage. Jev rejected
-  // ~1,500 small questions (too many tokens) and accepted 800; keep well under.
-  const always = Object.keys({ ...sceneQuestions(), ...presenceQuestions() }).length;
-  assert.ok(always < 400, `${always} questions asked on every update`);
+  // Jev rejected ~1,500 small questions (too many tokens) and accepted 800; keep well under,
+  // even for a page about something of every category.
+  const most = Object.keys({ ...sceneQuestions(), ...categoryQuestions(), ...castQuestions(CATEGORY_IDS) }).length;
+  assert.ok(most < 400, `${most} questions when every category is asked about`);
+  for (const category of CATEGORY_IDS) assert.ok(subjects.some(s => s.category === category), `${category} has models`);
+  for (const s of subjects) assert.ok(CATEGORY_IDS.includes(s.category), `${s.id}: its category has a general word (CATEGORIES)`);
   for (const s of subjects) assert.ok(Object.keys(detailQuestions(s)).length <= 20, s.id);
 });
 
 const noul = p => ({ type: 'noul', noul: p });
 const choice = (probabilities) => ({ type: 'choice', choice: Object.entries(probabilities).sort((a, b) => b[1] - a[1])[0][0], probabilities });
 const score = s => ({ type: 'score', score: s });
-const slots = (...picks) => Object.fromEntries(picks.map(([id, p], i) => ['cast.slot' + (i + 1), choice({ [id]: p, fox: 1 - p })]));
+const any = (category, p) => ({ ['cast.' + category + '.any']: noul(p) });
+const best = (category, id) => ({ ['cast.' + category + '.best']: choice({ [id]: .9 }) });
 
-test('selection: generic group words show one member, explicit requests show several', () => {
-  // "a bird": every bird is plausible, no slot is confident → only the best bird.
-  const birds = { 'flamingo.present': noul(.71), 'parrot.present': noul(.6), 'stork.present': noul(.8) };
-  assert.deepEqual([...selectSubjects(birds)], ['stork']);
-  // A confident casting slot with some presence support wins over the group's best.
-  assert.deepEqual([...selectSubjects({ ...birds, ...slots(['parrot', .9]) })], ['parrot']);
-  // "a fern and a snake plant": both explicit.
-  assert.deepEqual([...selectSubjects({ 'fern.present': noul(.94), 'snake_plant.present': noul(.95) })].sort(), ['fern', 'snake_plant']);
-  // "a happy witch dances": the dancer is re-cast by a later slot but was not named.
-  assert.deepEqual([...selectSubjects({ 'witch.present': noul(.98), 'dancer.present': noul(.72), ...slots(['witch', .98], ['dancer', .59]) })], ['witch']);
-  // "an angry robot and a sad witch": the robot's presence is moderate but its casting is certain.
-  assert.deepEqual([...selectSubjects({ 'witch.present': noul(.98), 'robot.present': noul(.75), ...slots(['robot', 1], ['witch', 1]) })].sort(), ['robot', 'witch']);
-  // A slot pick without presence support (a cat cast as a fox) is rejected.
-  assert.deepEqual([...selectSubjects({ ...slots(['fox', .96]), 'fox.present': noul(.05) })], []);
-  // "a person walking": no person model is a strong match, but a person is wanted → best cast.
-  assert.deepEqual([...selectSubjects({ 'group.people.present': noul(.99), 'soldier.present': noul(.26), 'mannequin.present': noul(.2), ...slots(['mannequin', .76]) })], ['mannequin']);
-  // Groups overlap: "a bird" makes "any animal" true, but the fox has no evidence of its own.
-  assert.deepEqual([...selectSubjects({ 'group.animals/mammals.present': noul(.9), 'fox.present': noul(.07) })], []);
+test('selection: every model said yes to; a general word shows its category\'s best model', () => {
+  // "a dog and a wolf watch a fish": any number of yeses, across categories and within one.
+  assert.deepEqual([...selectSubjects({ 'fox.present': noul(.95), 'horse.present': noul(.9), 'parrot.present': noul(.8) })].sort(), ['fox', 'horse', 'parrot']);
+  // "a bird": no bird said yes to (the general kind only), so the best bird.
+  const bird = { ...any('animals/birds', .97), ...best('animals/birds', 'parrot'), 'flamingo.present': noul(.1), 'parrot.present': noul(.4) };
+  assert.deepEqual([...selectSubjects(bird)], ['parrot']);
+  // …but not a pick its own question rejects ("she cuts an apple": a knife is a tool, but no axe).
+  assert.deepEqual([...selectSubjects({ ...any('objects/tools', .8), ...best('objects/tools', 'axe'), 'axe.present': noul(.05) })], []);
+  // "…sat on the sofa next to an armchair…": two kinds of seat, both cast.
+  assert.deepEqual([...selectSubjects({ 'sofa.present': noul(.8), 'armchair.present': noul(.78), 'cast.objects/furniture/seating.count': score(1), ...best('objects/furniture/seating', 'armchair') })].sort(), ['armchair', 'sofa']);
+  // Two models fit one thing ("her dog"): as many as the page's different things of that kind, best first.
+  assert.deepEqual([...selectSubjects({ 'husky.present': noul(.97), 'shiba.present': noul(.97), 'cast.animals/mammals.count': score(0), ...best('animals/mammals', 'shiba') })], ['shiba']);
+  // …and the bird already on stage stays, rather than swapping as the pick wavers.
+  assert.deepEqual([...selectSubjects(bird, new Set(['stork']))], ['stork']);
+  // A category no one is about casts nothing, even with a best pick.
+  assert.deepEqual([...selectSubjects({ ...any('animals/birds', .1), ...best('animals/birds', 'parrot') })], []);
+  // "A friend waves": someone whose gender the text doesn't give is shown as the kind picked for them.
+  const friend = { 'cast.people.unstated': noul(.9), ...best('people/women', 'casual_woman'), ...best('people/men', 'casual_man') };
+  const as = kind => pickUnstated(friend, new Set(), () => kind === 'people/men' ? 0 : .99);
+  assert.deepEqual([...selectSubjects({ ...friend, ...as('people/women') })], ['casual_woman']);
+  assert.deepEqual([...selectSubjects({ ...friend, ...as('people/men') })], ['casual_man']);
+  // …and someone of a kind already on stage keeps that kind.
+  assert.equal(pickUnstated(friend, new Set(['businessman']), () => .99)['cast.people.as'].choice, 'people/men');
   // Hysteresis: a subject on stage stays at a lower presence than it needs to appear.
   const fading = { 'sports_car.present': noul(THRESHOLDS.show - .05) };
   assert.equal(selectSubjects(fading).size, 0);
@@ -122,11 +130,12 @@ test('expressions blend every emotion by probability, scaled by intensity', () =
   assert.ok(Math.abs(blendPose({ happy: 1 }, 0, poses).smile - .35) < 1e-9, 'a calm reading keeps a trace of the feeling');
 });
 
-test('one request while typing; one follow-up only for arriving subjects or a new place', async () => {
+test('one request while typing; the models of new categories, then the details of arrivals', async () => {
   const place = 'grassland';
   const requests = [];
+  const fox = subjects.find(s => s.id === 'fox');
   const answer = (questions, present) => Object.fromEntries(Object.entries(questions).map(([key, q]) => [key,
-    q.type === 'noul' ? noul(key.endsWith('.present') ? (present.includes(key.split('.')[0]) ? .97 : .02) : .5)
+    q.type === 'noul' ? noul(key.endsWith('.present') ? (present.includes(key.split('.')[0]) ? .97 : .02) : key.endsWith('.any') || key.endsWith('.unstated') ? (key === 'cast.' + fox.category + '.any' ? .97 : .02) : .5)
       : q.type === 'score' ? score(2) : choice({ [Object.keys(q.criteria)[0]]: 1 })]));
   const jev = present => async (url, options) => {
     const { questions } = JSON.parse(options.body);
@@ -135,17 +144,17 @@ test('one request while typing; one follow-up only for arriving subjects or a ne
   };
   const [status, body] = await decideScene({ page: 'Two foxes run.' }, 'key', jev(['fox']));
   assert.equal(status, 200);
-  assert.equal(requests.length, 2);
-  assert.ok(requests[0].includes('fox.present') && !requests[0].includes('fox.motion'));
-  // Every page takes place somewhere, so the first one also builds its place.
-  assert.deepEqual(requests[1].sort(), Object.keys({ ...detailQuestions(subjects.find(s => s.id === 'fox')), ...placeQuestions(place) }).sort());
-  assert.equal(body.calls.length, 2);
-  assert.equal(Object.keys(body.answers).filter(k => k.startsWith('cast.slot')).length, SLOTS);
+  assert.equal(requests.length, 3);
+  assert.ok(requests[0].includes('cast.' + fox.category + '.any') && !requests[0].includes('fox.present'));
+  // Only the models of the category the page is about; every page takes place somewhere, so the first one also builds its place.
+  assert.deepEqual(requests[1].sort(), Object.keys({ ...castQuestions([fox.category]), ...placeQuestions(place) }).sort());
+  assert.deepEqual(requests[2].sort(), Object.keys(detailQuestions(fox)).sort());
+  assert.equal(body.calls.length, 3);
 
   requests.length = 0;
   await decideScene({ page: 'Two foxes run fast.', active: ['fox'], setting: place }, 'key', jev(['fox']));
-  assert.equal(requests.length, 1, 'details for on-stage subjects ride along in the first request');
-  assert.ok(requests[0].includes('fox.motion'));
+  assert.equal(requests.length, 1, 'the on-stage category\'s models and details ride along in the first request');
+  assert.ok(requests[0].includes('fox.motion') && requests[0].includes('fox.present'));
 
   // A newly chosen place on land gets its land questions in the follow-up; an unchanged one does not.
   requests.length = 0;
@@ -188,23 +197,6 @@ test('long stories keep only their most recent pages as context', () => {
   assert.equal(kept.at(-1), pages.at(-1));
   assert.ok(kept.join('\n').length <= STORY_CHARS);
   assert.deepEqual(recentPages(['short']), ['short']);
-});
-
-test('selection: a sibling no casting slot names is the same thing judged twice', () => {
-  // "A man sits on a wooden chair in front of a desk…": the slots name each thing once
-  // (and repeat the laptop), so the plain chair is a second reading of the wooden one.
-  const chairs = { 'casual_man.present': noul(.9), 'wooden_chair.present': noul(.85), 'plain_chair.present': noul(.95), 'desk.present': noul(.97),
-    ...slots(['casual_man', .93], ['wooden_chair', .95], ['desk', .91], ['desk', .9]) };
-  assert.deepEqual([...selectSubjects(chairs)].sort(), ['casual_man', 'desk', 'wooden_chair']);
-  // Already on stage, it stays (later pages need not mention it again).
-  assert.ok(selectSubjects(chairs, new Set(['plain_chair'])).has('plain_chair'));
-  // "…sat on the sofa next to an armchair…": the slots skip the sofa, but Jev counts two
-  // kinds of seat in the text, so the sofa is a seat of its own and stays.
-  const kinds = several => ({ type: 'choice', choice: several ? 'several' : 'one', probabilities: several ? { none: 0, one: .1, several: .9 } : { none: 0, one: .9, several: .1 } });
-  const seats = { 'casual_man.present': noul(.9), 'sofa.present': noul(.8), 'armchair.present': noul(.78), 'coffee_table.present': noul(.9),
-    ...slots(['casual_man', .94], ['armchair', .98], ['coffee_table', .96], ['coffee_table', .97]) };
-  assert.ok(selectSubjects({ ...seats, 'group.objects/furniture/seating.present': kinds(true) }).has('sofa'));
-  assert.ok(!selectSubjects({ ...chairs, 'group.objects/furniture/seating.present': kinds(false) }).has('plain_chair'));
 });
 
 test('placement: on top of, beside and facing another cast member; circular links are broken', () => {

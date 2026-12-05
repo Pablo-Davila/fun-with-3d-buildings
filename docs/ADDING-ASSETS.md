@@ -25,7 +25,7 @@ jev-and-3d is a children's-book play screen: as you type a story, its characters
 **File**
 - glTF 2.0 binary (`.glb`), or `.vrm` for VRM characters. The fetch script compresses geometry and converts textures to WebP at ≤ 2048 px.
 - About 1 MB or less after compression. Low-poly means a few thousand triangles for props and tens of thousands at most for characters.
-- Origin at the base, facing +Z, or record `yaw`. Record `size` (longest real dimension in metres) unless the file is metric.
+- Origin at the base, facing +Z, or record `yaw` (or `axes` for a model not built standing up). Record `size` (longest real dimension in metres) unless the file is metric.
 
 **Licence**
 - CC0, or a licence that allows redistributing the file in a public repository (CC-BY with credit is fine). The files are committed under `assets/`.

@@ -77,13 +77,13 @@ test('work targets are offered only among the cast drawn on the page',()=>{
   const options=Object.keys(detailQuestions(byId.get('farmer'),{work:true,cast:['farmer','plain_chair','laptop']})['farmer.work_target'].criteria);
   assert.deepEqual(options.sort(),['laptop','none','plain_chair']);
 });
-test('Jev pipeline carries typed work in the existing one/two requests without a new agent call',async()=>{
+test('Jev pipeline carries typed work in the scene requests without a new agent call',async()=>{
   for(const active of [[],['farmer','apple','crate']]){
     const calls=[];
     const request=async(url,options)=>{
       const {questions}=JSON.parse(options.body);calls.push(questions);
       const result=Object.fromEntries(Object.entries(questions).map(([key,q])=>{
-        if(q.type==='noul')return [key,{type:'noul',noul:['farmer.present','apple.present','crate.present'].includes(key)?.99:0}];
+        if(q.type==='noul')return [key,{type:'noul',noul:['farmer.present','apple.present','crate.present','cast.people/men.any','cast.objects/food.any','cast.objects/containers.any'].includes(key)?.99:0}];
         if(q.type==='score')return [key,{type:'score',score:2}];
         const value={'farmer.work':'pick_up','farmer.work_target':'apple','farmer.work_support':'crate'}[key]??Object.keys(q.criteria)[0];
         assert.ok(Object.hasOwn(q.criteria,value));return [key,choice(value)];
@@ -91,7 +91,7 @@ test('Jev pipeline carries typed work in the existing one/two requests without a
       return Response.json({answers:result,usage:{input_tokens:10}});
     };
     const [status,body]=await decideScene({page:'A farmer picks up an apple from a wooden crate.',active,setting:'grassland',work:true},'test-key',request);
-    assert.equal(status,200);assert.equal(calls.length,active.length?1:2);
+    assert.equal(status,200);assert.equal(calls.length,active.length?1:3);
     assert.equal(compileWorkPlan(interpret(body.answers),body.answers).intent.pedestal,'crate');
   }
 });

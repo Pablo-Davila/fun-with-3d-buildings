@@ -103,6 +103,10 @@ function trackPosition(distance, path, radius) {
  * plan. Every control moves toward its target each frame, so new Jev answers
  * blend in smoothly. The stage sets `home` (layout position) and `heading`.
  */
+const LOOP = 4, LOOP_MAX = 3.5;
+// '+x', '-y' … → the unit vector along that axis.
+const axis = name => new THREE.Vector3().setComponent('xyz'.indexOf(name[1]), name[0] === '-' ? -1 : 1);
+
 export class Subject {
   // `form` picks one of the subject's forms (seasons, states); each is its own file.
   // `shape` picks one of the file's shapes (tree variants), so copies differ.
@@ -135,6 +139,13 @@ export class Subject {
     this.setPlan({ count: 1, scale: 1, pace: 1, clips: {}, travel: 0, facing: { yaw: 0, weight: 0 }, side: { value: 0, weight: 0 }, depth: { value: 0, weight: 0 } });
   }
 
+  // The radius a circling flier loops at: round the subjects on the ground (stage.circleRadius),
+  // and never closer than its size allows; alone, LOOP sizes of itself, up to LOOP_MAX metres.
+  loopRadius(stage) {
+    const size = Math.max(this.size.x, this.size.z) * (this.plan.scale ?? 1);
+    return Math.max(stage.circleRadius, 1.2 * size, Math.min(LOOP * size, LOOP_MAX));
+  }
+
   // Scales the model to its real-world size, turns it to face +Z (the camera) and
   // stands it on the ground at the origin. Each instance later gets its own
   // copies of the materials (see ownMaterials).
@@ -152,6 +163,11 @@ export class Subject {
       if (def.glass?.includes(node.material.name)) node.material = new THREE.MeshPhysicalMaterial({ name: node.material.name, roughness: .05, transparent: true, opacity: .12, depthWrite: false });
       if (node.morphTargetInfluences) node.morphTargetInfluences.fill(0);
     });
+    // A source built facing another way is turned to stand up facing +Z first.
+    if (def.axes) {
+      const forward = axis(def.axes.forward), up = axis(def.axes.up);
+      model.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(up, forward), up, forward)).invert();
+    }
     model.updateMatrixWorld(true); // skinned bounds read bone matrices
     const box = new THREE.Box3().setFromObject(model, true);
     const size = box.getSize(new THREE.Vector3());
@@ -448,11 +464,18 @@ export class Subject {
         }
         if (i === 0) this.velocity.set(Math.sin(heading), 0, Math.cos(heading)).multiplyScalar(speed * s.travel);
       } else if (def.travel === 'circle') {
-        // Big swimmers and fliers circle wider, so they don't sweep through the middle of the stage.
-        const radius = Math.max(stage.circleRadius, 1.2 * Math.max(this.size.x, this.size.z) * s.scale) + (i % 3) * .8, angle = this.travelled / radius + instance.phase;
-        pivot.position.set(Math.cos(angle) * radius, this.elevation + .6 * Math.sin(time * .8 + instance.phase) + (i % 2) * .9, Math.sin(angle) * radius);
-        pivot.rotation.y = -angle;
-        if (i === 0) this.velocity.set(-Math.sin(angle), 0, Math.cos(angle)).multiplyScalar(speed);
+        // A wandering loop round the stage: its distance from the middle swells and dips as it
+        // goes, so the path curves in and out, and it rises and dips by a share of it. Turned
+        // along the path. Several spread out over wider loops.
+        const radius = this.loopRadius(stage) * (1 + (i % 3) * .25), angle = this.travelled / radius + instance.phase;
+        const at = a => {
+          const r = radius * (1 + .35 * Math.sin(2 * a + instance.phase * 5) + .2 * Math.sin(5 * a + instance.phase * 9));
+          return [Math.cos(a) * r, Math.sin(a) * r];
+        };
+        const [x, z] = at(angle), [ax, az] = at(angle + .01);
+        pivot.position.set(x, this.elevation + radius * (.17 * Math.sin(time * .8 + instance.phase) + .11 * Math.sin(angle * 3 + instance.phase) + (i % 2) * .25), z);
+        pivot.rotation.y = Math.atan2(ax - x, az - z);
+        if (i === 0) this.velocity.set(ax - x, 0, az - z).normalize().multiplyScalar(speed);
       }
       pivot.rotation.x = pivot.rotation.z = 0;
       // Wings fold and open: the model squashes along the flap axis.
