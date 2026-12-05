@@ -3,6 +3,7 @@ const KHRONOS = 'https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Asse
 const THREE_MODELS = 'https://raw.githubusercontent.com/mrdoob/three.js/r180/examples/models/gltf/';
 const QUATERNIUS = 'https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/0128ca510d653bb04d6d1e4885bd8890b5050b4f/public/glb/';
 const PMNDRS = 'https://raw.githubusercontent.com/pmndrs/market-assets/c9cfa0236a012093edd5affe200808752375bd90/files/models/';
+const KAYKIT = 'https://raw.githubusercontent.com/KayKit-Game-Assets/';
 const TILAK = 'https://raw.githubusercontent.com/tilakpatell/tilakverse-assets/85064399bbdacc0e8cc50807179490314bc4ff1c/quaternius/';
 
 export const MIXAMO = 'Mixamo (mixamo.com), as redistributed in the three.js examples';
@@ -28,3 +29,28 @@ export const polypizzaSet = (bundle, files, author, licence = 'CC0 1.0') => ({
 // A model downloaded by hand into assets/downloads/ (the site wants a sign-in).
 export const downloaded = (file, page, credit) => ({ downloaded: file, page, credit });
 export const kenneyPack = (pack, path) => ({ zip: `kenney_${pack}.zip`, entry: path, page: 'https://kenney.nl/assets/' + pack, credit: 'Kenney (kenney.nl), CC0 1.0' });
+// KayKit packs on Kay Lousberg's GitHub: each model is a .gltf with its own buffer and the
+// pack's one gradient atlas texture, fetched alongside it.
+const KAYKIT_PACKS = {
+  furniture: { repo: 'KayKit-Furniture-Bits-1.0', commit: '96d5930a8dbdb363409bbc2d3341718b00e17c9c', dir: 'addons/kaykit_furniture_bits/Assets/gltf/', texture: 'furniturebits_texture.png', page: 'https://kaylousberg.itch.io/furniture-bits' },
+  city: { repo: 'KayKit-City-Builder-Bits-1.0', commit: '63976910ca04d16f0fc531b9c614244be8128713', dir: 'addons/kaykit_city_builder_bits/Assets/gltf/', texture: 'citybits_texture.png', page: 'https://kaylousberg.itch.io/city-builder-bits' },
+  restaurant: { repo: 'KayKit-Restaurant-Bits-1.0', commit: '153c8a7535b48237854cb54ff6890679f8c574d1', dir: 'addons/kaykit_restaurant_bits/Assets/gltf/', texture: 'restaurantbits_texture.png', page: 'https://kaylousberg.itch.io/restaurant-bits' },
+};
+export const kaykit = (pack, name) => {
+  const { repo, commit, dir, texture, page } = KAYKIT_PACKS[pack];
+  const base = `${KAYKIT}${repo}/${commit}/${dir}`;
+  return { url: base + name + '.gltf', include: { [name + '.bin']: { url: base + name + '.bin' }, [texture]: { url: base + texture } }, page, credit: 'Kay Lousberg (KayKit), CC0 1.0' };
+};
+// Microsoft Rocketbox avatars and animals (MIT): a rigged FBX each, its textures beside it; converted by scripts/fbx-to-gltf.js.
+const ROCKETBOX = 'https://raw.githubusercontent.com/microsoft/Microsoft-Rocketbox/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/';
+const rocketboxModel = (path, credit) => {
+  const fbx = `${ROCKETBOX}${path}/Export/${path.split('/').pop()}.fbx`;
+  return { fbx, textures: `${ROCKETBOX}${path}/Textures/`, url: fbx, page: 'https://github.com/microsoft/Microsoft-Rocketbox', credit };
+};
+export const rocketbox = path => rocketboxModel('Avatars/' + path, 'Microsoft Rocketbox avatars, MIT License');
+// An animal is published without clips: `clipsFrom` names a model whose clips it takes
+// ({ source, bones: { its bone: that model's bone } }, the root first; see scripts/retarget-clips.js).
+export const rocketboxAnimal = (name, { source, bones }) => ({
+  ...rocketboxModel('Animals/' + name, `Microsoft Rocketbox animals, MIT License; animation from ${source.credit}`),
+  clipsFrom: { url: source.url, bones },
+});

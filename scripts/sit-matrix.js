@@ -5,14 +5,14 @@
 // changed since the last saved run, so an asset change shows what it fixed or broke.
 import { readFile, writeFile } from 'node:fs/promises';
 import * as THREE from 'three';
-import { subjects, byId, HUMANOID_ACTIONS, HUMANOID_SOURCES } from '../shared/catalog/index.js';
+import { subjects, byId, HUMANOID_ACTIONS, HUMANOID_SOURCES, CONTACT_RIGS } from '../shared/catalog/index.js';
 import { profileFiles } from '../shared/interaction-profiles.js';
 import { createProfileRig, fitProfile } from '../client/scene/profile-fit.js';
 import { loadModel } from '../test/helpers/load-model.js';
 
 const JSON_FILE = new URL('../docs/SIT_MATRIX.json', import.meta.url), MD_FILE = new URL('../docs/SIT_MATRIX.md', import.meta.url);
 const cache = new Map(), get = file => { if (!cache.has(file)) cache.set(file, loadModel(file)); return cache.get(file); };
-const actors = subjects.filter(s => s.actions === 'humanoid' && ['quaternius', 'mixamo'].includes(s.rig)).map(s => s.id);
+const actors = subjects.filter(s => s.actions === 'humanoid' && CONTACT_RIGS.includes(s.rig)).map(s => s.id);
 const seats = subjects.filter(s => s.category === 'objects/furniture/seating').map(s => s.id);
 
 // Signed foot height over the loop, from where the feet rest (the floor, or the

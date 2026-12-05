@@ -1,4 +1,4 @@
-import { three, quaternius, polypizza, MIXAMO } from './sources.js';
+import { three, quaternius, MIXAMO, rocketbox } from './sources.js';
 import { creatureClips } from './actions.js';
 
 /*
@@ -21,11 +21,17 @@ const outfit = (id, file, label, describe, size = 1.75, more = {}) => ({
 });
 const woman = (id, file, label, describe) => outfit(id, file, label, describe, 1.65, { reparent: THIGHS_ON_HIPS });
 
+// Microsoft Rocketbox: realistic everyday people (Biped rig, A-pose bind with a built TPose rest clip).
+// Biped hangs the thighs off the spine, which would swing the legs whenever the spine bends.
+const BIPED_THIGHS = { Bip_L_Thigh: 'Bip_Pelvis', Bip_R_Thigh: 'Bip_Pelvis' };
+// One file each: the interaction fits (sitting, chopping) load a person's single file.
+const avatar = (id, path, label, describe, size) => ({
+  id, source: rocketbox(path), rig: 'biped', rest: 'TPose', actions: 'humanoid', reparent: BIPED_THIGHS, size, travel: 'line', label, describe: `realistic ${describe}`,
+});
+
 export default {
   people: [
-    { id: 'soldier', source: polypizza('PpLF4rt4ah', '1083c1d3-d1d4-4682-adf6-bc516d06ac84', 'Quaternius'), rig: 'quaternius', actions: 'humanoid',
-      ...IK_RIG,
-      label: 'soldier', describe: 'cartoon soldier in a helmet and green uniform', size: 2.1, travel: 'line' },
+    avatar('soldier', 'Professions/Military_Male_02', 'soldier', 'soldier in camouflage army fatigues and boots', 1.8),
     { id: 'dancer', source: three('Michelle.glb', MIXAMO), rig: 'mixamo', rest: 'TPose', actions: 'humanoid',
       label: 'young woman', describe: 'cartoon young woman with headphones, a crop top and yellow pants', size: 1.7, travel: 'line' },
     { id: 'mannequin', source: three('Xbot.glb', MIXAMO), rig: 'mixamo', actions: 'humanoid', size: 1.8, travel: 'line',
@@ -46,19 +52,30 @@ export default {
     { id: 'bunny_kid', source: quaternius('platformer_game_pack/Character.glb'), size: 1, travel: 'line',
       label: 'kid in a bunny suit', describe: 'cute cartoon child in a blue bunny costume',
       clips: creatureClips('CharacterArmature', ['Idle', 'Walk', 'Run', 'Jump', 'Wave', 'Yes', 'No', 'Punch', 'Duck', 'HitReact', 'Death'], 1) },
-    outfit('casual_man', 'modular_men/Casual.glb', 'man in casual clothes', 'boy or man in a t-shirt and jeans, for any everyday boy or man'),
-    outfit('businessman', 'modular_men/Suit.glb', 'man in a suit', 'businessman in a suit and tie'),
-    outfit('farmer', 'modular_men/Farmer.glb', 'farmer', 'farmer in overalls and a straw hat'),
+    avatar('casual_man', 'Adults/Male_Adult_08', 'man in casual clothes', 'man in a light blue shirt and jeans, for any everyday man', 1.78),
+    avatar('businessman', 'Professions/Business_Male_02', 'man in a suit', 'businessman in a dark suit and tie', 1.8),
+    avatar('farmer', 'Professions/Gardener_Male_01', 'farmer or gardener', 'farmer or gardener in brown work clothes, gloves and rubber boots', 1.78),
     outfit('king', 'modular_men/King.glb', 'king', 'king with a crown and a royal robe'),
     outfit('astronaut', 'modular_men/Spacesuit.glb', 'astronaut', 'astronaut in a white spacesuit'),
-    outfit('police_officer', 'modular_men/Swat.glb', 'SWAT police officer', 'police officer in black SWAT gear'),
-    outfit('construction_worker', 'modular_men/Worker.glb', 'construction worker', 'construction worker in a hard hat and safety vest'),
+    avatar('police_officer', 'Professions/Police_Male_03', 'police officer', 'police officer in a dark uniform and cap', 1.8),
+    avatar('construction_worker', 'Professions/Construction_Male_02', 'construction worker', 'construction worker in blue overalls and a white hard hat', 1.8),
     outfit('explorer', 'modular_men/Adventurer.glb', 'explorer', 'adventurer or explorer with a backpack'),
-    woman('casual_woman', 'modular_women/Casual.glb', 'woman in casual clothes', 'girl or woman in casual clothes, for any everyday girl or woman'),
-    woman('businesswoman', 'modular_women/Suit.glb', 'woman in a suit', 'businesswoman in a suit'),
+    avatar('casual_woman', 'Adults/Female_Adult_01', 'woman in casual clothes', 'woman in a pink blouse and jeans, for any everyday woman', 1.68),
+    avatar('boy', 'Children/Male_Child_01', 'boy', 'boy in a blue sweatshirt and jeans, for any everyday boy', 1.4),
+    avatar('girl', 'Children/Female_Child_01', 'girl', 'girl in a pink top and jeans, for any everyday girl', 1.4),
+    avatar('businesswoman', 'Professions/Business_Female_01', 'woman in a suit', 'businesswoman in a black suit', 1.7),
     woman('noblewoman', 'modular_women/Medieval.glb', 'medieval woman', 'medieval woman in a long dress'),
     woman('witch', 'modular_women/Witch.glb', 'witch', 'witch with a pointed hat'),
     woman('scifi_woman', 'modular_women/SciFi.glb', 'sci-fi woman', 'futuristic woman in a sci-fi outfit'),
-    woman('female_soldier', 'modular_women/Soldier.glb', 'female soldier', 'woman soldier in camouflage'),
+    avatar('female_soldier', 'Professions/Military_Female_01', 'female soldier', 'woman soldier in camouflage army fatigues and a helmet', 1.7),
+    avatar('firefighter', 'Professions/Fire_Male_01', 'firefighter', 'firefighter in a dark fireproof suit with reflective stripes and a helmet', 1.8),
+    avatar('doctor', 'Professions/Medical_Male_01', 'doctor', 'doctor in a white coat', 1.78),
+    avatar('nurse', 'Professions/Medical_Female_01', 'nurse', 'nurse in white scrubs', 1.68),
+    avatar('paramedic', 'Professions/Medical_Male_02', 'paramedic', 'paramedic or ambulance worker in a blue uniform with reflective stripes', 1.8),
+    avatar('pilot', 'Professions/Pilot_Male_01', 'airline pilot', 'airline pilot in a dark uniform and cap', 1.8),
+    avatar('chef', 'Professions/Chef_Female_01', 'chef', 'chef or cook in a white chef jacket and hat', 1.68),
+    avatar('lumberjack', 'Professions/Delivery_Male_01', 'man in a plaid shirt', 'bearded man in a red plaid shirt and jeans, like a lumberjack', 1.8),
+    avatar('security_guard', 'Professions/Security_Male_01', 'security guard', 'security guard in a grey uniform', 1.8),
+    avatar('footballer', 'Professions/Sports_Male_02', 'football player', 'football (soccer) player in a striped kit, shorts and socks', 1.8),
   ],
 };

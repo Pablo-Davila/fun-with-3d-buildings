@@ -13,6 +13,8 @@
     "construction_worker",
     "explorer",
     "casual_woman",
+    "boy",
+    "girl",
     "businesswoman",
     "noblewoman",
     "witch",
@@ -36,15 +38,15 @@
       "status": "pass",
       "gapM": 0,
       "feetM": 0,
-      "seatM": 0.28,
-      "backM": -0.198
+      "seatM": 0.263,
+      "backM": -0.188
     },
     "soldier|sofa": {
       "status": "pass",
       "gapM": 0,
       "feetM": 0,
-      "seatM": 0.343,
-      "backM": -0.141
+      "seatM": 0.333,
+      "backM": -0.281
     },
     "soldier|rocking_chair": {
       "status": "pass",
@@ -57,8 +59,8 @@
       "status": "pass",
       "gapM": 0,
       "feetM": 0,
-      "seatM": 0.441,
-      "backM": -0.217
+      "seatM": 0.376,
+      "backM": -0.267
     },
     "soldier|plain_chair": {
       "status": "pass",
@@ -106,15 +108,15 @@
       "status": "pass",
       "gapM": 0,
       "feetM": 0,
-      "seatM": 0.28,
-      "backM": -0.198
+      "seatM": 0.263,
+      "backM": -0.188
     },
     "dancer|sofa": {
       "status": "pass",
       "gapM": 0,
       "feetM": 0,
-      "seatM": 0.343,
-      "backM": -0.141
+      "seatM": 0.333,
+      "backM": -0.281
     },
     "dancer|rocking_chair": {
       "status": "pass",
@@ -127,8 +129,8 @@
       "status": "pass",
       "gapM": 0,
       "feetM": 0,
-      "seatM": 0.441,
-      "backM": -0.217
+      "seatM": 0.376,
+      "backM": -0.267
     },
     "dancer|plain_chair": {
       "status": "pass",
@@ -176,15 +178,15 @@
       "status": "pass",
       "gapM": 0,
       "feetM": 0,
-      "seatM": 0.28,
-      "backM": -0.198
+      "seatM": 0.263,
+      "backM": -0.188
     },
     "mannequin|sofa": {
       "status": "pass",
       "gapM": 0,
       "feetM": 0,
-      "seatM": 0.343,
-      "backM": -0.141
+      "seatM": 0.333,
+      "backM": -0.281
     },
     "mannequin|rocking_chair": {
       "status": "pass",
@@ -197,8 +199,8 @@
       "status": "pass",
       "gapM": 0,
       "feetM": 0,
-      "seatM": 0.441,
-      "backM": -0.217
+      "seatM": 0.376,
+      "backM": -0.267
     },
     "mannequin|plain_chair": {
       "status": "pass",
@@ -246,15 +248,15 @@
       "status": "pass",
       "gapM": 0,
       "feetM": 0,
-      "seatM": 0.28,
-      "backM": -0.198
+      "seatM": 0.263,
+      "backM": -0.188
     },
     "knight|sofa": {
       "status": "pass",
       "gapM": 0,
       "feetM": 0,
-      "seatM": 0.343,
-      "backM": -0.141
+      "seatM": 0.333,
+      "backM": -0.281
     },
     "knight|rocking_chair": {
       "status": "pass",
@@ -267,8 +269,8 @@
       "status": "pass",
       "gapM": 0,
       "feetM": 0,
-      "seatM": 0.441,
-      "backM": -0.217
+      "seatM": 0.376,
+      "backM": -0.267
     },
     "knight|plain_chair": {
       "status": "pass",
@@ -316,15 +318,15 @@
       "status": "pass",
       "gapM": 0,
       "feetM": 0,
-      "seatM": 0.28,
-      "backM": -0.198
+      "seatM": 0.263,
+      "backM": -0.188
     },
     "casual_man|sofa": {
       "status": "pass",
       "gapM": 0,
       "feetM": 0,
-      "seatM": 0.343,
-      "backM": -0.141
+      "seatM": 0.333,
+      "backM": -0.281
     },
     "casual_man|rocking_chair": {
       "status": "pass",
@@ -337,8 +339,8 @@
       "status": "pass",
       "gapM": 0,
       "feetM": 0,
-      "seatM": 0.441,
-      "backM": -0.217
+      "seatM": 0.376,
+      "backM": -0.267
     },
     "casual_man|plain_chair": {
       "status": "pass",
@@ -371,7 +373,7 @@
     "casual_man|ottoman": {
       "status": "pass",
       "gapM": 0,
-      "feetM": 0.023,
+      "feetM": 0,
       "seatM": 0.409,
       "backM": null
     },
@@ -386,15 +388,15 @@
       "status": "pass",
       "gapM": 0,
       "feetM": 0,
-      "seatM": 0.28,
-      "backM": -0.198
+      "seatM": 0.263,
+      "backM": -0.188
     },
     "businessman|sofa": {
       "status": "pass",
       "gapM": 0,
       "feetM": 0,
-      "seatM": 0.343,
-      "backM": -0.141
+      "seatM": 0.333,
+      "backM": -0.281
     },
     "businessman|rocking_chair": {
       "status": "pass",
@@ -407,8 +409,8 @@
       "status": "pass",
       "gapM": 0,
       "feetM": 0,
-      "seatM": 0.441,
-      "backM": -0.217
+      "seatM": 0.376,
+      "backM": -0.267
     },
     "businessman|plain_chair": {
       "status": "pass",
@@ -427,7 +429,7 @@
     "businessman|lounge_chair": {
       "status": "pass",
       "gapM": 0,
-      "feetM": 0.002,
+      "feetM": 0,
       "seatM": 0.422,
       "backM": -0.178
     },
@@ -441,7 +443,7 @@
     "businessman|ottoman": {
       "status": "pass",
       "gapM": 0,
-      "feetM": 0.021,
+      "feetM": 0,
       "seatM": 0.409,
       "backM": null
     },
@@ -456,15 +458,15 @@
       "status": "pass",
       "gapM": 0,
       "feetM": 0,
-      "seatM": 0.28,
-      "backM": -0.198
+      "seatM": 0.263,
+      "backM": -0.188
     },
     "farmer|sofa": {
       "status": "pass",
       "gapM": 0,
       "feetM": 0,
-      "seatM": 0.343,
-      "backM": -0.141
+      "seatM": 0.333,
+      "backM": -0.281
     },
     "farmer|rocking_chair": {
       "status": "pass",
@@ -477,8 +479,8 @@
       "status": "pass",
       "gapM": 0,
       "feetM": 0,
-      "seatM": 0.441,
-      "backM": -0.217
+      "seatM": 0.376,
+      "backM": -0.267
     },
     "farmer|plain_chair": {
       "status": "pass",
@@ -497,7 +499,7 @@
     "farmer|lounge_chair": {
       "status": "pass",
       "gapM": 0,
-      "feetM": 0.003,
+      "feetM": 0,
       "seatM": 0.422,
       "backM": -0.178
     },
@@ -511,7 +513,7 @@
     "farmer|ottoman": {
       "status": "pass",
       "gapM": 0,
-      "feetM": 0.026,
+      "feetM": 0,
       "seatM": 0.409,
       "backM": null
     },
@@ -526,15 +528,15 @@
       "status": "pass",
       "gapM": 0,
       "feetM": 0,
-      "seatM": 0.28,
-      "backM": -0.198
+      "seatM": 0.263,
+      "backM": -0.188
     },
     "king|sofa": {
       "status": "pass",
       "gapM": 0,
       "feetM": 0,
-      "seatM": 0.343,
-      "backM": -0.141
+      "seatM": 0.333,
+      "backM": -0.281
     },
     "king|rocking_chair": {
       "status": "pass",
@@ -547,8 +549,8 @@
       "status": "pass",
       "gapM": 0,
       "feetM": 0,
-      "seatM": 0.441,
-      "backM": -0.217
+      "seatM": 0.376,
+      "backM": -0.267
     },
     "king|plain_chair": {
       "status": "pass",
@@ -596,15 +598,15 @@
       "status": "pass",
       "gapM": 0,
       "feetM": 0,
-      "seatM": 0.28,
-      "backM": -0.198
+      "seatM": 0.263,
+      "backM": -0.188
     },
     "astronaut|sofa": {
       "status": "pass",
       "gapM": 0,
       "feetM": 0,
-      "seatM": 0.343,
-      "backM": -0.141
+      "seatM": 0.333,
+      "backM": -0.281
     },
     "astronaut|rocking_chair": {
       "status": "pass",
@@ -617,8 +619,8 @@
       "status": "pass",
       "gapM": 0,
       "feetM": 0,
-      "seatM": 0.441,
-      "backM": -0.217
+      "seatM": 0.376,
+      "backM": -0.267
     },
     "astronaut|plain_chair": {
       "status": "pass",
@@ -666,15 +668,15 @@
       "status": "pass",
       "gapM": 0,
       "feetM": 0,
-      "seatM": 0.28,
-      "backM": -0.198
+      "seatM": 0.263,
+      "backM": -0.188
     },
     "police_officer|sofa": {
       "status": "pass",
       "gapM": 0,
       "feetM": 0,
-      "seatM": 0.343,
-      "backM": -0.141
+      "seatM": 0.333,
+      "backM": -0.281
     },
     "police_officer|rocking_chair": {
       "status": "pass",
@@ -687,8 +689,8 @@
       "status": "pass",
       "gapM": 0,
       "feetM": 0,
-      "seatM": 0.441,
-      "backM": -0.217
+      "seatM": 0.376,
+      "backM": -0.267
     },
     "police_officer|plain_chair": {
       "status": "pass",
@@ -707,7 +709,7 @@
     "police_officer|lounge_chair": {
       "status": "pass",
       "gapM": 0,
-      "feetM": 0.004,
+      "feetM": 0,
       "seatM": 0.422,
       "backM": -0.178
     },
@@ -721,7 +723,7 @@
     "police_officer|ottoman": {
       "status": "pass",
       "gapM": 0,
-      "feetM": 0.025,
+      "feetM": 0,
       "seatM": 0.409,
       "backM": null
     },
@@ -736,15 +738,15 @@
       "status": "pass",
       "gapM": 0,
       "feetM": 0,
-      "seatM": 0.28,
-      "backM": -0.198
+      "seatM": 0.263,
+      "backM": -0.188
     },
     "construction_worker|sofa": {
       "status": "pass",
       "gapM": 0,
       "feetM": 0,
-      "seatM": 0.343,
-      "backM": -0.141
+      "seatM": 0.333,
+      "backM": -0.281
     },
     "construction_worker|rocking_chair": {
       "status": "pass",
@@ -757,8 +759,8 @@
       "status": "pass",
       "gapM": 0,
       "feetM": 0,
-      "seatM": 0.441,
-      "backM": -0.217
+      "seatM": 0.376,
+      "backM": -0.267
     },
     "construction_worker|plain_chair": {
       "status": "pass",
@@ -791,7 +793,7 @@
     "construction_worker|ottoman": {
       "status": "pass",
       "gapM": 0,
-      "feetM": 0.022,
+      "feetM": 0,
       "seatM": 0.409,
       "backM": null
     },
@@ -806,15 +808,15 @@
       "status": "pass",
       "gapM": 0,
       "feetM": 0,
-      "seatM": 0.28,
-      "backM": -0.198
+      "seatM": 0.263,
+      "backM": -0.188
     },
     "explorer|sofa": {
       "status": "pass",
       "gapM": 0,
-      "feetM": 0,
-      "seatM": 0.343,
-      "backM": -0.141
+      "feetM": 0.018,
+      "seatM": 0.333,
+      "backM": -0.281
     },
     "explorer|rocking_chair": {
       "status": "pass",
@@ -827,8 +829,8 @@
       "status": "pass",
       "gapM": 0,
       "feetM": 0,
-      "seatM": 0.441,
-      "backM": -0.217
+      "seatM": 0.376,
+      "backM": -0.267
     },
     "explorer|plain_chair": {
       "status": "pass",
@@ -876,15 +878,15 @@
       "status": "pass",
       "gapM": 0,
       "feetM": 0,
-      "seatM": 0.28,
-      "backM": -0.198
+      "seatM": 0.263,
+      "backM": -0.188
     },
     "casual_woman|sofa": {
       "status": "pass",
       "gapM": 0,
       "feetM": 0,
-      "seatM": 0.343,
-      "backM": -0.141
+      "seatM": 0.333,
+      "backM": -0.281
     },
     "casual_woman|rocking_chair": {
       "status": "pass",
@@ -897,8 +899,8 @@
       "status": "pass",
       "gapM": 0,
       "feetM": 0,
-      "seatM": 0.441,
-      "backM": -0.217
+      "seatM": 0.376,
+      "backM": -0.267
     },
     "casual_woman|plain_chair": {
       "status": "pass",
@@ -942,19 +944,160 @@
       "seatM": 0.476,
       "backM": -0.327
     },
+    "boy|armchair": {
+      "status": "pass",
+      "gapM": 0,
+      "feetM": 0,
+      "seatM": 0.263,
+      "backM": -0.188
+    },
+    "boy|sofa": {
+      "status": "pass",
+      "gapM": 0,
+      "feetM": 0,
+      "seatM": 0.333,
+      "backM": -0.281
+    },
+    "boy|rocking_chair": {
+      "status": "pass",
+      "gapM": 0,
+      "feetM": 0,
+      "seatM": 0.463,
+      "backM": -0.269
+    },
+    "boy|wooden_chair": {
+      "status": "pass",
+      "gapM": 0,
+      "feetM": 0,
+      "seatM": 0.376,
+      "backM": -0.267
+    },
+    "boy|plain_chair": {
+      "status": "pass",
+      "gapM": 0,
+      "feetM": 0,
+      "seatM": 0.46,
+      "backM": -0.167
+    },
+    "boy|bar_stool": {
+      "status": "pass",
+      "gapM": 0,
+      "feetM": 0,
+      "seatM": 0.681,
+      "backM": null
+    },
+    "boy|lounge_chair": {
+      "status": "pass",
+      "gapM": 0,
+      "feetM": 0,
+      "seatM": 0.422,
+      "backM": -0.178
+    },
+    "boy|bench": {
+      "status": "pass",
+      "gapM": 0,
+      "feetM": 0,
+      "seatM": 0.353,
+      "backM": -0.337
+    },
+    "boy|ottoman": {
+      "status": "pass",
+      "gapM": 0,
+      "feetM": 0,
+      "seatM": 0.409,
+      "backM": null
+    },
+    "boy|office_chair": {
+      "status": "fail",
+      "gapM": 0,
+      "feetM": 0,
+      "seatM": 0.476,
+      "backM": -0.327,
+      "reason": "leg_pose"
+    },
+    "girl|armchair": {
+      "status": "pass",
+      "gapM": 0,
+      "feetM": 0,
+      "seatM": 0.263,
+      "backM": -0.188
+    },
+    "girl|sofa": {
+      "status": "pass",
+      "gapM": 0,
+      "feetM": 0,
+      "seatM": 0.333,
+      "backM": -0.281
+    },
+    "girl|rocking_chair": {
+      "status": "pass",
+      "gapM": 0,
+      "feetM": 0,
+      "seatM": 0.463,
+      "backM": -0.269
+    },
+    "girl|wooden_chair": {
+      "status": "pass",
+      "gapM": 0,
+      "feetM": 0,
+      "seatM": 0.376,
+      "backM": -0.267
+    },
+    "girl|plain_chair": {
+      "status": "pass",
+      "gapM": 0,
+      "feetM": 0,
+      "seatM": 0.46,
+      "backM": -0.167
+    },
+    "girl|bar_stool": {
+      "status": "pass",
+      "gapM": 0,
+      "feetM": 0,
+      "seatM": 0.681,
+      "backM": null
+    },
+    "girl|lounge_chair": {
+      "status": "pass",
+      "gapM": 0,
+      "feetM": 0,
+      "seatM": 0.422,
+      "backM": -0.178
+    },
+    "girl|bench": {
+      "status": "pass",
+      "gapM": 0,
+      "feetM": 0,
+      "seatM": 0.353,
+      "backM": -0.337
+    },
+    "girl|ottoman": {
+      "status": "pass",
+      "gapM": 0,
+      "feetM": 0,
+      "seatM": 0.409,
+      "backM": null
+    },
+    "girl|office_chair": {
+      "status": "pass",
+      "gapM": 0,
+      "feetM": 0,
+      "seatM": 0.476,
+      "backM": -0.327
+    },
     "businesswoman|armchair": {
       "status": "pass",
       "gapM": 0,
       "feetM": 0,
-      "seatM": 0.28,
-      "backM": -0.198
+      "seatM": 0.263,
+      "backM": -0.188
     },
     "businesswoman|sofa": {
       "status": "pass",
       "gapM": 0,
       "feetM": 0,
-      "seatM": 0.343,
-      "backM": -0.141
+      "seatM": 0.333,
+      "backM": -0.281
     },
     "businesswoman|rocking_chair": {
       "status": "pass",
@@ -967,8 +1110,8 @@
       "status": "pass",
       "gapM": 0,
       "feetM": 0,
-      "seatM": 0.441,
-      "backM": -0.217
+      "seatM": 0.376,
+      "backM": -0.267
     },
     "businesswoman|plain_chair": {
       "status": "pass",
@@ -1016,15 +1159,15 @@
       "status": "pass",
       "gapM": 0,
       "feetM": 0,
-      "seatM": 0.28,
-      "backM": -0.198
+      "seatM": 0.263,
+      "backM": -0.188
     },
     "noblewoman|sofa": {
       "status": "pass",
       "gapM": 0,
       "feetM": 0,
-      "seatM": 0.343,
-      "backM": -0.141
+      "seatM": 0.333,
+      "backM": -0.281
     },
     "noblewoman|rocking_chair": {
       "status": "pass",
@@ -1037,8 +1180,8 @@
       "status": "pass",
       "gapM": 0,
       "feetM": 0,
-      "seatM": 0.441,
-      "backM": -0.217
+      "seatM": 0.376,
+      "backM": -0.267
     },
     "noblewoman|plain_chair": {
       "status": "pass",
@@ -1086,15 +1229,15 @@
       "status": "pass",
       "gapM": 0,
       "feetM": 0,
-      "seatM": 0.28,
-      "backM": -0.198
+      "seatM": 0.263,
+      "backM": -0.188
     },
     "witch|sofa": {
       "status": "pass",
       "gapM": 0,
       "feetM": 0,
-      "seatM": 0.343,
-      "backM": -0.141
+      "seatM": 0.333,
+      "backM": -0.281
     },
     "witch|rocking_chair": {
       "status": "pass",
@@ -1107,8 +1250,8 @@
       "status": "pass",
       "gapM": 0,
       "feetM": 0,
-      "seatM": 0.441,
-      "backM": -0.217
+      "seatM": 0.376,
+      "backM": -0.267
     },
     "witch|plain_chair": {
       "status": "pass",
@@ -1156,15 +1299,15 @@
       "status": "pass",
       "gapM": 0,
       "feetM": 0,
-      "seatM": 0.28,
-      "backM": -0.198
+      "seatM": 0.263,
+      "backM": -0.188
     },
     "scifi_woman|sofa": {
       "status": "pass",
       "gapM": 0,
       "feetM": 0,
-      "seatM": 0.343,
-      "backM": -0.141
+      "seatM": 0.333,
+      "backM": -0.281
     },
     "scifi_woman|rocking_chair": {
       "status": "pass",
@@ -1177,8 +1320,8 @@
       "status": "pass",
       "gapM": 0,
       "feetM": 0,
-      "seatM": 0.441,
-      "backM": -0.217
+      "seatM": 0.376,
+      "backM": -0.267
     },
     "scifi_woman|plain_chair": {
       "status": "pass",
@@ -1226,15 +1369,15 @@
       "status": "pass",
       "gapM": 0,
       "feetM": 0,
-      "seatM": 0.28,
-      "backM": -0.198
+      "seatM": 0.263,
+      "backM": -0.188
     },
     "female_soldier|sofa": {
       "status": "pass",
       "gapM": 0,
       "feetM": 0,
-      "seatM": 0.343,
-      "backM": -0.141
+      "seatM": 0.333,
+      "backM": -0.281
     },
     "female_soldier|rocking_chair": {
       "status": "pass",
@@ -1247,8 +1390,8 @@
       "status": "pass",
       "gapM": 0,
       "feetM": 0,
-      "seatM": 0.441,
-      "backM": -0.217
+      "seatM": 0.376,
+      "backM": -0.267
     },
     "female_soldier|plain_chair": {
       "status": "pass",

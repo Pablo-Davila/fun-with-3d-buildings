@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { byId } from '/shared/catalog/index.js';
 import { sure } from '/shared/interpret.js';
-import { Subject, setupLoader, prefetch } from './subject.js';
+import { Subject, setupLoader, prefetch, trackRadius } from './subject.js';
 import {updateInteractions} from './interaction.js';
 import {continuingParticipants, layoutSubjects} from './layout.js';
 import { WIND_DIRECTION, windSpeed, GUST, LIGHT_PRESETS, SUN_LUX, SHOT_PRESETS, SHOT_FLOOR, SHOT_REACH, LENS_FOV, GRADE_TINTS, blendPresets, blendColors, motionUniforms } from './effects.js';
@@ -346,11 +346,16 @@ export async function createStage(canvas) {
     }
     const present = [...subjects.values()].filter(s => s && !s.leaving);
     stage.extent = Math.max(4, ...present.map(s => s.home.length() + Math.max(s.footprint.width, s.footprint.depth) / 2));
-    // The lines travellers walk: x, z (the middle), dx, dz (the heading), length (each way), width (each side).
-    stage.lanes = present.filter(s => s.def.travel === 'line' && !s.interaction && s.plan.travel > .1).map(s => ({
-      x: s.home.x, z: s.home.z, dx: Math.sin(s.heading), dz: Math.cos(s.heading),
-      length: s.layoutPathLength ?? stage.pathLength, width: Math.max(s.footprint.width, s.footprint.depth) / 2,
-    }));
+    // The ground travellers walk: x, z (the middle), dx, dz (the heading), length (each way), width (each side).
+    // Each walks out along its heading and back one lane over to its left, turning round
+    // at the ends (subject.js), so its ground is centred one turn's radius to the left.
+    stage.lanes = present.filter(s => s.def.travel === 'line' && !s.interaction && s.plan.travel > .1).map(s => {
+      const radius = trackRadius(s.footprint), dx = Math.sin(s.heading), dz = Math.cos(s.heading);
+      return {
+        x: s.home.x + dz * radius, z: s.home.z - dx * radius, dx, dz,
+        length: (s.layoutPathLength ?? stage.pathLength) + radius, width: Math.max(s.footprint.width, s.footprint.depth) / 2 + radius,
+      };
+    });
   }
 
   // Camera: fit the subjects' layout box, blended across Jev's shot distribution,
@@ -362,7 +367,7 @@ export async function createStage(canvas) {
     camera.setViewOffset(view.width, view.height, view.right / 2, view.bottom / 2, view.width, view.height);
     camera.updateProjectionMatrix();
   }
-  const goal = { position: new THREE.Vector3(0, 1.6, 7), target: new THREE.Vector3(0, .9, 0), azimuth: .18, side: .18, main: null, shoulder: null, ride: new THREE.Vector3() };
+  const goal = { position: new THREE.Vector3(0, 1.6, 7), target: new THREE.Vector3(0, .9, 0), azimuth: .18, side: .18, main: null, shoulder: null, ride: new THREE.Vector3(), spot: new THREE.Vector3(0, 1.6, 7) };
   let moveStarted = 0, easeUntil = 0, castFrom = 0;
   // The last frame's framing, and when a pending cut is taken (0 for none).
   const cut = { position: new THREE.Vector3(), target: new THREE.Vector3(), at: 0, now: null };
@@ -437,6 +442,8 @@ export async function createStage(canvas) {
       goal.position.addScaledVector(position, w); goal.target.addScaledVector(look, w); total += w;
     }
     goal.position.divideScalar(total || 1); goal.target.divideScalar(total || 1);
+    // Where the shot stands before the moves below carry it about: the plants keep off the ground between here and the cast.
+    goal.spot.copy(goal.position);
 
     // Over the shoulder: from just behind a second character, looking at the main one.
     const shoulder = cam.side.over_shoulder ?? 0;
@@ -644,7 +651,7 @@ export async function createStage(canvas) {
     const outdoors = place.update(dt, {
       setting: shown ? byId.get(p.setting) ?? null : null, build: p?.build ?? null,
       ground: { snow: p?.ground.snow ?? 0, puddles: p?.ground.puddles ?? 0, current: p?.ground.current ?? 0 },
-      wind: now.wind * gust, seaWind: p?.wind ?? .1, key: moonlight.moon.light.intensity > key.intensity ? moonlight.moon.light : key, skyLight, foam: now.foam, side: goal.side, extent: stage.extent, lanes: stage.lanes,
+      wind: now.wind * gust, seaWind: p?.wind ?? .1, key: moonlight.moon.light.intensity > key.intensity ? moonlight.moon.light : key, skyLight, foam: now.foam, side: goal.side, extent: stage.extent, lanes: stage.lanes, view: goal.spot,
     });
     // Outdoors the sky fills the background, its sun where the key light comes from; it re-bakes
     // only when its sun or haze has moved; it also lights the models softly.
@@ -731,9 +738,8 @@ export async function createStage(canvas) {
     for (const source of sources) for (const { effect, amount } of source.emit) wanted.push({ key: source.key + ':' + effect, effect, amount, position: source.position });
     particles.update(dt, wanted, blowing);
 
-    // Continuous changes (a follow, an orbit) ease; a jump in the framing (a new shot,
-    // a walker wrapping round its path) is a cut once the new framing holds still. The
-    // start screen's moves always ease.
+    // Continuous changes (a follow, an orbit) ease; a jump in the framing (a new shot) is
+    // a cut once the new framing holds still. The start screen's moves always ease.
     if (intro.active) easeUntil = time + 2.5;
     const jump = goal.position.distanceTo(cut.position) + goal.target.distanceTo(cut.target) > CUT * goal.position.distanceTo(goal.target);
     cut.position.copy(goal.position); cut.target.copy(goal.target);

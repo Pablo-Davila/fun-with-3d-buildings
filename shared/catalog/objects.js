@@ -1,17 +1,18 @@
-import { quaternius, polypizza } from './sources.js';
+import { quaternius, polypizza, kaykit } from './sources.js';
 
 // Everyday props: cartoon and low-poly models that take count, place, size and facing.
 const prop = (id, source, label, describe, size, more = {}) => ({ id, source, label, describe, size, ...more });
 const q = path => quaternius(path + '.glb');
+const kk = name => kaykit('furniture', name), kr = name => kaykit('restaurant', name);
 const CC_BY = 'CC-BY 3.0', GOOGLE = 'Poly by Google';
 
 export default {
   'objects/furniture/seating': [
-    prop('armchair', polypizza('myd1WSucAz', '2584a961-1b06-4fb7-ba7d-1074b52ca908', 'CreativeTrio'), 'armchair', 'black leather armchair', .9),
-    prop('sofa', q('house_interior_pack/Couch_Medium1'), 'sofa', 'blue sofa (couch)', 2),
+    prop('armchair', kk('armchair_pillows'), 'armchair', 'yellow padded armchair with a cushion', .95),
+    prop('sofa', kk('couch_pillows'), 'sofa', 'yellow padded sofa (couch) with cushions', 2),
     prop('rocking_chair', polypizza('Gnst85J3vK', '18d3cbd3-6123-48dd-84f7-ce64c2479127', 'CreativeTrio'), 'rocking chair', 'wooden rocking chair with a cushion that rocks back and forth', 1.1,
       { rock: { axis: 'x', degrees: 9, period: 2.4, ask: 'Is the rocking chair rocking?' } }),
-    prop('wooden_chair', q('house_interior_pack/Chair_1'), 'wooden chair', 'wooden chair with a ladder back', 1),
+    prop('wooden_chair', kk('chair_A_wood'), 'wooden chair', 'wooden chair with a slatted back', .95),
     prop('plain_chair', polypizza('vHyrBYPBum', 'fca1766a-cc7b-4e22-a60f-49689446bd46', 'Kenney'), 'plain chair', 'simple light-wood chair', .9, { yaw: Math.PI }),
     prop('bar_stool', polypizza('2do92chR2k', '92b747ab-ed11-47f4-bcfb-a218b0b7e439', 'Kenney'), 'bar stool', 'tall bar stool with a red seat', .75,
       { footrest: { height: .26, reach: .12 } }),
@@ -21,21 +22,21 @@ export default {
     prop('office_chair', polypizza('UfKvrZBK6C', 'ac2301f3-af86-435a-885a-d8f1a32f9f76', 'Quaternius'), 'office chair', 'blue swivel office chair on wheels', 1.1),
   ],
   'objects/furniture/tables': [
-    prop('coffee_table', polypizza('y4ZU5S7RuD', '68c4bcbd-0c5d-42ee-ab91-4cce6672fa18', 'Kenney'), 'coffee table', 'low wooden coffee table', 1.1),
-    prop('dining_table', polypizza('KndwzSWSHR', 'f5a05305-781b-46b0-8ccb-a6928f551ba8', 'CreativeTrio'), 'dining table', 'long wooden dining table', 1.8),
-    prop('round_table', q('house_interior_pack/Table_RoundSmall'), 'round table', 'small round pedestal table', .9),
-    prop('side_table', polypizza('8gAkbKs1ii', '8fd51b09-9366-4d4e-a7cd-86add1e5583a', 'CreativeTrio'), 'side table', 'small side table with a drawer', .6),
+    prop('coffee_table', kk('table_medium'), 'coffee table', 'low square wooden coffee table', .9),
+    prop('dining_table', kk('table_medium_long'), 'dining table', 'long wooden dining table', 1.8),
+    prop('round_table', kr('table_round_A'), 'round table', 'round wooden table', .9),
+    prop('side_table', kk('table_small'), 'side table', 'small square wooden side table', .55),
     prop('desk', polypizza('V86Go2rlnq', '91c2bf8d-0876-4801-abd3-8dd5d017ecbd', 'Quaternius'), 'desk', 'wooden desk with drawers', 1.5),
     prop('picnic_table', polypizza('LM6QWe8kFT', '95f17ebc-7edb-4c8b-a073-1b8f910b1497', 'J-Toastie', CC_BY), 'picnic table', 'wooden picnic table with benches', 1.8),
   ],
   'objects/furniture/storage': [
-    prop('nightstand', q('house_interior_pack/NightStand_1'), 'nightstand', 'bedside nightstand with a drawer', .6),
-    prop('cabinet', polypizza('wOiMrnUuhe', '57d9a5e8-3130-42eb-b436-28e1586facc0', 'CreativeTrio'), 'cabinet', 'dark wooden cabinet with two doors', 1),
+    prop('nightstand', kk('cabinet_small'), 'nightstand', 'bedside nightstand with a drawer', .55),
+    prop('cabinet', kk('cabinet_medium'), 'cabinet', 'low wooden cabinet (dresser) with drawers', 1.1),
     prop('bookcase', polypizza('tACDGJ4CGW', '7d59d0aa-6447-4bbb-afc7-0452e9a34353', 'Quaternius'), 'bookcase', 'tall bookcase full of books', 2),
   ],
   'objects/furniture/beds': [
-    prop('double_bed', q('house_interior_pack/Bed_King'), 'double bed', 'big double bed with pillows', 2.1),
-    prop('single_bed', q('house_interior_pack/Bed_Single'), 'single bed', 'single bed with a pillow', 2),
+    prop('double_bed', kk('bed_double_A'), 'double bed', 'big wooden double bed with pillows and a blanket', 2.1),
+    prop('single_bed', kk('bed_single_A'), 'single bed', 'wooden single bed with a pillow and a blanket', 2),
   ],
   'objects/lighting': [
     prop('lantern', polypizza('CtHBJ1ufeW', 'ecbc7b04-09ca-4068-bb3c-4e5ce1163c9a', 'Kay Lousberg'), 'lantern', 'lantern', .4),
@@ -56,7 +57,7 @@ export default {
   'objects/appliances': [
     prop('ceiling_fan', polypizza('6UCDIZTNn3', '5eff391b-985b-4f7f-8ab2-5475ed012c2d', 'Kenney'), 'ceiling fan', 'ceiling fan whose blades spin', 1.2,
       { place: 'hang', spin: { nodes: ['ceilingFan', 'ceilingFan_1'], axis: 'y', rps: 2.5, ask: 'Is the ceiling fan switched on with its blades spinning?' } }),
-    prop('refrigerator', polypizza('McgsrFB5x6', 'd8314c0e-41d5-4530-bd81-633815bd92b7', 'Kenney'), 'refrigerator', 'tall kitchen refrigerator', 1.9, { yaw: Math.PI }),
+    prop('refrigerator', kr('fridge_A'), 'refrigerator', 'tall rounded kitchen refrigerator', 1.9),
     prop('microwave', polypizza('vUsvf2HGDv', '69b6d111-3ae6-4f6d-8f23-4ded92a021ab', 'Kenney'), 'microwave', 'microwave oven', .5, { yaw: Math.PI }),
     prop('kettle', polypizza('vhYEWaQZvT', '40fe822f-4f0d-4361-b313-d84219ba511c', 'Isa Lousberg'), 'kettle', 'kettle', .25),
     prop('cash_register', polypizza('crXBxFOkCIp', '5a95f197-8be6-4dd7-a2d6-06ef6764bda2', GOOGLE, CC_BY), 'cash register', 'old-fashioned shop cash register', .45),
@@ -73,12 +74,12 @@ export default {
   ],
   'objects/kitchen': [
     prop('teapot', polypizza('3pxNWuQ-iii', '320228e3-b013-4364-a06c-396081e6227a', GOOGLE, CC_BY), 'teapot', 'white teapot', .3),
-    prop('bowl', polypizza('cXIpPoXb1U', '92c5403a-c9ab-47bc-b424-70be152d73db', 'Quaternius'), 'bowl', 'bowl', .2),
-    prop('cooking_pot', q('survival_pack/Pot'), 'cooking pot', 'black cooking pot', .35),
+    prop('bowl', kr('bowl'), 'bowl', 'white bowl', .2),
+    prop('cooking_pot', kr('pot_A'), 'cooking pot', 'grey cooking pot with handles', .35),
     prop('jug', polypizza('7UhWqp0uQKV', '365abc18-2c58-4c96-9d94-ac9299120be9', GOOGLE, CC_BY), 'jug', 'clay water jug', .3),
     prop('bottle', polypizza('NvGUg8c03o', '0df83eb7-c2bb-4261-876c-7d621ab2e099', 'Kenney'), 'bottle', 'bottle of wine', .3),
-    prop('frying_pan', q('survival_pack/Pan'), 'frying pan', 'frying pan', .45),
-    prop('cutting_board', polypizza('UoT4Lba9BX', 'c24eb332-4da1-4806-81fa-9391370a78fb', 'Kenney'), 'cutting board', 'cutting board', .4),
+    prop('frying_pan', kr('pan_A'), 'frying pan', 'frying pan', .45),
+    prop('cutting_board', kr('cuttingboard'), 'cutting board', 'wooden cutting board', .4),
   ],
   'objects/food': [
     prop('apple', polypizza('o4Of5itnxB', 'd4144726-3971-4a88-adb4-594deb9cf9f8', 'Kenney'), 'apple', 'red apple', .08),

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { BASE_CASES, CHECKS, buildInteractionSuite, validateScenario, evaluateEvidence } from '../shared/interaction-suite.js';
 import audit from '../shared/interaction-assets.js';
-import { byId } from '../shared/catalog/index.js';
+import { byId, fileOf } from '../shared/catalog/index.js';
 import { loadModel } from './helpers/load-model.js';
 
 const cases=buildInteractionSuite(), get=(base,variant='reference')=>cases.find(c=>c.id===base+'/'+variant);
@@ -56,7 +56,7 @@ test('stateful stories preserve item identity, dependencies, and ordered joint g
 });
 test('asset variants include multiple human skeletons without changing interaction roles',()=>{
   const c=get('chop','actor_rig_swap');assert.equal(byId.get(c.entities[0].asset).rig,'mixamo');
-  assert.equal(byId.get(get('chop').entities[0].asset).rig,'quaternius');
+  assert.equal(byId.get(get('chop').entities[0].asset).rig,'biped');
   assert.deepEqual(c.steps,get('chop').steps);
   assert.ok(!get('approach','actor_rig_swap'));
 });
@@ -86,7 +86,7 @@ test('generated audit matches current cases, models, motions and controller gaps
 });
 test('replacement props expose missing articulation clips and parts instead of claiming usable motion',async()=>{
   for(const [asset,id] of [['refrigerator','open_fridge/reference'],['cabinet','open_cabinet/reference'],['treasure_chest','open_chest/reference']]){
-    const model=await loadModel(byId.get(asset).file),row=audit.results.find(r=>r.id===id);
+    const model=await loadModel(fileOf(byId.get(asset))),row=audit.results.find(r=>r.id===id);
     assert.equal(model.animations.length,0,asset);
     assert.equal(row.runtime,'unsupported');
     assert.ok(row.motions.every(m=>!m.found&&!m.moving));

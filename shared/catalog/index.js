@@ -70,10 +70,13 @@ import { quaternius, kenneyPack } from './sources.js';
 export { HUMANOID_ACTIONS, HUMANOID_SOURCES };
 
 // The generic word for each category, used when the text names no specific model.
+// Humanoid rigs the contact fits (sit, grasp, strike, carry) are measured for.
+export const CONTACT_RIGS = ['quaternius', 'mixamo', 'biped'];
+
 export const CATEGORIES = {
   'animals/mammals': 'animal (mammal)', 'animals/dinosaurs': 'dinosaur',
   'animals/critters': 'small creature (frog, rat, crab, snake, spider or insect)', 'animals/birds': 'bird',
-  'animals/sea': 'fish or sea creature', people: 'person or character',
+  'animals/sea': 'fish or sea creature', people: 'human person or humanlike character (not an animal)',
   'plants/houseplants': 'houseplant or potted plant', 'plants/garden': 'outdoor plant, grass or flowers', 'plants/trees': 'tree',
   'vehicles/cars': 'car or truck', 'vehicles/boats': 'boat or ship',
   'objects/furniture/seating': 'chair, sofa or other seat', 'objects/furniture/tables': 'table or desk',
@@ -94,6 +97,9 @@ export const subjects = [animals, people, plants, vehicles, objects].flatMap(mod
     forms: def.forms && Object.fromEntries(Object.entries(def.forms).map(([form, spec]) => [form, { ...spec, file: `${category}/${def.id}.${form}.glb` }])),
     clips: def.actions === 'humanoid' ? { ...library, ...def.clips } : def.clips,
   }))));
+
+// The file of a subject's form (its first form when none or an unknown one is named).
+export const fileOf = (def, form) => def.forms ? (def.forms[form] ?? Object.values(def.forms)[0]).file : def.file;
 
 // Models the interface shows by itself, never offered to Jev: the start screen's book.
 export const UI_MODELS = {

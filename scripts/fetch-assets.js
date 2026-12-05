@@ -15,6 +15,7 @@ import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
 import draco3d from 'draco3dgltf';
 import sharp from 'sharp';
 import { Matrix4, Vector3, Quaternion } from 'three';
+import { readFbx } from './fbx-to-gltf.js';
 import { modelFiles, textures, HUMANOID_ACTIONS, HUMANOID_SOURCES } from '../shared/catalog/index.js';
 
 const root = new URL('../assets/', import.meta.url);
@@ -153,12 +154,14 @@ const readOne = url => url.endsWith('.gltf') ? readGltf({ url }) : download(url)
 // A source with `merge` files gets their models added to its own scene.
 async function readSource(source, cutout) {
   if (source.polyhaven) return readPolyHaven(source, cutout);
+  if (source.fbx) return readFbx(source, { download, io });
   if (source.downloaded) {
     const path = new URL('downloads/' + source.downloaded, root);
     if (!await exists(path)) throw new Error(`download ${source.page} and save it as assets/downloads/${source.downloaded}`);
     return io.readBinary(await readFile(path));
   }
-  const document = await readOne(source.url);
+  // A .gltf whose buffers and images are listed in `include` (KayKit) is read with them.
+  const document = source.include ? await readGltf(source) : await readOne(source.url);
   for (const url of source.merge ?? []) {
     mergeDocuments(document, await readOne(url));
     const [scene, ...others] = document.getRoot().listScenes();

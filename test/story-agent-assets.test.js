@@ -38,8 +38,8 @@ test('the real unreachable ground-apple fit is blocked before scene commit',asyn
   assert.equal(agent.state.phase,'blocked');assert.equal(mounts,0);assert.ok(agent.state.result.gapM>.2);
 });
 
-test('the replacement crate is rejected without attaching the fruit',async()=>{
+test('the replacement crate is within reach of the farmer and mounts the pickup once',async()=>{
   let mounts=0;const agent=createStoryAgent({prepare,mount:()=>{mounts++;}});
   await agent.apply(plan('crate'),agent.invalidate());
-  assert.equal(agent.state.phase,'blocked');assert.equal(mounts,0);assert.ok(agent.state.result.gapM>.03);
+  assert.equal(agent.state.phase,'acting');assert.equal(mounts,1);assert.ok(agent.state.result.gapM<=.03);
 });
