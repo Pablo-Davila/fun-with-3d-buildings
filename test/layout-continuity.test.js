@@ -8,7 +8,7 @@ import {continuingParticipants,layoutSubjects} from '../client/scene/layout.js';
 import {loadModel} from './helpers/load-model.js';
 
 const models=new Map(),choice=value=>({choice:value,probabilities:{[value]:1}});
-before(async()=>{for(const id of ['fox','horse','oak_tree']){const def=byId.get(id);models.set(id,await loadModel(def.file??def.forms.summer.file));}});
+before(async()=>{for(const id of ['fox','horse','oak_tree']){const def=byId.get(id);models.set(id,await loadModel(def.file??(def.forms.summer??Object.values(def.forms)[0]).file));}});
 const plan=(tree=false,extra={})=>interpret({
   'fox.present':{noul:1},'horse.present':{noul:1},'fox.interaction':choice('approach'),'fox.target':choice('horse'),
   ...(tree?{'oak_tree.present':{noul:1},'oak_tree.depth':choice('back')}:{}),...extra,

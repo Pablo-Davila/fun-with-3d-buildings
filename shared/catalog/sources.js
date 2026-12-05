@@ -39,9 +39,16 @@ export const kaykit = (pack, name) => {
   const base = `${KAYKIT}${repo}/${commit}/${dir}`;
   return { url: base + name + '.gltf', include: { [name + '.bin']: { url: base + name + '.bin' }, [texture]: { url: base + texture } }, page, credit: 'Kay Lousberg (KayKit), CC0 1.0' };
 };
-// Microsoft Rocketbox avatars (MIT): a rigged FBX per avatar, its textures beside it; converted by scripts/fbx-to-gltf.js.
-const ROCKETBOX = 'https://raw.githubusercontent.com/microsoft/Microsoft-Rocketbox/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/Avatars/';
-export const rocketbox = path => ({
-  fbx: `${ROCKETBOX}${path}/Export/${path.split('/').pop()}.fbx`, textures: `${ROCKETBOX}${path}/Textures/`, url: `${ROCKETBOX}${path}/Export/${path.split('/').pop()}.fbx`,
-  page: 'https://github.com/microsoft/Microsoft-Rocketbox', credit: 'Microsoft Rocketbox avatars, MIT License',
+// Microsoft Rocketbox avatars and animals (MIT): a rigged FBX each, its textures beside it; converted by scripts/fbx-to-gltf.js.
+const ROCKETBOX = 'https://raw.githubusercontent.com/microsoft/Microsoft-Rocketbox/0943055db6ec570bcef9f2c8b41c9e5467c808f9/Assets/';
+const rocketboxModel = (path, credit) => {
+  const fbx = `${ROCKETBOX}${path}/Export/${path.split('/').pop()}.fbx`;
+  return { fbx, textures: `${ROCKETBOX}${path}/Textures/`, url: fbx, page: 'https://github.com/microsoft/Microsoft-Rocketbox', credit };
+};
+export const rocketbox = path => rocketboxModel('Avatars/' + path, 'Microsoft Rocketbox avatars, MIT License');
+// An animal is published without clips: `clipsFrom` names a model whose clips it takes
+// ({ source, bones: { its bone: that model's bone } }, the root first; see scripts/retarget-clips.js).
+export const rocketboxAnimal = (name, { source, bones }) => ({
+  ...rocketboxModel('Animals/' + name, `Microsoft Rocketbox animals, MIT License; animation from ${source.credit}`),
+  clipsFrom: { url: source.url, bones },
 });

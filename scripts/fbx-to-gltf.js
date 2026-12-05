@@ -3,14 +3,19 @@
  * three.js parses the FBX, GLTFExporter writes it, and the TGA textures each material
  * names (in the avatar's Textures folder) are decoded, shrunk and attached.
  * Biped bone names lose their Bip01/Bip02 number so every avatar shares one rig,
- * and a one-frame `TPose` clip raises the upper arms from the file's A-pose
- * bind pose, as the humanoid retargeting expects of a rest clip.
+ * and a person gets a one-frame `TPose` clip that raises the upper arms from the
+ * file's A-pose bind pose, as the humanoid retargeting expects of a rest clip.
+ * A model published without clips (the Rocketbox animals) can take another model's
+ * clips (`clipsFrom`: its .glb and a bone map), baked onto its bones by retarget-clips.js.
  */
 import * as THREE from 'three';
 import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { TGALoader } from 'three/addons/loaders/TGALoader.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'meshoptimizer';
 import sharp from 'sharp';
+import { bakeClips } from './retarget-clips.js';
 
 // GLTFExporter reads its output blobs with FileReader, which Node lacks.
 globalThis.FileReader ??= class {
@@ -54,9 +59,19 @@ async function texture(document, download, url, { alpha }) {
   return document.createTexture(url.split('/').pop()).setImage(bytes).setMimeType(alpha ? 'image/png' : 'image/jpeg');
 }
 
-export async function readFbx({ fbx, textures }, { download, io }) {
+// The other model's scene and clips, read without its textures (Node has no image decoder).
+async function readClipSource(url, { download, io }) {
+  const document = await io.readBinary(await download(url));
+  for (const texture of document.getRoot().listTextures()) texture.dispose();
+  const bytes = await io.writeBinary(document);
+  return new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), '');
+}
+
+export async function readFbx({ fbx, textures, clipsFrom }, { download, io }) {
   const root = parseFbx(await download(fbx));
   root.traverse(node => { if (node.isBone) node.name = node.name.replace(/^Bip0\d/, 'Bip'); });
+  const clips = clipsFrom ? bakeClips(root, await readClipSource(clipsFrom.url, { download, io }), clipsFrom.bones)
+    : root.getObjectByName('Bip_L_UpperArm') ? [tPose(root)] : [];
   // The exporter writes plain materials; their maps are attached below from the files the FBX names.
   const maps = {};
   root.traverse(node => {
@@ -67,7 +82,7 @@ export async function readFbx({ fbx, textures }, { download, io }) {
     };
     node.material = Array.isArray(node.material) ? node.material.map(plain) : plain(node.material);
   });
-  const glb = await new GLTFExporter().parseAsync(root, { binary: true, animations: [tPose(root)] });
+  const glb = await new GLTFExporter().parseAsync(root, { binary: true, animations: clips });
   const document = await io.readBinary(new Uint8Array(glb));
   for (const material of document.getRoot().listMaterials()) {
     const { color, normal } = maps[material.getName()], alpha = material.getAlphaMode() === 'BLEND';

@@ -610,9 +610,9 @@ export async function createStage(canvas) {
     for (const source of sources) for (const { effect, amount } of source.emit) wanted.push({ key: source.key + ':' + effect, effect, amount, position: source.position });
     particles.update(dt, wanted, now.wind);
 
-    // Continuous changes (a follow, an orbit) ease; a jump in the framing (a new shot,
-    // a walker wrapping round its path) is a cut once the new framing holds still. The
-    // start screen's moves, and the turn from it to the first scene, always ease.
+    // Continuous changes (a follow, an orbit) ease; a jump in the framing (a new shot) is
+    // a cut once the new framing holds still. The start screen's moves, and the turn from
+    // it to the first scene, always ease.
     if (intro.active || intro.close > 0 || intro.weight > .01) easeUntil = time + 2.5;
     const jump = goal.position.distanceTo(cut.position) + goal.target.distanceTo(cut.target) > CUT * goal.position.distanceTo(goal.target);
     cut.position.copy(goal.position); cut.target.copy(goal.target);

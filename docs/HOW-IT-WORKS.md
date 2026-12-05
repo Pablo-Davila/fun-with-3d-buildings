@@ -92,7 +92,7 @@ Distributions are blended rather than snapped to the top answer, as jev-face doe
 | `motion` (choice of clips) | animated subjects | The likeliest clip plays (cross-faded on a change): blending different actions leaves the body between them. Human characters choose among 47 shared library actions (sit, dance, cry, fish, punch…). |
 | `form` (choice) | subjects with forms (trees, bushes, cactus) | Swaps the model for that form (summer / autumn / snow / dead; plain / flowering) |
 | `pace` (score) | anything that moves | Playback and travel speed 0.4× … 1.6× |
-| `travel` (yes/no) | walkers and drivers | Moves along its heading in a front lane, wrapping at the edges. The wheels roll with the speed. |
+| `travel` (yes/no) | walkers and drivers | Moves along its heading in a front lane, turns round in a half circle at the end and walks back one lane over, round and round. The wheels roll with the speed. |
 | `gesture` (choice) | mannequin | Additive clip weights |
 | `color` (choice) / `variant` (choice) | subjects with `colors` / `variants` (none in the current catalog) | Linear blend of palette colours / KHR_materials_variants swap |
 | `toggle` (yes/no) | subjects with `toggle` (none in the current catalog) | Scrubs an authored clip (a door) toward its most-open keyframe |

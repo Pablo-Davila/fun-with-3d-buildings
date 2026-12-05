@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { byId } from '../shared/catalog/index.js';
+import { byId, fileOf } from '../shared/catalog/index.js';
 import { detailQuestions } from '../shared/questions.js';
 import { interpret } from '../shared/interpret.js';
 import { decideScene } from '../server/scene-decision.js';
@@ -65,7 +65,7 @@ const models = new Map();
 before(async () => {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   for (const id of ['fox', 'horse']) {
-    const original = await readFile(new URL('../assets/models/' + byId.get(id).file, import.meta.url));
+    const original = await readFile(new URL('../assets/models/' + fileOf(byId.get(id)), import.meta.url));
     const jsonLength = original.readUInt32LE(12);
     const json = JSON.parse(original.subarray(20, 20 + jsonLength));
     delete json.materials;

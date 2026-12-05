@@ -24,9 +24,11 @@ const LOD_DISTANCES = [120, 220, 1200];
 const CAST_CLEARING = 1;  // metres between the cast's reach and the nearest plant
 // The view is kept clear too: plants stay off the ground between the cast and where the
 // shot stands, as far either side as the cast reaches, so the camera never stands inside
-// a tree or looks at the cast through one. The shot's spot is taken to this step, so
-// plants are placed again only when it moves this far (a new shot), not as it eases.
-const VIEW_STEP = 2;
+// a tree or looks at the cast through one. The shot's spot shifts as the framing follows
+// moving subjects (a swinging axe, a galloping horse), so plants are placed again only
+// once it is this share of the clearing's half-width away from the spot they were placed
+// for (a new shot); until then it stays well inside the cleared ground.
+const VIEW_SLACK = .5;
 // An amount whose lowest option is "None" (snow): answers up to NONE_DOUBT are a "None"
 // held with some doubt and show nothing.
 const NONE_DOUBT = .1;
@@ -198,9 +200,13 @@ export function createPlace(scene, { camera, sun: light, renderer, compile, excl
       }, side, seaWind);
       // The biome's plants: grown again for a new biome, placed again when the land or the cast's reach changes.
       if (land.biome && land.biome !== grownFor) grow(land.biome);
-      const spot = { x: Math.round(view.x / VIEW_STEP) * VIEW_STEP, z: Math.round(view.z / VIEW_STEP) * VIEW_STEP };
-      const planted = JSON.stringify([land.version, Math.round(extent), spot.x, spot.z]);
-      if (planted !== plantedFor) { plantedFor = planted; Object.assign(plantState, { extent, view: spot }); scatter.regenerate(); }
+      const planted = JSON.stringify([land.version, Math.round(extent)]);
+      const moved = Math.hypot(view.x - plantState.view.x, view.z - plantState.view.z) > VIEW_SLACK * (extent + CAST_CLEARING);
+      if (planted !== plantedFor || moved) {
+        plantedFor = planted;
+        Object.assign(plantState, { extent, view: { x: view.x, z: view.z } });
+        scatter.regenerate();
+      }
       scatter.update();
       // Snow builds up and plants dry off over several seconds.
       state.snow = damp(state.snow, amount(ground.snow), .25, dt);

@@ -91,6 +91,9 @@ export const subjects = [animals, people, plants, vehicles, objects].flatMap(mod
     clips: def.actions === 'humanoid' ? { ...library, ...def.clips } : def.clips,
   }))));
 
+// The file of a subject's form (its first form when none or an unknown one is named).
+export const fileOf = (def, form) => def.forms ? (def.forms[form] ?? Object.values(def.forms)[0]).file : def.file;
+
 // Models the interface shows by itself, never offered to Jev: the start screen's book.
 export const UI_MODELS = {
   storybook: { label: 'Open storybook (start screen)', file: 'ui/storybook.glb', source: quaternius('rpg_items_pack/Book2_Open.glb') },

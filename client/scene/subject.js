@@ -6,7 +6,7 @@ import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
-import { byId, HUMANOID_SOURCES } from '../../shared/catalog/index.js';
+import { byId, fileOf, HUMANOID_SOURCES } from '../../shared/catalog/index.js';
 import { sure } from '../../shared/interpret.js';
 import { addSway, addSwim, addFlames, PALETTE, SUBJECT_LIGHT_COLORS } from './effects.js';
 import { describeRig, describeVrm, retarget } from './retarget.js';
@@ -46,7 +46,6 @@ async function loadVrm(file) {
   return gltf;
 }
 // An unknown form (from a story saved before the catalog changed) falls back to the first.
-const fileOf = (def, form) => def.forms ? (def.forms[form] ?? Object.values(def.forms)[0]).file : def.file;
 export const prefetch = def => def.vrm ? download(def.file) : loadFile(fileOf(def));
 
 // Library sources and their rig descriptions, measured once per page.
@@ -74,6 +73,26 @@ async function libraryClips(def, gltf) {
 
 const materialsOf = node => [node.material].flat().filter(Boolean);
 const stripPrefix = name => name.replace(/^blendShape\d*\./, '');
+
+/*
+ * A point `distance` metres round a loop shaped like a running track: out along the
+ * heading from `path` metres behind home to `path` metres ahead, a half circle of
+ * `radius` to the left, the same way back one lane over (2 × radius to the left), and
+ * a half circle back. along: metres ahead of home; side: metres to the left; turn: the
+ * angle turned from the heading (radians, toward the left).
+ */
+function trackPosition(distance, path, radius) {
+  const straight = 2 * path, arc = Math.PI * radius, loop = 2 * (straight + arc);
+  const u = ((distance % loop) + loop) % loop;
+  if (u < straight) return { along: u - path, side: 0, turn: 0 };
+  if (u < straight + arc) {
+    const a = (u - straight) / radius;
+    return { along: path + radius * Math.sin(a), side: radius * (1 - Math.cos(a)), turn: a };
+  }
+  if (u < 2 * straight + arc) return { along: path - (u - straight - arc), side: 2 * radius, turn: Math.PI };
+  const a = (u - 2 * straight - arc) / radius;
+  return { along: -path - radius * Math.sin(a), side: radius * (1 + Math.cos(a)), turn: Math.PI + a };
+}
 
 /*
  * One catalog subject on stage: a group of instances that all follow the same
@@ -399,11 +418,14 @@ export class Subject {
       pivot.position.z += s.z;
       pivot.position.y = this.elevation + s.y;
       if (def.travel === 'line') {
-        // Walk along the heading and wrap around the stage, shrinking at the edges.
-        const along = ((this.travelled + instance.phase * 3) % (2 * path) + 2 * path) % (2 * path) - path;
+        // Walk along the heading to the end of the path, turn round in a half circle, walk
+        // back one lane over to its left, and turn again: a loop shaped like a running
+        // track, centred on the middle of the way out.
+        const { along, side, turn } = trackPosition(this.travelled + instance.phase * 3, path, Math.max(.6, .4 * Math.max(footprint.width, footprint.depth)));
         pivot.position.addScaledVector(new THREE.Vector3(Math.sin(s.yaw), 0, Math.cos(s.yaw)), along * s.travel);
-        if (i === 0) this.velocity.set(Math.sin(s.yaw), 0, Math.cos(s.yaw)).multiplyScalar(speed * s.travel);
-        pivot.scale.multiplyScalar(THREE.MathUtils.lerp(1, THREE.MathUtils.smoothstep(path - Math.abs(along), 0, 1.5), s.travel));
+        pivot.position.addScaledVector(new THREE.Vector3(Math.cos(s.yaw), 0, -Math.sin(s.yaw)), side * s.travel);
+        pivot.rotation.y += turn;
+        if (i === 0) this.velocity.set(Math.sin(s.yaw + turn), 0, Math.cos(s.yaw + turn)).multiplyScalar(speed * s.travel);
       } else if (def.travel === 'circle') {
         // Big swimmers and fliers circle wider, so they don't sweep through the middle of the stage.
         const radius = Math.max(stage.circleRadius, 1.2 * Math.max(this.size.x, this.size.z) * s.scale) + (i % 3) * .8, angle = this.travelled / radius + instance.phase;

@@ -89,40 +89,100 @@
   "credit": "Quaternius (quaternius.com), CC0 1.0",
   "page": "https://quaternius.com"
  },
- "models/animals/mammals/bull.glb": {
-  "label": "bull with horns",
-  "credit": "Quaternius (quaternius.com), CC0 1.0",
-  "page": "https://quaternius.com"
+ "models/animals/mammals/beagle.glb": {
+  "label": "beagle dog",
+  "credit": "Microsoft Rocketbox animals, MIT License; animation from Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://github.com/microsoft/Microsoft-Rocketbox"
  },
- "models/animals/mammals/cow.glb": {
-  "label": "brown and white cow",
-  "credit": "Quaternius (quaternius.com), CC0 1.0",
-  "page": "https://quaternius.com"
+ "models/animals/mammals/bull.glb": {
+  "label": "brown bull with horns",
+  "credit": "Microsoft Rocketbox animals, MIT License; animation from Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://github.com/microsoft/Microsoft-Rocketbox"
+ },
+ "models/animals/mammals/camel.one_hump.glb": {
+  "label": "camel",
+  "credit": "Microsoft Rocketbox animals, MIT License; animation from Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://github.com/microsoft/Microsoft-Rocketbox"
+ },
+ "models/animals/mammals/camel.two_humps.glb": {
+  "label": "camel",
+  "credit": "Microsoft Rocketbox animals, MIT License; animation from Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://github.com/microsoft/Microsoft-Rocketbox"
+ },
+ "models/animals/mammals/cow.black.glb": {
+  "label": "cow",
+  "credit": "Microsoft Rocketbox animals, MIT License; animation from Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://github.com/microsoft/Microsoft-Rocketbox"
+ },
+ "models/animals/mammals/cow.brown.glb": {
+  "label": "cow",
+  "credit": "Microsoft Rocketbox animals, MIT License; animation from Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://github.com/microsoft/Microsoft-Rocketbox"
  },
  "models/animals/mammals/deer.glb": {
-  "label": "deer (doe)",
-  "credit": "Quaternius (quaternius.com), CC0 1.0",
-  "page": "https://quaternius.com"
+  "label": "roe deer (doe)",
+  "credit": "Microsoft Rocketbox animals, MIT License; animation from Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://github.com/microsoft/Microsoft-Rocketbox"
  },
  "models/animals/mammals/donkey.glb": {
-  "label": "donkey",
-  "credit": "Quaternius (quaternius.com), CC0 1.0",
-  "page": "https://quaternius.com"
+  "label": "grey donkey",
+  "credit": "Microsoft Rocketbox animals, MIT License; animation from Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://github.com/microsoft/Microsoft-Rocketbox"
  },
  "models/animals/mammals/fox.glb": {
   "label": "red fox",
   "credit": "Quaternius (quaternius.com), CC0 1.0",
   "page": "https://quaternius.com"
  },
- "models/animals/mammals/horse.glb": {
-  "label": "brown horse",
-  "credit": "Quaternius (quaternius.com), CC0 1.0",
-  "page": "https://quaternius.com"
+ "models/animals/mammals/german_shepherd.glb": {
+  "label": "german shepherd dog",
+  "credit": "Microsoft Rocketbox animals, MIT License; animation from Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://github.com/microsoft/Microsoft-Rocketbox"
+ },
+ "models/animals/mammals/goat.brown.glb": {
+  "label": "goat with horns",
+  "credit": "Microsoft Rocketbox animals, MIT License; animation from Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://github.com/microsoft/Microsoft-Rocketbox"
+ },
+ "models/animals/mammals/goat.white.glb": {
+  "label": "goat with horns",
+  "credit": "Microsoft Rocketbox animals, MIT License; animation from Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://github.com/microsoft/Microsoft-Rocketbox"
+ },
+ "models/animals/mammals/horse.brown.glb": {
+  "label": "horse",
+  "credit": "Microsoft Rocketbox animals, MIT License; animation from Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://github.com/microsoft/Microsoft-Rocketbox"
+ },
+ "models/animals/mammals/horse.light_brown.glb": {
+  "label": "horse",
+  "credit": "Microsoft Rocketbox animals, MIT License; animation from Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://github.com/microsoft/Microsoft-Rocketbox"
+ },
+ "models/animals/mammals/horse.saddled_light_brown.glb": {
+  "label": "horse",
+  "credit": "Microsoft Rocketbox animals, MIT License; animation from Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://github.com/microsoft/Microsoft-Rocketbox"
+ },
+ "models/animals/mammals/horse.saddled.glb": {
+  "label": "horse",
+  "credit": "Microsoft Rocketbox animals, MIT License; animation from Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://github.com/microsoft/Microsoft-Rocketbox"
  },
  "models/animals/mammals/husky.glb": {
   "label": "husky dog",
   "credit": "Quaternius (quaternius.com), CC0 1.0",
   "page": "https://quaternius.com"
+ },
+ "models/animals/mammals/pig.glb": {
+  "label": "pink pig",
+  "credit": "Microsoft Rocketbox animals, MIT License; animation from Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://github.com/microsoft/Microsoft-Rocketbox"
+ },
+ "models/animals/mammals/sheep.glb": {
+  "label": "white woolly sheep",
+  "credit": "Microsoft Rocketbox animals, MIT License; animation from Quaternius (quaternius.com), CC0 1.0",
+  "page": "https://github.com/microsoft/Microsoft-Rocketbox"
  },
  "models/animals/mammals/shiba.glb": {
   "label": "shiba inu dog",
@@ -744,6 +804,11 @@
   "credit": "Microsoft Rocketbox avatars, MIT License",
   "page": "https://github.com/microsoft/Microsoft-Rocketbox"
  },
+ "models/people/chef.glb": {
+  "label": "chef",
+  "credit": "Microsoft Rocketbox avatars, MIT License",
+  "page": "https://github.com/microsoft/Microsoft-Rocketbox"
+ },
  "models/people/construction_worker.glb": {
   "label": "construction worker",
   "credit": "Microsoft Rocketbox avatars, MIT License",
@@ -753,6 +818,11 @@
   "label": "young woman",
   "credit": "Mixamo (mixamo.com), as redistributed in the three.js examples",
   "page": "https://github.com/mrdoob/three.js/tree/r180/examples/models/gltf"
+ },
+ "models/people/doctor.glb": {
+  "label": "doctor",
+  "credit": "Microsoft Rocketbox avatars, MIT License",
+  "page": "https://github.com/microsoft/Microsoft-Rocketbox"
  },
  "models/people/explorer.glb": {
   "label": "explorer",
@@ -766,8 +836,18 @@
  },
  "models/people/female_soldier.glb": {
   "label": "female soldier",
-  "credit": "Quaternius (quaternius.com), CC0 1.0",
-  "page": "https://quaternius.com"
+  "credit": "Microsoft Rocketbox avatars, MIT License",
+  "page": "https://github.com/microsoft/Microsoft-Rocketbox"
+ },
+ "models/people/firefighter.glb": {
+  "label": "firefighter",
+  "credit": "Microsoft Rocketbox avatars, MIT License",
+  "page": "https://github.com/microsoft/Microsoft-Rocketbox"
+ },
+ "models/people/footballer.glb": {
+  "label": "football player",
+  "credit": "Microsoft Rocketbox avatars, MIT License",
+  "page": "https://github.com/microsoft/Microsoft-Rocketbox"
  },
  "models/people/girl.glb": {
   "label": "girl",
@@ -784,6 +864,11 @@
   "credit": "Quaternius (quaternius.com), CC0 1.0",
   "page": "https://quaternius.com"
  },
+ "models/people/lumberjack.glb": {
+  "label": "man in a plaid shirt",
+  "credit": "Microsoft Rocketbox avatars, MIT License",
+  "page": "https://github.com/microsoft/Microsoft-Rocketbox"
+ },
  "models/people/mannequin.glb": {
   "label": "mannequin figure",
   "credit": "Mixamo (mixamo.com), as redistributed in the three.js examples",
@@ -793,6 +878,21 @@
   "label": "medieval woman",
   "credit": "Quaternius (quaternius.com), CC0 1.0",
   "page": "https://quaternius.com"
+ },
+ "models/people/nurse.glb": {
+  "label": "nurse",
+  "credit": "Microsoft Rocketbox avatars, MIT License",
+  "page": "https://github.com/microsoft/Microsoft-Rocketbox"
+ },
+ "models/people/paramedic.glb": {
+  "label": "paramedic",
+  "credit": "Microsoft Rocketbox avatars, MIT License",
+  "page": "https://github.com/microsoft/Microsoft-Rocketbox"
+ },
+ "models/people/pilot.glb": {
+  "label": "airline pilot",
+  "credit": "Microsoft Rocketbox avatars, MIT License",
+  "page": "https://github.com/microsoft/Microsoft-Rocketbox"
  },
  "models/people/police_officer.glb": {
   "label": "police officer",
@@ -809,10 +909,15 @@
   "credit": "Quaternius (quaternius.com), CC0 1.0",
   "page": "https://quaternius.com"
  },
+ "models/people/security_guard.glb": {
+  "label": "security guard",
+  "credit": "Microsoft Rocketbox avatars, MIT License",
+  "page": "https://github.com/microsoft/Microsoft-Rocketbox"
+ },
  "models/people/soldier.glb": {
   "label": "soldier",
-  "credit": "Quaternius, CC0 1.0, via Poly Pizza",
-  "page": "https://poly.pizza/m/PpLF4rt4ah"
+  "credit": "Microsoft Rocketbox avatars, MIT License",
+  "page": "https://github.com/microsoft/Microsoft-Rocketbox"
  },
  "models/people/witch.glb": {
   "label": "witch",

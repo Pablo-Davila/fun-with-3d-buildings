@@ -1,4 +1,4 @@
-import { three, quaternius, polypizza, ROME } from './sources.js';
+import { three, quaternius, polypizza, ROME, rocketboxAnimal } from './sources.js';
 import { grazerClips, canineClips, dinosaurClips, critterClips, fishClips, creatureClips } from './actions.js';
 
 // Quaternius animals: one model each, with the whole family vocabulary of actions.
@@ -6,6 +6,44 @@ const mammal = (id, file, label, size, clips, extra = {}) => ({
   id, source: quaternius('animals_pack/' + file + '.glb'), label, size, travel: 'line', clips: clips(size),
   describe: `low-poly ${label} that can stand, look around, graze, walk, run, leap, jump, attack, flinch or collapse`, ...extra,
 });
+// Realistic Microsoft Rocketbox animals playing Quaternius animals' clips. Every
+// Rocketbox four-legged animal has the same bones under its own prefix (horse_, cow_,
+// dog_…), so one map pairs them with the Quaternius ones that turn them: the spine and
+// head bone for bone; on the legs, the bones above the joints Quaternius bends (the upper
+// foreleg, the front knee; the hip, stifle and hock). Tails differ: `tail` maps each
+// animal's own (a bone mapped to [bone, the bone it points at] is first aimed along it,
+// for a tail held straight out against one that hangs). Short-necked animals (pig, sheep)
+// have two neck bones, not three: they follow the first two.
+const quadrupedBones = (prefix, tail = {}, necks = 3) => Object.fromEntries([
+  ['Pelvis', 'Back'], ['Spine', 'Torso'], ['Spine1', 'Torso2'], ['Spine2', 'Torso3'],
+  ...['Neck', 'Neck1', 'Neck2'].slice(0, necks).map((bone, i) => [bone, `Neck${i + 1}`]), ['Head', 'Head'],
+  ...['L', 'R'].flatMap(side => [
+    [`${side}_UpperArm`, `FrontUpperLeg${side}`], [`${side}_Hand`, `FrontLowerLeg${side}`],
+    [`${side}_Thigh`, `BackLeg${side}`], [`${side}_Calf`, `BackUpperLeg${side}`], [`${side}_Foot`, `BackLowerLeg${side}`],
+  ]),
+  ...Object.entries(tail),
+].map(([bone, from]) => [prefix + bone, from]));
+// A horse's or donkey's tail is held straight out; it is aimed along the hanging one.
+const HELD_TAIL = { Tail: ['Tail2', 'Tail4'], Tail1: ['Tail4', 'Tail5'], Tail2: ['Tail5', 'Tail6'], Tail3: 'Tail6' };
+const HANGING_TAIL = { Tail: 'Tail2', Tail1: 'Tail4', Tail2: 'Tail5', Tail3: 'Tail6', Tail4: 'Tail7' };
+// Camels hold their tails straight out too, and have one bone fewer.
+const CAMEL_TAIL = { Tail: ['Tail2', 'Tail4'], Tail1: ['Tail4', 'Tail5'], Tail2: 'Tail5' };
+const SHORT_TAIL = { Tail: 'Tail1' };
+const DOG_TAIL = { Tail: 'Tail2', Tail1: 'Tail3', Tail2: 'Tail4', Tail3: 'Tail5' };
+const ABILITIES = 'can stand, look around, graze, walk, run, leap, jump, attack, flinch or collapse';
+/*
+ * models: the Rocketbox model's name, or { form: [model name, what that form looks like,
+ * its bones when they differ] } for one animal in several looks. from: the Quaternius
+ * animal whose clips it plays.
+ */
+const realistic = (id, models, label, size, from, bones, clips) => {
+  const source = (name, own = bones) => rocketboxAnimal(name, { source: quaternius('animals_pack/' + from + '.glb'), bones: own });
+  return {
+    id, label, size, travel: 'line', clips: clips(size), describe: `realistic ${label} that ${ABILITIES}`,
+    ...typeof models === 'string' ? { source: source(models) }
+      : { forms: Object.fromEntries(Object.entries(models).map(([form, [name, describe, own]]) => [form, { source: source(name, own), describe }])) },
+  };
+};
 const dinosaur = (id, file, name, label, size, opts) => ({
   id, source: quaternius('dinosaurs_pack/' + file + '.glb'), label, size, travel: 'line', clips: dinosaurClips(name, size, opts),
   describe: `low-poly ${label} that can stand, walk, run, jump, attack or collapse`,
@@ -29,13 +67,27 @@ export default {
     mammal('wolf', 'Wolf', 'grey wolf', 1.4, canineClips),
     mammal('husky', 'Husky', 'husky dog', 1.1, canineClips),
     mammal('shiba', 'ShibaInu', 'shiba inu dog', .8, canineClips),
-    mammal('horse', 'Horse', 'brown horse', 2.4, grazerClips),
-    mammal('deer', 'Deer', 'deer (doe)', 1.7, grazerClips),
+    realistic('horse', {
+      brown: ['Horse_Brown_01', 'dark brown horse'], light_brown: ['Horse_LightBrown_01', 'light brown horse'],
+      saddled: ['Horse_Brown_Saddle_01', 'dark brown horse with a saddle and bridle'], saddled_light_brown: ['Horse_LightBrown_Saddle_01', 'light brown horse with a saddle and bridle'],
+    }, 'horse', 2.4, 'Horse', quadrupedBones('horse_', HELD_TAIL), grazerClips),
+    realistic('deer', 'Deer_Roe_Tabby_01', 'roe deer (doe)', 1.2, 'Deer', quadrupedBones('roe_deer_'), grazerClips),
     mammal('stag', 'Stag', 'stag with antlers', 2, grazerClips),
-    mammal('cow', 'Cow', 'brown and white cow', 2.4, grazerClips),
-    mammal('bull', 'Bull', 'bull with horns', 2.6, grazerClips),
+    realistic('cow', {
+      black: ['Cow_Black_01', 'black and white cow'], brown: ['Cow_Brown_01', 'brown and white cow'],
+    }, 'cow', 2.4, 'Cow', quadrupedBones('cow_', HANGING_TAIL), grazerClips),
+    realistic('bull', 'Bull_Brown_01', 'brown bull with horns', 2.6, 'Bull', quadrupedBones('bull_', HANGING_TAIL), grazerClips),
     mammal('alpaca', 'Alpaca', 'alpaca', 1.6, grazerClips),
-    mammal('donkey', 'Donkey', 'donkey', 1.9, grazerClips),
+    realistic('camel', {
+      one_hump: ['Camel_OneHump_01', 'camel with one hump (dromedary)', quadrupedBones('dromedar_', CAMEL_TAIL)],
+      two_humps: ['Camel_TwoHump_01', 'camel with two humps (Bactrian)', quadrupedBones('camel_', CAMEL_TAIL)],
+    }, 'camel', 3.2, 'Horse', null, grazerClips),
+    realistic('goat', { brown: ['Goat_Brown_01', 'brown goat'], white: ['Goat_White_01', 'white goat'] }, 'goat with horns', 1.3, 'Deer', quadrupedBones('goat_', SHORT_TAIL), grazerClips),
+    realistic('pig', 'Pig_Pink_01', 'pink pig', 1.4, 'Cow', quadrupedBones('pig_', SHORT_TAIL, 2), grazerClips),
+    realistic('sheep', 'Sheep_White_01', 'white woolly sheep', 1.25, 'Cow', quadrupedBones('sheep_', SHORT_TAIL, 2), grazerClips),
+    realistic('donkey', 'Donkey_Grey_01', 'grey donkey', 1.9, 'Donkey', quadrupedBones('donkey_', HELD_TAIL), grazerClips),
+    realistic('beagle', 'Dog_Beagle_01', 'beagle dog', .8, 'Husky', quadrupedBones('beagle_', DOG_TAIL), canineClips),
+    realistic('german_shepherd', 'Dog_GermanShepard_01', 'german shepherd dog', 1.1, 'Husky', quadrupedBones('dog_', DOG_TAIL), canineClips),
   ],
   'animals/dinosaurs': [
     dinosaur('trex', 'Trex', 'TRex', 'Tyrannosaurus rex', 9),
