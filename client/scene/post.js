@@ -44,7 +44,9 @@ export function createPost(renderer, scene, camera) {
     turn = done.catch(() => {}).then(() => new Promise(resolve => setTimeout(resolve)));
     return done;
   };
-  renderer.compileAsync = (...args) => inTurn(() => compileAsync(...args));
+  // Inside an `exclusive` job its own compiles run straight away (it already holds the turn).
+  let holding = 0;
+  renderer.compileAsync = (...args) => holding ? compileAsync(...args) : inTurn(() => compileAsync(...args));
 
   return {
     /*
@@ -63,14 +65,29 @@ export function createPost(renderer, scene, camera) {
       renderer.setRenderTarget(scenePass.renderTarget);
       renderer.setMRT(scenePass.getMRT());
       // compileAsync gathers what it compiles before it first waits, so the settings are put
-      // back straight away; it sets the MRT again each time it pauses, so that is put back
-      // once more at the end (the frames in between set their own, see stage.js).
-      try { return compileAsync(object, camera, scene).finally(() => renderer.setMRT(previous.mrt)); } finally {
+      // back straight away; each time it pauses it sets the target and MRT it started with
+      // again, so both are put back once more at the end (the frames in between set their
+      // own, see stage.js). Left set, the next compile (a plant bake's) would build its
+      // shaders for this pass's two outputs without the MRT that writes them.
+      const restore = () => { renderer.setRenderTarget(previous.target); renderer.setMRT(previous.mrt); };
+      try { return compileAsync(object, camera, scene).finally(restore); } finally {
         renderer.setRenderTarget(previous.target);
         renderer.setMRT(previous.mrt);
         for (const node of hidden) node.visible = false;
         for (const node of culled) node.frustumCulled = true;
       }
+    }),
+    /*
+     * Runs `job` (an async function that renders and compiles through the renderer, such as
+     * a plant set's impostor bakes) in a compile turn of its own, so no compile pauses
+     * meanwhile. A paused compile leaves the renderer set for this pipeline's pass (its
+     * target with two outputs, and the MRT that writes them); a bake starting then would
+     * take that target as the one to put back, after the compile has put the MRT back,
+     * and the shaders compiled next would be built for two outputs with only one written.
+     */
+    exclusive: job => inTurn(async () => {
+      holding++;
+      try { return await job(); } finally { holding--; }
     }),
     setSize() {},  // the pipeline follows the renderer's size
     // Bloom strength; miniature 0–1; focus: metres from the camera to the subject; grade colour; vignette 0–1.

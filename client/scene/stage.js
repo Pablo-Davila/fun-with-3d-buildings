@@ -165,7 +165,7 @@ export async function createStage(canvas) {
   const intro = createIntro(scene);
   const particles = createParticles(scene);
   const horizon = createHorizon(scene);
-  const place = createPlace(scene, { camera, sun: key, renderer, compile: post.compile });
+  const place = createPlace(scene, { camera, sun: key, renderer, compile: post.compile, exclusive: post.exclusive });
 
   // Targets set by apply(); `now` eases toward them.
   const light = blendPresets(LIGHT_PRESETS, { daylight: 1 });
@@ -293,7 +293,7 @@ export async function createStage(canvas) {
     camera.setViewOffset(view.width, view.height, view.right / 2, view.bottom / 2, view.width, view.height);
     camera.updateProjectionMatrix();
   }
-  const goal = { position: new THREE.Vector3(0, 1.6, 7), target: new THREE.Vector3(0, .9, 0), azimuth: .18, side: .18, main: null, shoulder: null, ride: new THREE.Vector3() };
+  const goal = { position: new THREE.Vector3(0, 1.6, 7), target: new THREE.Vector3(0, .9, 0), azimuth: .18, side: .18, main: null, shoulder: null, ride: new THREE.Vector3(), spot: new THREE.Vector3(0, 1.6, 7) };
   let moveStarted = 0, easeUntil = 0, castFrom = 0;
   // The last frame's framing, and when a pending cut is taken (0 for none).
   const cut = { position: new THREE.Vector3(), target: new THREE.Vector3(), at: 0 };
@@ -371,6 +371,8 @@ export async function createStage(canvas) {
       goal.position.addScaledVector(position, w); goal.target.addScaledVector(look, w); total += w;
     }
     goal.position.divideScalar(total || 1); goal.target.divideScalar(total || 1);
+    // Where the shot stands before the moves below carry it about: the plants keep off the ground between here and the cast.
+    goal.spot.copy(goal.position);
 
     // Over the shoulder: from just behind a second character, looking at the main one.
     const shoulder = cam.side.over_shoulder ?? 0;
@@ -554,7 +556,7 @@ export async function createStage(canvas) {
     const outdoors = place.update(dt, {
       setting: shown ? byId.get(p.setting) ?? null : null, build: p?.build ?? null,
       ground: { snow: p?.ground.snow ?? 0, puddles: p?.ground.puddles ?? 0, current: p?.ground.current ?? 0 },
-      wind: now.wind, seaWind: p?.wind ?? .1, side: goal.side, extent: stage.extent,
+      wind: now.wind, seaWind: p?.wind ?? .1, side: goal.side, extent: stage.extent, view: goal.spot,
     });
     // Outdoors there is no sky yet (docs/TODO.md): the fog's colour fills the background, and
     // nothing lights the models from the sky.

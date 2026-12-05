@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { texture, uv } from 'three/tsl';
 import { Scatter, disposeLayers } from 'threejs-scatter';
 import { createVegetationLayers, setTreeEnvironment } from 'threejs-trees';
 import { DEFAULT_WIND } from 'threejs-water';
@@ -21,6 +22,11 @@ const CROSSFADE = 0;
 // trees are over it, so the budget alone sets theirs.
 const LOD_DISTANCES = [120, 220, 1200];
 const CAST_CLEARING = 1;  // metres between the cast's reach and the nearest plant
+// The view is kept clear too: plants stay off the ground between the cast and where the
+// shot stands, as far either side as the cast reaches, so the camera never stands inside
+// a tree or looks at the cast through one. The shot's spot is taken to this step, so
+// plants are placed again only when it moves this far (a new shot), not as it eases.
+const VIEW_STEP = 2;
 // An amount whose lowest option is "None" (snow): answers up to NONE_DOUBT are a "None"
 // held with some doubt and show nothing.
 const NONE_DOUBT = .1;
@@ -45,6 +51,46 @@ function holdShaders(renderer) {
   };
 }
 
+// Turns the plants' impostor pictures the right way up. threejs-scatter 0.1.0 reads its
+// baked atlas bottom row first, but three.js (r187, WebGPU and WebGL alike) keeps a render
+// target's picture top row first, so every far tree stood on its crown. The atlases are
+// found among the textures the impostor materials sample, and each is flipped in place.
+// Remove this once threejs-scatter samples its atlas the way three.js stores it.
+function uprightImpostors(renderer, layers) {
+  const atlases = new Set(), seen = new Set();
+  // The material's node graphs share nodes widely, so each is visited once.
+  const visit = node => {
+    if (!node?.isNode || seen.has(node)) return;
+    seen.add(node);
+    if (node.isTextureNode && node.value?.isRenderTargetTexture) atlases.add(node.value);
+    for (const child of node.getChildren()) visit(child);
+  };
+  for (const { impostor } of layers) if (impostor) Object.values(impostor.material).forEach(visit);
+  if (!atlases.size) return;
+  const previous = { target: renderer.getRenderTarget(), mrt: renderer.getMRT(), autoClear: renderer.autoClear };
+  const copy = new THREE.MeshBasicNodeMaterial(), quad = new THREE.QuadMesh(copy);
+  renderer.setMRT(null);
+  renderer.autoClear = true;
+  try {
+    for (const atlas of atlases) {
+      const target = atlas.renderTarget;
+      const flipped = new THREE.RenderTarget(target.width, target.height, { depthBuffer: false, type: atlas.type });
+      for (const [from, to, uvNode] of [[atlas, flipped, uv().flipY()], [flipped.texture, target, uv()]]) {
+        copy.outputNode = texture(from, uvNode);
+        copy.needsUpdate = true;
+        renderer.setRenderTarget(to);
+        quad.render(renderer);
+      }
+      flipped.dispose();
+    }
+  } finally {
+    copy.dispose();
+    renderer.setRenderTarget(previous.target);
+    renderer.setMRT(previous.mrt);
+    renderer.autoClear = previous.autoClear;
+  }
+}
+
 /*
  * A place built from Jev's answers: outdoors, the land (land.js: a threejs-biomes world of
  * the place's biome, with its sea, rivers and city) and the biome's plants. There is no sky
@@ -52,19 +98,26 @@ function holdShaders(renderer) {
  * stage's studio backdrop shows). camera: what the land and plants stream round; sun:
  * the key light (lights the water, shines through leaves); renderer: computes the waves
  * and bakes the plants' impostors. compile(object): compiles an object's shaders before
- * it shows (post.js).
+ * it shows; exclusive(job): runs a job that compiles and renders through the renderer
+ * between other compiles (both post.js).
  */
-export function createPlace(scene, { camera, sun: light, renderer, compile }) {
+export function createPlace(scene, { camera, sun: light, renderer, compile, exclusive }) {
   const root = new THREE.Group();
   scene.add(root);
 
   // The land is created the first time a place is outdoors.
   let land = null;
   const groundOf = (x, z) => land ? land.groundAt(x, z) : 0;
-  const plantState = { extent: 0 };
+  const plantState = { extent: 0, view: { x: 0, z: 0 } };
   const scatter = Scatter.create({ camera, terrain: groundOf, layers: [], maxDistance: VIEW });  // no further than the land is drawn
-  // Where the biome holds the ground, off the cast's ground.
-  const density = (name, x, z) => Math.hypot(x, z) < plantState.extent + CAST_CLEARING ? 0 : land.plantsAt(x, z);
+  // Where the biome holds the ground, off the cast's ground and the view of it: the
+  // nearest point to (x, z) on the line from the cast (the origin) to the shot's spot.
+  const cleared = (x, z) => {
+    const { extent, view } = plantState, length = view.x * view.x + view.z * view.z;
+    const t = length > 0 ? THREE.MathUtils.clamp((x * view.x + z * view.z) / length, 0, 1) : 0;
+    return Math.hypot(x - t * view.x, z - t * view.z) < extent + CAST_CLEARING;
+  };
+  const density = (name, x, z) => cleared(x, z) ? 0 : land.plantsAt(x, z);
   const status = { baking: 0 };  // plant sets being made (their impostors bake meanwhile)
   let layers = [], grownFor = null, plantedFor = '', bakes = Promise.resolve();
   // Compiles the plants' shaders before they show: a scatter that is never drawn makes
@@ -88,7 +141,12 @@ export function createPlace(scene, { camera, sun: light, renderer, compile }) {
         for (const entry of biome.scatter) {
           await afterFrame();
           if (!current()) break;
-          built.push(...await createVegetationLayers({ triangleBudget: TRIANGLE_BUDGET / biome.scatter.length, crossfade: CROSSFADE, lodDistances: LOD_DISTANCES, species: [{ name: entry.species, spacing: entry.spacing, density: entry.probability }], density, renderer }));
+          const grown = await exclusive(async () => {
+            const made = await createVegetationLayers({ triangleBudget: TRIANGLE_BUDGET / biome.scatter.length, crossfade: CROSSFADE, lodDistances: LOD_DISTANCES, species: [{ name: entry.species, spacing: entry.spacing, density: entry.probability }], density, renderer });
+            uprightImpostors(renderer, made);
+            return made;
+          });
+          built.push(...grown);
         }
         if (current() && built.length) await precompile(built);
       } finally { status.baking--; release(); }
@@ -120,9 +178,10 @@ export function createPlace(scene, { camera, sun: light, renderer, compile }) {
      * stage's spot depends on how high they reach, so it must not drift while the wind
      * eases). side: the
      * camera side's azimuth (a new place puts its water opposite it). extent: how far the
-     * cast reaches. Returns whether the place is outdoors (drawn).
+     * cast reaches. view: where the shot stands, before it moves (local x, z). Returns
+     * whether the place is outdoors (drawn).
      */
-    update(dt, { setting, build, ground, wind, seaWind, side, extent }) {
+    update(dt, { setting, build, ground, wind, seaWind, side, extent, view }) {
       state.indoor = damp(state.indoor, setting && !setting.biome ? 1 : 0, 3, dt);
       const outdoors = Boolean(setting?.biome) && state.indoor < .5;
       root.visible = outdoors;
@@ -139,8 +198,9 @@ export function createPlace(scene, { camera, sun: light, renderer, compile }) {
       }, side, seaWind);
       // The biome's plants: grown again for a new biome, placed again when the land or the cast's reach changes.
       if (land.biome && land.biome !== grownFor) grow(land.biome);
-      const planted = JSON.stringify([land.version, Math.round(extent)]);
-      if (planted !== plantedFor) { plantedFor = planted; plantState.extent = extent; scatter.regenerate(); }
+      const spot = { x: Math.round(view.x / VIEW_STEP) * VIEW_STEP, z: Math.round(view.z / VIEW_STEP) * VIEW_STEP };
+      const planted = JSON.stringify([land.version, Math.round(extent), spot.x, spot.z]);
+      if (planted !== plantedFor) { plantedFor = planted; Object.assign(plantState, { extent, view: spot }); scatter.regenerate(); }
       scatter.update();
       // Snow builds up and plants dry off over several seconds.
       state.snow = damp(state.snow, amount(ground.snow), .25, dt);
