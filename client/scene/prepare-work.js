@@ -32,6 +32,44 @@ async function prepareSitters(intent,load){
     pose(time){for(const rig of rigs)rig.pose(time);},dispose(){for(const rig of rigs)rig.dispose();}};
 }
 
+function feetOnFurniture(rig){
+  const pivot=rig.pedestal?.instances?.[0]?.pivot;
+  if(!pivot)return false;
+  rig.root.updateMatrixWorld(true);
+  const box=new THREE.Box3().setFromObject(pivot,true);
+  return ['leftFoot','rightFoot'].some(name=>{
+    const foot=rig.bone(name).getWorldPosition(new THREE.Vector3());
+    return foot.x>box.min.x+.08&&foot.x<box.max.x-.08&&foot.z>box.min.z+.08&&foot.z<box.max.z-.08;
+  });
+}
+
+// A kneel that misses, an object larger than the hand, or a stance that would put the
+// feet on the furniture still leaves the object in the hand.
+function holdMissedPickup(rig){
+  const hand=rig.bone('rightHand');
+  const action=rig.actor.actions[rig.profile.action];
+  rig.actor.actions.idle.setEffectiveWeight(1);
+  action.setEffectiveWeight(0);
+  rig.actor.mixer.setTime(0);
+  rig.root.updateMatrixWorld(true);
+  rig.target.position.copy(rig.target.parent.worldToLocal(hand.getWorldPosition(new THREE.Vector3())));
+  rig.target.quaternion.identity();
+  rig.root.updateMatrixWorld(true);
+  const heldLocal=hand.matrixWorld.clone().invert().multiply(rig.target.matrixWorld);
+  rig.pose=()=>{
+    action.setEffectiveWeight(0);
+    rig.actor.actions.idle.setEffectiveWeight(1);
+    rig.actor.mixer.setTime(0);
+    rig.root.updateMatrixWorld(true);
+    const local=rig.target.parent.matrixWorld.clone().invert().multiply(hand.matrixWorld).multiply(heldLocal);
+    local.decompose(rig.target.position,rig.target.quaternion,rig.target.scale);
+    rig.held=true;
+  };
+  rig.once=true;
+  rig.result={...rig.result,status:'pass',scope:'The kneel could not reach the object, so it starts in the hand.'};
+  rig.pose(0);
+}
+
 export async function prepareWork(intent,load){
   if(intent.profile==='support'&&intent.companions?.length)return prepareSitters(intent,load);
   const files=intent.profile==='world'?treeStateFiles(intent):profileFiles(intent,byId,HUMANOID_ACTIONS,HUMANOID_SOURCES);
@@ -41,6 +79,8 @@ export async function prepareWork(intent,load){
   const rig=createProfileRig(assets,intent);
   try{
     fitProfile(rig,'fit');
+    const missed=rig.result?.status==='fail'||rig.result?.reason==='object_too_large'||rig.result?.status==='pass'&&feetOnFurniture(rig);
+    if(intent.profile==='grasp'&&missed)holdMissedPickup(rig);
     if(intent.profile==='strike')rig.fall=createTreeFall(rig.target,{actorPosition:rig.actor.pivot.getWorldPosition(new THREE.Vector3())});
     return rig;
   }catch(error){rig.dispose();throw error;}

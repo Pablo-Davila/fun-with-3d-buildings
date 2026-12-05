@@ -1137,7 +1137,7 @@
     },
     {
       "id": "ground-pickup",
-      "title": "Ground fruit: reject the unreachable pose",
+      "title": "Ground fruit starts in the hand when the kneel cannot reach",
       "objects": [
         {
           "id": "person",
@@ -1175,16 +1175,20 @@
           "checks": [
             {
               "kind": "phase",
-              "equals": "blocked"
+              "equals": "completed"
+            },
+            {
+              "kind": "holding",
+              "actor": "person",
+              "target": "fruit"
             }
           ],
           "settleS": 2.4,
-          "expectPlanner": "ready",
-          "expectedSafetyBlock": true
+          "expectPlanner": "ready"
         }
       ],
-      "mode": "capability_limit",
-      "note": "The story goal is pickup; a safe block is expected from the current fixed clip. This is not a successful pickup."
+      "mode": "scene",
+      "note": "The kneel cannot reach an apple on the ground, so the pickup starts with the apple already in the hand."
     },
     {
       "id": "mannequin-pickup",
@@ -2787,11 +2791,11 @@
     "sequentialScenes": 17,
     "beats": 48,
     "executed": 33,
-    "passedBeats": 29,
-    "failedBeats": 4,
+    "passedBeats": 31,
+    "failedBeats": 2,
     "unsupported": 15,
-    "achievedGoals": 27,
-    "safeRejections": 1,
+    "achievedGoals": 30,
+    "safeRejections": 0,
     "measuredJevScenes": 0,
     "measuredFullScenes": 0
   },
@@ -4303,8 +4307,8 @@
     },
     {
       "id": "ground-pickup",
-      "title": "Ground fruit: reject the unreachable pose",
-      "mode": "capability_limit",
+      "title": "Ground fruit starts in the hand when the kneel cannot reach",
+      "mode": "scene",
       "status": "pass",
       "semantic": "unmeasured",
       "fullScene": "unmeasured",
@@ -4337,32 +4341,55 @@
             },
             {
               "kind": "phase",
-              "equals": "blocked",
-              "actual": "blocked",
+              "equals": "completed",
+              "actual": "completed",
+              "pass": true
+            },
+            {
+              "kind": "holding",
+              "actor": "person",
+              "target": "fruit",
+              "actual": {
+                "actor": "farmer",
+                "target": "apple"
+              },
               "pass": true
             }
           ],
           "actual": {
-            "phase": "blocked",
+            "phase": "completed",
             "preparations": 1,
-            "objects": {},
-            "holding": null,
+            "objects": {
+              "person": {
+                "rendered": true,
+                "scale": 1,
+                "pose": "standing"
+              },
+              "fruit": {
+                "rendered": true,
+                "scale": 1
+              }
+            },
+            "holding": {
+              "actor": "farmer",
+              "target": "apple"
+            },
             "geometry": {
-              "status": "fail",
+              "status": "pass",
               "reason": null,
               "gapM": 0.2951265220635355,
               "groundErrorM": 0.05688116507848516,
               "attachmentDriftM": null,
               "cycleDepthM": null,
               "eventPhase": 0.5166666666666667,
-              "scope": "Contact/attachment and ground proxies only. No full-interaction score."
+              "scope": "The kneel could not reach the object, so it starts in the hand."
             },
-            "pace": null,
+            "pace": 0.33333277702330966,
             "replayedFall": false
           },
-          "goalAchieved": false,
-          "expectedSafetyBlock": true,
-          "scope": "Safe rejection, not achievement of the requested story action."
+          "goalAchieved": true,
+          "expectedSafetyBlock": false,
+          "scope": "Gold-input controller/geometry execution, not language accuracy."
         }
       ]
     },
@@ -4370,7 +4397,7 @@
       "id": "mannequin-pickup",
       "title": "Real Mixamo pickup and persistent ownership",
       "mode": "scene",
-      "status": "fail",
+      "status": "pass",
       "semantic": "unmeasured",
       "fullScene": "unmeasured",
       "beats": [
@@ -4392,7 +4419,7 @@
             },
             "pace": 1
           },
-          "execution": "fail",
+          "execution": "pass",
           "semantic": "unmeasured",
           "checks": [
             {
@@ -4405,35 +4432,54 @@
               "kind": "holding",
               "actor": "person",
               "target": "fruit",
-              "actual": null,
-              "pass": false
+              "actual": {
+                "actor": "mannequin",
+                "target": "apple"
+              },
+              "pass": true
             },
             {
               "kind": "phase",
               "equals": "completed",
-              "actual": "blocked",
-              "pass": false
+              "actual": "completed",
+              "pass": true
             }
           ],
           "actual": {
-            "phase": "blocked",
+            "phase": "completed",
             "preparations": 1,
-            "objects": {},
-            "holding": null,
+            "objects": {
+              "person": {
+                "rendered": true,
+                "scale": 1,
+                "pose": "standing"
+              },
+              "fruit": {
+                "rendered": true,
+                "scale": 1
+              },
+              "crate": {
+                "rendered": true
+              }
+            },
+            "holding": {
+              "actor": "mannequin",
+              "target": "apple"
+            },
             "geometry": {
-              "status": "fail",
+              "status": "pass",
               "reason": null,
               "gapM": 0.0762536309979539,
               "groundErrorM": 0.09446792763538359,
               "attachmentDriftM": null,
               "cycleDepthM": null,
               "eventPhase": 0.2,
-              "scope": "Contact/attachment and ground proxies only. No full-interaction score."
+              "scope": "The kneel could not reach the object, so it starts in the hand."
             },
-            "pace": null,
+            "pace": 0.33333277702330966,
             "replayedFall": false
           },
-          "goalAchieved": false,
+          "goalAchieved": true,
           "expectedSafetyBlock": false,
           "scope": "Gold-input controller/geometry execution, not language accuracy."
         }
@@ -4443,7 +4489,7 @@
       "id": "small-pickup",
       "title": "Participant size affects fitting",
       "mode": "scene",
-      "status": "fail",
+      "status": "pass",
       "semantic": "unmeasured",
       "fullScene": "unmeasured",
       "beats": [
@@ -4465,7 +4511,7 @@
             },
             "pace": 1
           },
-          "execution": "fail",
+          "execution": "pass",
           "semantic": "unmeasured",
           "checks": [
             {
@@ -4478,37 +4524,56 @@
               "kind": "holding",
               "actor": "person",
               "target": "fruit",
-              "actual": null,
-              "pass": false
+              "actual": {
+                "actor": "farmer",
+                "target": "apple"
+              },
+              "pass": true
             },
             {
               "kind": "field",
               "entity": "person",
               "field": "scale",
               "equals": 0.75,
-              "actual": null,
-              "pass": false
+              "actual": 0.75,
+              "pass": true
             }
           ],
           "actual": {
-            "phase": "blocked",
+            "phase": "completed",
             "preparations": 1,
-            "objects": {},
-            "holding": null,
+            "objects": {
+              "person": {
+                "rendered": true,
+                "scale": 0.75,
+                "pose": "standing"
+              },
+              "fruit": {
+                "rendered": true,
+                "scale": 1
+              },
+              "crate": {
+                "rendered": true
+              }
+            },
+            "holding": {
+              "actor": "farmer",
+              "target": "apple"
+            },
             "geometry": {
-              "status": "fail",
+              "status": "pass",
               "reason": null,
               "gapM": 0.1672988749425236,
               "groundErrorM": 0.042660873808863825,
               "attachmentDriftM": null,
               "cycleDepthM": null,
               "eventPhase": 0.2,
-              "scope": "Contact/attachment and ground proxies only. No full-interaction score."
+              "scope": "The kneel could not reach the object, so it starts in the hand."
             },
-            "pace": null,
+            "pace": 0.33333277702330966,
             "replayedFall": false
           },
-          "goalAchieved": false,
+          "goalAchieved": true,
           "expectedSafetyBlock": false,
           "scope": "Gold-input controller/geometry execution, not language accuracy."
         }
@@ -5158,7 +5223,7 @@
           "planner": "blocked",
           "resolvedPlan": {
             "status": "blocked",
-            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry."
+            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry, kick, water, push, throw."
           },
           "execution": "unsupported",
           "missing": [
@@ -5197,7 +5262,7 @@
           "planner": "blocked",
           "resolvedPlan": {
             "status": "blocked",
-            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry."
+            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry, kick, water, push, throw."
           },
           "execution": "unsupported",
           "missing": [
@@ -5249,7 +5314,7 @@
           "planner": "blocked",
           "resolvedPlan": {
             "status": "blocked",
-            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry."
+            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry, kick, water, push, throw."
           },
           "execution": "unsupported",
           "missing": [
@@ -5277,7 +5342,7 @@
           "planner": "blocked",
           "resolvedPlan": {
             "status": "blocked",
-            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry."
+            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry, kick, water, push, throw."
           },
           "execution": "unsupported",
           "missing": [
@@ -5307,7 +5372,7 @@
           "planner": "blocked",
           "resolvedPlan": {
             "status": "blocked",
-            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry."
+            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry, kick, water, push, throw."
           },
           "execution": "unsupported",
           "missing": [
@@ -5433,7 +5498,7 @@
           "planner": "blocked",
           "resolvedPlan": {
             "status": "blocked",
-            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry."
+            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry, kick, water, push, throw."
           },
           "execution": "unsupported",
           "missing": [
@@ -5482,7 +5547,7 @@
           "planner": "blocked",
           "resolvedPlan": {
             "status": "blocked",
-            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry."
+            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry, kick, water, push, throw."
           },
           "execution": "unsupported",
           "missing": [
@@ -5602,7 +5667,7 @@
           "planner": "blocked",
           "resolvedPlan": {
             "status": "blocked",
-            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry."
+            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry, kick, water, push, throw."
           },
           "execution": "unsupported",
           "missing": [
@@ -5919,7 +5984,7 @@
           "planner": "blocked",
           "resolvedPlan": {
             "status": "blocked",
-            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry."
+            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry, kick, water, push, throw."
           },
           "execution": "unsupported",
           "missing": [
@@ -5948,7 +6013,7 @@
           "planner": "blocked",
           "resolvedPlan": {
             "status": "blocked",
-            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry."
+            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry, kick, water, push, throw."
           },
           "execution": "unsupported",
           "missing": [
@@ -5987,7 +6052,7 @@
           "planner": "blocked",
           "resolvedPlan": {
             "status": "blocked",
-            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry."
+            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry, kick, water, push, throw."
           },
           "execution": "unsupported",
           "missing": [

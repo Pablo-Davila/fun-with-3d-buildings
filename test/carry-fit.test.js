@@ -60,3 +60,64 @@ test('a carry walks the held apple off the table and leaves it on the crate', as
   assert.ok(apple.distanceTo(home) > 1, 'the apple leaves the coffee table');
   agent.clear();
 });
+
+test('a carry from the ground sets the object on the named surface', async () => {
+  const plan = compileWorkPlan(
+    { subjects: ['farmer', 'apple', 'dining_table'].map(entity) },
+    {
+      'farmer.work': choice('carry'),
+      'farmer.work_target': choice('apple'),
+      'farmer.work_support': choice('ground'),
+      'farmer.work_destination': choice('dining_table'),
+    },
+  );
+  assert.equal(plan.status, 'ready');
+  let mounted;
+  const agent = createStoryAgent({
+    prepare: intent => prepareWork(intent, load),
+    mount: rig => { mounted = rig; },
+  });
+  await agent.apply(plan, agent.invalidate());
+  assert.equal(agent.state.phase, 'acting');
+  let carried = false;
+  for (let t = 0; t < mounted.duration; t += .1) {
+    mounted.pose(t);
+    if (mounted.held) carried = true;
+  }
+  assert.equal(carried, true);
+  for (let n = 0; n < Math.ceil(mounted.duration / .1) + 3; n++) agent.tick(.1);
+  assert.equal(agent.state.phase, 'completed');
+  assert.equal(mounted.held, false);
+  const apple = mounted.target.getWorldPosition(new THREE.Vector3());
+  const table = new THREE.Box3().setFromObject(mounted.destination, true);
+  assert.ok(Math.abs(apple.y - table.max.y) < .08, 'the apple rests on the dining table');
+  assert.ok(Math.hypot(apple.x - (table.min.x + table.max.x) / 2, apple.z - (table.min.z + table.max.z) / 2) < .2);
+  agent.clear();
+});
+
+test('a carry with no destination walks while holding the apple', async () => {
+  const plan = compileWorkPlan(
+    { subjects: ['farmer', 'apple'].map(entity) },
+    { 'farmer.work': choice('carry'), 'farmer.work_target': choice('apple'), 'farmer.work_support': choice('ground') },
+  );
+  assert.equal(plan.status, 'ready');
+  assert.equal(plan.intent.destination, undefined);
+  let mounted;
+  const agent = createStoryAgent({
+    prepare: intent => prepareWork(intent, load),
+    mount: rig => { mounted = rig; },
+  });
+  await agent.apply(plan, agent.invalidate());
+  assert.equal(agent.state.phase, 'acting');
+  let carried = false;
+  for (let t = 0; t < mounted.duration; t += .1) {
+    mounted.pose(t);
+    if (mounted.held && mounted.actor.pivot.position.length() > .5) carried = true;
+  }
+  assert.equal(carried, true);
+  for (let n = 0; n < Math.ceil(mounted.duration / .1) + 3; n++) agent.tick(.1);
+  assert.equal(agent.state.phase, 'completed');
+  assert.equal(mounted.held, true);
+  assert.match(agent.state.message, /stays in the hand/);
+  agent.clear();
+});

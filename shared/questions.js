@@ -224,15 +224,18 @@ export function workQuestions(subject, cast = subjects.map(s => s.id)) {
   const id = subject.id, name = 'the ' + subject.label, q = {};
   if (!(subject.actions === 'humanoid' && CONTACT_RIGS.includes(subject.rig))) return q;
   q[id + '.work'] = choice(`Which current object interaction does ${name} perform? Later words override earlier ones. Use none for absent, negated or cancelled instructions; unsupported for a different object interaction.`, {
-    none: 'No current object interaction', chop: 'Chop a tree with an axe', pick_up: 'Pick up a small loose object and keep holding it', sit: 'Sit on a seat', carry: 'Pick up a small object, walk with it to another place, and set it down', unsupported: 'Another object interaction, such as give, hug, kick or open',
+    none: 'No current object interaction', chop: 'Chop a tree with an axe', pick_up: 'Pick up an object and keep holding it', sit: 'Sit on a seat', carry: 'Carry an object, setting it down only where the text names a place', kick: 'Kick an object', water: 'Water a plant or aim the hand at an object', push: 'Push an object', throw: 'Throw an object', unsupported: 'Another object interaction, such as give, hug, or open',
   });
-  q[id + '.work_target'] = choice(`Which model does ${name} act on directly: the seat sat on, the tree chopped, the item picked up or carried? Not a model merely near, in front of or on top of it.`,
-    {none:'No target',...Object.fromEntries(cast.filter(c=>c!==id&&byId.has(c)).map(c=>[c,byId.get(c).label]))});
-  q[id + '.work_support'] = choice(`Before that pickup, where does the item rest? Use ground unless a support is explicitly stated.`, {
-    ground:'On the ground, or no support stated',crate:'On top of a wooden crate',coffee_table:'On top of a coffee table',unsupported:'On another support surface',
+  const others = cast.filter(c => c !== id && byId.has(c));
+  const named = Object.fromEntries(others.map(c => [c, byId.get(c).label]));
+  const surfaces = Object.fromEntries(others.map(c => [c, 'On the ' + byId.get(c).label]));
+  q[id + '.work_target'] = choice(`Which model does ${name} act on: the seat, the plant, or the loose object in the hand, being kicked, pushed, or thrown? Never the surface that object rests on or is carried to.`,
+    {none:'No target',...named});
+  q[id + '.work_support'] = choice(`What is that object resting on before it is picked up? Ground unless the text names a surface.`, {
+    ground:'On the ground, or no surface named',...surfaces,unsupported:'On a surface that is not one of these models',
   });
-  q[id + '.work_destination'] = choice(`Where does ${name} set a carried object down? Use none unless the text names that destination.`, {
-    none:'No destination, or this is not a carry',crate:'On top of a wooden crate',coffee_table:'On top of a coffee table',
+  q[id + '.work_destination'] = choice(`Where is a carried object set down? None unless the text names that place. The object in the hand is not the destination.`, {
+    none:'No destination, or this is not a carry',...surfaces,
   });
   return q;
 }

@@ -17,7 +17,6 @@ export function createStoryAgent({prepare,mount=()=>{},onState=()=>{}}) {
       emit(current.rig.fall.done?'completed':'acting','Applying the requested tree state.',{plan,result:current.result});return;
     }
     if(current?.key===plan.key){current.pace=plan.pace;current.plan=plan;paused=false;emit(current.completed?'completed':'acting','Continuing the same interaction without restarting.',{plan,result:current.result});return;}
-    if(current?.rig.held){paused=true;emit('blocked','The actor is holding a prop. Cross-action ownership/release is not implemented; clear the scene to start another experiment.',{plan});return;}
     emit('preparing','Loading assets, fitting contact and checking profile constraints.',{plan});
     let rig;
     try{
@@ -45,7 +44,14 @@ export function createStoryAgent({prepare,mount=()=>{},onState=()=>{}}) {
       if(current.rig.fall.done){current.completed=true;emit('completed',current.rig.fall.desired==='fallen'?'The tree is down and stays down.':'The tree is standing.',{plan:current.plan,result:current.result});}
       return;
     }
-    if(once&&current.elapsed>=duration){current.completed=true;emit('completed',current.rig.scenario.profile==='carry'?'The prop is on the destination and the hand has let go.':'Pickup clip completed; the prop remains attached.',{plan:current.plan,result:current.result});}
+    if(once&&current.elapsed>=duration){
+      const finished={
+        carry:current.rig.destination?'The prop is on the destination and the hand has let go.':'The object stays in the hand.',
+        kick:'The foot meets the object and it slides away.',water:'The hand is aimed at the object.',
+        push:'The object slides with the push.',throw:'The object leaves the hand.',
+      };
+      current.completed=true;emit('completed',finished[current.rig.scenario.profile]??'Pickup clip completed; the prop remains attached.',{plan:current.plan,result:current.result});
+    }
   }
   function clear(){revision++;paused=true;const old=current;current=null;mount(null,old?.rig);old?.rig.dispose();emit('idle','Waiting for a story.');}
   return {invalidate,apply,tick,cancel,clear,get state(){return state;},get revision(){return revision;}};

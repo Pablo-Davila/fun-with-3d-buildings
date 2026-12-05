@@ -27,13 +27,23 @@ test('a carry names a different destination and refuses to set the object back w
   carry['farmer.work_destination']=choice('crate');
   const p=compileWorkPlan(scene('farmer','apple','coffee_table','crate'),carry);
   assert.equal(p.status,'ready');assert.equal(p.intent.profile,'carry');assert.equal(p.intent.pedestal,'coffee_table');assert.equal(p.intent.destination,'crate');
-  assert.equal(compileWorkPlan(scene('farmer','apple','coffee_table'),{...carry,'farmer.work_destination':choice('coffee_table')}).status,'blocked');
-  assert.equal(compileWorkPlan(scene('farmer','apple','coffee_table','crate'),{...carry,'farmer.work_destination':choice('none')}).status,'blocked');
-  assert.equal(compileWorkPlan(scene('farmer','apple','crate'),{...carry,'farmer.work_support':choice('ground'),'farmer.work_destination':choice('missing')}).status,'blocked');
-  // A live size score of 1.8 is still "normal" (scale about 0.9), not a different size.
+  const same=compileWorkPlan(scene('farmer','apple','coffee_table'),{...carry,'farmer.work_destination':choice('coffee_table')});
+  assert.equal(same.status,'ready');assert.equal(same.intent.destination,'coffee_table');
+  const held=compileWorkPlan(scene('farmer','apple','coffee_table','crate'),{...carry,'farmer.work_destination':choice('none')});
+  assert.equal(held.status,'ready');assert.equal(held.intent.destination,undefined);
+  const unnamed=compileWorkPlan(scene('farmer','apple','crate'),{...carry,'farmer.work_support':choice('ground'),'farmer.work_destination':choice('missing')});
+  assert.equal(unnamed.status,'ready');assert.equal(unnamed.intent.destination,undefined);assert.equal(unnamed.intent.pedestal,undefined);
   const live=2**((1.8-2)*.75);
   assert.equal(compileWorkPlan(scene('farmer','apple',entity('coffee_table',{scale:live}),entity('crate',{scale:live})),carry).status,'ready');
-  assert.equal(compileWorkPlan(scene('farmer','apple',entity('coffee_table',{scale:.5}),'crate'),carry).status,'blocked');
+  assert.equal(compileWorkPlan(scene('farmer','apple',entity('coffee_table',{scale:.5}),'crate'),carry).status,'ready');
+  const anywhere=answers('carry','bread','ground');
+  anywhere['farmer.work_destination']=choice('dining_table');
+  const table=compileWorkPlan(scene('farmer','bread','dining_table'),anywhere);
+  assert.equal(table.status,'ready');assert.equal(table.intent.targetId,'bread');assert.equal(table.intent.destination,'dining_table');assert.equal(table.intent.pedestal,undefined);
+  const justCarry=compileWorkPlan(scene('farmer','bread','dining_table'),{...anywhere,'farmer.work_destination':choice('bread')});
+  assert.equal(justCarry.status,'ready');assert.equal(justCarry.intent.destination,undefined);
+  assert.equal(compileWorkPlan(scene('farmer','apple'),answers('carry','apple')).status,'ready');
+  assert.equal(compileWorkPlan(scene('farmer','bread','dining_table'),answers('pick_up','bread','dining_table')).intent.pedestal,'dining_table');
 });
 test('planner chooses distinct contact profiles and preserves target form',()=>{
   const p=compileWorkPlan(scene('farmer',entity('oak_tree',{form:'autumn'})),answers('chop','oak_tree'));
@@ -45,15 +55,16 @@ test('unsupported, missing, incompatible and ambiguous plans are blocked before 
     [scene('farmer','apple'),answers('open','apple')],
     [scene('farmer','apple'),answers('__proto__','apple')],
     [scene('farmer','apple'),answers('chop','apple')],
-    [scene('farmer','crate'),answers('pick_up','crate')],
     [scene('farmer','oak_tree'),answers('sit','oak_tree')],
     [scene('farmer'),answers()],
-    [scene('farmer','apple'),answers('pick_up','apple','crate')],
-    [scene('farmer','apple'),answers('pick_up','apple','unsupported')],
+    [scene('farmer','apple'),answers('pick_up','missing')],
     [scene('farmer',entity('apple',{count:2})),answers()],
     [scene(entity('farmer',{scale:NaN}),'apple'),answers()],
     [scene('farmer',entity('oak_tree',{form:'invented'})),answers('chop','oak_tree')],
   ])assert.equal(compileWorkPlan(s,a).status,'blocked');
+  assert.equal(compileWorkPlan(scene('farmer','crate'),answers('pick_up','crate')).status,'ready');
+  assert.equal(compileWorkPlan(scene('farmer','apple'),answers('pick_up','apple','crate')).intent.pedestal,undefined);
+  assert.equal(compileWorkPlan(scene('farmer','apple'),answers('pick_up','apple','unsupported')).status,'ready');
   assert.equal(compileWorkPlan(scene('farmer','apple'),{}).status,'blocked','old servers report missing planner questions');
   assert.equal(compileWorkPlan(scene('farmer','apple'),answers('none')).status,'none');
 });
@@ -74,8 +85,11 @@ test('planner questions are opt-in and only apply to supported humanoid rigs',()
   assert.ok(!detailQuestions({id:'vrm_fixture',label:'VRM fixture',actions:'humanoid',rig:'vrm'},{work:true})['vrm_fixture.work']);
 });
 test('work targets are offered only among the cast drawn on the page',()=>{
-  const options=Object.keys(detailQuestions(byId.get('farmer'),{work:true,cast:['farmer','plain_chair','laptop']})['farmer.work_target'].criteria);
-  assert.deepEqual(options.sort(),['laptop','none','plain_chair']);
+  const questions=detailQuestions(byId.get('farmer'),{work:true,cast:['farmer','plain_chair','laptop','dining_table']});
+  assert.deepEqual(Object.keys(questions['farmer.work_target'].criteria).sort(),['dining_table','laptop','none','plain_chair']);
+  assert.deepEqual(Object.keys(questions['farmer.work_destination'].criteria),['none','plain_chair','laptop','dining_table']);
+  assert.equal(Object.keys(questions['farmer.work_support'].criteria)[0],'ground');
+  assert.ok(questions['farmer.work_support'].criteria.dining_table);
 });
 test('Jev pipeline carries typed work in the scene requests without a new agent call',async()=>{
   for(const active of [[],['farmer','apple','crate']]){
@@ -138,11 +152,12 @@ test('failed asset tools and stale plan responses do not start an action',async(
   await agent.apply(plan(),agent.revision);assert.equal(agent.state.phase,'blocked');assert.match(agent.state.message,/Missing file/);
 });
 
-test('a new profile cannot silently discard a prop already held by the actor',async()=>{
-  let calls=0;const rig=fakeRig(),agent=createStoryAgent({prepare:async()=>{calls++;return rig;}});
-  await agent.apply(plan(),agent.invalidate());rig.held=true;
+test('a new sentence replaces an action that is still holding a prop',async()=>{
+  let calls=0;const first=fakeRig(),next=fakeRig('support');
+  const agent=createStoryAgent({prepare:async()=>{calls++;return calls===1?first:next;}});
+  await agent.apply(plan(),agent.invalidate());first.held=true;
   await agent.apply(plan('sit','support'),agent.invalidate());
-  assert.equal(calls,1);assert.equal(rig.disposed,false);assert.equal(agent.state.phase,'blocked');assert.match(agent.state.message,/holding a prop/);
+  assert.equal(calls,2);assert.equal(first.disposed,true);assert.equal(agent.state.phase,'acting');
 });
 test('several people sitting on the same seat plan one shared fit; other mixes stay blocked',()=>{
   const a={...answers('sit','sofa'),'witch.work':choice('sit'),'witch.work_target':choice('sofa')};
@@ -154,6 +169,20 @@ test('two of the same person sitting on one seat plan a shared fit, one sitter e
   const p=compileWorkPlan(scene(entity('farmer',{count:2}),'sofa'),answers('sit','sofa'));
   assert.equal(p.status,'ready');assert.equal(p.intent.actorId,'farmer');assert.deepEqual(p.intent.companions,[{actorId:'farmer',actorScale:1}]);
   assert.equal(compileWorkPlan(scene(entity('farmer',{count:2}),'apple'),answers()).status,'blocked','other actions still need one instance');
+});
+test('kick takes any object on the page and water takes any plant',()=>{
+  assert.equal(compileWorkPlan(scene('farmer','crate'),answers('kick','crate')).intent.profile,'kick');
+  assert.equal(compileWorkPlan(scene('farmer','apple'),answers('kick','apple')).status,'ready');
+  assert.equal(compileWorkPlan(scene('farmer','dining_table'),answers('kick','dining_table')).status,'ready');
+  const fern=compileWorkPlan(scene('farmer','fern'),answers('water','fern'));
+  assert.equal(fern.status,'ready');assert.equal(fern.intent.profile,'water');assert.equal(fern.intent.targetId,'fern');
+  const oak=compileWorkPlan(scene('farmer',entity('oak_tree',{form:'summer'})),answers('water','oak_tree'));
+  assert.equal(oak.status,'ready');assert.equal(oak.intent.form,'summer');
+  assert.equal(compileWorkPlan(scene('farmer','snake_plant'),answers('water','snake_plant')).status,'ready');
+  assert.equal(compileWorkPlan(scene('farmer','apple'),answers('water','apple')).status,'ready');
+  assert.equal(compileWorkPlan(scene('farmer','crate'),answers('push','crate')).intent.profile,'push');
+  assert.equal(compileWorkPlan(scene('farmer','apple'),answers('throw','apple')).intent.profile,'throw');
+  assert.equal(compileWorkPlan(scene('farmer','dining_table'),answers('pick_up','dining_table')).status,'ready');
 });
 test('two people sitting on two of a seat plan one seat each; more seats than sitters stays blocked',()=>{
   const p=compileWorkPlan(scene(entity('farmer',{count:2}),entity('plain_chair',{count:2})),answers('sit','plain_chair'));

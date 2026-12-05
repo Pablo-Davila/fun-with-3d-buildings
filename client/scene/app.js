@@ -459,7 +459,7 @@ onInput();
 try {
   configured = Boolean((await (await fetch('/api/status')).json()).configured);
   if (!configured) {
-    setStatus('', 'no API key: the three interaction examples run offline');
+    setStatus('', 'no API key: the interaction examples run offline');
     for (const fixture of WORK_FIXTURES) {
       const button = Object.assign(document.createElement('button'), { type: 'button', textContent: fixture.text });
       button.addEventListener('click', () => { input.value = fixture.text; onInput(); input.focus(); });

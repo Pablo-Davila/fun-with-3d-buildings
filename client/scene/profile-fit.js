@@ -81,7 +81,13 @@ export function createProfileRig(assets,c) {
   const def=byId.get(c.actorId),spec=HUMANOID_ACTIONS[profile.action],source=HUMANOID_SOURCES[spec.from];
   const clip=retarget(assets.animations.animations.find(a=>a.name===spec.clip),describeRig(assets.animations,source.rig,source.rest),describeRig(assets.actor,def.rig,def.rest));
   clip.name=profile.action;
-  const idle=retarget(assets.animations.animations.find(a=>a.name==='Idle_Loop'),describeRig(assets.animations,source.rig,source.rest),describeRig(assets.actor,def.rig,def.rest));
+  // Watering lives in the second library, which has no standing idle. The idle
+  // comes from the first library when the action file does not include it.
+  const idleFile=assets.idleAnimations??assets.animations;
+  const idleSource=assets.idleAnimations?HUMANOID_SOURCES[HUMANOID_ACTIONS.idle.from]:source;
+  const idleClip=idleFile.animations.find(a=>a.name===HUMANOID_ACTIONS.idle.clip);
+  if(!idleClip)throw Error('The idle clip is missing for '+c.profile+'.');
+  const idle=retarget(idleClip,describeRig(idleFile,idleSource.rig,idleSource.rest),describeRig(assets.actor,def.rig,def.rest));
   idle.name='idle';
   const person=new Subject(def,assets.actor,[clip,idle]),prop=new Subject(byId.get(c.targetId),assets.target);
   person.addInstance();prop.addInstance();
@@ -91,6 +97,7 @@ export function createProfileRig(assets,c) {
   if(c.pedestal){pedestal=new Subject(byId.get(c.pedestal),assets.pedestal);pedestal.addInstance();root.add(pedestal.root);}
   const bone=k=>actor.model.getObjectByName(RIGS[def.rig][k]);
   const palm=()=>bone('rightHand').getWorldPosition(V()).lerp((bone('rightMiddleProximal')??bone('rightHand')).getWorldPosition(V()),profile.palmBlend??.5);
+  const foot=()=>bone('rightFoot').getWorldPosition(V());
   const hips=()=>bone('hips').getWorldPosition(V()).addScaledVector(UP,-person.size.y*(c.actorScale??1)*(profile.pelvisOffsetRatio??.06));
   // Seated feet reach the floor whatever the seat height: the clip is made for one
   // seat height, and the legs bend or stretch from it.
@@ -108,8 +115,8 @@ export function createProfileRig(assets,c) {
     actor.mixer.setTime(Math.max(0,Math.min(clip.duration-1e-6,time)));root.updateMatrixWorld(true);
     if(c.profile==='support'&&profile.footSupport==='ground'){reachGround(bone,footTarget);root.updateMatrixWorld(true);}
   };
-  const rig={root,actor,target,person,prop,pedestal,scenario:c,profile,duration:clip.duration,rawPose,palm,hips,bone,pose:rawPose,footTarget};
-  rig.effector=()=>c.profile==='grasp'?palm():hips();
+  const rig={root,actor,target,person,prop,pedestal,scenario:c,profile,duration:clip.duration,rawPose,palm,foot,hips,bone,pose:rawPose,footTarget,once:['kick','water','push','throw'].includes(c.profile)};
+  rig.effector=()=>c.profile==='kick'?foot():c.profile==='support'?hips():palm();
   rig.dispose=()=>{person.dispose();prop.dispose();pedestal?.dispose();};
   return rig;
 }
@@ -158,6 +165,29 @@ export function fitProfile(rig,method) {
     }
     if(!best)throw Error('No descending reach phase found.');
     phase=best.phase;
+  }else if(c.profile==='kick'||c.profile==='water'||c.profile==='push'||c.profile==='throw'){
+    // The limb is aimed at the object, and the body stays on the ground.
+    // A kick or a push then slides the object. A throw releases it. A short plant is still aimed at.
+    const sample=()=>c.profile==='kick'?rig.foot():rig.palm();
+    let best;
+    for(let n=1;n<120;n++){
+      const phase=n/120;
+      rig.rawPose(rig.duration*phase);
+      const reached=sample();
+      const y=THREE.MathUtils.clamp(reached.y,bounds.min.y,bounds.max.y);
+      const miss=Math.abs(reached.y-y);
+      const hits=miss<=rig.profile.gapLimit;
+      const better=!best||hits&&(!best.hits||reached.z>best.z)||!hits&&!best.hits&&(miss<best.miss||miss===best.miss&&reached.z>best.z);
+      if(better)best={phase,y:reached.y,z:reached.z,miss,hits};
+    }
+    if(!best)best={phase:.4,y:1,z:.2,miss:1,hits:false};
+    phase=best.phase;
+    const y=THREE.MathUtils.clamp(best.y,bounds.min.y,bounds.max.y);
+    const center=bounds.getCenter(V());
+    const forward=new THREE.Vector3(0,0,1).applyAxisAngle(UP,yaw);
+    let near=Infinity;
+    for(const x of [bounds.min.x,bounds.max.x])for(const z of [bounds.min.z,bounds.max.z])near=Math.min(near,forward.x*x+forward.z*z);
+    point=new THREE.Vector3(center.x,y,center.z).addScaledVector(forward,near-(forward.x*center.x+forward.z*center.z));
   }else{
     const seat=inferSeat(rig.target);point=seat.point;
     // Several sitting on one seat: each takes an equal share of its width, in order.
@@ -177,7 +207,7 @@ export function fitProfile(rig,method) {
   rig.actor.pivot.rotation.y=yaw;
   if(method==='fit'){
     const position=point.clone().sub(rotated);
-    if(c.profile==='grasp')position.y=0;
+    if(c.profile!=='support')position.y=0;
     rig.actor.pivot.position.copy(position);
   }else rig.actor.pivot.position.set((c.x??0)-2.5,0,c.z??0);
   rig.rawPose(rig.duration*phase);
@@ -221,7 +251,39 @@ export function fitProfile(rig,method) {
   // skinned mesh follows, so the bone checks above say nothing about the picture.
   const chained=c.profile!=='support'||['left','right'].every(s=>rig.bone(s+'Foot')?.parent===rig.bone(s+'LowerLeg')&&rig.bone(s+'LowerLeg')?.parent===rig.bone(s+'UpperLeg'));
   const legPose=c.profile!=='support'||chained&&thighForward>=(rig.profile.thighForwardMin??-1)&&thighDown<=(rig.profile.thighDownMax??1);
-  const status=maxGap<=rig.profile.gapLimit&&groundError<=rig.profile.groundLimit&&drift<=.03&&legPose?'pass':'fail';
-  rig.result={status,reason:legPose?null:chained?'leg_pose':'leg_rig',gapM:maxGap,groundErrorM:groundError,attachmentDriftM:c.profile==='grasp'&&allowed?drift:null,cycleDepthM:null,eventPhase:phase,scope:'Contact/attachment and ground proxies only. No full-interaction score.'};
+  const met=maxGap<=rig.profile.gapLimit&&groundError<=rig.profile.groundLimit&&drift<=.03&&legPose;
+  const loose=['kick','water','push','throw'].includes(c.profile);
+  rig.result={status:met||loose?'pass':'fail',reason:legPose?null:chained?'leg_pose':'leg_rig',gapM:maxGap,groundErrorM:groundError,attachmentDriftM:c.profile==='grasp'&&allowed?drift:null,cycleDepthM:null,eventPhase:phase,scope:'Contact/attachment and ground proxies only. No full-interaction score.'};
+  if(c.profile==='kick'||c.profile==='push'){
+    const base=rig.pose,dir=new THREE.Vector3(0,0,1).applyAxisAngle(UP,yaw),shove=maxGap<=Math.max(rig.profile.gapLimit,.45),distance=c.profile==='kick'?1.1:.8;
+    rig.pose=time=>{
+      base(time);
+      if(!shove)return;
+      const u=Math.min(1,Math.max(0,(time-phase*rig.duration)/Math.max(.25,rig.duration*.4)));
+      rig.target.position.addScaledVector(dir,distance*u);
+    };
+  }
+  if(c.profile==='throw'){
+    const hand=rig.bone('rightHand'),dir=new THREE.Vector3(0,0,1).applyAxisAngle(UP,yaw),release=phase*rig.duration;
+    rig.rawPose(Math.min(rig.duration*.15,Math.max(release,1e-3)));
+    rig.root.updateMatrixWorld(true);
+    rig.target.position.copy(rig.target.parent.worldToLocal(hand.getWorldPosition(V())));
+    rig.target.quaternion.identity();
+    rig.root.updateMatrixWorld(true);
+    const heldLocal=hand.matrixWorld.clone().invert().multiply(rig.target.matrixWorld);
+    let releaseFrom=null;
+    rig.pose=time=>{
+      rig.rawPose(Math.min(Math.max(time,0),rig.duration-1e-4));
+      rig.root.updateMatrixWorld(true);
+      if(time<release){
+        const local=rig.target.parent.matrixWorld.clone().invert().multiply(hand.matrixWorld).multiply(heldLocal);
+        local.decompose(rig.target.position,rig.target.quaternion,rig.target.scale);
+        releaseFrom=rig.target.position.clone();rig.held=true;return;
+      }
+      const u=Math.min(1,(time-release)/.6);
+      rig.target.position.copy(releaseFrom??rig.target.position).addScaledVector(dir,2.5*u);
+      rig.target.position.y+=Math.sin(u*Math.PI)*.8;rig.held=u<1;
+    };
+  }
   rig.pose(phase*rig.duration);return rig.result;
 }

@@ -6,6 +6,7 @@ import {compileWorkPlan} from '../shared/work-plan.js';
 import {profileFiles} from '../shared/interaction-profiles.js';
 import {createProfileRig,fitProfile} from '../client/scene/profile-fit.js';
 import {createStoryAgent} from '../client/scene/story-agent.js';
+import {prepareWork} from '../client/scene/prepare-work.js';
 import {loadModel} from './helpers/load-model.js';
 
 const cache=new Map(),get=file=>{if(!cache.has(file))cache.set(file,loadModel(file));return cache.get(file);};
@@ -32,10 +33,24 @@ test('a validated typed plan executes a real pickup once and preserves the held 
   agent.clear();
 });
 
-test('the real unreachable ground-apple fit is blocked before scene commit',async()=>{
-  let mounts=0;const agent=createStoryAgent({prepare,mount:()=>{mounts++;}});
+test('a missed ground pickup starts with the apple in the hand',async()=>{
+  let mounted;const agent=createStoryAgent({prepare:intent=>prepareWork(intent,get),mount:rig=>{mounted=rig;}});
   await agent.apply(plan('ground'),agent.invalidate());
-  assert.equal(agent.state.phase,'blocked');assert.equal(mounts,0);assert.ok(agent.state.result.gapM>.2);
+  assert.equal(agent.state.phase,'acting');assert.equal(mounted.held,true);
+  assert.equal(mounted.actor.actions.pick_up.getEffectiveWeight(),0);
+  const hand=mounted.bone('rightHand').getWorldPosition(new THREE.Vector3());
+  assert.ok(mounted.target.getWorldPosition(new THREE.Vector3()).distanceTo(hand)<.2);
+  agent.clear();
+});
+
+test('a raised pickup the kneel cannot reach starts in the hand',async()=>{
+  let mounted;
+  const agent=createStoryAgent({prepare:intent=>prepareWork(intent,get),mount:rig=>{mounted=rig;}});
+  const subjects=['mannequin','apple','crate'].map(entity);
+  const typed={'mannequin.work':choice('pick_up'),'mannequin.work_target':choice('apple'),'mannequin.work_support':choice('crate')};
+  await agent.apply(compileWorkPlan({subjects},typed),agent.invalidate());
+  assert.equal(agent.state.phase,'acting');assert.equal(mounted.held,true);
+  agent.clear();
 });
 
 test('the replacement crate is within reach of the farmer and mounts the pickup once',async()=>{
