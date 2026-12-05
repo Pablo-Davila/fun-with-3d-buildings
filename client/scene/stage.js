@@ -120,18 +120,41 @@ export async function createStage(canvas) {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(38, 1, .05, 3000);
   camera.position.set(0, 1.6, 7);
+  // OrbitControls zooms (scroll) and pans (right drag); dragging turns the view (below).
   const orbit = new OrbitControls(camera, canvas);
   orbit.enableDamping = true;
-  // Dragging grabs the world, as in a photo sphere: the view follows the cursor (drag down to
-  // look up). The camera may turn up to nearly straight overhead, so the whole sky can be seen.
-  orbit.rotateSpeed = -1;
-  orbit.maxPolarAngle = Math.PI * .95;
+  orbit.enableRotate = false;
   orbit.target.set(0, .9, 0);
   // A view the reader moves with the mouse (position, aim and lens) stays until a different page is shown.
   // Until the reader asks for the automatic camera back (`followCamera`).
   let shown = null, held = null, onHold = () => {};
   const hold = next => { if (!held !== !next) onHold(!!next); held = next; };
   orbit.addEventListener('start', () => hold(shown ?? {}));
+  // Dragging turns the camera where it stands, as if grabbing the picture: everything on screen,
+  // near and far, moves with the cursor by as much as it moved, in every scene; drag down to look
+  // up at the sky (up to nearly overhead). Orbiting the subject instead (OrbitControls' rotate,
+  // with either sign) moves things nearer than the subject one way and things beyond it the
+  // other, so it feels reversed in whichever scenes those dominate; OrbitControls has no
+  // turn-in-place mode, so the turn is done here.
+  const look = new THREE.Spherical(), gaze = new THREE.Vector3();
+  let dragging = null;
+  // The start screen's camera is its own: it can't be turned, zoomed, panned or flown (below).
+  canvas.addEventListener('pointerdown', event => {
+    if (event.button !== 0 || !event.isPrimary || intro.active) return;
+    dragging = { x: event.clientX, y: event.clientY };
+    canvas.setPointerCapture(event.pointerId);
+  });
+  canvas.addEventListener('pointermove', event => {
+    if (!dragging || !event.isPrimary) return;
+    const perPixel = THREE.MathUtils.degToRad(camera.fov) / canvas.clientHeight;
+    look.setFromVector3(gaze.subVectors(orbit.target, camera.position));
+    look.theta += (event.clientX - dragging.x) * perPixel;
+    look.phi = THREE.MathUtils.clamp(look.phi - (event.clientY - dragging.y) * perPixel, .05, Math.PI - .05);
+    orbit.target.copy(camera.position).add(gaze.setFromSpherical(look));
+    dragging = { x: event.clientX, y: event.clientY };
+    hold(shown ?? {});
+  });
+  for (const type of ['pointerup', 'pointercancel']) canvas.addEventListener(type, () => { dragging = null; });
   // Keys fly the camera while no text box has focus (click the scene to leave the page's text).
   const keys = new Set(), flying = Object.values(FLY_KEYS).flat();
   const typing = event => event.target.closest?.('input, textarea, select, [contenteditable]') || event.metaKey || event.ctrlKey || event.altKey;
@@ -149,7 +172,7 @@ export async function createStage(canvas) {
     across.crossVectors(ahead, camera.up).normalize();
     step.copy(ahead).multiplyScalar(pressed('forward') - pressed('back')).addScaledVector(across, pressed('right') - pressed('left'));
     step.y = pressed('up') - pressed('down');
-    if (!step.lengthSq()) return;
+    if (!step.lengthSq() || intro.active) return;
     hold(shown ?? {});
     const above = camera.position.y - place.heightAt(camera.position.x, camera.position.z);
     step.normalize().multiplyScalar(FLY_SPEED * Math.max(1, above / 5) * dt);
@@ -169,14 +192,15 @@ export async function createStage(canvas) {
       for (let i = 0; i < 8; i++) top = Math.max(top, surfaceAt(x + reach * Math.cos(i * Math.PI / 4), z + reach * Math.sin(i * Math.PI / 4)));
     return top + CLEARANCE;
   };
-  // Lifts the aim and then the camera above the ground (the orbit reads both next frame). The
-  // automatic camera keeps its aim. A view the reader turns below the ground rises with its aim
-  // instead, so it keeps looking the way it was turned (up at the sky, from the ground); turned
-  // back, the two sink again by as much as they rose (`lifted`), so the view returns to the cast.
+  // Lifts the automatic camera's aim and then the camera above the ground (the orbit reads both
+  // next frame); the camera keeps its aim. A view the reader holds may look down into the ground,
+  // so only its camera is kept up: one zoomed, panned or flown below the ground (or under a
+  // passing wave) rises with its aim, so it keeps looking the way it was turned, and sinks again
+  // by as much as it rose (`lifted`) once there is room.
   let lifted = 0;
   function keepAboveGround() {
     const aim = surfaceAt(orbit.target.x, orbit.target.z) + TARGET_CLEARANCE;
-    if (orbit.target.y < aim) orbit.target.y = aim;
+    if (!held && orbit.target.y < aim) orbit.target.y = aim;
     const floor = cameraFloor(camera.position);
     if (!held) lifted = 0;
     else if (camera.position.y < floor || lifted > 0) {
@@ -202,6 +226,7 @@ export async function createStage(canvas) {
   const skyShown = { sun: NaN, azimuth: NaN, haze: NaN, disc: null, outdoors: false, stars: 0, fog: '', glow: NaN };
   // The finishing effects, and over the picture the sky's fog (outdoors only).
   const post = createPost(renderer, scene, camera, sky);
+  let style = 'none';   // the drawing style the picture is shown in (post.js)
 
   // Lights: the sun (key), sky fill, a spotlight for the
   // main subject, and a fixed pool of point lights for switched-on props (a fixed
@@ -754,6 +779,8 @@ export async function createStage(canvas) {
     // than CUT of the viewing distance in one frame: a new shot) is a cut once the new framing
     // holds still. The start screen's moves always ease.
     if (intro.active) easeUntil = time + 2.5;
+    orbit.enabled = !intro.active;
+    if (intro.active && held) hold(null);
     const carried = goal.main === cut.main ? goal.anchor.clone().sub(cut.anchor) : new THREE.Vector3();
     const framed = goal.position.clone().sub(goal.anchor), aimed = goal.target.clone().sub(goal.anchor);
     const jump = framed.distanceTo(cut.position) + aimed.distanceTo(cut.target) > CUT * goal.position.distanceTo(goal.target);
@@ -786,7 +813,7 @@ export async function createStage(canvas) {
     // option to keep it; a light coming or going rebuilds every material's shader, so it stays (dark).
     moonlight.ambient.light.visible = true;
     post.render({
-      bloom: now.glow * 1.5, miniature: p?.look.miniature ?? 0, focus: camera.position.distanceTo(orbit.target), tint: now.grade, darkEdges: now.vignette + .4 * now.spot,
+      bloom: now.glow * 1.5, miniature: p?.look.miniature ?? 0, focus: camera.position.distanceTo(orbit.target), tint: now.grade, darkEdges: now.vignette + .4 * now.spot, style,
     });
   }
 
@@ -840,6 +867,8 @@ export async function createStage(canvas) {
     },
     // Gives the camera back to the scene's own framing after the reader moved it; it eases back.
     followCamera: () => hold(null),
+    // Shows the picture in a drawing style ('none' or 'pencil').
+    setStyle(name) { style = name; },
     // Called with true when the reader takes the camera, false when the automatic camera returns.
     onCameraHeld(fn) { onHold = fn; },
     // Downloads every model in the background so later subjects appear instantly.

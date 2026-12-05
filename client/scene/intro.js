@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { Fn, uniform, float, vec2, vec3, vec4, fract, floor, dot, mix, smoothstep, sin, cos, exp, length, select, hash, uv, instanceIndex, positionGeometry } from 'three/tsl';
+import { Fn, uniform, float, vec2, vec3, vec4, fract, floor, dot, mix, smoothstep, sin, cos, exp, length, select, hash, uv, instanceIndex, positionGeometry, modelViewMatrix, cameraProjectionMatrix } from 'three/tsl';
 import { UI_MODELS } from '/shared/catalog/index.js';
 import { loadFile } from './subject.js';
 
@@ -84,18 +84,21 @@ function skyMaterial(u) {
 
 /*
  * Sparkles rise from the pages in loose spirals, twinkling and fading out above
- * the book: one sprite per sparkle, each with four random seeds.
+ * the book: one small square facing the camera per sparkle (instances of one
+ * mesh, as a mesh's see-through parts leave no edges in the drawing styles),
+ * each with four random seeds.
  */
 function sparkleMaterial(u) {
   const seed = vec4(hash(instanceIndex), hash(instanceIndex.add(101)), hash(instanceIndex.add(211)), hash(instanceIndex.add(307)));
   const life = fract(u.time.mul(seed.x.mul(.06).add(.07)).add(seed.y));
-  const material = new THREE.PointsNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
-  material.positionNode = Fn(() => {
+  const material = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
+  const size = seed.w.mul(.028).add(.022);   // metres across
+  material.vertexNode = Fn(() => {
     const angle = seed.z.mul(6.2831).add(life.mul(4).mul(seed.w.sub(.5)));
     const radius = seed.w.mul(.42).mul(life.add(.35)).add(.06);
-    return vec3(cos(angle).mul(radius).mul(1.15), life.mul(1.35), sin(angle).mul(radius).mul(.55));
+    const centre = modelViewMatrix.mul(vec4(cos(angle).mul(radius).mul(1.15), life.mul(1.35), sin(angle).mul(radius).mul(.55), 1));
+    return cameraProjectionMatrix.mul(centre.add(vec4(positionGeometry.xy.mul(size), 0, 0)));
   })();
-  material.sizeNode = seed.w.mul(.028).add(.022).mul(u.sizeScale);
   material.colorNode = select(seed.x.greaterThan(.62), vec3(.6, .9, 1), vec3(1, .83, .45));
   material.opacityNode = Fn(() => {
     const twinkle = sin(u.time.mul(seed.x.mul(5).add(3)).add(seed.z.mul(30))).mul(.45).add(.55);
@@ -118,8 +121,8 @@ export function createIntro(scene) {
   const book = new THREE.Group();
   root.add(book);
 
-  const sparkleUniforms = { time: skyUniforms.time, opacity: uniform(0), sizeScale: uniform(1) };
-  const sparkles = new THREE.Sprite(sparkleMaterial(sparkleUniforms));
+  const sparkleUniforms = { time: skyUniforms.time, opacity: uniform(0) };
+  const sparkles = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), sparkleMaterial(sparkleUniforms));
   sparkles.count = SPARKLES;
   sparkles.frustumCulled = false;
   sparkles.position.y = .02;
@@ -178,7 +181,6 @@ export function createIntro(scene) {
 
       skyUniforms.time.value = time;
       sparkleUniforms.opacity.value = 1 + .4 * z;
-      sparkleUniforms.sizeScale.value = 1 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
 
       skyUniforms.opacity.value = w;
       skyUniforms.resolution.value.set(view.width, view.height);

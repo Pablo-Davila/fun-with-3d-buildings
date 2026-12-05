@@ -47,6 +47,22 @@ createGallery(document.querySelector('#gallery'));
 const follow = document.querySelector('#camera-follow');
 stage.onCameraHeld(held => { follow.hidden = !held; });
 follow.addEventListener('click', () => stage.followCamera());
+// The drawing style the picture is shown in, picked from a menu and kept between visits.
+const styleToggle = document.querySelector('#style-toggle'), styleMenu = document.querySelector('#styles');
+const styleOptions = [...styleMenu.querySelectorAll('[data-style]')];
+function drawIn(style) {
+  for (const option of styleOptions) option.setAttribute('aria-checked', option.dataset.style === style);
+  styleToggle.classList.toggle('styled', style !== 'none');
+  stage.setStyle(style);
+  localStorage.setItem('style', style);
+}
+drawIn(styleOptions.some(option => option.dataset.style === localStorage.getItem('style')) ? localStorage.getItem('style') : 'none');
+styleMenu.addEventListener('click', event => {
+  const option = event.target.closest('[data-style]');
+  if (!option) return;
+  drawIn(option.dataset.style);
+  styleMenu.hidePopover();
+});
 let pendingIntent = null;
 const workAgent = createStoryAgent({
   prepare: intent => prepareWork(intent, loadFile),
