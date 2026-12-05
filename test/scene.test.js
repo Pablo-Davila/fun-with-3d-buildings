@@ -99,7 +99,7 @@ test('interpret blends distributions into continuous targets', () => {
   const plan = interpret({
     'scene.place.setting': choice({ grassland: .8, coast: .2 }),
     'scene.lighting.sky': choice({ light: .25, sunset: .75 }), 'scene.wind.strength': score(2),
-    'scene.precipitation.type': choice({ clear: .2, rain: .79, snow: .01 }), 'scene.precipitation.amount': score(4),
+    'scene.precipitation.rain': noul(.79), 'scene.precipitation.snow': noul(.01), 'scene.precipitation.amount': score(4),
     'fox.present': noul(.97), 'fox.side': choice({ left: .5, center: .25, unspecified: .25 }),
     'fox.size': score(4), 'fox.facing': choice({ left: .5, viewer: .5 }), 'fox.pace': score(4),
     'fox.motion': choice({ 'AnimalArmature|Idle': .1, 'AnimalArmature|Walk': .3, 'AnimalArmature|Gallop': .6 }), 'fox.count': choice({ 2: .9, 1: .1 }),

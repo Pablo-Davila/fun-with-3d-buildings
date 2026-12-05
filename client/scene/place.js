@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { texture, uv } from 'three/tsl';
 import { Scatter, disposeLayers } from 'threejs-scatter';
-import { createVegetationLayers, setTreeEnvironment, species } from 'threejs-trees';
+import { createVegetationLayers, setTreeEnvironment, species, rocks } from 'threejs-trees';
 import { WIND_DIRECTION } from './effects.js';
 import { createLand, afterFrame, VIEW } from './land.js';
 
@@ -21,6 +21,13 @@ const CROSSFADE = 0;
 // (ferns, rocks) keep these ranges, so they stay meshes twice as far as the default; the
 // trees are over it, so the budget alone sets theirs.
 const LOD_DISTANCES = [120, 220, 1200];
+// Small plants (shrubs, ferns, rocks: under SMALL_PLANT metres) reach their simplified level and
+// their picture soon, which in a sparse place leaves the few plants near the cast patchy. Their levels
+// reach farther by how sparse the biome's plants are next to a woodland's (DENSE plants per m², counted
+// as threejs-trees counts them), as the cost of drawing them grows with their number: up to WIDEST times.
+const SMALL_PLANT = 3, DENSE = .0475, WIDEST = 4;
+const sizeOf = name => species[name]?.height ?? rocks[name]?.size ?? Infinity;
+const plantsPerM2 = biome => biome.scatter.reduce((sum, entry) => sum + .6 * entry.probability / entry.spacing ** 2, 0);
 const TILE = 24;          // metres per scatter tile (see the scatter below)
 const CAST_CLEARING = 1;  // metres between the cast's reach and the nearest plant
 // Floor plants (a threejs-trees species under this `height`, metres: ferns, flowers, grass
@@ -143,30 +150,34 @@ export function createPlace(scene, { camera, sun: light, environment, renderer, 
   };
   // The plants are made one species at a time between frames, one set at a time (each
   // bakes its impostors through the shared renderer), and the scene keeps drawing
-  // meanwhile, so it stays smooth; they show all at once when they are ready, compiled.
+  // meanwhile. A new biome's plants stream in: the old ones go at once, and each species
+  // shows, compiled, as soon as it is made (threejs-scatter places only the new one).
   function grow(biome) {
     grownFor = biome;
     const current = () => grownFor === biome;  // false once the place has changed
+    const old = layers;
+    scatter.set({ layers: layers = [] });
+    disposeLayers(old);
+    const widen = THREE.MathUtils.clamp(Math.sqrt(DENSE / plantsPerM2(biome)), 1, WIDEST);
     bakes = bakes.then(async () => {
       if (!current()) return;
       status.baking++;
-      const built = [], release = holdShaders(renderer);
+      const release = holdShaders(renderer);
       try {
         for (const entry of biome.scatter) {
           await afterFrame();
           if (!current()) break;
-          built.push(...await inTurn(async renderer => {
-            const made = await createVegetationLayers({ triangleBudget: TRIANGLE_BUDGET / biome.scatter.length, crossfade: CROSSFADE, lodDistances: LOD_DISTANCES, species: [{ name: entry.species, spacing: entry.spacing, density: entry.probability }], density, renderer });
+          const made = await inTurn(async renderer => {
+            const made = await createVegetationLayers({ triangleBudget: TRIANGLE_BUDGET / biome.scatter.length, crossfade: CROSSFADE,
+              lodDistances: sizeOf(entry.species) < SMALL_PLANT ? LOD_DISTANCES.map(d => d * widen) : LOD_DISTANCES, species: [{ name: entry.species, spacing: entry.spacing, density: entry.probability }], density, renderer });
             uprightImpostors(renderer, made);
             return made;
-          }));
+          });
+          if (current() && made.length) await precompile(made);
+          if (!current()) { disposeLayers(made); break; }
+          scatter.set({ layers: layers = [...layers, ...made] });
         }
-        if (current() && built.length) await precompile(built);
       } finally { status.baking--; release(); }
-      if (!current()) return disposeLayers(built);
-      const old = layers;
-      scatter.set({ layers: layers = built });
-      disposeLayers(old);
     });
   }
   root.add(scatter.object);

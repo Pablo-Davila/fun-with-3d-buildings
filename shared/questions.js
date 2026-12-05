@@ -82,13 +82,15 @@ export const CAMERA_MOVES = {
   handheld: 'Shaky and handheld: chaos, panic, action',
 };
 export const GRADES = { neutral: 'Natural colours', warm: 'Warm, golden', cool: 'Cool, blue', green: 'Sickly green', pink: 'Soft pink, dreamy', purple: 'Purple, magical' };
-export const PRECIPITATION = { clear: 'Nothing: dry weather', rain: 'Rain', snow: 'Snow', hail: 'Hail' };
+// What falls from the sky, each its own yes/no asking what is happening, not what would look good (a jungle is
+// not rainy unless the text makes it so).
+export const PRECIPITATION = { rain: 'Is it raining?', snow: 'Is it snowing?', hail: 'Is it hailing?' };
 // Water beside the stage, behind it as the camera first sees it (client/scene/land.js).
 export const WATERS = { none: 'Away from water', river: 'On the bank of a river or stream', shore: 'On the shore of the sea or a lake (a beach, harbour or lakeside)' };
-// Ambient particles, each its own yes/no so several can show at once.
+// Ambient particles, each its own yes/no so several can show at once, asked as what is happening.
 export const PARTICLES = {
-  fireflies: 'glowing fireflies in the air', leaves: 'falling or blowing leaves', petals: 'falling flower petals or blossoms',
-  bubbles: 'floating bubbles', dust: 'blowing dust or sand', sparkles: 'magic sparkles or glitter in the air', confetti: 'falling confetti',
+  fireflies: 'Are fireflies glowing in the air?', leaves: 'Are autumn leaves (red, orange or yellow) falling or blowing around?', greenLeaves: 'Are green leaves falling or blowing around?', petals: 'Are flower petals or blossoms falling?',
+  bubbles: 'Are bubbles floating in the air?', dust: 'Is dust or sand blowing around?', sparkles: 'Are magic sparkles or glitter in the air?', confetti: 'Is confetti falling?',
 };
 // What a subject on stage gives off: light, and particles from itself.
 export const SUBJECT_LIGHTS = {
@@ -129,11 +131,11 @@ export function sceneQuestions() {
     'scene.sky.clouds': score('How cloudy should the visible sky be (clear when no sky is visible)?', ['Clear sky', 'A few clouds', 'Partly cloudy', 'Mostly cloudy', 'Completely overcast']),
     'scene.sky.stars': noul('Should stars show in the visible sky?'),
     'scene.sky.shooting_stars': noul('Should shooting stars cross the visible sky?'),
-    'scene.precipitation.type': choice('What, if anything, should be falling from the sky?', PRECIPITATION),
-    'scene.precipitation.amount': score('How heavy should the rain, snow or hail be?', ['None', 'Light', 'Moderate', 'Heavy', 'Downpour or blizzard']),
-    'scene.precipitation.lightning': noul('Should there be thunder and lightning?'),
+    ...Object.fromEntries(Object.entries(PRECIPITATION).map(([name, ask]) => ['scene.precipitation.' + name, noul(ask)])),
+    'scene.precipitation.amount': score('How heavy is the rain, snow or hail?', ['None', 'Light', 'Moderate', 'Heavy', 'Downpour or blizzard']),
+    'scene.precipitation.lightning': noul('Is there thunder and lightning?'),
     'scene.wind.strength': score('How windy should it be?', ['Still air', 'Light breeze', 'Steady wind', 'Strong wind', 'Storm or gale']),
-    ...Object.fromEntries(Object.entries(PARTICLES).map(([name, what]) => ['scene.particles.' + name, noul(`Should this scene show ${what}? Yes only if likely for this place and moment.`)])),
+    ...Object.fromEntries(Object.entries(PARTICLES).map(([name, ask]) => ['scene.particles.' + name, noul(ask)])),
     'scene.ground.snow': score('How much snow should lie on the ground?', ['None', 'A light dusting', 'Patchy snow', 'Snow-covered', 'Deep snow']),
     'scene.ground.puddles': score('How wet should the ground be?', ['Dry', 'Damp', 'A few puddles', 'Many puddles', 'Flooded']),
     'scene.ground.current': score('If there is a river or stream, how fast does it flow?', ['Still', 'Slow', 'Gently flowing', 'Fast', 'Rushing rapids']),

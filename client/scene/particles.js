@@ -5,8 +5,13 @@ import { scenery } from '/shared/catalog/index.js';
 import { loadFile } from './subject.js';
 import { WIND_DIRECTION } from './effects.js';
 
-// m/s² of push per m/s of wind (three.quarks' ApplyForce speeds a particle up for as long as it lives).
-const PUSH = .11;
+// m/s² of push per m/s of wind (three.quarks' ApplyForce speeds a particle up for as long as it lives);
+// three.quarks' LimitSpeedOverLife then holds it at its own speed plus DRIFT of the wind's, as
+// air holds a snowflake or a leaf (the rain drifts at the same share), so it drifts steadily.
+// The cap slows a particle along its whole velocity, so one with no gravity of its own is also
+// pulled the way it starts (down for snow, up for smoke): it settles along the pull of both,
+// moving at its own speed that way and at DRIFT of the wind's across.
+const PUSH = .11, DRIFT = .4;
 
 /*
  * Particle effects, run by three.quarks. Each effect is a preset: a sprite (Kenney
@@ -25,7 +30,8 @@ const PUSH = .11;
  *   alpha           peak opacity
  *   shape           'area' (a disc `width` across at `height`, emitting straight down or up by `speed`), 'sphere' (`radius`), 'ring' (round the stage, `radius` away,
  *                   `thickness` thick, at `height`), 'sky' (dome of `radius`), 'up' (narrow upward cone)
- *   gravity         m/s² downward (negative rises); wind: how strongly wind pushes it (times PUSH m/s² per m/s of wind)
+ *   gravity         m/s² downward (negative rises); wind: how strongly wind pushes it (times PUSH m/s² per m/s of wind),
+ *                   up to DRIFT of the wind's speed; an area starts upwind by half the way it drifts, so it drifts across the stage
  *   wander          random drift; drift: how often it turns (default .4; lower is longer, smoother paths); spin: tumbling (radians/s); stretch: streaks along motion, this long per m/s
  *   twinkle         size pulses; otherwise size and opacity fade in and out
  */
@@ -34,6 +40,7 @@ export const PRESETS = {
   hail: { sprite: 'circle_05', rate: 2500, life: [1.1, 1.3], size: [.03, .05], speed: [-14, -11], colors: [0xffffff, 0xeef4ff], alpha: .95, shape: 'area', width: 36, height: 15, wind: .5, max: 3500 },
   fireflies: { sprite: 'light_01', additive: true, rate: 20, life: [6, 10], size: [.1, .22], speed: [0, .03], colors: [0xd4ff5a, 0xfff07a], shape: 'ring', radius: 10, thickness: 3, height: 1, wander: .3, drift: .15, twinkle: true },
   leaves: { model: 'leaf', rate: 10, life: [7, 10], size: [1, 1.4], speed: [0, 0], colors: [0xd9541e, 0xf2b630], shape: 'area', width: 18, height: 9, gravity: .6, wind: 1.5, wander: .6, spin: 3 },
+  greenLeaves: { model: 'leaf', rate: 10, life: [7, 10], size: [1, 1.4], speed: [0, 0], colors: [0x5c9a2c, 0x2f6e1e], shape: 'area', width: 18, height: 9, gravity: .6, wind: 1.5, wander: .6, spin: 3 },
   petals: { model: 'blossom', rate: 12, life: [7, 10], size: [.8, 1.2], speed: [0, 0], colors: [0xffc4dc, 0xffffff], shape: 'area', width: 18, height: 9, gravity: .4, wind: 1.5, wander: .8, spin: 2.5 },
   bubbles: { sprite: 'circle_05', rate: 8, life: [4, 7], size: [.1, .3], speed: [.4, .8], colors: [0xdff6ff, 0xffffff], alpha: .7, shape: 'area', width: 10, height: 0, wander: .5 },
   dust: { sprite: 'smoke_08', rate: 30, life: [3, 5], size: [1, 3], speed: [0, .3], colors: [0xc9a86a, 0xe0c895], alpha: .25, shape: 'area', width: 24, height: .2, wind: 6, wander: .8 },
@@ -75,7 +82,9 @@ function build(preset, map, geometry) {
   ];
   if (preset.gravity) behaviors.push(new Q.ApplyForce(v3(0, -1, 0), new Q.ConstantValue(preset.gravity)));
   // Blown the scene's way (effects.js), as the rain, clouds and plants are.
-  if (preset.wind) behaviors.push(new Q.ApplyForce(v3(WIND_DIRECTION.x, 0, WIND_DIRECTION.y), wind));
+  const limit = new Q.ConstantValue(Infinity), own = (preset.speed[0] + preset.speed[1]) / 2;
+  if (preset.wind) behaviors.push(new Q.ApplyForce(v3(WIND_DIRECTION.x, 0, WIND_DIRECTION.y), wind), new Q.LimitSpeedOverLife(limit, .5));
+  if (preset.wind && !preset.gravity && own) behaviors.push(new Q.ApplyForce(v3(0, Math.sign(own), 0), new Q.ConstantValue(preset.wind * PUSH * Math.abs(own) / DRIFT)));
   if (preset.wander) behaviors.push(new Q.Noise(new Q.ConstantValue(preset.drift ?? .4), new Q.ConstantValue(preset.wander)));
   if (preset.spin && geometry) behaviors.push(new Q.Rotation3DOverLife(new Q.AxisAngleGenerator(v3(.3, 1, .5).normalize(), new Q.ConstantValue(preset.spin))));
   else if (preset.spin) behaviors.push(new Q.RotationOverLife(new Q.ConstantValue(preset.spin)));
@@ -92,7 +101,7 @@ function build(preset, map, geometry) {
   });
   // Emitters face +Z; areas, rings and cones turn to face up, the sky dome too.
   if (preset.shape !== 'sphere') system.emitter.rotation.x = -Math.PI / 2;
-  return { system, rate, wind, speed };
+  return { system, rate, wind, speed, limit };
 }
 
 // A scenery model as one particle shape, scaled to its catalog size.
@@ -150,9 +159,12 @@ export function createParticles(scene) {
         const entry = live.get(key);
         if (!entry) { if (!loading.has(key) && amount > .01) create(key, effect); continue; }
         entry.rate.value = PRESETS[effect].rate * amount;
-        entry.wind.value = (entry.preset.wind ?? 0) * wind * PUSH * scale;
-        const y = ['area', 'sphere', 'ring'].includes(entry.preset.shape) ? entry.preset.height * scale : 0;
-        entry.system.emitter.position.set(position.x, position.y + y, position.z);
+        const { preset } = entry, drift = DRIFT * wind * scale;
+        entry.wind.value = (preset.wind ?? 0) * wind * PUSH * scale;
+        entry.limit.value = Math.hypot(Math.max(...preset.speed.map(Math.abs)) * scale, drift);
+        const y = ['area', 'sphere', 'ring'].includes(preset.shape) ? preset.height * scale : 0;
+        const upwind = preset.wind && preset.shape === 'area' ? drift * (preset.life[0] + preset.life[1]) / 4 : 0;
+        entry.system.emitter.position.set(position.x - WIND_DIRECTION.x * upwind, position.y + y, position.z - WIND_DIRECTION.y * upwind);
         entry.system.emitter.scale.setScalar(scale);
         [entry.speed.a, entry.speed.b] = entry.preset.speed.map(v => v * scale);
       }

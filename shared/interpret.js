@@ -235,7 +235,6 @@ export function interpret(answers, previous = {}) {
   const active = selectSubjects(answers, previous.active ?? new Set());
   const scene = key => answers['scene.' + key];
   const level = (key, fallback = 0) => (scene(key)?.score ?? fallback) / 4;
-  const falling = scene('precipitation.type')?.probabilities ?? {};
   const amount = .15 + .85 * level('precipitation.amount');
   const setting = chooseSetting(answers, previous.setting ?? null);
   const plans = subjects.filter(s => active.has(s.id)).map(s => subjectPlan(s, answers));
@@ -286,7 +285,7 @@ export function interpret(answers, previous = {}) {
       stars: likely(scene('sky.stars')), shootingStars: likely(scene('sky.shooting_stars')),
     },
     precipitation: Object.fromEntries([
-      ...Object.keys(PRECIPITATION).filter(k => k !== 'clear').map(k => [k, sure(falling[k] ?? 0) * amount]),
+      ...Object.keys(PRECIPITATION).map(k => [k, likely(scene('precipitation.' + k)) * amount]),
       ['lightning', likely(scene('precipitation.lightning'))],
     ]),
     wind: level('wind.strength', 1),

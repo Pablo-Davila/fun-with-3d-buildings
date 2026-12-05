@@ -121,7 +121,10 @@ export async function createStage(canvas) {
   camera.position.set(0, 1.6, 7);
   const orbit = new OrbitControls(camera, canvas);
   orbit.enableDamping = true;
-  orbit.maxPolarAngle = Math.PI * .52;
+  // Dragging grabs the world, as in a photo sphere: the view follows the cursor (drag down to
+  // look up). The camera may turn up to nearly straight overhead, so the whole sky can be seen.
+  orbit.rotateSpeed = -1;
+  orbit.maxPolarAngle = Math.PI * .95;
   orbit.target.set(0, .9, 0);
   // A view the reader moves with the mouse (position, aim and lens) stays until a different page is shown.
   // Until the reader asks for the automatic camera back (`followCamera`).
@@ -165,11 +168,21 @@ export async function createStage(canvas) {
       for (let i = 0; i < 8; i++) top = Math.max(top, surfaceAt(x + reach * Math.cos(i * Math.PI / 4), z + reach * Math.sin(i * Math.PI / 4)));
     return top + CLEARANCE;
   };
-  // Lifts the aim and then the camera above the ground, keeping the aim (the orbit reads both next frame).
+  // Lifts the aim and then the camera above the ground (the orbit reads both next frame). The
+  // automatic camera keeps its aim. A view the reader turns below the ground rises with its aim
+  // instead, so it keeps looking the way it was turned (up at the sky, from the ground); turned
+  // back, the two sink again by as much as they rose (`lifted`), so the view returns to the cast.
+  let lifted = 0;
   function keepAboveGround() {
     const aim = surfaceAt(orbit.target.x, orbit.target.z) + TARGET_CLEARANCE;
     if (orbit.target.y < aim) orbit.target.y = aim;
     const floor = cameraFloor(camera.position);
+    if (!held) lifted = 0;
+    else if (camera.position.y < floor || lifted > 0) {
+      const shift = camera.position.y < floor ? floor - camera.position.y : -Math.min(lifted, camera.position.y - floor);
+      camera.position.y += shift; orbit.target.y += shift; lifted += shift;
+      return;
+    }
     if (camera.position.y >= floor) return;
     camera.position.y = floor;
     camera.lookAt(orbit.target);
