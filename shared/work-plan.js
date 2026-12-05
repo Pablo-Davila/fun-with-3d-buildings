@@ -2,6 +2,9 @@ import {byId,CONTACT_RIGS} from './catalog/index.js';
 import {readAssetStates} from './asset-state.js';
 
 const profiles={chop:'strike',pick_up:'grasp',sit:'support',carry:'carry',kick:'kick',water:'water',push:'push',throw:'throw'};
+// How far a kick, push, throw or carry sends the object, as a multiple of its ordinary distance.
+export const WORK_REACH=[.25,.55,1,2.2,4];
+const band=answer=>{const score=answer?.score;return WORK_REACH[Number.isFinite(score)?Math.max(0,Math.min(4,Math.round(score))):2];};
 const bad=reason=>({status:'blocked',reason});
 const one=subject=>subject?.count===1&&Number.isFinite(subject.scale)&&subject.scale>0;
 export function compileWorkPlan(scene,answers) {
@@ -50,11 +53,18 @@ export function compileWorkPlan(scene,answers) {
   const pedestal=(profile==='grasp'||profile==='carry')&&support!=='ground'&&one(surface)?support:null;
   const named=answers[actor.id+'.work_destination']?.choice??'none';
   const place=scene.subjects.find(p=>p.id===named);
-  const destination=profile==='carry'&&named!==targetId&&named!==actor.id&&one(place)?named:null;
+  const sends=['carry','kick','push','throw'].includes(profile);
+  const destination=sends&&named!==targetId&&named!==actor.id&&one(place)?named:null;
+  const reach=band(answers[actor.id+'.work_distance']);
+  const height=answers[actor.id+'.work_height']?.choice;
+  const bearing=answers[actor.id+'.work_bearing']?.choice;
   const intent={action,profile,actorId:actor.id,targetId,actorScale:actor.scale,targetScale:target.scale,
     ...(def.forms?{form:target.form}:{}),
     ...(pedestal?{pedestal}:{}),
     ...(destination?{destination}:{}),
+    ...(sends&&reach!==1?{reach}:{}),
+    ...(sends&&(height==='low'||height==='high')?{height}:{}),
+    ...(sends&&(bearing==='left'||bearing==='right'||bearing==='back')?{bearing}:{}),
     ...(sitters.length?{companions:sitters.map(p=>({actorId:p.id,actorScale:p.scale}))}:{}),
     ...(seats>1?{seats}:{})};
   // Stable semantic identity: appending descriptive words or changing pace does

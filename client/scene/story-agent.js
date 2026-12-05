@@ -1,6 +1,6 @@
 // A bounded planner/executor. Jev supplies a typed intent; prepare runs the
 // geometry tools. Model output never becomes JavaScript or unchecked transforms.
-export function createStoryAgent({prepare,mount=()=>{},onState=()=>{}}) {
+export function createStoryAgent({prepare,mount=()=>{},onState=()=>{},loop=false}) {
   let revision=0,current=null,paused=true,state={phase:'idle',message:'Waiting for a story.'};
   const emit=(phase,message,extra={})=>{state={phase,message,...extra};onState(state);};
   const invalidate=()=>{revision++;paused=true;emit('planning','Waiting for the latest story interpretation.');return revision;};
@@ -45,6 +45,8 @@ export function createStoryAgent({prepare,mount=()=>{},onState=()=>{}}) {
       return;
     }
     if(once&&current.elapsed>=duration){
+      // The story page keeps playing the action, the way a ship keeps sailing, while that sentence is on stage.
+      if(loop){current.elapsed=0;current.rig.pose(0);return;}
       const finished={
         carry:current.rig.destination?'The prop is on the destination and the hand has let go.':'The object stays in the hand.',
         kick:'The foot meets the object and it slides away.',water:'The hand is aimed at the object.',

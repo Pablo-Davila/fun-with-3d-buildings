@@ -29,7 +29,9 @@ export const STATE_TASK = 'A live 3D scene illustrates one page of a children\'s
   'Words about how the scene is filmed (the camera, lens, shot, angle, zoom) describe the view, not an object in the scene. ' +
   'For the camera, lighting, atmosphere and scenery of the place, choose what a film director would to make this moment look its best and most lively: infer from the tone, setting and action, and follow the text wherever it states them. ' +
   'Everything chosen must be believable for this place, time of day and weather; a good director adds atmosphere, not clutter. ' +
-  'When the text does not state the place, time or weather, infer the most likely ones from who is there and what they are doing, and fill the scene in as that place would look (weather, particles, things in the sky), keeping only what is believable there.';
+  'When the text does not state the place, time or weather, infer the most likely ones from who is there and what they are doing, and fill the scene in as that place would look (weather, particles, things in the sky), keeping only what is believable there. ' +
+  'How far an action sends an object is separate from how near or far that object stands in the picture. ' +
+  'Film a kick, a push, or a throw from the side, so the object travels across the picture rather than toward the lens.';
 
 // Jev sees the most recent earlier pages that fit in STORY_CHARS; the browser sends only those.
 export const PAGE_CHARS = 1500;
@@ -234,8 +236,17 @@ export function workQuestions(subject, cast = subjects.map(s => s.id)) {
   q[id + '.work_support'] = choice(`What is that object resting on before it is picked up? Ground unless the text names a surface.`, {
     ground:'On the ground, or no surface named',...surfaces,unsupported:'On a surface that is not one of these models',
   });
-  q[id + '.work_destination'] = choice(`Where is a carried object set down? None unless the text names that place. The object in the hand is not the destination.`, {
-    none:'No destination, or this is not a carry',...surfaces,
+  q[id + '.work_destination'] = choice(`Where does the object end up? None unless the text names a place it is set down, or kicked, pushed, or thrown toward. The object being acted on is not that place.`, {
+    none:'No place named',...surfaces,
+  });
+  q[id + '.work_distance'] = score(`How far does the action send or carry the object? Normal unless the text says it barely moves, goes a short way, goes far, or crosses the scene. A gentle action stays closer; a hard one sends it farther.`, [
+    'Barely moves, stays by the hand or foot', 'A short way', 'A normal distance', 'Far', 'Across the scene',
+  ]);
+  q[id + '.work_height'] = choice(`How high does the action send the object? Level unless the text says it stays low or goes up high.`, {
+    level: 'Level, along the ground or a normal arc', low: 'Low, skimming the ground', high: 'High into the air',
+  });
+  q[id + '.work_bearing'] = choice(`Which way does the object go when no place is named? Forward unless the text says left, right, or back.`, {
+    forward: 'Forward, the way the action faces', left: 'To the left', right: 'To the right', back: 'Back the other way',
   });
   return q;
 }

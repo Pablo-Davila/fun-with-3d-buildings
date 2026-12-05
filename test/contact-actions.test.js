@@ -111,6 +111,36 @@ test('a push slides the object and a throw lets it leave the hand', async () => 
   } finally { thrown.dispose(); }
 });
 
+test('distance, height and direction change where the same action sends the object', async () => {
+  const score = n => ({ type: 'score', score: n });
+  const kick = extra => compileWorkPlan(scene('farmer', 'crate'), { ...answers('kick', 'crate'), ...extra });
+  const near = await prepareWork(kick({ 'farmer.work_distance': score(0) }).intent, get);
+  const far = await prepareWork(kick({ 'farmer.work_distance': score(3), 'farmer.work_bearing': choice('left') }).intent, get);
+  try {
+    near.pose(0);
+    const start = near.target.position.clone();
+    near.pose(near.duration);
+    const nearMoved = near.target.position.distanceTo(start);
+    near.pose(near.duration);
+    assert.ok(Math.abs(near.target.position.distanceTo(start) - nearMoved) < .02, 'playing the same moment twice does not slide the crate again');
+    far.pose(0);
+    const from = far.target.position.clone();
+    far.pose(far.duration);
+    const slide = far.target.position.clone().sub(from);
+    assert.ok(slide.length() > nearMoved * 2, `far ${slide.length()} near ${nearMoved}`);
+    assert.ok(Math.abs(slide.x) > Math.abs(slide.z), 'a leftward kick does not go forward');
+  } finally { near.dispose(); far.dispose(); }
+  const fly = async height => prepareWork(compileWorkPlan(scene('farmer', 'apple'), {
+    ...answers('throw', 'apple'), ...(height ? { 'farmer.work_height': choice(height) } : {}),
+  }).intent, get);
+  const level = await fly();
+  const high = await fly('high');
+  try {
+    const crest = rig => { rig.pose(rig.eventPhase * rig.duration + .3); return rig.target.position.y; };
+    assert.ok(crest(high) > crest(level) + .4);
+  } finally { level.dispose(); high.dispose(); }
+});
+
 test('the offline kick and water sentences are ready plans', () => {
   for (const text of ['A farmer kicks a wooden crate.', 'A farmer waters a snake plant.']) {
     const canned = fixtureFor(text);

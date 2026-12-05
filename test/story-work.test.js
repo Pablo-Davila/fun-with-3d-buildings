@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { interpret } from '../shared/interpret.js';
-import { compileWorkPlan } from '../shared/work-plan.js';
+import { compileWorkPlan, WORK_REACH } from '../shared/work-plan.js';
 import { storySceneBody, workParticipants, fixtureFor, WORK_FIXTURES } from '../client/scene/story-work.js';
 
 test('the story request opts into work questions', () => {
@@ -18,8 +18,8 @@ test('the story request opts into work questions', () => {
 });
 
 test('offline fixtures compile to one ready profile and name every catalog copy to hide', () => {
-  assert.equal(WORK_FIXTURES.length, 6);
-  const expected = { chop: 'strike', pick_up: 'grasp', sit: 'support', carry: 'carry', kick: 'kick', water: 'water' };
+  assert.equal(WORK_FIXTURES.length, 10);
+  const expected = { chop: 'strike', pick_up: 'grasp', sit: 'support', carry: 'carry', kick: 'kick', water: 'water', push: 'push', throw: 'throw' };
   for (const fixture of WORK_FIXTURES) {
     const canned = fixtureFor(fixture.text);
     const plan = interpret(canned.answers);
@@ -32,9 +32,12 @@ test('offline fixtures compile to one ready profile and name every catalog copy 
     assert.ok(hidden.includes(fixture.actor) && hidden.includes(fixture.target));
     if (fixture.action === 'chop') assert.ok(hidden.includes('axe'));
     if (fixture.support) assert.ok(hidden.includes(fixture.support));
+    if (fixture.distance != null) assert.equal(work.intent.reach, WORK_REACH[fixture.distance]);
+    if (fixture.height) assert.equal(work.intent.height, fixture.height);
+    if (fixture.bearing) assert.equal(work.intent.bearing, fixture.bearing);
     if (fixture.destination) {
       assert.equal(work.intent.destination, fixture.destination);
-      assert.ok(hidden.includes(fixture.destination));
+      assert.equal(hidden.includes(fixture.destination), fixture.action === 'carry');
     }
   }
   assert.equal(fixtureFor('A girl and her dog walked along the beach'), null);

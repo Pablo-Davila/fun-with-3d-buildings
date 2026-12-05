@@ -146,6 +146,11 @@ test('one-shot pickup holds its final pose; looping contact profiles keep playin
   const strike=fakeRig('strike'),loop=createStoryAgent({prepare:async()=>strike});await loop.apply(plan('strike','strike'),loop.invalidate());for(let n=0;n<12;n++)loop.tick(.1);
   assert.equal(loop.state.phase,'acting');assert.ok(strike.poses.at(-1)<1);
 });
+test('the story page replays a finished action instead of holding the last frame',async()=>{
+  const rig=fakeRig(),agent=createStoryAgent({prepare:async()=>rig,loop:true});
+  await agent.apply(plan(),agent.invalidate());for(let n=0;n<12;n++)agent.tick(.1);
+  assert.equal(agent.state.phase,'acting');assert.ok(rig.poses.at(-1)<.2);
+});
 test('failed asset tools and stale plan responses do not start an action',async()=>{
   let calls=0;const agent=createStoryAgent({prepare:async()=>{calls++;throw Error('Missing file');}});
   const stale=agent.invalidate();agent.invalidate();await agent.apply(plan(),stale);assert.equal(calls,0);
@@ -182,6 +187,13 @@ test('kick takes any object on the page and water takes any plant',()=>{
   assert.equal(compileWorkPlan(scene('farmer','apple'),answers('water','apple')).status,'ready');
   assert.equal(compileWorkPlan(scene('farmer','crate'),answers('push','crate')).intent.profile,'push');
   assert.equal(compileWorkPlan(scene('farmer','apple'),answers('throw','apple')).intent.profile,'throw');
+  const score=n=>({type:'score',score:n});
+  const far=compileWorkPlan(scene('farmer','crate'),{...answers('kick','crate'),'farmer.work_distance':score(3),'farmer.work_height':choice('high'),'farmer.work_bearing':choice('left')});
+  assert.equal(far.intent.reach,2.2);assert.equal(far.intent.height,'high');assert.equal(far.intent.bearing,'left');
+  const ordinary=compileWorkPlan(scene('farmer','crate'),answers('kick','crate'));
+  assert.equal(ordinary.intent.reach,undefined);assert.equal(ordinary.intent.height,undefined);assert.equal(ordinary.intent.bearing,undefined);
+  const toward=compileWorkPlan(scene('farmer','crate','wooden_chair'),{...answers('kick','crate'),'farmer.work_destination':choice('wooden_chair')});
+  assert.equal(toward.intent.destination,'wooden_chair');
   assert.equal(compileWorkPlan(scene('farmer','dining_table'),answers('pick_up','dining_table')).status,'ready');
 });
 test('two people sitting on two of a seat plan one seat each; more seats than sitters stays blocked',()=>{
