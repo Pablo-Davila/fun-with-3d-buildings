@@ -254,13 +254,22 @@ export async function createStage(canvas) {
   const stage = { pathLength: 6, circleRadius: 4, extent: 4, lanes: [], heightAt: (x, z) => place.heightAt(x, z), waveAt: (x, z) => place.waveAt(x, z) };
   let plan = null, order = [], anchors = new Set();
   // A fitted interaction rig replaces the catalog copies of its participants.
-  let workRoot = null, workAnchor = null, workTick = () => {};
+  let workRoot = null, workAnchor = null, workRig = null, workTick = () => {};
   const workHidden = new Set();
   function syncWork() {
     for (const [id, subject] of subjects) if (subject?.root) subject.root.visible = !workHidden.has(id);
     const anchor = workAnchor && subjects.get(workAnchor);
     // The rig stands in for its anchor (the seat sat on), so it goes and turns where that would.
-    if (workRoot && anchor?.home) { workRoot.position.set(anchor.state.x, anchor.state.y, anchor.state.z); workRoot.rotation.y = anchor.state.yaw; }
+    if (workRoot && anchor?.home) {
+      workRoot.position.set(anchor.state.x, anchor.state.y, anchor.state.z);
+      workRoot.rotation.y = anchor.state.yaw;
+      const place = workRig?.scenario?.destination && subjects.get(workRig.scenario.destination);
+      if (place?.home && workRig.placeDestination) {
+        workRoot.updateMatrixWorld(true);
+        const local = workRoot.worldToLocal(new THREE.Vector3(place.state.x, workRoot.position.y, place.state.z));
+        workRig.placeDestination(local.x, local.z);
+      }
+    }
   }
 
   // Loads a subject (or a new form of one on stage, which then replaces the old
@@ -798,6 +807,7 @@ export async function createStage(canvas) {
     mountWork(rig, { hide = [], anchor = null } = {}) {
       if (workRoot) workRoot.removeFromParent();
       const root = workRoot = rig?.root ?? null;
+      workRig = rig ?? null;
       workAnchor = anchor;
       workHidden.clear();
       syncWork();

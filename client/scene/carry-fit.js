@@ -4,16 +4,29 @@ import { createProfileRig, fitProfile } from './profile-fit.js';
 import { describeRig, retarget } from './retarget.js';
 import { Subject } from './subject.js';
 
-// How far the actor walks, in metres, and how long the hand takes to leave the prop.
+// How far the actor walks when the page names no place, and how long the hand takes to let go.
 const TRAVEL = 2.4;
 const SETTLE = 0.45;
 
-// Pickup, then the carry walk, then the prop settles on the destination.
-// The walk reuses the fitted grasp so the same hand-relative grip survives the clip change.
+function feetOnFurniture(rig) {
+  const pivot = rig.pedestal?.instances?.[0]?.pivot;
+  if (!pivot) return false;
+  rig.root.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(pivot, true);
+  return ['leftFoot', 'rightFoot'].some(name => {
+    const foot = rig.bone(name).getWorldPosition(new THREE.Vector3());
+    return foot.x > box.min.x + .08 && foot.x < box.max.x - .08 && foot.z > box.min.z + .08 && foot.z < box.max.z - .08;
+  });
+}
+
+// Pickup, then the carry walk. With a place to set the object down, the hand lets go on top of it.
+// With none, the walk keeps the object. A miss, a large object, or a kneel that would stand on the
+// furniture starts the walk with the object already in the hand.
 export function createCarryRig(assets, intent) {
   const rig = createProfileRig(assets, { ...intent, profile: 'grasp' });
   fitProfile(rig, 'fit');
-  if (rig.result?.status !== 'pass') return rig;
+  if (rig.result?.status === 'declined' && rig.result.reason !== 'object_too_large') return rig;
+  const reached = rig.result?.status === 'pass' && !feetOnFurniture(rig);
 
   const def = byId.get(intent.actorId);
   const spec = HUMANOID_ACTIONS.carry;
@@ -27,36 +40,52 @@ export function createCarryRig(assets, intent) {
   );
   const walk = rig.actor.mixer.clipAction(walkClip).setEffectiveWeight(0).play();
 
-  const destination = new Subject(byId.get(intent.destination), assets.destination);
-  destination.addInstance();
-  rig.root.add(destination.root);
-  const destPivot = destination.instances[0].pivot;
+  let destination = null;
+  let destPivot = null;
+  if (assets.destination && intent.destination) {
+    destination = new Subject(byId.get(intent.destination), assets.destination);
+    destination.addInstance();
+    rig.root.add(destination.root);
+    destPivot = destination.instances[0].pivot;
+  }
 
   const graspPose = rig.pose;
-  const pickupDuration = rig.duration;
-  graspPose(Math.max(0, pickupDuration - 1e-4));
-  rig.root.updateMatrixWorld(true);
-  const heldLocal = rig.bone('rightHand').matrixWorld.clone().invert().multiply(rig.target.matrixWorld);
+  let pickupDuration = rig.duration;
+  let heldLocal;
+  const takeInHand = () => {
+    pickupDuration = 0;
+    rig.actor.actions.pick_up.setEffectiveWeight(0);
+    walk.setEffectiveWeight(1);
+    walk.time = 0;
+    rig.actor.mixer.update(0);
+    rig.root.updateMatrixWorld(true);
+    const hand = rig.bone('rightHand');
+    rig.target.position.copy(rig.target.parent.worldToLocal(hand.getWorldPosition(new THREE.Vector3())));
+    rig.target.quaternion.identity();
+    rig.root.updateMatrixWorld(true);
+    heldLocal = hand.matrixWorld.clone().invert().multiply(rig.target.matrixWorld);
+    rig.result = { ...rig.result, status: 'pass', scope: 'The object starts in the hand.' };
+  };
+  if (reached) {
+    graspPose(Math.max(0, pickupDuration - 1e-4));
+    rig.root.updateMatrixWorld(true);
+    heldLocal = rig.bone('rightHand').matrixWorld.clone().invert().multiply(rig.target.matrixWorld);
+  } else takeInHand();
+
   const start = rig.actor.pivot.position.clone();
   const away = start.clone().setY(0);
   if (away.lengthSq() < 1e-4) away.set(1, 0, 0);
   else away.normalize();
-  const yaw = Math.atan2(away.x, away.z);
   const speed = Math.max(.4, spec.speed * (intent.actorScale ?? 1));
-  const walkDuration = TRAVEL / speed;
-  const stand = start.clone().addScaledVector(away, TRAVEL);
+  let yaw = Math.atan2(away.x, away.z);
+  let stand = start.clone().addScaledVector(away, TRAVEL);
   stand.y = 0;
-  const footprint = Math.max(destination.size.x, destination.size.z) / 2;
-  destPivot.position.copy(stand).addScaledVector(away, footprint + .35);
-  destPivot.position.y = 0;
-  rig.root.updateMatrixWorld(true);
-  const surface = new THREE.Box3().setFromObject(destPivot, true);
-  const surfaceLocal = rig.target.parent.worldToLocal(new THREE.Vector3(
-    (surface.min.x + surface.max.x) / 2, surface.max.y, (surface.min.z + surface.max.z) / 2,
-  ));
-
-  const releaseStart = pickupDuration + walkDuration;
+  let walkDuration = TRAVEL / speed;
+  let surfaceLocal = null;
+  let releaseStart = pickupDuration + walkDuration;
   let releaseFrom = null;
+  let parked = null;
+
   const attach = () => {
     rig.root.updateMatrixWorld(true);
     const local = rig.target.parent.matrixWorld.clone().invert().multiply(rig.bone('rightHand').matrixWorld).multiply(heldLocal);
@@ -72,6 +101,35 @@ export function createCarryRig(assets, intent) {
     if (moving) walk.time = walked % walkClip.duration;
     rig.actor.mixer.update(0);
   };
+  const finish = () => { rig.duration = destPivot ? releaseStart + SETTLE : pickupDuration + walkDuration; };
+
+  // Puts the surface at a point in the rig and walks the holder to its near side.
+  // The stage calls this with the surface's place in the story, so the table stays where it was drawn.
+  const parkDestination = point => {
+    if (!destPivot) return;
+    const toward = point.clone().sub(start);
+    toward.y = 0;
+    if (toward.lengthSq() < 1e-4) toward.copy(away);
+    const distance = toward.length();
+    toward.normalize();
+    yaw = Math.atan2(toward.x, toward.z);
+    const footprint = Math.max(destination.size.x, destination.size.z) / 2;
+    const travel = Math.max(.3, distance - footprint - .35);
+    stand = start.clone().addScaledVector(toward, travel);
+    stand.y = 0;
+    walkDuration = travel / speed;
+    releaseStart = pickupDuration + walkDuration;
+    destPivot.position.set(point.x, 0, point.z);
+    rig.root.updateMatrixWorld(true);
+    const surface = new THREE.Box3().setFromObject(destPivot, true);
+    surfaceLocal = rig.target.parent.worldToLocal(new THREE.Vector3(
+      (surface.min.x + surface.max.x) / 2, surface.max.y, (surface.min.z + surface.max.z) / 2,
+    ));
+    releaseFrom = null;
+    finish();
+  };
+  if (destPivot) parkDestination(stand.clone().addScaledVector(away, Math.max(destination.size.x, destination.size.z) / 2 + .35));
+  else finish();
 
   rig.pose = elapsed => {
     const t = Math.max(0, elapsed);
@@ -82,8 +140,8 @@ export function createCarryRig(assets, intent) {
       return;
     }
     const walked = t - pickupDuration;
-    if (walked < walkDuration) {
-      showWalk(walked, true);
+    if (!destPivot || walked < walkDuration) {
+      showWalk(Math.min(walked, walkDuration), walked < walkDuration);
       attach();
       return;
     }
@@ -98,13 +156,18 @@ export function createCarryRig(assets, intent) {
     rig.target.quaternion.slerpQuaternions(releaseFrom.q, new THREE.Quaternion(), u);
     rig.held = u < 1;
   };
+  rig.placeDestination = (x, z) => {
+    if (parked && Math.hypot(parked.x - x, parked.z - z) < .05) return;
+    parked = { x, z };
+    parkDestination(new THREE.Vector3(x, 0, z));
+  };
 
   const dispose = rig.dispose;
-  rig.dispose = () => { dispose(); destination.dispose(); };
+  rig.dispose = () => { dispose(); destination?.dispose(); };
   rig.scenario = intent;
   rig.once = true;
-  rig.duration = releaseStart + SETTLE;
   rig.destination = destPivot;
+  finish();
   rig.pose(0);
   return rig;
 }

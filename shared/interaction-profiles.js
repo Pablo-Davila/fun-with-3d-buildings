@@ -9,6 +9,18 @@ export const INTERACTION_PROFILES = {
   support: {label:'Support · sit with feet on the ground',action:'sit',phase:'Stable seated loop, sampled over its full duration.',contact:'Pelvis underside proxy → upward seat patch',rootAxes:['x','y','z','yaw'],gapLimit:.03,
     pelvisOffsetRatio:.06,soleOffsetRatio:.04,groundLimit:.08,footSupport:'ground',thighForwardMin:.6,thighDownMax:.7,sitterWidthRatio:.22,
     checks:['Seat gap over loop','Both feet on the floor or the seat\'s footrest','Thighs point forward, not down'],limitations:'Seat comes from an upward-triangle heuristic; pelvis/sole offsets are proportional proxies. Two-bone leg IK bends or stretches the clip\'s legs so the feet reach the floor, or the footrest a seat declares in the catalog; a seat too high for the legs still fails. No back collision or sit-down transition.'},
+  kick: {label:'Kick · foot meets an object',action:'kick',phase:'The most extended frame whose foot is within reach of the object.',contact:'Right foot → a point on the object at that height',rootAxes:['x','z','yaw'],gapLimit:.12,
+    soleOffsetRatio:.04,groundLimit:1.5,
+    checks:['Foot gap at the reach'],limitations:'The object stays put. A kick whose foot cannot reach the object fails the fit.'},
+  water: {label:'Water · hand aimed at a plant',action:'water_plants',phase:'The most extended frame whose hand is aimed at the object.',contact:'Palm → a point on the object at hand height',rootAxes:['x','z','yaw'],gapLimit:2,
+    palmBlend:.5,soleOffsetRatio:.04,groundLimit:1.5,
+    checks:['Hand aimed at the object'],limitations:'The object stays put. The hand aims at it even when the pour is above a short plant.'},
+  push: {label:'Push · hand meets an object and it slides',action:'push',phase:'The most extended frame of the push.',contact:'Palm → the near face, then the object slides',rootAxes:['x','z','yaw'],gapLimit:.75,
+    palmBlend:.5,soleOffsetRatio:.04,groundLimit:1.5,
+    checks:['Hand gap, then a slide'],limitations:'The object slides along the push. It has no weight or collision.'},
+  throw: {label:'Throw · object leaves the hand',action:'throw',phase:'The frame where the throwing hand reaches farthest forward.',contact:'Hand holds, then releases along the throw',rootAxes:['x','z','yaw'],gapLimit:2,
+    palmBlend:.5,soleOffsetRatio:.04,groundLimit:1.5,
+    checks:['Release along the throw'],limitations:'The object starts in the hand and travels forward. It does not bounce or land on a named surface.'},
 };
 
 export const PROFILE_CASES = [
@@ -38,10 +50,12 @@ export function profileFiles(c,byId,actions,sources) {
     const form=c.form??(target.forms?.summer?'summer':Object.keys(target.forms??{})[0]);
     return {actor:actor.file,target:target.forms?target.forms[form].file:target.file,
       animations:sources[actions.pick_up.from].file,carryAnimations:sources[actions.carry.from].file,
-      destination:byId.get(c.destination).file,...(c.pedestal?{pedestal:byId.get(c.pedestal).file}:{})};
+      ...(c.destination?{destination:byId.get(c.destination).file}:{}),...(c.pedestal?{pedestal:byId.get(c.pedestal).file}:{})};
   }
   const source=sources[actions[INTERACTION_PROFILES[c.profile].action].from];
   const form=c.form??(target.forms?.summer?'summer':Object.keys(target.forms??{})[0]);
   return {actor:actor.file,target:target.forms?target.forms[form].file:target.file,animations:source.file,
-    ...(c.profile==='strike'?{axe:byId.get('axe').file,idleAnimations:sources[actions.idle.from].file}:{}),...(c.pedestal?{pedestal:byId.get(c.pedestal).file}:{})};
+    ...(c.profile==='strike'?{axe:byId.get('axe').file,idleAnimations:sources[actions.idle.from].file}:{}),
+    ...(c.profile==='water'||c.profile==='throw'?{idleAnimations:sources[actions.idle.from].file}:{}),
+    ...(c.pedestal?{pedestal:byId.get(c.pedestal).file}:{})};
 }

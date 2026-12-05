@@ -32,6 +32,8 @@ export const WORK_FIXTURES = [
   { text: 'A farmer picks up an apple from a coffee table.', present: ['farmer', 'apple', 'coffee_table'], actor: 'farmer', action: 'pick_up', target: 'apple', support: 'coffee_table' },
   { text: 'A mannequin sits on a wooden chair.', present: ['mannequin', 'wooden_chair'], actor: 'mannequin', action: 'sit', target: 'wooden_chair' },
   { text: 'A farmer picks up an apple from a coffee table and carries it to a wooden crate.', present: ['farmer', 'apple', 'coffee_table', 'crate'], actor: 'farmer', action: 'carry', target: 'apple', support: 'coffee_table', destination: 'crate' },
+  { text: 'A farmer kicks a wooden crate.', present: ['farmer', 'crate'], actor: 'farmer', action: 'kick', target: 'crate' },
+  { text: 'A farmer waters a snake plant.', present: ['farmer', 'snake_plant'], actor: 'farmer', action: 'water', target: 'snake_plant' },
 ];
 
 export function fixtureFor(text) {

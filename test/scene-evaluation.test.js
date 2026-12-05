@@ -75,7 +75,7 @@ test('changing the selected scene stops further live requests and discards stale
 });
 test('real asset sequence run exposes continuity gaps and separates safe rejection from goal achievement',async()=>{
   const report=await evaluateAllScenes(),find=id=>report.results.find(r=>r.id===id);
-  assert.deepEqual(report.summary,{scenes:28,sequentialScenes:17,beats:48,executed:33,passedBeats:29,failedBeats:4,unsupported:15,achievedGoals:27,safeRejections:1,measuredJevScenes:0,measuredFullScenes:0});
+  assert.deepEqual(report.summary,{scenes:28,sequentialScenes:17,beats:48,executed:33,passedBeats:31,failedBeats:2,unsupported:15,achievedGoals:30,safeRejections:0,measuredJevScenes:0,measuredFullScenes:0});
   assert.ok(find('chop-fall-persist').beats.every(b=>b.execution==='pass'));
   assert.equal(find('late-response').beats[1].actual.objects.tree.posture,'fallen');
   // The Rocketbox farmer reaches the apple on the crate, so the pickup holds across the beat.
@@ -83,7 +83,8 @@ test('real asset sequence run exposes continuity gaps and separates safe rejecti
   assert.equal(find('pickup-persist').beats[1].actual.phase,'completed');
   assert.ok(Math.abs(find('pace-update').beats[1].actual.pace-1.6)<1e-6);
   assert.equal(find('negated-action').beats[0].actual.objects.person.pose,'standing');
-  assert.equal(find('ground-pickup').beats[0].execution,'pass');assert.equal(find('ground-pickup').beats[0].goalAchieved,false);
+  assert.equal(find('ground-pickup').beats[0].execution,'pass');assert.equal(find('ground-pickup').beats[0].goalAchieved,true);
+  assert.equal(find('ground-pickup').beats[0].actual.holding.target,'apple');
   assert.equal(find('fallen-form-change').beats[1].execution,'fail');assert.equal(find('fallen-form-change').beats[1].actual.replayedFall,true);
   assert.equal(find('remove-tree').beats[1].execution,'fail');assert.ok(find('remove-tree').beats[1].actual.objects.tree);
   const saved=JSON.parse(await readFile(new URL('../docs/SCENE_EVALUATION.json',import.meta.url),'utf8'));

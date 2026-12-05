@@ -18,8 +18,8 @@ test('the story request opts into work questions', () => {
 });
 
 test('offline fixtures compile to one ready profile and name every catalog copy to hide', () => {
-  assert.equal(WORK_FIXTURES.length, 4);
-  const expected = { chop: 'strike', pick_up: 'grasp', sit: 'support', carry: 'carry' };
+  assert.equal(WORK_FIXTURES.length, 6);
+  const expected = { chop: 'strike', pick_up: 'grasp', sit: 'support', carry: 'carry', kick: 'kick', water: 'water' };
   for (const fixture of WORK_FIXTURES) {
     const canned = fixtureFor(fixture.text);
     const plan = interpret(canned.answers);

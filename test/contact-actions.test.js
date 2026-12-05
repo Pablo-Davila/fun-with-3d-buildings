@@ -1,0 +1,129 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import { compileWorkPlan } from '../shared/work-plan.js';
+import { interpret } from '../shared/interpret.js';
+import { fixtureFor } from '../client/scene/story-work.js';
+import { prepareWork } from '../client/scene/prepare-work.js';
+import { loadModel } from './helpers/load-model.js';
+
+const cache = new Map();
+const get = file => { if (!cache.has(file)) cache.set(file, loadModel(file)); return cache.get(file); };
+const choice = value => ({ choice: value });
+const entity = (id, more = {}) => ({ id, count: 1, scale: 1, pace: 1, ...more });
+const scene = (...ids) => ({ subjects: ids.map(id => typeof id === 'string' ? entity(id) : id) });
+const answers = (action, target) => ({
+  'farmer.work': choice(action), 'farmer.work_target': choice(target), 'farmer.work_support': choice('ground'),
+});
+
+async function play(action, target) {
+  const subject = typeof target === 'string' ? entity(target) : target;
+  const plan = compileWorkPlan(scene('farmer', subject), answers(action, subject.id));
+  assert.equal(plan.status, 'ready', plan.reason);
+  return prepareWork(plan.intent, get);
+}
+
+test('a kick puts the foot on a crate and then slides the crate', async () => {
+  const rig = await play('kick', 'crate');
+  try {
+    assert.equal(rig.result.status, 'pass', `gap ${rig.result.gapM}`);
+    rig.pose(rig.eventPhase * rig.duration);
+    assert.ok(rig.foot().distanceTo(rig.contactPoint) <= rig.profile.gapLimit + .05);
+    const before = rig.target.position.clone();
+    rig.pose(rig.duration * .95);
+    assert.ok(rig.target.position.distanceTo(before) > .4);
+    assert.equal(rig.actor.pivot.position.y, 0);
+  } finally { rig.dispose(); }
+});
+
+test('a kick reaches a small object on the ground and declines one far above the foot', async () => {
+  const low = await play('kick', 'apple');
+  try {
+    assert.equal(low.result.status, 'pass', `gap ${low.result.gapM}`);
+    low.pose(low.eventPhase * low.duration);
+    assert.ok(low.foot().distanceTo(low.contactPoint) <= low.profile.gapLimit);
+  } finally { low.dispose(); }
+
+  const plan = compileWorkPlan(scene('farmer', 'apple', 'bookcase'), answers('kick', 'apple'));
+  const high = await prepareWork({ ...plan.intent, pedestal: 'bookcase' }, get);
+  try {
+    assert.equal(high.result.status, 'pass', `gap ${high.result.gapM}`);
+    const before = high.target.position.clone();
+    high.pose(high.duration);
+    assert.ok(high.target.position.distanceTo(before) < .05, 'a kick that cannot reach does not send the object flying');
+  } finally { high.dispose(); }
+});
+
+test('watering aims the hand at whatever plant the page drew', async () => {
+  for (const target of ['snake_plant', entity('oak_tree', { form: 'summer' })]) {
+    const rig = await play('water', target);
+    const name = typeof target === 'string' ? target : target.id;
+    try {
+      assert.equal(rig.result.status, 'pass', `${name} gap ${rig.result.gapM}`);
+      rig.pose(rig.eventPhase * rig.duration);
+      assert.ok(rig.palm().distanceTo(rig.contactPoint) <= rig.profile.gapLimit, name);
+      assert.equal(rig.held, false);
+    } finally { rig.dispose(); }
+  }
+  const fern = await play('water', 'fern');
+  try {
+    assert.equal(fern.result.status, 'pass', `gap ${fern.result.gapM}`);
+  } finally { fern.dispose(); }
+});
+
+test('a raised pickup still plays the kneel, and a table is still too large to hold', async () => {
+  const raised = compileWorkPlan(scene('farmer', 'apple', 'coffee_table'), {
+    ...answers('pick_up', 'apple'), 'farmer.work_support': choice('coffee_table'),
+  });
+  const kneel = await prepareWork(raised.intent, get);
+  try {
+    assert.equal(kneel.result.status, 'pass');
+    assert.ok(kneel.actor.actions.pick_up.getEffectiveWeight() > .5);
+    kneel.pose(kneel.eventPhase * kneel.duration);
+    assert.equal(kneel.held, true);
+  } finally { kneel.dispose(); }
+
+  const table = compileWorkPlan(scene('farmer', 'dining_table'), answers('pick_up', 'dining_table'));
+  assert.equal(table.status, 'ready');
+  const held = await prepareWork(table.intent, get);
+  try {
+    assert.equal(held.result.status, 'pass');
+    assert.equal(held.held, true);
+  } finally { held.dispose(); }
+});
+
+test('a push slides the object and a throw lets it leave the hand', async () => {
+  const push = await play('push', 'crate');
+  try {
+    assert.equal(push.result.status, 'pass', `gap ${push.result.gapM}`);
+    const before = push.target.position.clone();
+    push.pose(push.duration * .95);
+    assert.ok(push.target.position.distanceTo(before) > .2);
+  } finally { push.dispose(); }
+  const thrown = await play('throw', 'apple');
+  try {
+    assert.equal(thrown.result.status, 'pass');
+    thrown.pose(thrown.duration * .05);
+    assert.equal(thrown.held, true);
+    const hand = thrown.bone('rightHand').getWorldPosition(new THREE.Vector3());
+    thrown.pose(thrown.duration);
+    assert.ok(thrown.target.getWorldPosition(new THREE.Vector3()).distanceTo(hand) > .5);
+  } finally { thrown.dispose(); }
+});
+
+test('the offline kick and water sentences are ready plans', () => {
+  for (const text of ['A farmer kicks a wooden crate.', 'A farmer waters a snake plant.']) {
+    const canned = fixtureFor(text);
+    const work = compileWorkPlan(interpret(canned.answers), canned.answers);
+    assert.equal(work.status, 'ready', `${text} ${work.reason ?? ''}`);
+  }
+});
+
+test('a kick of another loose prop meets it the same way', async () => {
+  const rig = await play('kick', 'cabinet');
+  try {
+    assert.equal(rig.result.status, 'pass', `gap ${rig.result.gapM}`);
+    rig.pose(rig.eventPhase * rig.duration);
+    assert.ok(rig.foot().distanceTo(rig.contactPoint) <= rig.profile.gapLimit);
+  } finally { rig.dispose(); }
+});
