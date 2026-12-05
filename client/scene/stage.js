@@ -6,12 +6,12 @@ import { sure } from '/shared/interpret.js';
 import { Subject, setupLoader, prefetch } from './subject.js';
 import {updateInteractions} from './interaction.js';
 import {continuingParticipants, layoutSubjects} from './layout.js';
-import { LIGHT_PRESETS, SUN_LUX, moonPhase, SHOT_PRESETS, SHOT_FLOOR, SHOT_REACH, LENS_FOV, GRADE_TINTS, blendPresets, blendColors, motionUniforms } from './effects.js';
+import { WIND_DIRECTION, windSpeed, GUST, LIGHT_PRESETS, SUN_LUX, SHOT_PRESETS, SHOT_FLOOR, SHOT_REACH, LENS_FOV, GRADE_TINTS, blendPresets, blendColors, motionUniforms } from './effects.js';
 import { createPost } from './post.js';
 import { Sky, generateStarCatalog } from '@pmndrs/sky';
 import { createParticles } from './particles.js';
 import { createRain } from './rain.js';
-import { DEFAULT_WIND } from 'threejs-water';
+import { createClouds } from './clouds.js';
 import { createPlace } from './place.js';
 import { createIntro, INTRO_VIEW, CLOSE_VIEW } from './intro.js';
 
@@ -43,6 +43,13 @@ const ORBIT_ARC = 1.2;
 // buildings round it cast them too; SHADOW_MAP pixels across keep them sharp at that size.
 const SHADOW_REACH = 50, SHADOW_MAP = 4096;
 const EXPOSURE = .87;  // all light presets' exposure scaled by this
+// Under a completely overcast sky: the share of the sun's light that gets through, and of the sky's
+// own light (on the models, and in the water's reflections).
+const OVERCAST_SUN = .25, OVERCAST_SKY = .4;
+// The night sky's own glow (@pmndrs/sky's moonlit sky grade): it scales it by `skyBrightness`
+// times the moonlight's overall intensity, so it is set as NIGHT_GLOW over that intensity (the
+// scene's light doesn't brighten the sky); under a completely overcast sky, OVERCAST_GLOW of it.
+const NIGHT_GLOW = 16.8, OVERCAST_GLOW = .15;
 // Rain, snow and hail are sized for a camera this far (metres) from what it looks at; from
 // farther away they grow with the distance (area, drops and fall speed), so a wide shot
 // still shows them as it would a close one (rain.js, particles.js).
@@ -82,6 +89,7 @@ const FLY_SPEED = 4;
 // the camera stays CLEARANCE metres above the ground or water within CLEARANCE_REACH of it,
 // so the near plane never cuts into a slope; what it looks at stays TARGET_CLEARANCE above it.
 const CLEARANCE = .3, CLEARANCE_REACH = .5, TARGET_CLEARANCE = .05;
+const WAVE_REACH = [.5, 5, 12, 20];  // metres round the camera it looks for the highest wave, near the sea
 // Resolution follows the frame rate: while frames take longer than SLOW_FRAME seconds it
 // steps down toward one pixel per screen point, and back up (to at most 2) once they are
 // quicker than FAST_FRAME. A step up waits RAISE_WAIT seconds after a step down.
@@ -113,8 +121,6 @@ export async function createStage(canvas) {
   camera.position.set(0, 1.6, 7);
   const orbit = new OrbitControls(camera, canvas);
   orbit.enableDamping = true;
-  // Dragging grabs the world: the view under the cursor follows it (drag down to look up).
-  orbit.rotateSpeed = -1;
   orbit.maxPolarAngle = Math.PI * .52;
   orbit.target.set(0, .9, 0);
   // A view the reader moves with the mouse (position, aim and lens) stays until a different page is shown.
@@ -148,15 +154,20 @@ export async function createStage(canvas) {
     const floor = cameraFloor(camera.position);
     if (camera.position.y < floor) { orbit.target.y += floor - camera.position.y; camera.position.y = floor; }
   }
-  // The lowest height the camera may have at a point: the highest ground or water near it, plus CLEARANCE.
+  // Height of the ground or water at a point, the sea's waves as they stand now included.
+  const surfaceAt = (x, z) => place.heightAt(x, z) + (place.seaAt(x, z) ? place.waveAt(x, z) : 0);
+  // The lowest height the camera may have at a point: the highest ground or water near it, plus
+  // CLEARANCE. Near the sea that is the highest wave within WAVE_REACH, so the camera rises as a
+  // crest comes by and none rises in front of it.
   const cameraFloor = ({ x, z }) => {
-    let top = place.heightAt(x, z);
-    for (let i = 0; i < 4; i++) top = Math.max(top, place.heightAt(x + CLEARANCE_REACH * Math.cos(i * Math.PI / 2), z + CLEARANCE_REACH * Math.sin(i * Math.PI / 2)));
+    let top = surfaceAt(x, z);
+    for (const reach of place.crest ? WAVE_REACH : [CLEARANCE_REACH])
+      for (let i = 0; i < 8; i++) top = Math.max(top, surfaceAt(x + reach * Math.cos(i * Math.PI / 4), z + reach * Math.sin(i * Math.PI / 4)));
     return top + CLEARANCE;
   };
   // Lifts the aim and then the camera above the ground, keeping the aim (the orbit reads both next frame).
   function keepAboveGround() {
-    const aim = place.heightAt(orbit.target.x, orbit.target.z) + TARGET_CLEARANCE;
+    const aim = surfaceAt(orbit.target.x, orbit.target.z) + TARGET_CLEARANCE;
     if (orbit.target.y < aim) orbit.target.y = aim;
     const floor = cameraFloor(camera.position);
     if (camera.position.y >= floor) return;
@@ -174,7 +185,7 @@ export async function createStage(canvas) {
   const sky = new Sky(renderer, { exposure: SKY_EXPOSURE, atmosphere: { rayleighScattering: SKY_RAYLEIGH }, sunDirection: { elevation: 50, azimuth: 0, raw: true } });
   sky.attach(scene, { background: false, environment: false });
   sky.compileAsync().catch(error => console.error('Could not prepare the sky', error));
-  const skyShown = { sun: NaN, azimuth: NaN, haze: NaN, disc: null, outdoors: false, stars: 0, fog: '' };
+  const skyShown = { sun: NaN, azimuth: NaN, haze: NaN, disc: null, outdoors: false, stars: 0, fog: '', glow: NaN };
   // The finishing effects, and over the picture the sky's fog (outdoors only).
   const post = createPost(renderer, scene, camera, sky);
 
@@ -185,14 +196,14 @@ export async function createStage(canvas) {
   // The key is the sky's sunlight (@pmndrs/sky): it follows the sky's sun and takes its colour
   // and strength from the sky, dimmer and redder as the sun sets, out once it has set; the light
   // preset scales and tints it. At night outdoors the sky's moonlight (a moon in the sky, its
-  // light and a night fill) takes over, its phase from the moon answer. It stays in the scene,
+  // light and a night fill; the package's full moon, placed as the key would be) takes over. It stays in the scene,
   // dark indoors: adding or removing a light changes every material's shader, so all would recompile.
   const sunlight = sky.createSun({ physical: true, castShadow: true, shadowMapSize: SHADOW_MAP, shadowNormalBias: .02, target: new THREE.Object3D() });
   const key = sunlight.light;
-  // A storybook night: a dark sky (its glow, `skyBrightness`, below the package's default 1) over a
-  // moonlit scene (overall `intensity`, default 1, and the moon's directional light, `moonIntensity`,
-  // default 1.2, light it like a dim sun); the night fill stays whole without a moon (`moonlessFloor`).
-  const moonlight = sky.createMoonlight({ castShadow: true, intensity: 2.2, moonIntensity: 4, skyBrightness: .8, moonlessFloor: 1 });
+  // A storybook night: a dark sky (its glow: NIGHT_GLOW) over a moonlit scene: a bright night fill
+  // (overall `intensity`, default 1) and the moon's directional light (`moonIntensity`, default 1.2,
+  // times `intensity`: 14) like a dim sun; the fill stays whole without a moon (`moonlessFloor`).
+  const moonlight = sky.createMoonlight({ castShadow: true, intensity: 21, moonIntensity: 14 / 21, skyBrightness: NIGHT_GLOW / 21, moonlessFloor: 1 });
   moonlight.grade.updateKey(0, { fill: NIGHT_SKY });
   const MOONLIGHT = moonlight.intensity;
   const fill = new THREE.HemisphereLight(0xdde8ff, 0x3a3328, .4);
@@ -217,15 +228,16 @@ export async function createStage(canvas) {
   const intro = createIntro(scene);
   const particles = createParticles(scene);
   const rain = createRain(scene, renderer);
+  const clouds = createClouds(scene, { camera, skyTexture: sky.texture });
   const place = createPlace(scene, { camera, sun: key, environment: sky.environmentTexture, renderer, compile: post.compile, inTurn: post.inTurn });
 
   // Targets set by apply(); `now` eases toward them.
-  const light = blendPresets(LIGHT_PRESETS, { day: 1 });
+  const light = blendPresets(LIGHT_PRESETS, { light: 1 });
   const target = { light, grade: new THREE.Color(1, 1, 1), fov: 38 };
-  const now = { ...blendPresets(LIGHT_PRESETS, { day: 1 }), grade: new THREE.Color(1, 1, 1), fov: 38, tilt: 0, spot: 0, glow: 0, vignette: 0, flash: 0, wind: .1, rain: 0, snow: 0, hail: 0, fog: 0, mist: 0, stars: 0 };
+  const now = { ...blendPresets(LIGHT_PRESETS, { light: 1 }), grade: new THREE.Color(1, 1, 1), fov: 38, spot: 0, glow: 0, vignette: 0, flash: 0, wind: .1, rain: 0, snow: 0, hail: 0, fog: 0, mist: 0, stars: 0, clouds: 0 };
   const subjects = new Map();
   // waveAt(x, z): the sea's wave height there (see place.js), which subjects afloat on the sea ride.
-  const stage = { pathLength: 6, circleRadius: 4, extent: 4, waveAt: (x, z) => place.waveAt(x, z) };
+  const stage = { pathLength: 6, circleRadius: 4, extent: 4, lanes: [], heightAt: (x, z) => place.heightAt(x, z), waveAt: (x, z) => place.waveAt(x, z) };
   let plan = null, order = [], anchors = new Set();
   // A fitted interaction rig replaces the catalog copies of its participants.
   let workRoot = null, workAnchor = null, workTick = () => {};
@@ -292,10 +304,10 @@ export async function createStage(canvas) {
     shown = page;
     aside = null;
     if (held && (held.story !== page?.story || held.index !== page?.index)) hold(null);
-    // The likeliest time of day (the answer's other options are doubt, not a mix: half
-    // sunset, half day would be neither); a change of light still eases in.
-    const times = next.lighting.time, time = Object.keys(times).reduce((a, b) => times[b] > times[a] ? b : a);
-    target.light = blendPresets(LIGHT_PRESETS, { [time]: 1 });
+    // The likeliest sky (the answer's other options are doubt, not a mix: half sunset, half
+    // light would be neither); a change of light still eases in.
+    const skies = next.lighting.sky, sky = Object.keys(skies).reduce((a, b) => skies[b] > skies[a] ? b : a);
+    target.light = blendPresets(LIGHT_PRESETS, { [sky]: 1 });
     target.grade = blendColors(GRADE_TINTS, next.look.grade);
     // Lens: the score (0–1) steps through the field-of-view table.
     const lens = next.camera.lens * (LENS_FOV.length - 1), low = Math.floor(lens);
@@ -332,7 +344,13 @@ export async function createStage(canvas) {
       subject.onWater = floats && Boolean(spot);
       subject.onSea = subject.onWater && place.seaAt(spot.x, spot.z);
     }
-    stage.extent = Math.max(4, ...[...subjects.values()].filter(s => s && !s.leaving).map(s => s.home.length() + Math.max(s.footprint.width, s.footprint.depth) / 2 + (s.def.travel === 'line' && !s.interaction ? (s.layoutPathLength ?? stage.pathLength) / 2 : 0)));
+    const present = [...subjects.values()].filter(s => s && !s.leaving);
+    stage.extent = Math.max(4, ...present.map(s => s.home.length() + Math.max(s.footprint.width, s.footprint.depth) / 2));
+    // The lines travellers walk: x, z (the middle), dx, dz (the heading), length (each way), width (each side).
+    stage.lanes = present.filter(s => s.def.travel === 'line' && !s.interaction && s.plan.travel > .1).map(s => ({
+      x: s.home.x, z: s.home.z, dx: Math.sin(s.heading), dz: Math.cos(s.heading),
+      length: s.layoutPathLength ?? stage.pathLength, width: Math.max(s.footprint.width, s.footprint.depth) / 2,
+    }));
   }
 
   // Camera: fit the subjects' layout box, blended across Jev's shot distribution,
@@ -347,7 +365,7 @@ export async function createStage(canvas) {
   const goal = { position: new THREE.Vector3(0, 1.6, 7), target: new THREE.Vector3(0, .9, 0), azimuth: .18, side: .18, main: null, shoulder: null, ride: new THREE.Vector3() };
   let moveStarted = 0, easeUntil = 0, castFrom = 0;
   // The last frame's framing, and when a pending cut is taken (0 for none).
-  const cut = { position: new THREE.Vector3(), target: new THREE.Vector3(), at: 0 };
+  const cut = { position: new THREE.Vector3(), target: new THREE.Vector3(), at: 0, now: null };
   const boxOf = s => {
     const p = s.footprint;
     return s.def.travel === 'circle'
@@ -377,13 +395,10 @@ export async function createStage(canvas) {
     if (goal.main && ranked.includes(goal.main) && rank(ranked[0]) < rank(goal.main) + MAIN_MARGIN) ranked.splice(0, 0, ...ranked.splice(ranked.indexOf(goal.main), 1));
     const main = ranked[0] ?? null;
     const box = new THREE.Box3(), focus = (main && drawnBox(main)) ?? new THREE.Box3();
+    // Where each stands: a traveller passes through the shot (a follow keeps up with it).
     for (const s of live) {
       const b = drawnBox(s);
-      if (!b) continue;
-      // Keep part of a traveller's path in view so it runs through the frame, not out of it
-      // (a rig plays its own motion in place).
-      if (s.def.travel === 'line' && !workHidden.has(s.def.id)) b.expandByVector(new THREE.Vector3(Math.abs(Math.sin(s.heading)), 0, Math.abs(Math.cos(s.heading))).multiplyScalar(stage.pathLength * .45 * s.state.travel));
-      box.union(b);
+      if (b) box.union(b);
     }
     if (box.isEmpty()) box.set(new THREE.Vector3(-1.5, 0, -1), new THREE.Vector3(1.5, 1.8, 1));
     if (focus.isEmpty()) focus.copy(box);
@@ -435,7 +450,10 @@ export async function createStage(canvas) {
       goal.target.lerp(to.setY(focus.min.y + focus.getSize(new THREE.Vector3()).y * .6), shoulder);
     }
     // Follow: aim at where the main subject actually is as it travels (a rig plays in place).
-    const follow = m.follow ?? 0;
+    // A follow keeps up with the main subject when it is the likeliest move (part of one would
+    // let a traveller sail out of the shot).
+    const likeliest = Object.entries(cam.move).reduce((a, b) => b[1] > a[1] ? b : a, ['still', 0])[0];
+    const follow = likeliest === 'follow' ? 1 : 0;
     goal.ride.set(0, 0, 0);
     if (follow > .01 && main?.instances[0] && !workHidden.has(main.def.id)) {
       goal.ride.copy(main.velocity).multiplyScalar(follow);
@@ -446,16 +464,16 @@ export async function createStage(canvas) {
     const shake = (m.handheld ?? 0) * .06;
     goal.position.add(new THREE.Vector3(Math.sin(time * 1.7) + Math.sin(time * 3.1), Math.sin(time * 2.3), Math.cos(time * 1.9)).multiplyScalar(shake));
     // The start screen frames its floating book, stepping back on narrow screens so it keeps about 2 m of width in view.
-    // While writing the first page it moves in close on the pages, and stays there while diving through them.
+    // While writing the first page it moves in close on the pages.
     const close = intro.close;
-    if (intro.active || close > 0) {
+    if (intro.active) {
       const visibleWidth = 2 * INTRO_VIEW.position.distanceTo(INTRO_VIEW.target) * tan * (view.width - view.right) / Math.max(1, view.height);
       goal.target.copy(INTRO_VIEW.target).lerp(CLOSE_VIEW.target, close);
       goal.position.copy(INTRO_VIEW.position).sub(INTRO_VIEW.target).multiplyScalar(Math.max(1, 2 / visibleWidth)).add(INTRO_VIEW.target)
         .lerp(CLOSE_VIEW.position, close);
     }
     // The shoulder, follow and shake moves can carry the framing over higher ground.
-    if (!intro.active && !(close > 0)) goal.position.y = Math.max(goal.position.y, cameraFloor(goal.position));
+    if (!intro.active) goal.position.y = Math.max(goal.position.y, cameraFloor(goal.position));
     goal.azimuth = azimuth;
     goal.main = main;
     return box;
@@ -467,7 +485,7 @@ export async function createStage(canvas) {
   // stall on them. The stars are made then too, dark, and put away once compiled (unless a
   // page has called for them meanwhile).
   const starCatalog = evenStars();
-  (globalThis.requestIdleCallback ?? setTimeout)(async () => {
+  const ready = new Promise(resolve => (globalThis.requestIdleCallback ?? setTimeout)(async () => {
     try {
       await sky.enableStars({ ...STARS, milkyWayTexture: NO_MILKY_WAY, catalog: starCatalog, intensity: 0 });
       await place.prepare();
@@ -475,7 +493,8 @@ export async function createStage(canvas) {
       await post.compile(scene, { environment: sky.environmentTexture, background: sky.texture });
       if (!skyShown.stars) sky.disableStars();
     } catch (error) { console.error('Could not prepare the scene', error); }
-  });
+    resolve();
+  }));
 
   new ResizeObserver(() => {
     const { width, height } = canvas.getBoundingClientRect();
@@ -555,18 +574,19 @@ export async function createStage(canvas) {
     const dt = Math.min(clock.getDelta(), .1), time = clock.getElapsed();
     adaptResolution(dt, time);
     const p = plan;
-    for (const field of ['keyIntensity', 'elevation', 'fill', 'exposure', 'environment', 'skySun', 'skyHaze']) now[field] = damp(now[field], target.light[field], 2.5, dt);
-    for (const field of ['key', 'tint']) now[field].lerp(target.light[field], 1 - Math.exp(-2.5 * dt));
+    for (const field of ['keyIntensity', 'elevation', 'fill', 'exposure', 'environment', 'skySun', 'skyHaze', 'rainLight']) now[field] = damp(now[field], target.light[field], 2.5, dt);
+    for (const field of ['key', 'tint', 'foam']) now[field].lerp(target.light[field], 1 - Math.exp(-2.5 * dt));
     now.grade.lerp(target.grade, 1 - Math.exp(-2.5 * dt));
     for (const [field, value] of Object.entries({ glow: p?.look.glow ?? 0, vignette: p?.look.vignette ?? 0 })) now[field] = damp(now[field], value, 2.5, dt);
-    const weatherNow = { wind: p?.wind ?? .1, rain: p?.precipitation.rain ?? 0, snow: p?.precipitation.snow ?? 0, hail: p?.precipitation.hail ?? 0, fog: p?.fog.density ?? 0, mist: p?.fog.ground ?? 0, stars: p?.sky.stars ?? 0 };
+    const weatherNow = { wind: p?.wind ?? .1, rain: p?.precipitation.rain ?? 0, snow: p?.precipitation.snow ?? 0, hail: p?.precipitation.hail ?? 0, fog: p?.fog.density ?? 0, mist: p?.fog.ground ?? 0, stars: p?.sky.stars ?? 0, clouds: p?.sky.clouds ?? 0 };
     for (const [field, value] of Object.entries(weatherNow)) now[field] = damp(now[field], value, 2, dt);
     now.fov = damp(now.fov, target.fov, 2, dt);
-    now.tilt = damp(now.tilt, p?.camera.tilt ?? 0, 2, dt);
     now.spot = damp(now.spot, p?.lighting.spotlight ?? 0, 3, dt);
     lightning(dt, time, p?.precipitation.lightning ?? 0);
-    // Gusts: the wind rises and falls, more strongly the windier it is.
-    const gust = 1 + now.wind * Math.max(0, Math.sin(time * .43) * Math.sin(time * 1.3 + 1)) * 1.5;
+    // Gusts: the wind rises and falls, more strongly the windier it is; everything it moves
+    // (but the sea's waves) takes its speed, `blowing` m/s.
+    const gust = 1 + GUST * now.wind * Math.max(0, Math.sin(time * .43) * Math.sin(time * 1.3 + 1));
+    const blowing = windSpeed(now.wind) * gust;
     motionUniforms.uTime.value = time;
     motionUniforms.uWind.value = .08 + now.wind * 1.4 * gust;
 
@@ -588,13 +608,20 @@ export async function createStage(canvas) {
     const sunHeight = skyShown.outdoors ? now.skySun : THREE.MathUtils.radToDeg(elevation);
     if (!(Math.abs(sunHeight - skyShown.sun) <= .1 && Math.abs(angleBetween(THREE.MathUtils.degToRad(skyShown.azimuth), lightAzimuth)) <= .002)) {
       sky.setSunDirection({ elevation: sunHeight, azimuth: THREE.MathUtils.radToDeg(lightAzimuth), raw: true });
+      // The moon lights from the same side (the lighting answer is the key's, sun or moon) and
+      // stands as high as the sun is low, so it is up at night and down by day. Its azimuth is a
+      // compass bearing, the sun's raw one negated (the sky's north is 0).
+      moonlight.setDirection({ elevation: -sunHeight, azimuth: -THREE.MathUtils.radToDeg(lightAzimuth) });
       skyShown.sun = sunHeight; skyShown.azimuth = THREE.MathUtils.radToDeg(lightAzimuth);
     }
     key.target.position.copy(center);
     sunlight.setDistance(reach * 2);
     const shadowBox = new THREE.Box3(center.clone().subScalar(reach), center.clone().addScalar(reach));
     sunlight.fitShadowToBox(shadowBox);
-    const dim = 1 - .75 * now.spot;
+    // A spotlight darkens the rest; clouds (outdoors) dim the sun and the sky's light, to OVERCAST_SUN
+    // and OVERCAST_SKY under a covered sky.
+    const overcast = skyShown.outdoors ? now.clouds : 0;
+    const dim = (1 - .75 * now.spot) * (1 - (1 - OVERCAST_SUN) * overcast), skyLight = 1 - (1 - OVERCAST_SKY) * overcast;
     sunlight.setColor(now.key);
     sunlight.setIntensity((now.keyIntensity * dim + now.flash * 8) / SUN_LUX);
     // Indoors the fill lights the room; outdoors the sky does (moonlight's fill at night), and
@@ -609,7 +636,7 @@ export async function createStage(canvas) {
     // As bright at the subject as a daylight key light, however high the spot hangs.
     spot.intensity = now.spot * SPOT_LUX * spot.position.distanceTo(spot.target.position) ** spot.decay;
     renderer.toneMappingExposure = EXPOSURE * now.exposure + now.flash * .5;
-    scene.environmentIntensity = now.environment * (1 - .6 * now.spot);
+    scene.environmentIntensity = now.environment * (1 - .6 * now.spot) * skyLight;
 
     // The place, built from the answers (land, water, plants).
     tint.copy(white).lerp(now.tint, .7).multiplyScalar(1 + now.flash);
@@ -617,7 +644,7 @@ export async function createStage(canvas) {
     const outdoors = place.update(dt, {
       setting: shown ? byId.get(p.setting) ?? null : null, build: p?.build ?? null,
       ground: { snow: p?.ground.snow ?? 0, puddles: p?.ground.puddles ?? 0, current: p?.ground.current ?? 0 },
-      wind: now.wind, seaWind: p?.wind ?? .1, side: goal.side, extent: stage.extent,
+      wind: now.wind * gust, seaWind: p?.wind ?? .1, key: moonlight.moon.light.intensity > key.intensity ? moonlight.moon.light : key, skyLight, foam: now.foam, side: goal.side, extent: stage.extent, lanes: stage.lanes,
     });
     // Outdoors the sky fills the background, its sun where the key light comes from; it re-bakes
     // only when its sun or haze has moved; it also lights the models softly.
@@ -627,8 +654,9 @@ export async function createStage(canvas) {
     }
     if (outdoors) {
       if (!(Math.abs(now.skyHaze - skyShown.haze) <= .02)) sky.setTurbidity(skyShown.haze = now.skyHaze);
-      const phase = moonPhase(p?.sky.moon ?? {});
-      if (phase !== skyShown.phase) moonlight.setPhase(skyShown.phase = phase);
+      // The sky re-bakes when its glow changes, so only by 2% or more.
+      const glow = NIGHT_GLOW / MOONLIGHT * (1 - (1 - OVERCAST_GLOW) * overcast);
+      if (!(Math.abs(glow / skyShown.glow - 1) <= .02)) moonlight.setSkyBrightness(skyShown.glow = glow);
       moonlight.fitShadowToBox(shadowBox);
     }
     // Fog: seen to about 10 km in clear air, 12 m in the densest fog (95% hidden there); ground
@@ -650,6 +678,7 @@ export async function createStage(canvas) {
       skyShown.stars = stars;
     }
     sky.update(camera);
+    clouds.update(dt, { amount: outdoors ? now.clouds : 0, wind: blowing, direction: WIND_DIRECTION, lights: [key, moonlight.moon.light], fill: moonlight.ambient.light, skyTexture: sky.texture });
     if (skyShown.disc !== outdoors) sky.setSunDisc(skyShown.disc = outdoors);
     scene.environment = outdoors ? sky.environmentTexture : studio;
     scene.background = outdoors ? sky.texture : STUDIO_BACKDROP.clone().multiply(tint);
@@ -698,21 +727,27 @@ export async function createStage(canvas) {
     wanted.push({ key: 'shootingStars', effect: 'shootingStars', amount: p?.sky.shootingStars ?? 0, position: floor });
     const weatherScale = Math.max(1, camera.position.distanceTo(orbit.target) / WEATHER_NEAR);
     for (const effect of ['snow', 'hail']) wanted.push({ key: effect, effect, amount: now[effect], position: floor, scale: weatherScale });
-    rain.update({ amount: now.rain, center: floor, scale: weatherScale, wind: now.wind, direction: DEFAULT_WIND.direction, place });
+    rain.update({ amount: now.rain, light: now.rainLight, center: floor, scale: weatherScale, wind: blowing, direction: WIND_DIRECTION, place });
     for (const source of sources) for (const { effect, amount } of source.emit) wanted.push({ key: source.key + ':' + effect, effect, amount, position: source.position });
-    particles.update(dt, wanted, now.wind);
+    particles.update(dt, wanted, blowing);
 
     // Continuous changes (a follow, an orbit) ease; a jump in the framing (a new shot,
     // a walker wrapping round its path) is a cut once the new framing holds still. The
-    // start screen's moves, and the turn from it to the first scene, always ease.
-    if (intro.active || intro.close > 0 || intro.weight > .01) easeUntil = time + 2.5;
+    // start screen's moves always ease.
+    if (intro.active) easeUntil = time + 2.5;
     const jump = goal.position.distanceTo(cut.position) + goal.target.distanceTo(cut.target) > CUT * goal.position.distanceTo(goal.target);
     cut.position.copy(goal.position); cut.target.copy(goal.target);
     if (jump && time > easeUntil) cut.at = time + SETTLE;
     // Cut once to a new page, rather than reframing as each of its models arrives.
     const castReady = order.every(id => subjects.get(id) !== null) || time - castFrom > CAST_WAIT;
     if (castReady && !held) {
-      if (cut.at && time >= cut.at) {
+      if (cut.now) {
+        camera.position.copy(goal.position);
+        orbit.target.copy(goal.target);
+        cut.at = 0;
+        cut.now();
+        cut.now = null;
+      } else if (cut.at && time >= cut.at) {
         camera.position.copy(goal.position);
         orbit.target.copy(goal.target);
         cut.at = 0;
@@ -726,8 +761,6 @@ export async function createStage(canvas) {
     offsetView();
     orbit.update();
     keepAboveGround();
-    // Dutch angle: roll the camera after the controls have aimed it.
-    camera.rotateZ(now.tilt * .2);
     // The sky's night fill hides itself while it is dark (by day, indoors) and @pmndrs/sky has no
     // option to keep it; a light coming or going rebuilds every material's shader, so it stays (dark).
     moonlight.ambient.light.visible = true;
@@ -738,6 +771,8 @@ export async function createStage(canvas) {
 
   return {
     apply,
+    // Resolves once the land is made and the scene's shaders are compiled (or that failed).
+    ready,
     // Those who could not do the interaction (a seat too narrow for them all) stand
     // beside its target instead: their idle clip, at its side rather than on it.
     standAside(ids, target) {
@@ -770,6 +805,12 @@ export async function createStage(canvas) {
     setIntro: on => intro.setActive(on),
     // Moves the start screen's camera into the book's pages (the first page is being written) or back out.
     zoomIntro: on => intro.setZoom(on),
+    // Ends the start screen at once and cuts to the scene's framing once its cast has loaded
+    // (or CAST_WAIT has passed); resolves then.
+    leaveIntro() {
+      intro.setActive(false);
+      return new Promise(resolve => { cut.now = resolve; });
+    },
     // Pixels covered on the right (panel) and bottom (composer); the view centres on the rest.
     setInsets(right, bottom) {
       Object.assign(view, { right, bottom });

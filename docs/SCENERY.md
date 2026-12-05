@@ -5,12 +5,12 @@ Everything in a scene besides its subjects. Each section's Jev questions are key
 ## Part 1: Cinematography
 
 ### Lighting · `scene.lighting.*`
-- [x] `time`: time of day (day, sunrise or sunset, dusk, night); the likeliest one is drawn
+- [x] `sky`: how light the sky is (light, sunset or sunrise, dark: night, dusk or a storm); the likeliest one is drawn
 - [x] `direction` (front, side, back, top), `spotlight` on the main subject
 - [x] Light sources: per subject, `<id>.light` makes its `glow` materials shine and lights the scene (fire flickers)
 
 ### Camera · `scene.camera.*`
-- [x] `shot` (wide, medium, close, extreme close, low, high, ground), `side` (front, left, right, behind, over the shoulder), `lens`, `tilt`
+- [x] `shot` (wide, medium, close, extreme close, low, high, ground), `side` (front, left, right, behind, over the shoulder), `lens`
 - [x] `move`: follow, push in, pull back, orbit, pan, handheld
 - [x] `main` subject chosen among the cast; shots keep it a minimum size; anything blocking it turns see-through
 - [x] Steadiness: a new page cuts once its cast has loaded; small changes ease, large ones cut
@@ -26,9 +26,8 @@ Everything in a scene besides its subjects. Each section's Jev questions are key
 - [x] `density` (haze), `ground` mist (height fog)
 
 ### Sky · `scene.sky.*`
-- [ ] `clouds` (the sky, @pmndrs/sky, has none: docs/TODO.md)
+- [x] `clouds` (SkyMesh's cloud layer on a dome: clouds.js)
 - [x] `stars`, `shooting_stars`
-- [ ] `moon` (no moon drawn: docs/TODO.md)
 - [ ] Aurora; time of day on a continuous scale
 
 ### Precipitation · `scene.precipitation.*`

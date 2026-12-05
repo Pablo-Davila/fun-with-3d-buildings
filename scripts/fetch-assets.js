@@ -2,7 +2,7 @@
 // models (Meshopt or Draco geometry, WebP textures), trims animation libraries to the
 // clips the catalog uses, and writes assets/CREDITS.md and assets/credits.json.
 // Existing files are kept unless --force is passed. Usage: npm run assets [-- --force]
-import { mkdir, writeFile, access, mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, writeFile, readFile, access, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -92,8 +92,8 @@ function keepNodes(document, names) {
   for (const scene of document.getRoot().listScenes()) scene.listChildren().forEach(trim);
 }
 
-// Foliage drawn as blended cards sorts wrongly and casts no shadow; as cutouts
-// (alpha-tested) leaves draw in any order and cast leaf-shaped shadows.
+// Foliage (or sails) drawn as blended cards sorts wrongly, casts no shadow and is covered by the
+// see-through sea; as cutouts (alpha-tested) they draw in any order and cast shaped shadows.
 function cutoutFoliage(document) {
   for (const material of document.getRoot().listMaterials())
     if (material.getAlphaMode() === 'BLEND' && material.getBaseColorTexture()) material.setAlphaMode('MASK').setAlphaCutoff(.5);
@@ -153,6 +153,11 @@ const readOne = url => url.endsWith('.gltf') ? readGltf({ url }) : download(url)
 // A source with `merge` files gets their models added to its own scene.
 async function readSource(source, cutout) {
   if (source.polyhaven) return readPolyHaven(source, cutout);
+  if (source.downloaded) {
+    const path = new URL('downloads/' + source.downloaded, root);
+    if (!await exists(path)) throw new Error(`download ${source.page} and save it as assets/downloads/${source.downloaded}`);
+    return io.readBinary(await readFile(path));
+  }
   const document = await readOne(source.url);
   for (const url of source.merge ?? []) {
     mergeDocuments(document, await readOne(url));
@@ -174,7 +179,9 @@ async function buildModel({ file, source, subject = {}, library, shapes }) {
   document.setLogger(logger);
   // A multi-model file keeps the named nodes, or else the subject's shapes.
   if (subject.keep ?? shapes) keepNodes(document, subject.keep ?? shapes);
-  if (subject.sway) cutoutFoliage(document);
+  for (const node of document.getRoot().listNodes()) if (subject.drop?.includes(node.getName())) node.dispose();
+  if (subject.sway || subject.cutout) cutoutFoliage(document);
+  for (const material of document.getRoot().listMaterials()) if (subject.twoSided?.includes(material.getName())) material.setDoubleSided(true);
   if (subject.rename) renameBones(document, subject.rename);
   if (subject.reparent) reparentBones(document, subject.reparent);
   if (library) trimLibrary(document, Object.keys(HUMANOID_SOURCES).find(k => HUMANOID_SOURCES[k] === library), library.rest);

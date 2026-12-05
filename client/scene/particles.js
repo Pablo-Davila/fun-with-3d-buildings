@@ -3,7 +3,10 @@ import * as Q from 'three.quarks/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { scenery } from '/shared/catalog/index.js';
 import { loadFile } from './subject.js';
-import { DEFAULT_WIND } from 'threejs-water';
+import { WIND_DIRECTION } from './effects.js';
+
+// m/s² of push per m/s of wind (three.quarks' ApplyForce speeds a particle up for as long as it lives).
+const PUSH = .11;
 
 /*
  * Particle effects, run by three.quarks. Each effect is a preset: a sprite (Kenney
@@ -22,7 +25,7 @@ import { DEFAULT_WIND } from 'threejs-water';
  *   alpha           peak opacity
  *   shape           'area' (a disc `width` across at `height`, emitting straight down or up by `speed`), 'sphere' (`radius`), 'ring' (round the stage, `radius` away,
  *                   `thickness` thick, at `height`), 'sky' (dome of `radius`), 'up' (narrow upward cone)
- *   gravity         m/s² downward (negative rises); wind: how strongly wind pushes it
+ *   gravity         m/s² downward (negative rises); wind: how strongly wind pushes it (times PUSH m/s² per m/s of wind)
  *   wander          random drift; drift: how often it turns (default .4; lower is longer, smoother paths); spin: tumbling (radians/s); stretch: streaks along motion, this long per m/s
  *   twinkle         size pulses; otherwise size and opacity fade in and out
  */
@@ -71,8 +74,8 @@ function build(preset, map, geometry) {
     new Q.SizeOverLife(preset.twinkle ? curve(.2, 1.6, -.4, 1) : curve(.6, 1, 1, .8)),
   ];
   if (preset.gravity) behaviors.push(new Q.ApplyForce(v3(0, -1, 0), new Q.ConstantValue(preset.gravity)));
-  // Blown the way the sea's waves run (threejs-water's wind direction), as the trees sway.
-  if (preset.wind) behaviors.push(new Q.ApplyForce(v3(DEFAULT_WIND.direction[0], 0, DEFAULT_WIND.direction[1]).normalize(), wind));
+  // Blown the scene's way (effects.js), as the rain, clouds and plants are.
+  if (preset.wind) behaviors.push(new Q.ApplyForce(v3(WIND_DIRECTION.x, 0, WIND_DIRECTION.y), wind));
   if (preset.wander) behaviors.push(new Q.Noise(new Q.ConstantValue(preset.drift ?? .4), new Q.ConstantValue(preset.wander)));
   if (preset.spin && geometry) behaviors.push(new Q.Rotation3DOverLife(new Q.AxisAngleGenerator(v3(.3, 1, .5).normalize(), new Q.ConstantValue(preset.spin))));
   else if (preset.spin) behaviors.push(new Q.RotationOverLife(new Q.ConstantValue(preset.spin)));
@@ -138,7 +141,7 @@ export function createParticles(scene) {
      * `scale` (default 1) grows the effect's area, particle size, speed and wind together, so
      * it looks the same on screen from a camera that much farther away (three.quarks scales a
      * world-space particle's place and size by its emitter's scale as it spawns, not its speed).
-     * Effects not listed stop emitting and their particles finish their lives.
+     * Effects not listed stop emitting and their particles finish their lives. wind: its speed, m/s.
      */
     update(dt, wanted, wind) {
       const seen = new Set();
@@ -147,7 +150,7 @@ export function createParticles(scene) {
         const entry = live.get(key);
         if (!entry) { if (!loading.has(key) && amount > .01) create(key, effect); continue; }
         entry.rate.value = PRESETS[effect].rate * amount;
-        entry.wind.value = (entry.preset.wind ?? 0) * wind * 3 * scale;
+        entry.wind.value = (entry.preset.wind ?? 0) * wind * PUSH * scale;
         const y = ['area', 'sphere', 'ring'].includes(entry.preset.shape) ? entry.preset.height * scale : 0;
         entry.system.emitter.position.set(position.x, position.y + y, position.z);
         entry.system.emitter.scale.setScalar(scale);

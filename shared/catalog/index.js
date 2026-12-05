@@ -19,6 +19,7 @@
  *   rig, rest skeleton convention ('mixamo' | 'ue' | 'quaternius' | 'vrm') and T-pose clip
  *   gestures  additive animations layered on the clips
  *   travel    'line' | 'circle': moves through the scene; `speed` m/s when no clip sets it
+ *   weave     { width, length }: metres a line traveller swings side to side, and along it per swing (fish)
  *   colors    material-name prefixes Jev may tint
  *   variants  KHR_materials_variants names with descriptions
  *   forms     { name: { source, describe } }: one subject in different states, a file each
@@ -34,6 +35,10 @@
  *   clock     { hour, minute, second, axis, up }: hands that show the real time; axis
  *             is the dial's facing direction and up its 12 o'clock, in model space
  *   glass     material names to render as clear glass (sources that ship it opaque)
+ *   cutout    its blended textured materials drawn as cutouts (alpha-tested), so the see-through
+ *             sea doesn't draw over them (sails); plants with `sway` always are
+ *   twoSided  material names drawn from both sides (single-sheet sails, flags); set when
+ *             `npm run assets` builds the file
  *   sway      { stiffness, rigid }: wind bends the mesh (plants); higher stiffness bends less;
  *             materials named in `rigid` (bark, trunks) bend but don't flutter like leaves
  *   swim      the body undulates like a fish
@@ -43,6 +48,7 @@
  *   vrm       a VRM humanoid (three-vrm): expressions, spring bones; one instance
  *   single    at most one on stage
  *   keep      node names kept from a multi-model source file
+ *   drop      node names removed from the source file (a ground or water plane it ships with)
  *   rename, reparent  { bone: new name } / { bone: new parent bone }: skeleton fixes
  *             applied when `npm run assets` builds the file (see people.js)
  *   footrest  { height, reach }: metres (at catalog size) above the floor and in front

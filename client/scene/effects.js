@@ -1,19 +1,21 @@
 import * as THREE from 'three/webgpu';
 import { Fn, uniform, vec2, vec3, vec4, dot, sin, normalize, positionLocal, modelWorldMatrix, modelWorldMatrixInverse } from 'three/tsl';
+import { DEFAULT_WIND } from 'threejs-water';
 
 /*
- * What Jev's answers look like. Each light preset (one per time of day) sets the key (sun) light, fill,
+ * What Jev's answers look like. Each light preset (one per sky: light, sunset, dark) sets the key (sun) light, fill,
  * exposure, how much the scene is tinted and the sky (@pmndrs/sky): how high
- * its sun stands, in degrees (below 0 is dusk and night), and how hazy its air is; each shot preset
+ * its sun stands, in degrees (below 0 is dusk and night), and how hazy its air is; how bright
+ * rain shows under it (`rainLight`, of the daylight rain's brightness); and the water's foam
+ * colour (threejs-water's `foamColor`, its default by day); each shot preset
  * sets camera distance, elevation and the height it aims at. Shot distributions blend between them; the light is the likeliest preset.
  */
-const light = (key, keyIntensity, elevation, fill, exposure, environment, tint, skySun, skyHaze) =>
-  ({ key, keyIntensity, elevation, fill, exposure, environment, tint, skySun, skyHaze });
+const light = (key, keyIntensity, elevation, fill, exposure, environment, tint, skySun, skyHaze, rainLight, foam) =>
+  ({ key, keyIntensity, elevation, fill, exposure, environment, tint, skySun, skyHaze, rainLight, foam });
 export const LIGHT_PRESETS = {
-  day: light(0xfff1e0, 2.4, 55, .45, 1, 1, 0xffffff, 50, .4),
-  golden: light(0xffffff, 2.8, 16, .45, 1.05, 1, 0xffe9d1, 5, 1.5),
-  dusk: light(0x7f9cff, .8, 6, .35, .85, .55, 0x7d8fc4, -5, 1),
-  night: light(0x8aa4ff, .35, 40, .1, .75, .3, 0x4a5878, -20, 1),
+  light: light(0xfff1e0, 2.4, 55, .45, 1, 1, 0xffffff, 50, .4, 1, 0xf2f5f5),
+  sunset: light(0xffffff, 2.8, 16, .45, 1.05, 1, 0xffe9d1, 5, 1.5, .8, 0xf2e2d4),
+  dark: light(0x8aa4ff, .35, 40, .1, .75, .3, 0x4a5878, -20, 1, .5, 0x8592a6),
 };
 // `focus` frames the main subject instead of everyone; `aim` is the height aimed at (share of the box);
 // `subject` is the least share of the frame's height the main subject fills when everyone is framed.
@@ -35,9 +37,6 @@ export const SHOT_PRESETS = {
 // (40), in three.js light units: a light preset's keyIntensity is relative to it, and the sky's
 // exposure (stage.js) scales it from there.
 export const SUN_LUX = 35;
-// The moon answer → the sky moon's phase (0 new, .5 full); weighted by the answer's chances.
-const MOON_PHASES = { none: 0, crescent: .12, full: .5 };
-export const moonPhase = moon => Math.round(100 * Object.entries(moon).reduce((sum, [name, w]) => sum + w * (MOON_PHASES[name] ?? 0), 0)) / 100;
 // Lens score 0–4 → vertical field of view in degrees.
 export const LENS_FOV = [70, 52, 38, 24, 15];
 // Colour grades (multiplied over the picture) and subjects' light colours.
@@ -48,7 +47,7 @@ export const PALETTE = {
   blue: 0x1d4fd6, purple: 0x6d2fb3, pink: 0xf07ab0, brown: 0x6b4226, gray: 0x8c9196, gold: 0xc9a227,
 };
 
-const COLOR_FIELDS = new Set(['key', 'tint']);
+const COLOR_FIELDS = new Set(['key', 'tint', 'foam']);
 // Weighted average of numeric fields and hex colors across presets.
 // A colour table blended by an answer's probabilities.
 export function blendColors(table, weights) {
@@ -72,8 +71,18 @@ export function blendPresets(presets, weights) {
   return out;
 }
 
+/*
+ * The one wind that moves everything (sea, clouds, rain, snow, plants): it blows the way the
+ * sea's waves run (threejs-water's default wind, world x and z), and a wind answer 0–1 (still
+ * air … storm or gale, Beaufort 0–10) blows at the Beaufort scale's own speed, v = 0.836 B^1.5 m/s.
+ * Gusts raise everything but the sea's waves by up to GUST.
+ */
+export const WIND_DIRECTION = new THREE.Vector2(...DEFAULT_WIND.direction).normalize();
+export const windSpeed = wind => .836 * (10 * wind) ** 1.5;
+export const GUST = .5;
+
 // Uniforms shared by every swaying or swimming material and the weather.
-export const motionUniforms = { uTime: uniform(0), uWind: uniform(0) };
+export const motionUniforms = { uTime: uniform(0), uWind: uniform(0), uWindDirection: uniform(WIND_DIRECTION) };
 
 /*
  * Wind sway: bends vertices in world space by their height above the plant's
@@ -82,7 +91,7 @@ export const motionUniforms = { uTime: uniform(0), uWind: uniform(0) };
  * `base` are uniforms holding the plant's world height and the height it stands at.
  */
 export function addSway(material, height, base, stiffness, flutter = true) {
-  const { uTime: time, uWind: wind } = motionUniforms;
+  const { uTime: time, uWind: wind, uWindDirection: direction } = motionUniforms;
   material.positionNode = Fn(() => {
     const world = modelWorldMatrix.mul(vec4(positionLocal, 1)).xyz;
     const h = world.y.sub(base).div(height.max(.01)).clamp(0, 1);
@@ -90,11 +99,10 @@ export function addSway(material, height, base, stiffness, flutter = true) {
     const gust = sin(time.mul(.7).add(phase.mul(.3))).mul(.45).add(.55);
     const bend = wind.mul(gust).mul(h).mul(h).div(stiffness);
     const shake = flutter ? sin(time.mul(9).add(world.x.mul(13)).add(world.z.mul(11))).mul(height).mul(.012).mul(wind.add(.15)).mul(h).div(stiffness) : 0;
-    const offset = vec3(
-      height.mul(bend.mul(.16).add(bend.mul(.03).mul(sin(time.mul(2.1).add(phase))))),
-      0,
-      height.mul(.05).mul(bend).mul(sin(time.mul(1.6).add(phase.mul(1.3)))),
-    ).add(shake);
+    // Bent downwind, with a smaller sway across it.
+    const along = height.mul(bend.mul(.16).add(bend.mul(.03).mul(sin(time.mul(2.1).add(phase)))));
+    const across = height.mul(.05).mul(bend).mul(sin(time.mul(1.6).add(phase.mul(1.3))));
+    const offset = vec3(direction.x.mul(along).sub(direction.y.mul(across)), 0, direction.y.mul(along).add(direction.x.mul(across))).add(shake);
     return positionLocal.add(modelWorldMatrixInverse.mul(vec4(offset, 0)).xyz);
   })();
   material.needsUpdate = true;

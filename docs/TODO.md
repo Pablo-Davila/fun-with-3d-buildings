@@ -1,9 +1,5 @@
 # To do
 
-## Sky: clouds
-
-The sky outdoors is [@pmndrs/sky](https://github.com/pmndrs/sky) (WebGPU/TSL): background, soft light on the models, the sunlight (its `SkySun`, scaled and tinted by the light preset) and, outdoors at night, its moonlight (phase from `scene.sky.moon`). The sun's height comes from the light preset (`skySun`, `skyHaze` in effects.js). It has no clouds. Checked and rejected: threejs-sky (stepped clouds), three-clouds-webgpu (too slow), SkyMesh's clouds (look). The `scene.sky.clouds` answer is kept for a cloud asset.
-
 ## Art style: replace the blocky low-poly models (assets)
 
 Target look: medium-detail stylized models, like Quaternius's [Ultimate Stylized Nature](https://poly.pizza/bundle/Ultimate-Stylized-Nature-Pack-zyIyYd9yGr) and [Stylized Nature MegaKit](https://poly.pizza/bundle/Stylized-Nature-MegaKit-T34GZFA0fm): textured bark, leafy cut-out foliage, softer shapes. Not the flat, blocky low-poly of the old Quaternius nature pack or Kenney. Every replacement still has to meet docs/ADDING-ASSETS.md (stylized, animated or clearly needed, licensed for redistribution in this public repo). Keep the id when the meaning is the same (saved stories refer to ids), delete the old file, and retune `describe` with `npm run probe`.

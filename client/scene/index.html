@@ -7,7 +7,8 @@
 <link rel="stylesheet" href="/client/scene/scene.css">
 <script type="importmap">{"imports":{"three":"/vendor/three/build/three.webgpu.js","three/webgpu":"/vendor/three/build/three.webgpu.js","three/tsl":"/vendor/three/build/three.tsl.js","three/addons/":"/vendor/three/examples/jsm/","@pixiv/three-vrm":"/vendor/three-vrm/lib/three-vrm.module.min.js","three.quarks":"/vendor/quarks/three.quarks.esm.js","three.quarks/webgpu":"/vendor/quarks/three.quarks.webgpu.esm.js","quarks.core":"/vendor/quarks.core/quarks.core.esm.js","threejs-heightfield":"/vendor/threejs-heightfield/index.js","threejs-trees":"/vendor/threejs-trees/index.js","threejs-scatter":"/vendor/threejs-scatter/index.js","threejs-biomes":"/vendor/threejs-biomes/index.js","threejs-water":"/vendor/threejs-water/index.js","@pmndrs/sky":"/vendor/pmndrs-sky/index.mjs"}}</script>
 </head>
-<body>
+<body class="opening">
+<div id="veil" aria-hidden="true"></div>
 <canvas id="stage" aria-label="Live 3D scene of the story page being written"></canvas>
 
 <header>
@@ -102,7 +103,7 @@
   </section>
   <p id="missing" hidden>Something on this page isn't in the model library yet</p>
   <form id="field">
-    <textarea id="input" rows="2" maxlength="1500" placeholder="Once upon a time… write the first page" autocomplete="off" spellcheck="false" disabled></textarea>
+    <textarea id="input" rows="2" maxlength="1500" placeholder="" data-placeholder="Once upon a time… write the first page" autocomplete="off" spellcheck="false" disabled></textarea>
     <div id="status"><i class="dot"></i><span id="status-text">loading…</span></div>
     <button id="send" type="submit" aria-label="Add this page and start the next one" disabled>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
@@ -110,6 +111,7 @@
   </form>
   <div id="examples"></div>
 </div>
+<script src="/client/scene/opening.js"></script>
 <script type="module" src="/client/scene/app.js"></script>
 </body>
 </html>

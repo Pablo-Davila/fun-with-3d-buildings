@@ -1,4 +1,4 @@
-import { quaternius, kenney, polypizza } from './sources.js';
+import { quaternius, kenney, polypizza, downloaded } from './sources.js';
 
 // Cars drive along their heading at `speed` m/s with rolling wheels (nodes named
 // wheel_…); boats ride the sea's waves (`bob`) while they sail.
@@ -7,10 +7,11 @@ const car = (id, name, label, size, radius = .35) => ({
   describe: `low-poly toy-like ${label} whose wheels roll when it drives`,
   speed: 11, wheels: { prefix: 'wheel_', axis: 'x', radius },
 });
-const boat = (id, file, label, size, speed) => ({
-  id, source: quaternius('ships_pack/' + file + '.glb'), label, size, travel: 'line', bob: { ask: `Is the ${label} afloat on water, rather than resting on land?` },
-  describe: `low-poly ${label} that bobs on the water and sails`, speed,
+const boat = (id, source, label, size, speed, look = 'low-poly') => ({
+  id, source, label, size, travel: 'line', bob: { ask: `Is the ${label} afloat on water, rather than resting on land?` },
+  describe: `${look} ${label} that bobs on the water and sails`, speed,
 });
+const ships = file => quaternius('ships_pack/' + file + '.glb');
 
 export default {
   'vehicles/cars': [
@@ -27,9 +28,10 @@ export default {
     car('tractor', 'tractor', 'farm tractor', 3.8, .55),
   ],
   'vehicles/boats': [
-    boat('sailboat', 'BoatWSail', 'small sailboat', 6, 3),
-    boat('sailing_ship', 'Sail_ship', 'old wooden sailing ship (pirate ship)', 22, 4),
-    boat('viking_ship', 'Viking_boat', 'viking longship', 16, 4),
-    boat('cruise_ship', 'CruiseShip', 'cruise ship', 60, 6),
+    boat('sailboat', ships('BoatWSail'), 'small sailboat', 6, 3),
+    { ...boat('sailing_ship', downloaded('stylized_pirate_ship.glb', 'https://skfb.ly/o6Nu8', '"Stylized Pirate Ship" by Maksim Batyrev, CC BY 4.0'),
+      'old wooden sailing ship (pirate ship)', 22, 4, 'stylized wooden'), drop: ['WaterPlane'], yaw: Math.PI / 2, cutout: true, twoSided: ['Mat_StylShip_SailsRope', 'Mat_StylShip_Elements'] },
+    boat('viking_ship', ships('Viking_boat'), 'viking longship', 16, 4),
+    boat('cruise_ship', ships('CruiseShip'), 'cruise ship', 60, 6),
   ],
 };

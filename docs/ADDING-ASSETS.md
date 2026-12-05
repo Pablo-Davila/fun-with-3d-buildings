@@ -50,4 +50,5 @@ A model the interface shows by itself, such as the start screen's book, goes in 
 - **Geometry** uses Meshopt. Models with rotating parts (wheels, clock hands, fan blades) use Draco, because Meshopt quantization moves part pivots.
 - **Animation libraries** are trimmed to the clips the catalog uses (body rotations and hip motion only): about 0.7 MB instead of 42 MB.
 - **Particle sprites** come from the Kenney Particle Pack zip in `assets/downloads/` (kenney.nl blocks scripts, so download it by hand; the script says where to save it). They are resized to 128 px.
+- **Models behind a sign-in** (Sketchfab): download the .glb by hand into `assets/downloads/` and name it with `downloaded(file, page, credit)` (`shared/catalog/sources.js`); the build says where to save it when it is missing. `drop` removes nodes the file ships with (a water plane).
 - **Credits** are written to `assets/CREDITS.md` and `assets/credits.json`.

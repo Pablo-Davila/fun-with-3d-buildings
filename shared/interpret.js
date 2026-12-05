@@ -6,7 +6,7 @@
  * against the previous plan to stop flicker while typing.
  */
 import { settings, subjects } from './catalog/index.js';
-import { SLOTS, GROUPS, COLORS, TIMES, LIGHT_DIRECTIONS, SHOTS, CAMERA_SIDES, CAMERA_MOVES, GRADES, MOONS, PRECIPITATION, WATERS, PARTICLES, SUBJECT_LIGHTS, SUBJECT_EMISSIONS } from './questions.js';
+import { SLOTS, GROUPS, COLORS, SKIES, LIGHT_DIRECTIONS, SHOTS, CAMERA_SIDES, CAMERA_MOVES, GRADES, PRECIPITATION, WATERS, PARTICLES, SUBJECT_LIGHTS, SUBJECT_EMISSIONS } from './questions.js';
 
 // Presence thresholds. "keep" values apply to subjects already on stage.
 export const THRESHOLDS = { samePlace: .5, show: .5, keep: .35, strong: .85, keepStrong: .7, slot: .5, keepSlot: .35, namedSlot: .9, support: .3, groupSupport: .15, groupSlot: .25 };
@@ -253,7 +253,7 @@ export function interpret(answers, previous = {}) {
     setting,
     // Metres where the place's sky begins, the expectation over the surroundings score.
     lighting: {
-      time: distribution(scene('lighting.time'), Object.keys(TIMES), 'day'),
+      sky: distribution(scene('lighting.sky'), Object.keys(SKIES), 'light'),
       direction: distribution(scene('lighting.direction'), Object.keys(LIGHT_DIRECTIONS), 'front'),
       spotlight: likely(scene('lighting.spotlight')),
     },
@@ -261,7 +261,6 @@ export function interpret(answers, previous = {}) {
       shot: distribution(scene('camera.shot'), Object.keys(SHOTS), 'medium'),
       side: distribution(scene('camera.side'), Object.keys(CAMERA_SIDES), 'front'),
       lens: level('camera.lens', 2),
-      tilt: likely(scene('camera.tilt')),
       move: distribution(scene('camera.move'), Object.keys(CAMERA_MOVES), 'still'),
     },
     look: {
@@ -271,7 +270,6 @@ export function interpret(answers, previous = {}) {
     fog: { density: level('fog.density'), ground: likely(scene('fog.ground')) },
     sky: {
       clouds: level('sky.clouds'),
-      moon: distribution(scene('sky.moon'), Object.keys(MOONS), 'none'),
       stars: likely(scene('sky.stars')), shootingStars: likely(scene('sky.shooting_stars')),
     },
     precipitation: Object.fromEntries([
@@ -303,15 +301,15 @@ export const remember = plan => ({ active: activeIds(plan), setting: plan.settin
  * current one, with defaults for everything it lacks.
  */
 // Places saved plans may name that are no longer offered, and the place each now is.
-// The light moods saved plans may hold, and the time of day each now is.
-const MOOD_TIMES = {
-  daylight: 'day', golden: 'golden', blue_hour: 'dusk', overcast: 'day', night: 'night',
-  candlelit: 'night', dramatic: 'day', spooky: 'night', underwater: 'day', neon: 'night',
+// The light moods and times of day saved plans may hold, and the sky each now is.
+const OLD_SKIES = {
+  daylight: 'light', overcast: 'light', dramatic: 'light', underwater: 'light', day: 'light',
+  golden: 'sunset', blue_hour: 'dark', dusk: 'dark', night: 'dark', candlelit: 'dark', spooky: 'dark', neon: 'dark',
 };
-const timeOf = moods => {
-  const time = Object.fromEntries(Object.keys(TIMES).map(t => [t, 0]));
-  for (const [mood, w] of Object.entries(moods ?? { daylight: 1 })) time[MOOD_TIMES[mood] ?? 'day'] += w;
-  return time;
+const skyOf = old => {
+  const sky = Object.fromEntries(Object.keys(SKIES).map(s => [s, 0]));
+  for (const [name, w] of Object.entries(old ?? { light: 1 })) sky[OLD_SKIES[name] ?? 'light'] += w;
+  return sky;
 };
 const RENAMED_SETTINGS = {
   meadow: 'grassland', autumn_forest: 'deciduousForest', snow_field: 'tundra', mountain: 'alpineMeadow', beach: 'coast',
@@ -327,13 +325,13 @@ export function upgradePlan(plan) {
   }
   if (plan.setting && !settings.some(s => s.id === plan.setting)) plan = { ...plan, setting: RENAMED_SETTINGS[plan.setting] ?? 'indoors' };
   if (plan.dressing) { const { dressing, ...rest } = plan; plan = rest; }
-  if (plan.lighting && !plan.lighting.time) { const { mood, rim, ...lighting } = plan.lighting; plan = { ...plan, lighting: { ...lighting, time: timeOf(mood) } }; }
+  if (plan.lighting && !plan.lighting.sky) { const { mood, time, rim, ...lighting } = plan.lighting; plan = { ...plan, lighting: { ...lighting, sky: skyOf(time ?? mood) } }; }
   if (plan.lighting) return plan;
   const base = interpret({});
   return {
     ...base,
     setting: plan.setting ?? null, unlisted: plan.unlisted ?? 0, wind: plan.wind ?? base.wind,
-    lighting: { ...base.lighting, time: plan.light ? timeOf(plan.light) : base.lighting.time },
+    lighting: { ...base.lighting, sky: plan.light ? skyOf(plan.light) : base.lighting.sky },
     camera: { ...base.camera, shot: plan.shot ?? base.camera.shot },
     fog: { ...base.fog, density: plan.fog ?? 0 },
     precipitation: { ...base.precipitation, rain: plan.rain ?? 0, snow: plan.snow ?? 0 },

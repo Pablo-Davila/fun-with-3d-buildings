@@ -36,7 +36,7 @@ test('every catalog asset is installed and references parts that exist in its fi
       for (const name of [...hands, ...(s.spin?.nodes ?? []), ...(s.keep ?? [])]) assert.ok(nodes.includes(name), `${s.id}: node ${name}`);
       if (s.wheels) assert.ok(nodes.filter(n => n.startsWith(s.wheels.prefix)).length >= 2, `${s.id}: wheels`);
       const materials = (gltf.materials ?? []).map(m => m.name);
-      for (const prefix of [...(s.colors ?? []), ...(s.glass ?? []), ...(s.glow ?? [])]) assert.ok(materials.some(m => m.startsWith(prefix)), `${s.id}: material ${prefix}`);
+      for (const prefix of [...(s.colors ?? []), ...(s.glass ?? []), ...(s.glow ?? []), ...(s.twoSided ?? [])]) assert.ok(materials.some(m => m.startsWith(prefix)), `${s.id}: material ${prefix}`);
       for (const variant of Object.keys(s.variants ?? {}))
         assert.ok(gltf.extensions.KHR_materials_variants.variants.some(v => v.name === variant), `${s.id}: variant ${variant}`);
     }
@@ -90,15 +90,15 @@ test('selection: generic group words show one member, explicit requests show sev
 test('interpret blends distributions into continuous targets', () => {
   const plan = interpret({
     'scene.place.setting': choice({ grassland: .8, coast: .2 }),
-    'scene.lighting.time': choice({ day: .25, golden: .75 }), 'scene.wind.strength': score(2),
+    'scene.lighting.sky': choice({ light: .25, sunset: .75 }), 'scene.wind.strength': score(2),
     'scene.precipitation.type': choice({ clear: .2, rain: .79, snow: .01 }), 'scene.precipitation.amount': score(4),
     'fox.present': noul(.97), 'fox.side': choice({ left: .5, center: .25, unspecified: .25 }),
     'fox.size': score(4), 'fox.facing': choice({ left: .5, viewer: .5 }), 'fox.pace': score(4),
     'fox.motion': choice({ 'AnimalArmature|Idle': .1, 'AnimalArmature|Walk': .3, 'AnimalArmature|Gallop': .6 }), 'fox.count': choice({ 2: .9, 1: .1 }),
   });
   assert.equal(plan.setting, 'grassland');
-  assert.equal(plan.lighting.time.golden, .75);
-  assert.equal(plan.lighting.time.night, 0);
+  assert.equal(plan.lighting.sky.sunset, .75);
+  assert.equal(plan.lighting.sky.dark, 0);
   assert.equal(plan.wind, .5);
   assert.equal(plan.precipitation.rain, 1, 'a likely rain falls in full');
   assert.equal(plan.precipitation.snow, 0, 'a slight chance of snow shows no flakes');

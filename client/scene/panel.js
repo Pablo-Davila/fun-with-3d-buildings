@@ -88,7 +88,7 @@ export function createPanel(root) {
   return {
     render(body, plan, latency) {
       const answers = body.answers;
-      // Scenery grouped by section: scene.lighting.time → "lighting" › "time".
+      // Scenery grouped by section: scene.lighting.sky → "lighting" › "sky".
       const sceneKeys = Object.keys(answers).filter(k => k.startsWith('scene.'));
       const sceneSections = new Set(sceneKeys.map(k => k.split('.')[1]));
       for (const section of sceneSections) {

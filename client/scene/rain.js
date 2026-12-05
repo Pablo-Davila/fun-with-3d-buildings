@@ -16,14 +16,16 @@ import { Fn, If, instancedArray, instanceIndex, hash, time, deltaTime, texture, 
 const DROPS = 12000;            // streaks at a downpour
 const AREA = 40, HEIGHT = 40;   // the box: metres across and from the lowest ground to the top
 const FALL = [7, 13];           // fall speed, m/s (spread, so drops that start together drift apart)
-const DRIFT = 4;                // sideways drift in a gale, m/s
-const STREAK = [.025, .6];      // a streak's width and length, metres
-const RIPPLE = .5;              // a ripple's width, metres
+const STREAK = [.025, .35];     // a streak's width and length, metres
+const STREAK_BRIGHTNESS = .6;   // a streak's colour in daylight
+const OPACITY = .7;             // a streak's opacity
+const DRIFT = .4;               // share of the wind's speed the drops drift at (all of it slants a storm's rain too far)
+const RIPPLE = .25;             // a ripple's width, metres
 const GRID = 32;                // the height map's cells across the box
 const NEAR = 4;                 // metres from the camera within which drops and ripples fade out
 
 export function createRain(scene, renderer) {
-  const u = { height: uniform(HEIGHT), wind: uniform(new THREE.Vector2()), near: uniform(NEAR) };
+  const u = { height: uniform(HEIGHT), wind: uniform(new THREE.Vector2()), near: uniform(NEAR), light: uniform(1) };
   const floors = new Float32Array(GRID * GRID);
   const floorMap = Object.assign(new THREE.DataTexture(floors, GRID, GRID, THREE.RedFormat, THREE.FloatType), { needsUpdate: true });
   // Drops and ripples in the box's frame: x and z from -AREA/2 to AREA/2, y metres above its bottom.
@@ -46,16 +48,19 @@ export function createRain(scene, renderer) {
     drop.xz = drop.xz.add(u.wind.mul(deltaTime)).add(AREA / 2).mod(AREA).sub(AREA / 2);
     age.assign(age.add(deltaTime.mul(4)));
     const floor = texture(floorMap, drop.xz.div(AREA).add(.5)).r.toVar();
+    // A drop that has landed starts again at the top, lower by as far as it fell past the
+    // ground, so drops stay spread out over the column even after a long frame (a stall would
+    // otherwise send them all back to the top together, and the rain would come in waves).
     If(drop.y.lessThan(floor), () => {
       ripple.assign(vec3(drop.x, floor.add(.05), drop.z));
       age.assign(0);
-      drop.assign(vec3(random(5).sub(.5).mul(AREA), u.height, random(6).sub(.5).mul(AREA)));
+      drop.assign(vec3(random(5).sub(.5).mul(AREA), u.height.sub(floor.sub(drop.y).mod(u.height.sub(floor))), random(6).sub(.5).mul(AREA)));
     });
   })().compute(DROPS);
 
   // How far from the camera a drop (or ripple) is shown: fully from twice NEAR.
   const shown = at => smoothstep(u.near, u.near.mul(2), modelWorldMatrix.mul(vec4(at, 1)).xyz.distance(cameraPosition));
-  // A streak brightest near its foot (the example's look), laid along the way its drop moves (its
+  // A streak, even along its length and fading at both ends and its sides, laid along the way its drop moves (its
   // fall and the wind's drift) and turned round that line to face the camera. three.js's
   // billboarding only turns streaks round the vertical, so the slant is set here.
   const streak = Fn(() => {
@@ -66,8 +71,8 @@ export function createRain(scene, renderer) {
     return at.add(along.mul(positionGeometry.y)).add(across.mul(positionGeometry.x));
   })();
   const rainMaterial = Object.assign(new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide }), {
-    colorNode: uv().distance(vec2(.5, 0)).oneMinus().mul(3).exp().mul(.1),
-    opacityNode: shown(drops.toAttribute()).mul(.2),
+    colorNode: vec3(STREAK_BRIGHTNESS).mul(u.light),
+    opacityNode: shown(drops.toAttribute()).mul(OPACITY).mul(uv().y.mul(Math.PI).sin()).mul(uv().x.sub(.5).abs().mul(2).oneMinus()),
     positionNode: streak,
   });
   const rain = new THREE.Mesh(new THREE.PlaneGeometry(...STREAK), rainMaterial);
@@ -75,14 +80,16 @@ export function createRain(scene, renderer) {
   const age = ages.element(instanceIndex);
   const ring = Fn(() => { const d = age.sub(uv().sub(.5).length().mul(7)); return d.min(1).sub(d.max(1).sub(1)).max(0); })();
   const rippleMaterial = Object.assign(new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide }), {
-    colorNode: vec3(1),
+    colorNode: vec3(u.light),
     opacityNode: ring.mul(float(1).sub(age.mul(.3)).max(0)).mul(shown(ripples.toAttribute())).mul(.25),
     positionNode: positionGeometry.add(ripples.toAttribute()),
   });
   const ripple = new THREE.Mesh(new THREE.PlaneGeometry(RIPPLE, RIPPLE).rotateX(-Math.PI / 2), rippleMaterial);
   const box = new THREE.Group();
   box.add(rain, ripple);
-  for (const mesh of [rain, ripple]) { mesh.frustumCulled = false; mesh.count = 0; }
+  // Drawn after the water: threejs-water's sea is see-through and follows the camera, so
+  // sorted by distance it would come last and cover the streaks and ripples.
+  for (const mesh of [rain, ripple]) { mesh.frustumCulled = false; mesh.count = 0; mesh.renderOrder = 1; }
   box.visible = false;
   scene.add(box);
 
@@ -91,10 +98,10 @@ export function createRain(scene, renderer) {
   const surveyed = { x: NaN, z: NaN, scale: NaN, version: NaN };
   return {
     /*
-     * amount 0–1 (how heavy); center: the floor under what the camera looks at; scale (see above);
-     * wind 0–1 and its direction [x, z]; place: heightAt, seaAt and waveAt (place.js) and its version.
+     * amount 0–1 (how heavy); light: how bright the streaks show under the sky (0–1); center: the floor under what the camera looks at; scale (see above);
+     * wind: its speed, m/s (the drops drift with DRIFT of it), and direction (a unit Vector2, x and z); place: heightAt, seaAt and waveAt (place.js) and its version.
      */
-    update({ amount, center, scale, wind, direction, place }) {
+    update({ amount, light, center, scale, wind, direction, place }) {
       box.visible = amount > .01;
       if (!box.visible) return;
       const cell = AREA * scale / GRID;
@@ -119,7 +126,8 @@ export function createRain(scene, renderer) {
       box.position.set(center.x, bottom, center.z);
       box.scale.setScalar(scale);
       u.near.value = NEAR * scale;
-      u.wind.value.set(...direction).normalize().multiplyScalar(DRIFT * wind);
+      u.light.value = light;
+      u.wind.value.copy(direction).multiplyScalar(DRIFT * wind);
       rain.count = ripple.count = Math.round(DROPS * amount);
       renderer.compute(step);
     },

@@ -14,6 +14,7 @@ import { describeRig, describeVrm, retarget } from './retarget.js';
 const damp = (current, target, lambda, dt) => THREE.MathUtils.damp(current, target, lambda, dt);
 const AXES = { x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 1, 0), z: new THREE.Vector3(0, 0, 1) };
 const floatPoint = new THREE.Vector3();  // a point under a floating hull, in world space
+const groundPoint = new THREE.Vector3();  // a traveller's point on its path, in world space
 // 'z' or '-z' → unit vector.
 const axisVector = name => AXES[name.at(-1)].clone().multiplyScalar(name.startsWith('-') ? -1 : 1);
 const SPACING = 1.25, ELEVATION = { air: 2.6, hang: 1.7 };
@@ -403,9 +404,21 @@ export class Subject {
       pivot.position.z += s.z;
       pivot.position.y = this.elevation + s.y;
       if (def.travel === 'line') {
-        // Walk along the heading and wrap around the stage, shrinking at the edges.
-        const along = ((this.travelled + instance.phase * 3) % (2 * path) + 2 * path) % (2 * path) - path;
+        // Walk along the heading from where it stands and wrap around the stage, shrinking at the edges.
+        const along = ((this.travelled + instance.phase * 3 + path) % (2 * path) + 2 * path) % (2 * path) - path;
         pivot.position.addScaledVector(new THREE.Vector3(Math.sin(s.yaw), 0, Math.cos(s.yaw)), along * s.travel);
+        if (def.weave) {
+          // Swings side to side along its line, turned along the curve.
+          const k = 2 * Math.PI / def.weave.length, t = k * along + instance.phase * 2, half = def.weave.width / 2;
+          pivot.position.addScaledVector(new THREE.Vector3(Math.cos(s.yaw), 0, -Math.sin(s.yaw)), half * Math.sin(t) * s.travel);
+          pivot.rotation.y += Math.atan(half * k * Math.cos(t)) * s.travel;
+        }
+        // Over uneven land it keeps as high above the ground as where it stands.
+        if (stage.heightAt) {
+          groundPoint.copy(pivot.position);
+          this.root.localToWorld(groundPoint);
+          pivot.position.y += stage.heightAt(groundPoint.x, groundPoint.z) - this.root.position.y;
+        }
         if (i === 0) this.velocity.set(Math.sin(s.yaw), 0, Math.cos(s.yaw)).multiplyScalar(speed * s.travel);
         pivot.scale.multiplyScalar(THREE.MathUtils.lerp(1, THREE.MathUtils.smoothstep(path - Math.abs(along), 0, 1.5), s.travel));
       } else if (def.travel === 'circle') {

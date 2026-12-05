@@ -13,6 +13,10 @@ import { loadFile } from './subject.js';
 import { storySceneBody, workParticipants, fixtureFor, WORK_FIXTURES } from './story-work.js';
 
 const DEBOUNCE_MS = 500;
+// The first scene of a story comes in behind a blank page (#veil): milliseconds for the page to
+// cover the screen, then, once the scene is built and framed, the least and most it stays while
+// frames settle.
+const VEIL = { in: 250, least: 350, most: 3000 };
 const EXAMPLES = [
   'A girl and her dog walked along the beach at sunset',
   'On a sunny farm, a brown horse ate grass while the farmer chopped wood',
@@ -107,7 +111,7 @@ let generation = 0;   // bumped when another story opens, so late answers about 
 // The previous plan feeds hysteresis (who stays on stage, which setting holds) and keeps the place's background models.
 let previous = remember(EMPTY_PLAN);
 // The queue holds at most one request per page index: the latest draft, or an added page still waiting to be drawn.
-let inFlight = false, queue = [], requested = null, drawn = null, debounce, prefetch;
+let inFlight = false, queue = [], requested = null, drawn = null, debounce, prefetch, startScreen = false, veiling = null;
 
 const pages = () => story.pages;
 const draft = () => input.value.trim();
@@ -122,9 +126,36 @@ function show(saved) {
   const plan = upgradePlan(saved);
   previous = remember(plan);
   missing.hidden = plan.unlisted < UNLISTED;
-  stage.setIntro(false);
-  stage.apply(plan, { story, index: shownIndex() });
+  const draw = () => { stage.setIntro(false); stage.apply(plan, { story, index: shownIndex() }); };
+  if (veiling) return void (veiling.draw = draw);
+  if (!startScreen) return draw();
+  // Leaving the start screen (the camera is close on the book's pages): a blank page covers
+  // the screen, the scene is built behind it and the camera cuts to it, and
+  // the page gives way once frames run smoothly again.
+  startScreen = false;
+  veiling = { draw };
+  document.body.classList.add('veiled');
+  setTimeout(async () => {
+    const framed = stage.leaveIntro();
+    veiling.draw();
+    veiling = null;
+    await framed;
+    await framesSettle();
+    document.body.classList.remove('veiled');
+  }, VEIL.in);
 }
+// Resolves once several frames in a row have come quickly (VEIL.least–VEIL.most milliseconds on).
+const framesSettle = () => new Promise(resolve => {
+  const start = performance.now();
+  let last = start, quick = 0;
+  const frame = now => {
+    quick = now - last < 50 ? quick + 1 : 0;
+    last = now;
+    if ((quick >= 6 && now - start > VEIL.least) || now - start > VEIL.most) resolve();
+    else requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+});
 
 function persist() {
   if (!pages().length) return;
@@ -275,8 +306,10 @@ function onInput() {
   pendingIntent = null;
   previous = remember(EMPTY_PLAN);
   missing.hidden = true;
+  if (veiling) veiling.draw = () => {};
   stage.apply(EMPTY_PLAN);
   stage.setIntro(true);
+  startScreen = true;
   panel.clear();
   setStatus('', 'waiting for the first page');
 }
@@ -406,7 +439,9 @@ addEventListener('keydown', event => { if (event.key === 'Escape') setLibrary(fa
 addEventListener('pointerdown', event => {
   if (!library.classList.contains('hidden') && !event.target.closest('#library, #library-toggle')) setLibrary(false);
 });
+// The composer changes size as it grows, and moves (the opening, the panel) by a CSS transition.
 new ResizeObserver(updateInsets).observe(document.querySelector('#composer'));
+document.querySelector('#composer').addEventListener('transitionend', updateInsets);
 
 for (const example of EXAMPLES) {
   const button = Object.assign(document.createElement('button'), { type: 'button', textContent: example });
@@ -415,7 +450,11 @@ for (const example of EXAMPLES) {
 }
 
 stage.apply(EMPTY_PLAN);
-// Every visit starts on a new story (the start screen); saved stories open from Stories.
+// The opening (opening.js) types the bar's first words while the stage prepares; then the bar
+// moves to its place and the start screen fades in. Every visit starts on a new story (the
+// start screen); saved stories open from Stories.
+await Promise.all([stage.ready, window.openingTyped]);
+document.body.classList.remove('opening');
 onInput();
 try {
   configured = Boolean((await (await fetch('/api/status')).json()).configured);
