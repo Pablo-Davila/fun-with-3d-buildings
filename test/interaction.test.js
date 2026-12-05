@@ -132,7 +132,7 @@ test('follow resumes when a real walking target moves and idles when it stops', 
   horse.plan.pace = .4;
   horse.plan.clips = { 'AnimalArmature|Walk': 1 };
   horse.heading = horse.state.yaw = Math.PI / 2;
-  horse.travelled = stage.pathLength;
+  horse.travelled = 0;
   tick(map, 600);
   assert.ok(pos(fox).x > start.x + 3, 'follows the target rather than its old layout position');
   assert.ok(gap(map) >= safe(map) - .01, 'keeps clearance');
@@ -209,7 +209,7 @@ test('snapshotting makes movement independent of asset load/update order', () =>
     horse.heading = horse.state.yaw = Math.PI / 2;
     horse.plan.travel = 1;
     horse.plan.clips = { 'AnimalArmature|Walk': 1 };
-    horse.travelled = stage.pathLength;
+    horse.travelled = 0;
   }
   tick(a, 120); tick(b, 120);
   assert.ok(pos(a.get('fox')).distanceTo(pos(b.get('fox'))) < 1e-9);
@@ -235,7 +235,7 @@ test('scaled actors, coincident positions and long/zero frames stay finite and d
 
 test('ordinary movement is unchanged when there is no interaction', () => {
   const a = actors(), b = actors();
-  for (const map of [a, b]) for (const s of map.values()) { delete s.plan.interaction; s.plan.travel = .8; s.travelled = stage.pathLength; }
+  for (const map of [a, b]) for (const s of map.values()) { delete s.plan.interaction; s.plan.travel = .8; s.travelled = 0; }
   tick(a, 120);
   for (let i = 0; i < 120; i++) for (const s of b.values()) s.update(1 / 60, i / 60, stage);
   assert.ok(pos(a.get('fox')).distanceTo(pos(b.get('fox'))) < 1e-9);

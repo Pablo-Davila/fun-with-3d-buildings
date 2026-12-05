@@ -1009,21 +1009,6 @@
   "credit": "jeremy, CC-BY 3.0, via Poly Pizza",
   "page": "https://poly.pizza/m/ekFiuxhSR2i"
  },
- "models/scenery/moon_crescent.glb": {
-  "label": "crescent moon",
-  "credit": "jeremy, CC-BY 3.0, via Poly Pizza",
-  "page": "https://poly.pizza/m/fvTF0KVsPAa"
- },
- "models/scenery/moon_full.glb": {
-  "label": "full moon",
-  "credit": "Poly by Google, CC-BY 3.0, via Poly Pizza",
-  "page": "https://poly.pizza/m/exMi1Wb_iEU"
- },
- "models/scenery/rainbow.glb": {
-  "label": "rainbow",
-  "credit": "jeremy, CC-BY 3.0, via Poly Pizza",
-  "page": "https://poly.pizza/m/cdaoZ3DWU9F"
- },
  "models/ui/storybook.glb": {
   "label": "Open storybook (start screen)",
   "credit": "Quaternius (quaternius.com), CC0 1.0",
@@ -1041,8 +1026,8 @@
  },
  "models/vehicles/boats/sailing_ship.glb": {
   "label": "old wooden sailing ship (pirate ship)",
-  "credit": "Quaternius (quaternius.com), CC0 1.0",
-  "page": "https://quaternius.com"
+  "credit": "\"Stylized Pirate Ship\" by Maksim Batyrev, CC BY 4.0",
+  "page": "https://skfb.ly/o6Nu8"
  },
  "models/vehicles/boats/viking_ship.glb": {
   "label": "viking longship",
@@ -1131,11 +1116,6 @@
  },
  "textures/particles/star_06.png": {
   "label": "particles/star_06.png",
-  "credit": "Kenney (kenney.nl), CC0 1.0",
-  "page": "https://kenney.nl/assets/particle-pack"
- },
- "textures/particles/star_08.png": {
-  "label": "particles/star_08.png",
   "credit": "Kenney (kenney.nl), CC0 1.0",
   "page": "https://kenney.nl/assets/particle-pack"
  },

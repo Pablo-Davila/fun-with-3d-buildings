@@ -13,6 +13,8 @@ import { describeRig, describeVrm, retarget } from './retarget.js';
 
 const damp = (current, target, lambda, dt) => THREE.MathUtils.damp(current, target, lambda, dt);
 const AXES = { x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 1, 0), z: new THREE.Vector3(0, 0, 1) };
+const floatPoint = new THREE.Vector3();  // a point under a floating hull, in world space
+const groundPoint = new THREE.Vector3();  // a traveller's point on its path, in world space
 // 'z' or '-z' → unit vector.
 const axisVector = name => AXES[name.at(-1)].clone().multiplyScalar(name.startsWith('-') ? -1 : 1);
 const SPACING = 1.25, ELEVATION = { air: 2.6, hang: 1.7 };
@@ -81,6 +83,8 @@ const stripPrefix = name => name.replace(/^blendShape\d*\./, '');
  * a half circle back. along: metres ahead of home; side: metres to the left; turn: the
  * angle turned from the heading (radians, toward the left).
  */
+// The radius of a traveller's turns at the ends of its path (metres, from its footprint).
+export const trackRadius = footprint => Math.max(.6, .4 * Math.max(footprint.width, footprint.depth));
 function trackPosition(distance, path, radius) {
   const straight = 2 * path, arc = Math.PI * radius, loop = 2 * (straight + arc);
   const u = ((distance % loop) + loop) % loop;
@@ -118,6 +122,7 @@ export class Subject {
     this.root.userData.subjectId = def.id;  // finds the model again inside a fitted rig
     this.instances = [];
     this.swayHeight = uniform(1);
+    this.swayBase = uniform(0);
     this.swimPace = uniform(1);
     this.burning = uniform(0);
     this.template = this.prepare(this.vrm ? gltf.scene : cloneSkinned(gltf.scene), shape);
@@ -183,7 +188,7 @@ export class Subject {
       if (!node.isMesh) return;
       const adopt = source => {
         const material = this.vrm ? source : source.clone();
-        if (def.sway) addSway(material, this.swayHeight, def.sway.stiffness);
+        if (def.sway) addSway(material, this.swayHeight, this.swayBase, def.sway.stiffness, !def.sway.rigid?.includes(source.name));
         if (def.swim) addSwim(material, node.geometry, this.swimPace);
         if (def.flames?.includes(material.name)) {
           node.updateWorldMatrix(true, false);
@@ -374,7 +379,8 @@ export class Subject {
     s.rock = damp(s.rock ?? 0, plan.rock ?? 0, 2, dt);
     // Afloat by the plan, unless the stage found it no water to float on (`onWater` false).
     s.afloat = damp(s.afloat ?? 1, this.onWater === false ? 0 : plan.afloat ?? 1, 2, dt);
-    s.light = damp(s.light ?? 0, 1 - (plan.light?.none ?? 1), 3, dt);
+    // Lit only as Jev grows sure it gives off light (the same curve as what it gives off).
+    s.light = damp(s.light ?? 0, sure(1 - (plan.light?.none ?? 1)), 3, dt);
     // Firelight flickers: its light and glow waver together.
     const fire = (plan.light?.fire ?? 0) / Math.max(1e-3, 1 - (plan.light?.none ?? 1));
     this.flicker = 1 - .2 * fire * (1 - Math.sin(time * 13.1) * Math.sin(time * 7.3 + 1));
@@ -383,6 +389,7 @@ export class Subject {
       material.emissiveIntensity = 2;
     }
     this.swayHeight.value = this.size.y * s.scale;
+    this.swayBase.value = this.root.getWorldPosition(this.rootPosition ??= new THREE.Vector3()).y;
     this.swimPace.value = s.pace;
     this.burning.value = s.light;
 
@@ -420,12 +427,26 @@ export class Subject {
       if (def.travel === 'line') {
         // Walk along the heading to the end of the path, turn round in a half circle, walk
         // back one lane over to its left, and turn again: a loop shaped like a running
-        // track, centred on the middle of the way out.
-        const { along, side, turn } = trackPosition(this.travelled + instance.phase * 3, path, Math.max(.6, .4 * Math.max(footprint.width, footprint.depth)));
+        // track, centred on the middle of the way out. It sets off from where it stands.
+        const distance = this.travelled + instance.phase * 3 + path;
+        const { along, side, turn } = trackPosition(distance, path, trackRadius(footprint));
+        const heading = s.yaw + turn;
         pivot.position.addScaledVector(new THREE.Vector3(Math.sin(s.yaw), 0, Math.cos(s.yaw)), along * s.travel);
         pivot.position.addScaledVector(new THREE.Vector3(Math.cos(s.yaw), 0, -Math.sin(s.yaw)), side * s.travel);
         pivot.rotation.y += turn;
-        if (i === 0) this.velocity.set(Math.sin(s.yaw + turn), 0, Math.cos(s.yaw + turn)).multiplyScalar(speed * s.travel);
+        if (def.weave) {
+          // Swings side to side along its way, turned along the curve.
+          const k = 2 * Math.PI / def.weave.length, t = k * distance + instance.phase * 2, half = def.weave.width / 2;
+          pivot.position.addScaledVector(new THREE.Vector3(Math.cos(heading), 0, -Math.sin(heading)), half * Math.sin(t) * s.travel);
+          pivot.rotation.y += Math.atan(half * k * Math.cos(t)) * s.travel;
+        }
+        // Over uneven land it keeps as high above the ground as where it stands.
+        if (stage.heightAt) {
+          groundPoint.copy(pivot.position);
+          this.root.localToWorld(groundPoint);
+          pivot.position.y += stage.heightAt(groundPoint.x, groundPoint.z) - this.root.position.y;
+        }
+        if (i === 0) this.velocity.set(Math.sin(heading), 0, Math.cos(heading)).multiplyScalar(speed * s.travel);
       } else if (def.travel === 'circle') {
         // Big swimmers and fliers circle wider, so they don't sweep through the middle of the stage.
         const radius = Math.max(stage.circleRadius, 1.2 * Math.max(this.size.x, this.size.z) * s.scale) + (i % 3) * .8, angle = this.travelled / radius + instance.phase;
@@ -438,11 +459,19 @@ export class Subject {
       if (def.flap) instance.model.scale[def.flap.axis] = .2 + .8 * Math.abs(Math.sin(time * Math.PI / def.flap.period + instance.phase));
       if (def.rock) pivot.rotation[def.rock.axis] = s.rock * THREE.MathUtils.degToRad(def.rock.degrees) * Math.sin(time * Math.PI * 2 / def.rock.period * s.pace + instance.phase);
       if (def.bob) {
-        // Floating: a gentle heave, roll and pitch, scaled to the hull; still when it rests on land.
-        const t = time + instance.phase, height = this.size.y * s.scale, sway = s.afloat;
-        pivot.position.y += .04 * sway * height * Math.sin(t * 1.1);
-        pivot.rotation.z = .05 * sway * Math.sin(t * .8);
-        pivot.rotation.x = .025 * sway * Math.sin(t * .63 + 1);
+        // Afloat on the sea: it rides the sea's own waves (stage.waveAt), raised to their mean
+        // height under its bow, stern and sides and tilted to the slope between them; level on
+        // land, rivers and lakes.
+        const length = this.size.z * s.scale, width = this.size.x * s.scale, cos = Math.cos(s.yaw), sin = Math.sin(s.yaw);
+        const wave = (along, across) => {
+          floatPoint.set(pivot.position.x + sin * along + cos * across, pivot.position.y, pivot.position.z + cos * along - sin * across);
+          this.root.localToWorld(floatPoint);
+          return this.onSea ? stage.waveAt(floatPoint.x, floatPoint.z) : 0;
+        };
+        const bow = wave(length / 2, 0), stern = wave(-length / 2, 0), left = wave(0, -width / 2), right = wave(0, width / 2);
+        pivot.position.y += s.afloat * (bow + stern + left + right) / 4;
+        pivot.rotation.x += s.afloat * Math.atan2(stern - bow, length);
+        pivot.rotation.z += s.afloat * Math.atan2(right - left, width);
       }
 
       for (const [name, action] of Object.entries(instance.actions)) action.setEffectiveWeight(s.clips[name] ?? 0);

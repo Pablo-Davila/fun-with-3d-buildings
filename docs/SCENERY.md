@@ -5,12 +5,12 @@ Everything in a scene besides its subjects. Each section's Jev questions are key
 ## Part 1: Cinematography
 
 ### Lighting · `scene.lighting.*`
-- [x] `mood`: 10 presets (daylight, golden, blue hour, overcast, night, candlelit, dramatic, spooky, underwater, neon); the likeliest one is drawn
-- [x] `direction` (front, side, back, top), `rim` backlight, `spotlight` on the main subject
+- [x] `sky`: how light the sky is (light, sunset or sunrise, dark: night, dusk or a storm); the likeliest one is drawn
+- [x] `direction` (front, side, back, top), `spotlight` on the main subject
 - [x] Light sources: per subject, `<id>.light` makes its `glow` materials shine and lights the scene (fire flickers)
 
 ### Camera · `scene.camera.*`
-- [x] `shot` (wide, medium, close, extreme close, low, high, ground), `side` (front, left, right, behind, over the shoulder), `lens`, `tilt`
+- [x] `shot` (wide, medium, close, extreme close, low, high, ground), `side` (front, left, right, behind, over the shoulder), `lens`
 - [x] `move`: follow, push in, pull back, orbit, pan, handheld
 - [x] `main` subject chosen among the cast; shots keep it a minimum size; anything blocking it turns see-through
 - [x] Steadiness: a new page cuts once its cast has loaded; small changes ease, large ones cut
@@ -23,11 +23,11 @@ Everything in a scene besides its subjects. Each section's Jev questions are key
 ## Part 2: Atmosphere
 
 ### Fog · `scene.fog.*`
-- [x] `density` (haze), `ground` mist (height fog), `color`
+- [x] `density` (haze), `ground` mist (height fog)
 
 ### Sky · `scene.sky.*`
-- [ ] `clouds` (no sky yet: docs/TODO.md)
-- [x] `moon`, `stars`, `shooting_stars`, `rainbow`
+- [x] `clouds` (SkyMesh's cloud layer on a dome: clouds.js)
+- [x] `stars`, `shooting_stars`
 - [ ] Aurora; time of day on a continuous scale
 
 ### Precipitation · `scene.precipitation.*`
@@ -44,7 +44,7 @@ Everything in a scene besides its subjects. Each section's Jev questions are key
 ## Part 3: Setting
 
 ### Place · `scene.place.*`
-- [x] `setting` (inferred when the text does not say) and `skyline` (how high the surroundings are)
+- [x] `setting` (inferred when the text does not say)
 - [x] `setting` is a kind of place: a threejs-biomes biome (its own climate and plants), a city street, open water or indoors (studio backdrop)
 - [x] Asked when a place on land changes: `water` (none, river, shore), `hills`, `mountains`
 

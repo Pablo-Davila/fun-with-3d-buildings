@@ -3,7 +3,10 @@ import * as Q from 'three.quarks/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { scenery } from '/shared/catalog/index.js';
 import { loadFile } from './subject.js';
-import { DEFAULT_WIND } from 'threejs-water';
+import { WIND_DIRECTION } from './effects.js';
+
+// m/s² of push per m/s of wind (three.quarks' ApplyForce speeds a particle up for as long as it lives).
+const PUSH = .11;
 
 /*
  * Particle effects, run by three.quarks. Each effect is a preset: a sprite (Kenney
@@ -20,23 +23,22 @@ import { DEFAULT_WIND } from 'threejs-water';
  *   max             most particles alive at once (default 2000)
  *   colors          two hex colours each particle picks between
  *   alpha           peak opacity
- *   shape           'area' (square of `width` at `height`), 'sphere' (`radius`), 'sky' (dome of `radius`), 'up' (narrow upward cone)
- *   gravity         m/s² downward (negative rises); wind: how strongly wind pushes it
- *   wander          random drift; spin: tumbling (radians/s); stretch: streaks along motion, this long per m/s
+ *   shape           'area' (a disc `width` across at `height`, emitting straight down or up by `speed`), 'sphere' (`radius`), 'ring' (round the stage, `radius` away,
+ *                   `thickness` thick, at `height`), 'sky' (dome of `radius`), 'up' (narrow upward cone)
+ *   gravity         m/s² downward (negative rises); wind: how strongly wind pushes it (times PUSH m/s² per m/s of wind)
+ *   wander          random drift; drift: how often it turns (default .4; lower is longer, smoother paths); spin: tumbling (radians/s); stretch: streaks along motion, this long per m/s
  *   twinkle         size pulses; otherwise size and opacity fade in and out
  */
 export const PRESETS = {
-  rain: { sprite: 'trace_01', rate: 5000, life: [1.2, 1.4], size: [.02, .03], speed: [-14, -12], colors: [0xaebfd0, 0xc6d2de], alpha: .45, shape: 'area', width: 36, height: 17, wind: 2, stretch: .04, max: 8000 },
   snow: { sprite: 'circle_05', rate: 700, life: [11, 15], size: [.05, .1], speed: [-1.2, -.8], colors: [0xffffff, 0xf2f6ff], alpha: .9, shape: 'area', width: 36, height: 12, wind: 1.5, wander: .4, max: 11000 },
   hail: { sprite: 'circle_05', rate: 2500, life: [1.1, 1.3], size: [.03, .05], speed: [-14, -11], colors: [0xffffff, 0xeef4ff], alpha: .95, shape: 'area', width: 36, height: 15, wind: .5, max: 3500 },
-  fireflies: { sprite: 'light_01', additive: true, rate: 14, life: [3, 6], size: [.1, .22], speed: [0, .1], colors: [0xd4ff5a, 0xfff07a], shape: 'area', width: 14, height: 1, wander: 1.5, twinkle: true },
+  fireflies: { sprite: 'light_01', additive: true, rate: 20, life: [6, 10], size: [.1, .22], speed: [0, .03], colors: [0xd4ff5a, 0xfff07a], shape: 'ring', radius: 10, thickness: 3, height: 1, wander: .3, drift: .15, twinkle: true },
   leaves: { model: 'leaf', rate: 10, life: [7, 10], size: [1, 1.4], speed: [0, 0], colors: [0xd9541e, 0xf2b630], shape: 'area', width: 18, height: 9, gravity: .6, wind: 1.5, wander: .6, spin: 3 },
   petals: { model: 'blossom', rate: 12, life: [7, 10], size: [.8, 1.2], speed: [0, 0], colors: [0xffc4dc, 0xffffff], shape: 'area', width: 18, height: 9, gravity: .4, wind: 1.5, wander: .8, spin: 2.5 },
   bubbles: { sprite: 'circle_05', rate: 8, life: [4, 7], size: [.1, .3], speed: [.4, .8], colors: [0xdff6ff, 0xffffff], alpha: .7, shape: 'area', width: 10, height: 0, wander: .5 },
   dust: { sprite: 'smoke_08', rate: 30, life: [3, 5], size: [1, 3], speed: [0, .3], colors: [0xc9a86a, 0xe0c895], alpha: .25, shape: 'area', width: 24, height: .2, wind: 6, wander: .8 },
   sparkles: { sprite: 'star_06', additive: true, rate: 20, life: [1, 2.5], size: [.1, .3], speed: [0, .2], colors: [0xfff1a8, 0xffffff], shape: 'sphere', radius: 4, height: 1.5, twinkle: true },
   confetti: { sprite: null, rate: 60, life: [4, 6], size: [.05, .09], speed: [0, 0], colors: [0xff4f7a, 0x4fc3ff], shape: 'area', width: 12, height: 7, gravity: .8, wind: 1, wander: 1, spin: 6 },
-  stars: { sprite: 'star_08', additive: true, rate: 40, life: [4, 8], size: [.3, .7], speed: [0, 0], colors: [0xffffff, 0xcfe0ff], shape: 'sky', radius: 32, twinkle: true },
   shootingStars: { sprite: 'trace_01', additive: true, rate: .5, life: [.6, 1], size: [.3, .5], speed: [25, 35], colors: [0xffffff, 0xcfe0ff], shape: 'sky', radius: 30, stretch: .08 },
   smoke: { sprite: 'smoke_01', rate: 6, life: [3, 5], size: [.4, 1.6], speed: [.6, 1], colors: [0x6b6b6b, 0x9a9a9a], alpha: .45, shape: 'up', wind: 1.2, wander: .3 },
   sparks: { sprite: 'spark_05', additive: true, rate: 10, life: [.6, 1.4], size: [.04, .1], speed: [1.5, 3], colors: [0xffb347, 0xffe08a], shape: 'up', gravity: 1, wind: .5, wander: .6 },
@@ -50,8 +52,11 @@ const curve = (...points) => new Q.PiecewiseBezier([[new Q.Bezier(...points), 0]
 
 function shapeOf(preset) {
   switch (preset.shape) {
-    case 'area': return new Q.RectangleEmitter({ width: preset.width, height: preset.width });
+    // A cone with no spread: a filled disc whose particles leave along its axis (three.quarks'
+    // RectangleEmitter starts them on its edge, moving outward across the rectangle).
+    case 'area': return new Q.ConeEmitter({ radius: preset.width / 2, angle: 0, thickness: 1 });
     case 'sphere': return new Q.SphereEmitter({ radius: preset.radius });
+    case 'ring': return new Q.DonutEmitter({ radius: preset.radius, donutRadius: preset.thickness / 2 });
     case 'sky': return new Q.HemisphereEmitter({ radius: preset.radius, thickness: 0 });
     default: return new Q.ConeEmitter({ radius: .08, angle: .25 });
   }
@@ -62,22 +67,22 @@ function build(preset, map, geometry) {
   const material = geometry
     ? new THREE.MeshStandardMaterial({ side: THREE.DoubleSide })
     : new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending, side: THREE.DoubleSide });
-  const rate = new Q.ConstantValue(0), wind = new Q.ConstantValue(0);
+  const rate = new Q.ConstantValue(0), wind = new Q.ConstantValue(0), speed = range(preset.speed);
   const peak = preset.alpha ?? 1;
   const behaviors = [
     new Q.ColorOverLife(new Q.Gradient([[v3(1, 1, 1), 0], [v3(1, 1, 1), 1]], [[0, 0], [peak, .15], [peak, .75], [0, 1]])),
     new Q.SizeOverLife(preset.twinkle ? curve(.2, 1.6, -.4, 1) : curve(.6, 1, 1, .8)),
   ];
   if (preset.gravity) behaviors.push(new Q.ApplyForce(v3(0, -1, 0), new Q.ConstantValue(preset.gravity)));
-  // Blown the way the sea's waves run (threejs-water's wind direction), as the trees sway.
-  if (preset.wind) behaviors.push(new Q.ApplyForce(v3(DEFAULT_WIND.direction[0], 0, DEFAULT_WIND.direction[1]).normalize(), wind));
-  if (preset.wander) behaviors.push(new Q.Noise(new Q.ConstantValue(.4), new Q.ConstantValue(preset.wander)));
+  // Blown the scene's way (effects.js), as the rain, clouds and plants are.
+  if (preset.wind) behaviors.push(new Q.ApplyForce(v3(WIND_DIRECTION.x, 0, WIND_DIRECTION.y), wind));
+  if (preset.wander) behaviors.push(new Q.Noise(new Q.ConstantValue(preset.drift ?? .4), new Q.ConstantValue(preset.wander)));
   if (preset.spin && geometry) behaviors.push(new Q.Rotation3DOverLife(new Q.AxisAngleGenerator(v3(.3, 1, .5).normalize(), new Q.ConstantValue(preset.spin))));
   else if (preset.spin) behaviors.push(new Q.RotationOverLife(new Q.ConstantValue(preset.spin)));
   const system = new Q.ParticleSystem({
     looping: true, duration: 10, worldSpace: true, maxParticle: preset.max ?? 2000,
     shape: shapeOf(preset), material,
-    startLife: range(preset.life), startSize: range(preset.size), startSpeed: range(preset.speed),
+    startLife: range(preset.life), startSize: range(preset.size), startSpeed: speed,
     startColor: new Q.RandomColor(v4(preset.colors[0]), v4(preset.colors[1])),
     startRotation: geometry ? new Q.RandomQuatGenerator() : new Q.IntervalValue(0, Math.PI * 2),
     emissionOverTime: rate, behaviors,
@@ -85,9 +90,9 @@ function build(preset, map, geometry) {
     ...(preset.stretch && { rendererEmitterSettings: { speedFactor: preset.stretch, lengthFactor: 1 } }),
     ...(geometry && { instancingGeometry: geometry }),
   });
-  // Emitters face +Z; areas and cones turn to face up, the sky dome too.
+  // Emitters face +Z; areas, rings and cones turn to face up, the sky dome too.
   if (preset.shape !== 'sphere') system.emitter.rotation.x = -Math.PI / 2;
-  return { system, rate, wind };
+  return { system, rate, wind, speed };
 }
 
 // A scenery model as one particle shape, scaled to its catalog size.
@@ -131,20 +136,25 @@ export function createParticles(scene) {
 
   return {
     /*
-     * wanted: [{ key, effect, amount, position }] — every effect that should run now.
+     * wanted: [{ key, effect, amount, position, scale }] — every effect that should run now.
      * Ambient effects sit at `position` (the stage centre); prop effects at the prop.
-     * Effects not listed stop emitting and their particles finish their lives.
+     * `scale` (default 1) grows the effect's area, particle size, speed and wind together, so
+     * it looks the same on screen from a camera that much farther away (three.quarks scales a
+     * world-space particle's place and size by its emitter's scale as it spawns, not its speed).
+     * Effects not listed stop emitting and their particles finish their lives. wind: its speed, m/s.
      */
     update(dt, wanted, wind) {
       const seen = new Set();
-      for (const { key, effect, amount, position } of wanted) {
+      for (const { key, effect, amount, position, scale = 1 } of wanted) {
         seen.add(key);
         const entry = live.get(key);
         if (!entry) { if (!loading.has(key) && amount > .01) create(key, effect); continue; }
         entry.rate.value = PRESETS[effect].rate * amount;
-        entry.wind.value = (entry.preset.wind ?? 0) * wind * 3;
-        const y = entry.preset.shape === 'area' || entry.preset.shape === 'sphere' ? entry.preset.height : 0;
+        entry.wind.value = (entry.preset.wind ?? 0) * wind * PUSH * scale;
+        const y = ['area', 'sphere', 'ring'].includes(entry.preset.shape) ? entry.preset.height * scale : 0;
         entry.system.emitter.position.set(position.x, position.y + y, position.z);
+        entry.system.emitter.scale.setScalar(scale);
+        [entry.speed.a, entry.speed.b] = entry.preset.speed.map(v => v * scale);
       }
       for (const [key, entry] of live) if (!seen.has(key)) entry.rate.value = 0;
       batch.update(dt);

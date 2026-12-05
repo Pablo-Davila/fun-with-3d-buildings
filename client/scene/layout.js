@@ -107,7 +107,8 @@ export function layoutSubjects(subjects, order, stage, {room = 16, anchors = new
     const dx = other.home.x - subject.home.x, dz = other.home.z - subject.home.z;
     if (Math.hypot(dx, dz) > 1e-3) subject.heading = Math.atan2(dx, dz);
   }
-  stage.pathLength = Math.max(half + 4, 7);
+  // A traveller's loop: this far either side of where it stands, long enough to be a journey.
+  stage.pathLength = 25 * Math.max(half + 4, 7);
   stage.circleRadius = Math.max(half + 1, 3.5);
 }
 

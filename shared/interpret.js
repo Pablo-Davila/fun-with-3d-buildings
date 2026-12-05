@@ -6,10 +6,10 @@
  * against the previous plan to stop flicker while typing.
  */
 import { settings, subjects } from './catalog/index.js';
-import { SLOTS, GROUPS, COLORS, LIGHTS, LIGHT_DIRECTIONS, SHOTS, CAMERA_SIDES, CAMERA_MOVES, GRADES, FOG_COLORS, MOONS, PRECIPITATION, WATERS, PARTICLES, SUBJECT_LIGHTS, SUBJECT_EMISSIONS, SKYLINE } from './questions.js';
+import { SLOTS, GROUPS, COLORS, SKIES, LIGHT_DIRECTIONS, SHOTS, CAMERA_SIDES, CAMERA_MOVES, GRADES, PRECIPITATION, WATERS, PARTICLES, SUBJECT_LIGHTS, SUBJECT_EMISSIONS } from './questions.js';
 
 // Presence thresholds. "keep" values apply to subjects already on stage.
-export const THRESHOLDS = { show: .5, keep: .35, strong: .85, keepStrong: .7, slot: .5, keepSlot: .35, namedSlot: .9, support: .3, groupSupport: .15, groupSlot: .25 };
+export const THRESHOLDS = { samePlace: .5, show: .5, keep: .35, strong: .85, keepStrong: .7, slot: .5, keepSlot: .35, namedSlot: .9, support: .3, groupSupport: .15, groupSlot: .25 };
 
 const presence = (answers, id) => answers[id + '.present']?.noul ?? 0;
 // A group's answer: the chance it is there at all, and that the text names several kinds of it.
@@ -17,7 +17,7 @@ export const groupPresent = (answers, group) => { const a = answers['group.' + g
 const severalKinds = (answers, group) => answers['group.' + group + '.present']?.probabilities?.several ?? 0;
 // How strongly to show something Jev gives this chance (a yes/no, or one option of a
 // choice): 0 below 0.35, 1 above 0.75, eased between, so a hesitant answer doesn't
-// leave a half-visible rainbow or a few stray raindrops.
+// leave a few stray raindrops.
 export const sure = chance => { const t = Math.min(1, Math.max(0, (chance - .35) / .4)); return t * t * (3 - 2 * t); };
 const likely = answer => sure(answer?.noul ?? 0);
 
@@ -98,8 +98,10 @@ export function selectSubjects(answers, previous = new Set()) {
 }
 
 // Every page takes place somewhere: Jev's likeliest setting, inferred when the text
-// doesn't say. Stay on the current one unless another clearly overtakes it.
+// doesn't say. Stay on the current one when Jev says the page is in the same place as the
+// last, or unless another clearly overtakes it.
 export function chooseSetting(answers, previous) {
+  if (previous && (answers['scene.place.same']?.noul ?? 0) >= THRESHOLDS.samePlace) return previous;
   const answer = answers['scene.place.setting'], top = answer?.choice, probabilities = answer?.probabilities ?? {};
   if (!settings.some(s => s.id === top)) return previous;
   if (previous && (probabilities[previous] ?? 0) >= (probabilities[top] ?? 0) - .15) return previous;
@@ -258,29 +260,25 @@ export function interpret(answers, previous = {}) {
   return {
     setting,
     // Metres where the place's sky begins, the expectation over the surroundings score.
-    skyline: interpolate(SKYLINE, level('place.skyline', 1)),
     lighting: {
-      mood: distribution(scene('lighting.mood'), Object.keys(LIGHTS), 'daylight'),
+      sky: distribution(scene('lighting.sky'), Object.keys(SKIES), 'light'),
       direction: distribution(scene('lighting.direction'), Object.keys(LIGHT_DIRECTIONS), 'front'),
-      rim: level('lighting.rim'),
       spotlight: likely(scene('lighting.spotlight')),
     },
     camera: {
       shot: distribution(scene('camera.shot'), Object.keys(SHOTS), 'medium'),
       side: distribution(scene('camera.side'), Object.keys(CAMERA_SIDES), 'front'),
       lens: level('camera.lens', 2),
-      tilt: likely(scene('camera.tilt')),
       move: distribution(scene('camera.move'), Object.keys(CAMERA_MOVES), 'still'),
     },
     look: {
       glow: level('look.glow'), vignette: level('look.vignette'),
       grade: distribution(scene('look.grade'), Object.keys(GRADES), 'neutral'), miniature: likely(scene('look.miniature')),
     },
-    fog: { density: level('fog.density'), ground: likely(scene('fog.ground')), color: distribution(scene('fog.color'), Object.keys(FOG_COLORS), 'natural') },
+    fog: { density: level('fog.density'), ground: likely(scene('fog.ground')) },
     sky: {
       clouds: level('sky.clouds'),
-      moon: distribution(scene('sky.moon'), Object.keys(MOONS), 'none'),
-      stars: likely(scene('sky.stars')), shootingStars: likely(scene('sky.shooting_stars')), rainbow: likely(scene('sky.rainbow')),
+      stars: likely(scene('sky.stars')), shootingStars: likely(scene('sky.shooting_stars')),
     },
     precipitation: Object.fromEntries([
       ...Object.keys(PRECIPITATION).filter(k => k !== 'clear').map(k => [k, sure(falling[k] ?? 0) * amount]),
@@ -302,12 +300,6 @@ export function interpret(answers, previous = {}) {
   };
 }
 
-// Value at a 0–1 position along evenly spaced stops.
-function interpolate(stops, t) {
-  const x = t * (stops.length - 1), i = Math.min(Math.floor(x), stops.length - 2);
-  return stops[i] + (stops[i + 1] - stops[i]) * (x - i);
-}
-
 export const activeIds = plan => new Set(plan.subjects.map(s => s.id));
 // What the next request carries over from a plan: hysteresis, and the place with how its land lies.
 export const remember = plan => ({ active: activeIds(plan), setting: plan.setting, build: plan.build ?? null });
@@ -317,6 +309,16 @@ export const remember = plan => ({ active: activeIds(plan), setting: plan.settin
  * current one, with defaults for everything it lacks.
  */
 // Places saved plans may name that are no longer offered, and the place each now is.
+// The light moods and times of day saved plans may hold, and the sky each now is.
+const OLD_SKIES = {
+  daylight: 'light', overcast: 'light', dramatic: 'light', underwater: 'light', day: 'light',
+  golden: 'sunset', blue_hour: 'dark', dusk: 'dark', night: 'dark', candlelit: 'dark', spooky: 'dark', neon: 'dark',
+};
+const skyOf = old => {
+  const sky = Object.fromEntries(Object.keys(SKIES).map(s => [s, 0]));
+  for (const [name, w] of Object.entries(old ?? { light: 1 })) sky[OLD_SKIES[name] ?? 'light'] += w;
+  return sky;
+};
 const RENAMED_SETTINGS = {
   meadow: 'grassland', autumn_forest: 'deciduousForest', snow_field: 'tundra', mountain: 'alpineMeadow', beach: 'coast',
   lake_dawn: 'grassland', night_street: 'city', courtyard: 'city', sunset_path: 'grassland', storm: 'grassland', open_water: 'deepOcean',
@@ -331,12 +333,13 @@ export function upgradePlan(plan) {
   }
   if (plan.setting && !settings.some(s => s.id === plan.setting)) plan = { ...plan, setting: RENAMED_SETTINGS[plan.setting] ?? 'indoors' };
   if (plan.dressing) { const { dressing, ...rest } = plan; plan = rest; }
+  if (plan.lighting && !plan.lighting.sky) { const { mood, time, rim, ...lighting } = plan.lighting; plan = { ...plan, lighting: { ...lighting, sky: skyOf(time ?? mood) } }; }
   if (plan.lighting) return plan;
   const base = interpret({});
   return {
     ...base,
     setting: plan.setting ?? null, unlisted: plan.unlisted ?? 0, wind: plan.wind ?? base.wind,
-    lighting: { ...base.lighting, mood: plan.light ?? base.lighting.mood },
+    lighting: { ...base.lighting, sky: plan.light ? skyOf(plan.light) : base.lighting.sky },
     camera: { ...base.camera, shot: plan.shot ?? base.camera.shot },
     fog: { ...base.fog, density: plan.fog ?? 0 },
     precipitation: { ...base.precipitation, rain: plan.rain ?? 0, snow: plan.snow ?? 0 },

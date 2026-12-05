@@ -5,13 +5,16 @@ import { dof } from 'three/addons/tsl/display/DepthOfFieldNode.js';
 import { vignette } from 'three/addons/tsl/display/CRT.js';
 
 /*
- * Finishing effects on three.js's render pipeline, from three.js's own add-ons: glow around
- * bright lights (bloom), the toy-world look (depth of field: sharp at the subject, blurred
+ * Finishing effects on three.js's render pipeline: the sky's fog (@pmndrs/sky: geometry fades
+ * toward the sky behind it with distance; its amount is set on the sky), then, from three.js's
+ * own add-ons, glow around bright lights (bloom), the toy-world look (depth of field: sharp at the subject, blurred
  * nearer and farther), a colour grade (the picture times the grade colour) and a vignette.
- * Effects whose amount is near zero are left out of the pipeline.
+ * Glow and vignette are always in the pipeline (at zero they change nothing), so turning them
+ * on doesn't rebuild its shaders mid-story; depth of field, which costs several full-screen
+ * passes, is in it only while the miniature look is on.
  */
 
-export function createPost(renderer, scene, camera) {
+export function createPost(renderer, scene, camera, sky) {
   const pipeline = new THREE.RenderPipeline(renderer);
   const scenePass = pass(scene, camera);
   // Glow comes from the light surfaces give off (flames, bulbs, the moon, the sun),
@@ -21,15 +24,13 @@ export function createPost(renderer, scene, camera) {
   const u = {
     focus: uniform(10), blurReach: uniform(4), bokeh: uniform(0), tint: uniform(new THREE.Color(1, 1, 1)), darkness: uniform(0),
   };
-  let glow = null, built = '';
+  const glow = bloom(light, 0, .6, 0);
+  let built = null;
 
-  function build(on) {
-    let node = color;
-    glow = null;
-    if (on.glow) { glow = bloom(light, 0, .6, 0); node = node.add(glow); }
-    if (on.miniature) node = dof(node, scenePass.getViewZNode(), u.focus, u.blurReach, u.bokeh);
-    node = vec4(node.rgb.mul(u.tint), 1);
-    if (on.vignette) node = vec4(vignette(node.rgb, u.darkness), 1);
+  function build(miniature) {
+    let node = sky.applyFog(color, { scenePass }).add(glow);
+    if (miniature) node = dof(node, scenePass.getViewZNode(), u.focus, u.blurReach, u.bokeh);
+    node = vec4(vignette(node.rgb.mul(u.tint), u.darkness), 1);
     pipeline.outputNode = node;
     pipeline.needsUpdate = true;
   }
@@ -44,58 +45,56 @@ export function createPost(renderer, scene, camera) {
     turn = done.catch(() => {}).then(() => new Promise(resolve => setTimeout(resolve)));
     return done;
   };
-  // Inside an `exclusive` job its own compiles run straight away (it already holds the turn).
-  let holding = 0;
-  renderer.compileAsync = (...args) => holding ? compileAsync(...args) : inTurn(() => compileAsync(...args));
+  renderer.compileAsync = (...args) => inTurn(() => compileAsync(...args));
+  // The renderer as a job in its turn uses it: its compiles run straight away, not after the job.
+  const unqueued = new Proxy(renderer, {
+    get: (target, key) => key === 'compileAsync' ? compileAsync : typeof target[key] === 'function' ? target[key].bind(target) : target[key],
+  });
 
   return {
     /*
      * Compiles the shaders `object` needs to be drawn into `scene` by this pipeline (as
      * three.js's PassNode.compileAsync does for a whole pass), in the background, so the
      * frame it first shows in doesn't stall on them. Everything in it is compiled, also
-     * what is off screen or hidden now. Resolves when done.
+     * what is off screen or hidden now, for the lights on now. `look` ({ environment,
+     * background }) compiles it as the scene would draw it with those (they are part of the
+     * shaders), rather than as now. Resolves when done.
      */
-    compile: object => inTurn(() => {
-      const previous = { target: renderer.getRenderTarget(), mrt: renderer.getMRT() }, hidden = [], culled = [];
+    compile: (object, look = {}) => inTurn(() => {
+      const previous = { target: renderer.getRenderTarget(), mrt: renderer.getMRT(), environment: scene.environment, background: scene.background }, hidden = [], culled = [];
+      Object.assign(scene, look);
       object.traverse(node => {
-        if (!node.visible) { node.visible = true; hidden.push(node); }
+        // Hidden lights stay hidden: which lights are on is part of every shader.
+        if (!node.visible && !node.isLight) { node.visible = true; hidden.push(node); }
         if (node.frustumCulled) { node.frustumCulled = false; culled.push(node); }
       });
       scenePass.renderTarget.samples = scenePass.options.samples ?? renderer.samples;
       renderer.setRenderTarget(scenePass.renderTarget);
       renderer.setMRT(scenePass.getMRT());
       // compileAsync gathers what it compiles before it first waits, so the settings are put
-      // back straight away; each time it pauses it sets the target and MRT it started with
-      // again, so both are put back once more at the end (the frames in between set their
-      // own, see stage.js). Left set, the next compile (a plant bake's) would build its
-      // shaders for this pass's two outputs without the MRT that writes them.
+      // back straight away; it sets the render target and MRT again each time it resumes, so
+      // those are put back once more at the end (each frame restores the target it found, so a
+      // target left set would stay for good, and impostor bakes would compile for it).
       const restore = () => { renderer.setRenderTarget(previous.target); renderer.setMRT(previous.mrt); };
       try { return compileAsync(object, camera, scene).finally(restore); } finally {
         renderer.setRenderTarget(previous.target);
         renderer.setMRT(previous.mrt);
+        Object.assign(scene, { environment: previous.environment, background: previous.background });
         for (const node of hidden) node.visible = false;
         for (const node of culled) node.frustumCulled = true;
       }
     }),
-    /*
-     * Runs `job` (an async function that renders and compiles through the renderer, such as
-     * a plant set's impostor bakes) in a compile turn of its own, so no compile pauses
-     * meanwhile. A paused compile leaves the renderer set for this pipeline's pass (its
-     * target with two outputs, and the MRT that writes them); a bake starting then would
-     * take that target as the one to put back, after the compile has put the MRT back,
-     * and the shaders compiled next would be built for two outputs with only one written.
-     */
-    exclusive: job => inTurn(async () => {
-      holding++;
-      try { return await job(); } finally { holding--; }
-    }),
+    // Runs job(renderer) (it may be async) in the compiles' turn: no other compile runs while it
+    // does. A compile leaves the scene pass's render targets set on the renderer while it waits,
+    // so renders into targets of their own (plant impostor bakes) take a turn too. Resolves with
+    // its result.
+    inTurn: job => inTurn(() => job(unqueued)),
     setSize() {},  // the pipeline follows the renderer's size
     // Bloom strength; miniature 0–1; focus: metres from the camera to the subject; grade colour; vignette 0–1.
     render({ bloom: strength, miniature, focus, tint, darkEdges }) {
-      const on = { glow: strength > .01, miniature: miniature > .01, vignette: darkEdges > .01 };
-      const key = JSON.stringify(on);
-      if (key !== built) { built = key; build(on); }
-      if (glow) glow.strength.value = strength;
+      const on = miniature > .01;
+      if (on !== built) { built = on; build(on); }
+      glow.strength.value = strength;
       // Depth of field: fully blurred this share of the focus distance nearer or farther, more blur the stronger the look.
       u.focus.value = focus;
       u.blurReach.value = focus * .4;

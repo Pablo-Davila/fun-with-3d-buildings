@@ -1,8 +1,8 @@
 import * as THREE from 'three/webgpu';
 import { texture, uv } from 'three/tsl';
 import { Scatter, disposeLayers } from 'threejs-scatter';
-import { createVegetationLayers, setTreeEnvironment } from 'threejs-trees';
-import { DEFAULT_WIND } from 'threejs-water';
+import { createVegetationLayers, setTreeEnvironment, species } from 'threejs-trees';
+import { WIND_DIRECTION } from './effects.js';
 import { createLand, afterFrame, VIEW } from './land.js';
 
 const damp = THREE.MathUtils.damp;
@@ -21,13 +21,17 @@ const CROSSFADE = 0;
 // (ferns, rocks) keep these ranges, so they stay meshes twice as far as the default; the
 // trees are over it, so the budget alone sets theirs.
 const LOD_DISTANCES = [120, 220, 1200];
+const TILE = 24;          // metres per scatter tile (see the scatter below)
 const CAST_CLEARING = 1;  // metres between the cast's reach and the nearest plant
-// The view is kept clear too: plants stay off the ground between the cast and where the
-// shot stands, as far either side as the cast reaches, so the camera never stands inside
-// a tree or looks at the cast through one. The shot's spot shifts as the framing follows
-// moving subjects (a swinging axe, a galloping horse), so plants are placed again only
-// once it is this share of the clearing's half-width away from the spot they were placed
-// for (a new shot); until then it stays well inside the cleared ground.
+// Floor plants (a threejs-trees species under this `height`, metres: ferns, flowers, grass
+// tufts) grow right up to the cast's reach, without the clearing.
+const FLOOR_PLANT = 1;
+// The view is kept clear too: taller plants stay off the ground between the cast and
+// where the shot stands, as far either side as the cast reaches, so the camera never
+// stands inside a tree or looks at the cast through one. The shot's spot shifts as the
+// framing follows moving subjects (a swinging axe, a galloping horse), so plants are
+// placed again only once it is this share of the clearing's half-width away from the
+// spot they were placed for (a new shot); until then it stays well inside the cleared ground.
 const VIEW_SLACK = .5;
 // An amount whose lowest option is "None" (snow): answers up to NONE_DOUBT are a "None"
 // held with some doubt and show nothing.
@@ -95,33 +99,41 @@ function uprightImpostors(renderer, layers) {
 
 /*
  * A place built from Jev's answers: outdoors, the land (land.js: a threejs-biomes world of
- * the place's biome, with its sea, rivers and city) and the biome's plants. There is no sky
- * yet (see docs/TODO.md). Indoors nothing is drawn yet (the
- * stage's studio backdrop shows). camera: what the land and plants stream round; sun:
- * the key light (lights the water, shines through leaves); renderer: computes the waves
+ * the place's biome, with its sea, rivers and city) and the biome's plants (the stage draws
+ * the sky). Indoors nothing is drawn yet (the stage's studio backdrop shows). camera: what
+ * the land and plants stream round; sun: the key light (lights the water, shines through
+ * leaves); environment: the sky's light, which the sea reflects; renderer: computes the waves
  * and bakes the plants' impostors. compile(object): compiles an object's shaders before
- * it shows; exclusive(job): runs a job that compiles and renders through the renderer
- * between other compiles (both post.js).
+ * it shows; inTurn(job): runs job(renderer) (a bake) while no other compile runs (post.js).
  */
-export function createPlace(scene, { camera, sun: light, renderer, compile, exclusive }) {
+export function createPlace(scene, { camera, sun: light, environment, renderer, compile, inTurn }) {
   const root = new THREE.Group();
   scene.add(root);
 
   // The land is created the first time a place is outdoors.
   let land = null;
   const groundOf = (x, z) => land ? land.groundAt(x, z) : 0;
-  const plantState = { extent: 0, view: { x: 0, z: 0 } };
-  const scatter = Scatter.create({ camera, terrain: groundOf, layers: [], maxDistance: VIEW });  // no further than the land is drawn
-  // Where the biome holds the ground, off the cast's ground and the view of it: the
-  // nearest point to (x, z) on the line from the cast (the origin) to the shot's spot.
-  const cleared = (x, z) => {
+  const plantState = { extent: 0, lanes: [], lanesKey: '', view: { x: 0, z: 0 } };
+  // No further than the land is drawn. Tiles are generated within threejs-scatter's per-frame
+  // build budget, but a tile is never split: smaller tiles than its default (64 m) keep each
+  // one's work inside a frame, so plants stream in without stalls.
+  const scatter = Scatter.create({ camera, terrain: groundOf, layers: [], maxDistance: VIEW, tileSize: TILE });
+  // Where the biome holds the ground, off the cast's ground, its view and the travellers' lanes.
+  const clearing = name => (species[name]?.height ?? Infinity) < FLOOR_PLANT ? 0 : CAST_CLEARING;
+  const fromLane = (lane, x, z) => {
+    const t = THREE.MathUtils.clamp((x - lane.x) * lane.dx + (z - lane.z) * lane.dz, -lane.length, lane.length);
+    return Math.hypot(x - lane.x - lane.dx * t, z - lane.z - lane.dz * t) - lane.width;
+  };
+  // How far (x, z) is outside the view of the cast: the ground from the cast (the origin) to
+  // the shot's spot, as wide each side as the cast reaches.
+  const fromView = (x, z) => {
     const { extent, view } = plantState, length = view.x * view.x + view.z * view.z;
     const t = length > 0 ? THREE.MathUtils.clamp((x * view.x + z * view.z) / length, 0, 1) : 0;
-    return Math.hypot(x - t * view.x, z - t * view.z) < extent + CAST_CLEARING;
+    return Math.hypot(x - t * view.x, z - t * view.z) - extent;
   };
-  const density = (name, x, z) => cleared(x, z) ? 0 : land.plantsAt(x, z);
+  const density = (name, x, z) => fromView(x, z) < clearing(name) || plantState.lanes.some(lane => fromLane(lane, x, z) < clearing(name)) ? 0 : land.plantsAt(x, z);
   const status = { baking: 0 };  // plant sets being made (their impostors bake meanwhile)
-  let layers = [], grownFor = null, plantedFor = '', bakes = Promise.resolve();
+  let layers = [], grownFor = null, plantedFor = -1, bakes = Promise.resolve();
   // Compiles the plants' shaders before they show: a scatter that is never drawn makes
   // one of each mesh the real one can draw (every level of detail and impostor).
   const precompile = async built => {
@@ -143,12 +155,11 @@ export function createPlace(scene, { camera, sun: light, renderer, compile, excl
         for (const entry of biome.scatter) {
           await afterFrame();
           if (!current()) break;
-          const grown = await exclusive(async () => {
+          built.push(...await inTurn(async renderer => {
             const made = await createVegetationLayers({ triangleBudget: TRIANGLE_BUDGET / biome.scatter.length, crossfade: CROSSFADE, lodDistances: LOD_DISTANCES, species: [{ name: entry.species, spacing: entry.spacing, density: entry.probability }], density, renderer });
             uprightImpostors(renderer, made);
             return made;
-          });
-          built.push(...grown);
+          }));
         }
         if (current() && built.length) await precompile(built);
       } finally { status.baking--; release(); }
@@ -161,13 +172,18 @@ export function createPlace(scene, { camera, sun: light, renderer, compile, excl
   root.add(scatter.object);
 
   const state = { indoor: 0, snow: 0, wet: 0 };
-  const makeLand = () => land ??= createLand(scene, { camera, renderer, sun: light });
+  const makeLand = () => land ??= createLand(scene, { camera, renderer, sun: light, environment });
   return {
     // Makes the land ahead (call it while the start screen shows), so the first page
     // outdoors doesn't wait for it. It stays hidden until a page is outdoors.
     prepare: () => makeLand().ready,
     // Height of the ground or water at local (x, z), in metres above the stage (0 indoors and with no place).
     heightAt: (x, z) => root.visible && land ? land.heightAt(x, z) : 0,
+    // Whether local (x, z) is open sea, and how high its waves stand there now (metres above
+    // the still sea; see land.js).
+    seaAt: (x, z) => root.visible && land ? land.seaAt(x, z) : false,
+    waveAt: (x, z) => root.visible && land ? land.waveAt(x, z) : 0,
+    get crest() { return root.visible && land ? land.crest : 0; },
     // Where a model fits nearest local (x, z) (see land.js `settle`); null where nothing fits or there is no land.
     settle: (x, z, options) => root.visible && land ? land.settle(x, z, options) : null,
     // Changes whenever the land moves or changes shape, so placements are redone.
@@ -176,18 +192,19 @@ export function createPlace(scene, { camera, sun: light, renderer, compile, excl
      * setting: the place's catalog entry (shared/catalog/settings.js), or null for no
      * place. build: how its land lies (plan.build: water, hills, mountains), or null for
      * its defaults. ground: { snow, puddles, current } from plan.ground; wind
-     * 0–1 (eased); seaWind 0–1, the answer itself, which raises the sea's waves (the
+     * 0–1 (eased, gusts included); seaWind 0–1, the answer itself, which raises the sea's waves (the
      * stage's spot depends on how high they reach, so it must not drift while the wind
-     * eases). side: the
+     * eases). key: the DirectionalLight lighting the scene now (the sun, or the moon at night). skyLight 0–1: how much of the sky's light gets through its clouds. foam: the water's foam colour (a Color). side: the
      * camera side's azimuth (a new place puts its water opposite it). extent: how far the
-     * cast reaches. view: where the shot stands, before it moves (local x, z). Returns
-     * whether the place is outdoors (drawn).
+     * cast reaches; lanes: the lines travellers walk (stage.js), kept clear of plants too;
+     * view: where the shot stands, before it moves (local x, z). Returns whether the place
+     * is outdoors (drawn).
      */
-    update(dt, { setting, build, ground, wind, seaWind, side, extent, view }) {
+    update(dt, { setting, build, ground, wind, seaWind, key, skyLight, foam, side, extent, lanes, view }) {
       state.indoor = damp(state.indoor, setting && !setting.biome ? 1 : 0, 3, dt);
       const outdoors = Boolean(setting?.biome) && state.indoor < .5;
       root.visible = outdoors;
-      land?.update(dt, { visible: outdoors, snow: state.snow, current: ground.current, wind: seaWind });
+      land?.update(dt, { visible: outdoors, snow: state.snow, current: ground.current, wind: seaWind, light: key, skyLight, foam });
       if (!outdoors) return false;
 
       // The land: the place's biome, shaped by the likeliest options of its answers (so a
@@ -198,21 +215,29 @@ export function createPlace(scene, { camera, sun: light, renderer, compile, excl
         water: likeliest(build?.water ?? { none: 1 }),
         hills: Math.round((build?.hills ?? 0) * 4) / 4, mountains: Math.round((build?.mountains ?? 0) * 4) / 4,
       }, side, seaWind);
-      // The biome's plants: grown again for a new biome, placed again when the land or the cast's reach changes.
-      if (land.biome && land.biome !== grownFor) grow(land.biome);
-      const planted = JSON.stringify([land.version, Math.round(extent)]);
-      const moved = Math.hypot(view.x - plantState.view.x, view.z - plantState.view.z) > VIEW_SLACK * (extent + CAST_CLEARING);
-      if (planted !== plantedFor || moved) {
-        plantedFor = planted;
-        Object.assign(plantState, { extent, view: { x: view.x, z: view.z } });
-        scatter.regenerate();
+      // The biome's plants, on its open land only (a city street has its own street trees; open
+      // water has no land in sight): grown again for a new biome, placed again when the land
+      // changes, the cast reaches into them (a smaller cast keeps its clearing, so plants don't
+      // vanish and regrow), the travellers' lanes change or the shot moves well away.
+      const planted = !setting.city && setting.land !== false;
+      scatter.object.visible = planted;
+      if (planted) {
+        if (land.biome && land.biome !== grownFor) grow(land.biome);
+        const reach = Math.ceil(extent);
+        const lanesKey = JSON.stringify(lanes.map(lane => Object.values(lane).map(v => Math.round(v * 10))));
+        const moved = Math.hypot(view.x - plantState.view.x, view.z - plantState.view.z) > VIEW_SLACK * (plantState.extent + CAST_CLEARING);
+        if (land.version !== plantedFor || reach > plantState.extent || lanesKey !== plantState.lanesKey || moved) {
+          Object.assign(plantState, { extent: Math.max(reach, land.version === plantedFor ? plantState.extent : 0), lanes, lanesKey, view: { x: view.x, z: view.z } });
+          plantedFor = land.version;
+          scatter.regenerate();
+        }
+        scatter.update();
       }
-      scatter.update();
       // Snow builds up and plants dry off over several seconds.
       state.snow = damp(state.snow, amount(ground.snow), .25, dt);
       state.wet = damp(state.wet, ground.puddles ?? 0, .25, dt);
       // Impostors bake still: the wind is left as the bake set it meanwhile.
-      setTreeEnvironment({ ...!status.baking && { windStrength: .05 + .6 * wind, windDirection: DEFAULT_WIND.direction }, sun: light, snow: state.snow, wetness: state.wet });
+      setTreeEnvironment({ ...!status.baking && { windStrength: .05 + .6 * wind, windDirection: WIND_DIRECTION.toArray() }, sun: light, snow: state.snow, wetness: state.wet });
 
       return true;
     },

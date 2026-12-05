@@ -6,17 +6,15 @@ import { loadFile } from './subject.js';
 /*
  * The start screen, shown before a story has any pages: an open storybook
  * floating in front of an animated night sky, with sparkles rising from its
- * pages. setActive() fades it in or out; the stage frames INTRO_VIEW while it
- * is active. setZoom(true) (the first page is being written) moves the camera
- * down into the pages (CLOSE_VIEW); if the intro then closes, the book grows past
- * the camera as it fades, so the first scene appears as if from inside the book.
+ * pages. setActive(true) fades it in, setActive(false) ends it at once (the
+ * first scene is drawn behind a blank page: app.js); the stage frames INTRO_VIEW
+ * while it is active. setZoom(true) (the first page is being written) moves the
+ * camera down into the pages (CLOSE_VIEW).
  */
 const damp = THREE.MathUtils.damp;
 const BOOK_WIDTH = 1.15;         // metres across the open pages
 const BOOK_HEIGHT = 1.05;        // where the book floats
 const SPARKLES = 240;
-// Seconds to leave: a plain fade, or a dive through the pages after zooming in.
-const EXIT = { fade: .6, dive: 1.1 };
 export const INTRO_VIEW = { position: new THREE.Vector3(0, 2.05, 3.9), target: new THREE.Vector3(0, BOOK_HEIGHT + .4, 0) };
 export const CLOSE_VIEW = { position: new THREE.Vector3(0, BOOK_HEIGHT + 1.1, 1.5), target: new THREE.Vector3(0, BOOK_HEIGHT + .15, -.05) };
 
@@ -40,7 +38,7 @@ const fbm = p => {
 /*
  * Full-screen quad drawn before everything else: dusk gradient, drifting clouds,
  * aurora ribbons, twinkling stars and a warm glow behind the book. `uniforms`
- * holds time, mix (0 = the backdrop colour, 1 = the sky), base (the backdrop),
+ * holds time, its opacity (0 shows the stage's own background through it),
  * resolution and the book's screen position (0–1).
  */
 function skyMaterial(u) {
@@ -52,7 +50,8 @@ function skyMaterial(u) {
     const star = smoothstep(0, .14, length(f.sub(offset.mul(.6)))).oneMinus().mul(twinkle);
     return select(h.lessThan(1 - density), float(0), star);
   };
-  const material = new THREE.MeshBasicNodeMaterial({ depthTest: false, depthWrite: false, fog: false });
+  const material = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
+  material.opacityNode = u.opacity;
   material.vertexNode = vec4(positionGeometry.xy, .9999, 1);
   material.colorNode = Fn(() => {
     const aspect = u.resolution.x.div(u.resolution.y);
@@ -78,7 +77,7 @@ function skyMaterial(u) {
     const r = length(p.sub(vec2(u.center.x.mul(aspect), u.center.y)));
     col.addAssign(vec3(1, .74, .42).mul(exp(r.mul(r).mul(-6))).mul(sin(u.time.mul(1.3)).mul(.05).add(.32)));
     col.mulAssign(mix(1, .62, smoothstep(.45, 1.15, length(st.sub(.5).mul(vec2(aspect, 1))))));
-    return mix(u.base, col, u.mix);
+    return col;
   })();
   return material;
 }
@@ -108,7 +107,7 @@ function sparkleMaterial(u) {
 }
 
 export function createIntro(scene) {
-  const skyUniforms = { time: uniform(0), mix: uniform(0), base: uniform(new THREE.Color()), resolution: uniform(new THREE.Vector2(1, 1)), center: uniform(new THREE.Vector2(.5, .5)) };
+  const skyUniforms = { time: uniform(0), opacity: uniform(0), resolution: uniform(new THREE.Vector2(1, 1)), center: uniform(new THREE.Vector2(.5, .5)) };
   const sky = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), skyMaterial(skyUniforms));
   sky.frustumCulled = false;
   sky.renderOrder = -10;
@@ -126,13 +125,13 @@ export function createIntro(scene) {
   sparkles.position.y = .02;
   root.add(sparkles);
 
-  const glow = new THREE.PointLight(0xffcf86, 0, 3, 2);
-  glow.position.set(0, .5, .2);
-  root.add(glow);
-  scene.add(sky, root);
+  // The glow stays in the scene, dark once the book is gone: a light leaving the scene
+  // changes every material's shader, which would recompile them all.
+  const glow = new THREE.PointLight(0xffcf86, 0, 3, 2), GLOW_AT = new THREE.Vector3(0, .5, .2);
+  scene.add(sky, root, glow);
 
   // The pages glow softly and the gold trim shines; the model's own materials stay untouched.
-  const pages = [], materials = [];
+  const pages = [];
   loadFile(UI_MODELS.storybook.file).then(gltf => {
     const model = gltf.scene.clone(true);
     const box = new THREE.Box3().setFromObject(model), size = box.getSize(new THREE.Vector3()), center = box.getCenter(new THREE.Vector3());
@@ -142,58 +141,46 @@ export function createIntro(scene) {
     model.traverse(node => {
       if (!node.isMesh) return;
       node.material = node.material.clone();
-      materials.push(node.material);
       if (/beige/i.test(node.material.name)) { node.material.emissive.set(0xffd9a0); pages.push(node.material); }
       if (/gold/i.test(node.material.name)) Object.assign(node.material, { metalness: .85, roughness: .3 });
     });
     book.add(model);
   }).catch(error => console.error('Could not load the storybook', error));
 
-  const anchor = new THREE.Vector3(), base = new THREE.Color();
+  const anchor = new THREE.Vector3();
   const intro = {
     active: false,
     weight: 0,
     zoom: 0,          // 0 = the whole book in view, 1 = close on its pages
     zooming: false,
-    diving: false,    // closing while zoomed in: the book grows past the camera
     setActive(on) {
-      if (!on && intro.active) intro.diving = intro.zoom > .5;
-      if (on) intro.diving = false;
       intro.active = on;
+      if (!on) Object.assign(intro, { weight: 0, zoom: 0, zooming: false });
     },
     setZoom(on) { intro.zooming = on; },
-    // Whether the camera should stay close on the pages (zoomed in, or diving through them).
-    get close() { return intro.active ? intro.zoom : intro.diving && intro.weight > 0 ? 1 : 0; },
-    // backdrop: the colour behind the stage when the sky is gone.
-    update(dt, time, camera, view, backdrop) {
-      // Fades in gently; leaves on a fixed clock, so the book is fully gone before the camera turns to the scene.
-      intro.weight = intro.active ? damp(intro.weight, 1, 1.6, dt) : Math.max(0, intro.weight - dt / (intro.diving ? EXIT.dive : EXIT.fade));
-      intro.zoom = damp(intro.zoom, (intro.active && intro.zooming) || intro.diving ? 1 : 0, 2.2, dt);
+    // How close the camera is on the pages: 0 … 1.
+    get close() { return intro.active ? intro.zoom : 0; },
+    update(dt, time, camera, view) {
+      intro.weight = intro.active ? damp(intro.weight, 1, 1.6, dt) : 0;
+      intro.zoom = damp(intro.zoom, intro.active && intro.zooming ? 1 : 0, 2.2, dt);
       const w = intro.weight, shown = w > 0;
       sky.visible = root.visible = shown;
-      if (!shown) { intro.diving = false; return; }
-
-      // Leaving, the book and its sparkles fade out (a dive also grows the book past the camera).
-      const opacity = intro.active ? 1 : THREE.MathUtils.smoothstep(w, 0, intro.diving ? .7 : 1);
-      for (const material of materials) {
-        if (material.transparent !== opacity < 1) { material.transparent = opacity < 1; material.needsUpdate = true; }
-        material.opacity = opacity;
-      }
+      if (!shown) { glow.intensity = 0; return; }
 
       // Zoomed in, the book settles to face the camera and its pages glow brighter.
       const z = THREE.MathUtils.smootherstep(intro.zoom, 0, 1), calm = 1 - .85 * z;
       root.position.set(0, BOOK_HEIGHT + .05 * calm * Math.sin(time * 1.1), 0);
-      root.scale.setScalar(intro.diving ? 1 + 4 * (1 - w) ** 2 : .6 + .4 * THREE.MathUtils.smootherstep(w, 0, 1));
+      root.scale.setScalar(.6 + .4 * THREE.MathUtils.smootherstep(w, 0, 1));
       book.rotation.set(.45 + .03 * calm * Math.sin(time * .9), .2 * calm * Math.sin(time * .37), .035 * calm * Math.sin(time * .7));
       for (const material of pages) material.emissiveIntensity = (.12 + .1 * z + .05 * Math.sin(time * 1.6)) * w;
-      glow.intensity = (.9 + .5 * z + .2 * Math.sin(time * 1.6)) * opacity;
+      glow.position.copy(GLOW_AT).multiplyScalar(root.scale.x).add(root.position);
+      glow.intensity = .9 + .5 * z + .2 * Math.sin(time * 1.6);
 
       skyUniforms.time.value = time;
-      sparkleUniforms.opacity.value = opacity * (1 + .4 * z);
+      sparkleUniforms.opacity.value = 1 + .4 * z;
       sparkleUniforms.sizeScale.value = 1 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
 
-      skyUniforms.mix.value = w;
-      skyUniforms.base.value.copy(base.copy(backdrop).convertLinearToSRGB());
+      skyUniforms.opacity.value = w;
       skyUniforms.resolution.value.set(view.width, view.height);
       anchor.copy(root.position).setY(root.position.y + .25).project(camera);
       skyUniforms.center.value.set((anchor.x + 1) / 2, (anchor.y + 1) / 2);

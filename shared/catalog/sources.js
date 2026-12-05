@@ -26,6 +26,8 @@ export const polypizzaSet = (bundle, files, author, licence = 'CC0 1.0') => ({
 });
 // Kenney packs come as one zip from kenney.nl, downloaded by hand into assets/downloads/
 // (the site blocks scripts); scripts/fetch-assets.js extracts the files the catalog names.
+// A model downloaded by hand into assets/downloads/ (the site wants a sign-in).
+export const downloaded = (file, page, credit) => ({ downloaded: file, page, credit });
 export const kenneyPack = (pack, path) => ({ zip: `kenney_${pack}.zip`, entry: path, page: 'https://kenney.nl/assets/' + pack, credit: 'Kenney (kenney.nl), CC0 1.0' });
 // KayKit packs on Kay Lousberg's GitHub: each model is a .gltf with its own buffer and the
 // pack's one gradient atlas texture, fetched alongside it.

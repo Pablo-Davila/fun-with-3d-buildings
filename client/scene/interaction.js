@@ -15,7 +15,7 @@ export function updateInteractions(subjects, dt, stage) {
         // Resume ordinary movement from the current location, not the old loop.
         subject.home.set(p.x, 0, p.z);
         Object.assign(subject.state, { x: p.x, z: p.z, travel: 0 });
-        subject.travelled = stage.pathLength; // the existing loop is centred at this phase
+        subject.travelled = 0; // the loop starts where it stands
         subject.interaction = null;
       }
       continue;

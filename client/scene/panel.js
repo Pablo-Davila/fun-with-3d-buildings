@@ -1,11 +1,11 @@
 import { subjects, byId } from '/shared/catalog/index.js';
-import { sceneQuestions, presenceQuestions, detailQuestions, placeQuestions, placementQuestions, mainQuestion } from '/shared/questions.js';
+import { sceneQuestions, samePlaceQuestion, presenceQuestions, detailQuestions, placeQuestions, placementQuestions, mainQuestion } from '/shared/questions.js';
 import { groupPresent } from '/shared/interpret.js';
 
 // Every question the server can ask, so any answer can be labelled.
 // Work questions are opt-in on the server. The panel still has to know them,
 // or an answer such as farmer.work has no question and the readings crash.
-const QUESTIONS = { ...sceneQuestions(), ...presenceQuestions(), ...placeQuestions(), ...Object.assign({}, ...subjects.map(s => detailQuestions(s, { work: true }))) };
+const QUESTIONS = { ...sceneQuestions(), ...samePlaceQuestion(), ...presenceQuestions(), ...placeQuestions(), ...Object.assign({}, ...subjects.map(s => detailQuestions(s, { work: true }))) };
 const PRICE_PER_TOKEN = .042 / 1e6; // TypeSafe jev-1.14 input price, USD
 const MAX_OPTIONS = 5;
 
@@ -42,7 +42,7 @@ function collapsible(className, bodyClass, open = true) {
   return block;
 }
 
-// One block per answer, titled with its result ("mood → night"); its probability bars start
+// One block per answer, titled with its result ("time → night"); its probability bars start
 // collapsed: choice → option bars, score → level bars + value, noul → one bar.
 function answerBlock(parent, key, answer) {
   // The main-subject choice's options are the page's cast.
@@ -89,7 +89,7 @@ export function createPanel(root) {
   return {
     render(body, plan, latency) {
       const answers = body.answers;
-      // Scenery grouped by section: scene.lighting.mood → "lighting" › "mood".
+      // Scenery grouped by section: scene.lighting.sky → "lighting" › "sky".
       const sceneKeys = Object.keys(answers).filter(k => k.startsWith('scene.'));
       const sceneSections = new Set(sceneKeys.map(k => k.split('.')[1]));
       for (const section of sceneSections) {

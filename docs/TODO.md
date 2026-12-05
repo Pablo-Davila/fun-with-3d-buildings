@@ -1,9 +1,5 @@
 # To do
 
-## Sky (none outdoors yet)
-
-three.js's SkyMesh was removed: lighting the models from it washed their colours out. Outdoors the fog colour fills the background until a new sky is in. Candidate: [@takram/three-atmosphere](https://github.com/takram-design-engineering/three-geospatial) (Bruneton precomputed scattering; sky, sun, moon, stars, aerial perspective and sky light). Its WebGPU/TSL version (`@takram/three-atmosphere/webgpu`, three ≥ 0.182) is still being rewritten; see the WebGPU Storybook linked from the [Storybook README](https://takram-design-engineering.github.io/three-geospatial/). Check the look, license, what the WebGPU version covers, and that it works with the camera near the ground. The `scene.sky.clouds` answer is kept for it.
-
 ## Art style: replace the blocky low-poly models (assets)
 
 Target look: medium-detail stylized models, like Quaternius's [Ultimate Stylized Nature](https://poly.pizza/bundle/Ultimate-Stylized-Nature-Pack-zyIyYd9yGr) and [Stylized Nature MegaKit](https://poly.pizza/bundle/Stylized-Nature-MegaKit-T34GZFA0fm): textured bark, leafy cut-out foliage, softer shapes. Not the flat, blocky low-poly of the old Quaternius nature pack or Kenney. Every replacement still has to meet docs/ADDING-ASSETS.md (stylized, animated or clearly needed, licensed for redistribution in this public repo). Keep the id when the meaning is the same (saved stories refer to ids), delete the old file, and retune `describe` with `npm run probe`.

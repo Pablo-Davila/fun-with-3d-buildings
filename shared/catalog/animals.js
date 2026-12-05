@@ -52,12 +52,14 @@ const critter = (id, name, label, size, actions, extra = {}) => ({
   id, source: quaternius('easy_enemies_pack/' + name + '.glb'), label, size, travel: 'line', clips: critterClips(name, actions, size),
   describe: `cartoon ${label} that can ${actions.map(a => a.toLowerCase()).join(', ')}`, ...extra,
 });
+// Fish swim a wavy line: side to side, wider and longer for bigger fish.
+const weave = size => ({ width: Math.max(.6, 2 * size), length: Math.max(4, 10 * size) });
 const fish = (id, file, label, size) => ({
-  id, source: quaternius('cute_fish_pack/' + file + '.glb'), label, size, elevation: .6, travel: 'circle', clips: fishClips(size),
+  id, source: quaternius('cute_fish_pack/' + file + '.glb'), label, size, elevation: .6, travel: 'line', weave: weave(size), clips: fishClips(size),
   describe: `cute cartoon ${label} that swims, darts, snaps or flops out of water`,
 });
 const swimmer = (id, file, label, size) => ({
-  id, source: quaternius('fish_pack/' + file + '.glb'), label, size, elevation: .6, travel: 'circle',
+  id, source: quaternius('fish_pack/' + file + '.glb'), label, size, elevation: .6, travel: 'line', weave: weave(size),
   clips: { 'Armature|Swim': { describe: 'swimming', speed: size } }, describe: `low-poly ${label} swimming`,
 });
 

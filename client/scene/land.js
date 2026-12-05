@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { World, WorldTerrain, DEFAULT_WORLD, BIOMES, createSample } from 'threejs-biomes';
 import { Ocean, Rivers } from 'threejs-water';
+import { windSpeed } from './effects.js';
 import { CityGenerator, createBuildingMaterial, createRoadMaterial } from 'three/addons/generators/CityGenerator.js';
 
 /*
@@ -28,6 +29,9 @@ const FIT = .5;                       // a spot's biome weight, at least this sh
 const CITY_SLOPE = .08;               // steepest average slope (rise per metre) a city's cell may have
 const OPEN_WATER = VIEW;              // out on open water, no land within this many metres if the survey allows
 const FLAT = { radius: 20, falloff: 40 };  // the stage is held level this far round
+const SEABED = { depth: 30, reach: 4 * VIEW, falloff: 50 };  // out on open water, the seabed lies this deep (below the storm
+                                            // waves' troughs, so it never shows between them) this far round, any land there sunk
+                                            // (open water has none in sight), blending back over falloff metres
 const SHORE = 12;                     // metres from the stage centre to the water's edge, at least: on a sea
                                       // shore, as far inland again as the ground lies below the waves' crests
 const SEARCH = { step: 1.5, reach: 60, turns: 16 };  // how far a model looks for a spot that fits it
@@ -39,8 +43,10 @@ const RELIEF = { hills: [6, 120], mountains: 1400 };
 const NEEDS = { volcanic: { volcanoes: { chance: 1, regionSize: 6000 } }, alpine: { mountains: 1 }, peaks: { mountains: 1 } };
 const SNOW_SPREAD = 20;               // °C round the stage's own temperature over which the snow answer moves the snow line
 const FLOW = [.3, 2.5];               // river flow speed for the still … rapids answers
-const WIND = [2, 16];                 // ocean wind speed (m/s) for still air … a gale
-const CITY = { seed: 94, blocksX: 2, blocksZ: 2 };
+const CALM = 2;                       // m/s of wind the sea always has (it still ripples in still air)
+const FOAM = .3;                      // how much of its foam the sea shows (threejs-water's `foam`, 0–1; its whitecaps cover a storm's sea)
+const SWELL = [.25, 6];               // metres the sea's longest swell rises (threejs-water `waves.amplitude`, default .25) in still air … a storm
+const CITY = { seed: 94, blocksX: 2, blocksZ: 2, lotsX: 2, lotsZ: 2 };  // the smallest grid round a crossroads; 2 × 2 lots a block (three.js's default is 3 × 2)
 const RIVER = .02;                    // river strength from which water is a river rather than the sea (threejs-water's own)
 
 const lerp = THREE.MathUtils.lerp;
@@ -49,19 +55,21 @@ export const afterFrame = () => new Promise(resolve => requestAnimationFrame(() 
 // How strongly the world's one biome holds a sampled point (0 where its rule doesn't place it).
 const strength = sample => sample.count ? sample.weights[0] : 0;
 
-export function createLand(scene, { camera, renderer, sun }) {
+export function createLand(scene, { camera, renderer, sun, environment }) {
   const world = new World({ seed: SEED, ...COAST });
-  const scratch = createSample();
+  const scratch = createSample(), wave = { depth: 0, height: 0, surface: [0, 0, 0], normal: [0, 1, 0] };
   const root = new THREE.Group();
   scene.add(root);
-  const state = { key: '', biome: null, spot: null, city: null, cityBounds: null, flatten: null, seaNear: false, riverNear: false, temperature: 0, wind: -1, version: 0 };
+  const state = { key: '', crest: 0, biome: null, spot: null, city: null, cityBounds: null, flatten: null, seaNear: false, riverNear: false, temperature: 0, wind: -1, light: null, foam: '', skyLight: 1, version: 0 };
   let terrain = null, ocean = null, rivers = null;
   // Each part is made between frames.
   const ready = (async () => {
     terrain = await WorldTerrain.create({ world, camera, scene, ...TERRAIN, createWorker: () => new Worker('/vendor/threejs-biomes/worker.js', { type: 'module' }) });
     await afterFrame();
-    // The sea and rivers update only while some lie within sight (see `update`).
-    ocean = await Ocean.create({ world, camera, renderer, sun });
+    // The sea and rivers update only while some lie within sight (see `update`). The sea
+    // reflects the sky's light (`environment`), not whatever the scene's is at the moment,
+    // which would rebuild its material when a page moves outdoors.
+    ocean = await Ocean.create({ world, camera, renderer, sun, environment, foam: FOAM });
     await afterFrame();
     rivers = await Rivers.create({ world, camera, renderer, sun, maxDistance: VIEW });
     terrain.object.removeFromParent();
@@ -81,10 +89,15 @@ export function createLand(scene, { camera, renderer, sun }) {
     return b && b.blocks.some(([x0, z0, x1, z1]) => x > x0 && x < x1 && z > z0 && z < z1);
   };
 
-  // Sets the sea's wind (whole metres per second, so the waves are rebuilt only on a real change); returns the speed.
+  // Sets the sea's wind (the scene's wind speed, effects.js) and, with it, how high its swell
+  // rolls (whole metres per second, so the waves are rebuilt only on a real change); returns the speed.
   function setWind(wind) {
-    const speed = Math.round(lerp(...WIND, wind));
-    if (speed !== state.wind) { state.wind = speed; ocean.set({ wind: { speed } }); }
+    const speed = Math.max(CALM, Math.round(windSpeed(wind)));
+    if (speed !== state.wind) {
+      state.wind = speed;
+      const strength = (speed - CALM) / (windSpeed(1) - CALM);
+      ocean.set({ wind: { speed }, waves: { amplitude: lerp(...SWELL, strength * strength) } });
+    }
     return speed;
   }
 
@@ -130,7 +143,7 @@ export function createLand(scene, { camera, renderer, sun }) {
       if (!best || score > best.score || score === best.score && near < best.near) best = { score, near, x: x(i), z: x(j) };
     }
     if (!best) return null;
-    return { x: best.x, z: best.z, h: waterAt(best.x, best.z).level, shore: 0, afloat: true };
+    return { x: best.x, z: best.z, h: waterAt(best.x, best.z).level, afloat: true };
   }
 
   /*
@@ -224,17 +237,19 @@ export function createLand(scene, { camera, renderer, sun }) {
      * changes). place: { biome: a threejs-biomes biome id, city: true for a city street,
      * open: true out on open water, water: 'none' | 'river' | 'shore', hills 0–1,
      * mountains 0–1 }; facing: the camera side's azimuth,
-     * so the water lies behind the stage; wind 0–1, the answer (not an eased value, so the
-     * spot is chosen once per place and wind).
+     * so the water lies behind the stage; wind 0–1, the answer (not an eased value). A new
+     * wind only changes the waves; the spot is chosen again only if they would reach it.
      */
     shape(place, facing, wind) {
       // How high the sea's waves reach (threejs-water's own waves at the answered wind):
       // the stage waits for the sea.
       if (!ocean) return;
-      const key = JSON.stringify([place, setWind(wind)]);
-      if (key === state.key) return;
-      state.key = key;
+      setWind(wind);
       const crest = ocean.surfaceWaves.reduce((sum, wave) => sum + Math.abs(wave.amplitude), 0);
+      const key = JSON.stringify(place);
+      if (key === state.key && (crest <= state.crest || state.spot.afloat || state.spot.h >= world.options.seaLevel + crest)) return;
+      state.key = key;
+      state.crest = crest;
       const biome = state.biome = BIOMES.find(b => b.id === place.biome);
       const needs = NEEDS[biome.placement] ?? {};
       world.set({
@@ -249,12 +264,12 @@ export function createLand(scene, { camera, renderer, sun }) {
       state.flatten = null;
       const city = state.cityBounds?.generator, grid = survey();
       const spot = place.open && openSpot(grid) || findSpot(grid, { water: place.water, behind: { x: -Math.sin(facing), z: -Math.cos(facing) }, city, crest });
-      // The stage is held level, except out on the water.
+      // The stage is held level; out on the water, the seabed in sight is lowered instead.
       if (!spot.afloat) {
         const radius = city ? Math.hypot(...state.cityBounds.half) + 10 : Math.min(FLAT.radius, spot.shore - 4);
         state.flatten = { type: 'circle', center: [spot.x, 0, spot.z], radius, falloff: city ? 60 : Math.min(FLAT.falloff, spot.shore), height: spot.h };
-        world.addModifier(state.flatten);
-      }
+      } else state.flatten = { type: 'circle', center: [spot.x, 0, spot.z], radius: SEABED.reach, falloff: SEABED.falloff, height: world.options.seaLevel - SEABED.depth };
+      world.addModifier(state.flatten);
       state.spot = spot;
       // The sea and rivers are drawn only when some lie within sight.
       const near = [false, false, false];
@@ -267,9 +282,12 @@ export function createLand(scene, { camera, renderer, sun }) {
     },
     /*
      * visible: false indoors or with no place; snow 0–1 (see `snowLine`); current 0–1
-     * river flow; wind 0–1.
+     * river flow; wind 0–1; light: the DirectionalLight lighting the scene now (the sun, or the
+     * moon at night), which lights the water's body and glint (threejs-water's `sun`); skyLight 0–1, how much of the sky's light gets through its clouds
+     * (the water reflects that much of it: threejs-water's `environmentIntensity`); foam: the
+     * water's foam colour (a Color; threejs-water's `foamColor`).
      */
-    update(dt, { visible, snow, current, wind }) {
+    update(dt, { visible, snow, current, wind, light, skyLight, foam }) {
       root.visible = visible && Boolean(terrain);
       if (!terrain || !state.spot) return;
       ocean.object.visible = state.seaNear;
@@ -281,6 +299,22 @@ export function createLand(scene, { camera, renderer, sun }) {
       terrain.uniforms.sunDirection.value.subVectors(sun.position, sun.target.position).normalize();
       setWind(wind);
       rivers.set({ flowSpeed: lerp(...FLOW, current) });
+      const foamColor = '#' + foam.getHexString();
+      if (foamColor !== state.foam) {
+        state.foam = foamColor;
+        ocean.set({ foamColor });
+        rivers.set({ foamColor });
+      }
+      if (light !== state.light) {
+        state.light = light;
+        ocean.set({ sun: light });
+        rivers.set({ sun: light });
+      }
+      if (Math.abs(skyLight - state.skyLight) > .01) {
+        state.skyLight = skyLight;
+        ocean.set({ environmentIntensity: skyLight });
+        rivers.set({ environmentIntensity: skyLight });
+      }
     },
     // The place's biome (its threejs-biomes definition, with its scatter table), or null before the first place.
     get biome() { return state.biome; },
@@ -294,6 +328,18 @@ export function createLand(scene, { camera, renderer, sun }) {
     },
     // Water at local (x, z): its depth and surface height above the stage (depth 0 on dry land).
     waterAt(x, z) { const w = waterAt(wx(x), wz(z)); return { depth: w.depth, level: w.depth > 0 ? w.level - base() : 0 }; },
+    // Whether local (x, z) is open sea (not land, a river or a lake).
+    seaAt(x, z) {
+      if (!state.spot || !state.seaNear) return false;
+      const w = waterAt(wx(x), wz(z));
+      return w.depth > 0 && w.river < RIVER;
+    },
+    // How high the sea's waves stand at local (x, z) now, metres above the still sea
+    // (threejs-water's own waves, which the sea draws), wherever the sea is (see `seaAt`);
+    // 0 with no sea near. Local is the sea's render space: its origin is the stage spot.
+    waveAt: (x, z) => state.spot && state.seaNear ? ocean.waterAt(x, 0, z, wave).height : 0,
+    // How high the sea's waves can reach above the still sea (all their swells at once), 0 with no sea near.
+    get crest() { return state.spot && state.seaNear ? state.crest : 0; },
     // How strongly the biome holds local (x, z), 0–1: 0 in water, in the city's blocks and where its rule doesn't place it.
     plantsAt(x, z) {
       if (!state.spot || inCity(x, z)) return 0;

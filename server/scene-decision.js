@@ -1,5 +1,5 @@
 import { subjects, byId } from '../shared/catalog/index.js';
-import { STATE_TASK, PAGE_CHARS, storyContext, sceneQuestions, presenceQuestions, detailQuestions, workQuestions, placementQuestions, placeQuestions, mainQuestion } from '../shared/questions.js';
+import { STATE_TASK, PAGE_CHARS, storyContext, sceneQuestions, samePlaceQuestion, presenceQuestions, detailQuestions, workQuestions, placementQuestions, placeQuestions, mainQuestion } from '../shared/questions.js';
 import { selectSubjects, chooseSetting } from '../shared/interpret.js';
 import { askJev } from './jev.js';
 
@@ -34,7 +34,7 @@ export async function decideScene(input = {}, key, request = fetch, legacyReques
     if (result[0] === 200) calls.push({ questions: Object.keys(questions).length, tokens: result[1].tokens, ms: result[1].ms });
     return result;
   };
-  const first = await ask({ ...sceneQuestions(), ...presenceQuestions(), ...details(onStage, {work: work === true, cast: onStage}), ...mainQuestion(onStage) });
+  const first = await ask({ ...sceneQuestions(), ...(context && samePlaceQuestion()), ...presenceQuestions(), ...details(onStage, {work: work === true, cast: onStage}), ...mainQuestion(onStage) });
   if (first[0] !== 200) return first;
   const answers = { ...first[1].answers };
   const cast = [...selectSubjects(answers, new Set(onStage))];

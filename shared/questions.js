@@ -52,17 +52,10 @@ export const EMOTIONS = {
 };
 export const INTENSITY = ['Barely registers', 'A slight flicker of the feeling', 'Clearly felt', 'Strongly felt', 'Overwhelming'];
 
-export const LIGHTS = {
-  daylight: 'Bright, ordinary daylight',
-  golden: 'Warm low sun: sunrise, sunset or golden hour',
-  blue_hour: 'Deep blue dusk just after sunset or before dawn',
-  overcast: 'Soft, grey, cloudy or rainy-day light',
-  night: 'Dark night, moonlight or street lamps',
-  candlelit: 'Warm, dim candle or firelight in the dark',
-  dramatic: 'High-contrast, ominous or stormy light',
-  spooky: 'Eerie, haunted, spooky light',
-  underwater: 'Blue-green light filtered through water',
-  neon: 'Colourful neon, party or disco lights',
+export const SKIES = {
+  light: 'Light: a daytime sky',
+  sunset: 'Sunset or sunrise: a warm, low sun',
+  dark: 'Dark: night, dusk, or a dark storm sky even by day',
 };
 export const LIGHT_DIRECTIONS = {
   front: 'From in front: even and clear', side: 'From one side: shape and long shadows',
@@ -88,8 +81,6 @@ export const CAMERA_MOVES = {
   handheld: 'Shaky and handheld: chaos, panic, action',
 };
 export const GRADES = { neutral: 'Natural colours', warm: 'Warm, golden', cool: 'Cool, blue', green: 'Sickly green', pink: 'Soft pink, dreamy', purple: 'Purple, magical' };
-export const FOG_COLORS = { natural: 'Natural for the light', green: 'Eerie green', purple: 'Purple', pink: 'Pink, dreamy', yellow: 'Dusty yellow or sandy', blue: 'Cold blue' };
-export const MOONS = { none: 'No moon', full: 'Full moon', crescent: 'Crescent moon' };
 export const PRECIPITATION = { clear: 'Nothing: dry weather', rain: 'Rain', snow: 'Snow', hail: 'Hail' };
 // Water beside the stage, behind it as the camera first sees it (client/scene/land.js).
 export const WATERS = { none: 'Away from water', river: 'On the bank of a river or stream', shore: 'On the shore of the sea or a lake (a beach, harbour or lakeside)' };
@@ -105,7 +96,6 @@ export const SUBJECT_LIGHTS = {
 };
 export const SUBJECT_EMISSIONS = { none: 'Nothing', smoke: 'Smoke', sparks: 'Sparks', steam: 'Steam', sparkles: 'Magic sparkles', bubbles: 'Bubbles' };
 // Surroundings height score → metres where the place's sky begins.
-export const SKYLINE = [1, 4, 10, 18, 30];
 export const COLORS = {
   original: 'Its own original color (no color stated for it)', white: 'White', black: 'Black', red: 'Red', orange: 'Orange',
   yellow: 'Yellow', green: 'Green', blue: 'Blue', purple: 'Purple', pink: 'Pink', brown: 'Brown', gray: 'Grey or silver', gold: 'Gold',
@@ -122,15 +112,12 @@ export function sceneQuestions() {
   return {
     'scene.place.setting': choice('What kind of place is this scene in? When the text does not say, infer it from who is there and what they are doing.',
       Object.fromEntries(settings.map(s => [s.id, s.label + ': ' + s.describe]))),
-    'scene.place.skyline': score('How high do the surroundings rise around the scene?', ['Open horizon: sea, plains, sky', 'Low hills, bushes or fields', 'Trees or houses nearby', 'Tall forest or buildings', 'Enclosed: a room, cave or dense forest']),
-    'scene.lighting.mood': choice('Which lighting best tells this moment (time of day and mood)?', LIGHTS),
-    'scene.lighting.direction': choice('Where should the main light come from to suit the mood?', LIGHT_DIRECTIONS),
-    'scene.lighting.rim': score('How strongly should a rim light from behind outline the subjects?', ['None', 'Faint', 'Noticeable', 'Strong', 'Glowing outlines']),
-    'scene.lighting.spotlight': noul('Should a spotlight pick out the main subject, with the rest darker?'),
-    'scene.camera.shot': choice('Which shot best tells this moment?', SHOTS),
+    'scene.lighting.sky': choice('How light is the sky? When the text does not say, infer the most likely.', SKIES),
+    'scene.lighting.direction': choice('Where should the main light come from?', LIGHT_DIRECTIONS),
+    'scene.lighting.spotlight': noul('Should a theatre-style spotlight pick out the main subject, with the rest darker? Only for a stage, a show or a dramatic reveal; sunlight, moonlight and lamps are not spotlights.'),
+    'scene.camera.shot': choice('Which shot best tells this moment? Choose the most dramatic one: when something is powerful, huge, fast or dangerous (a storm, a giant, a chase), film it from low. Go wide only when the place itself has much to show (a forest, mountains, a beach, snowy land, a town); in an open, empty place frame the subjects closer.', SHOTS),
     'scene.camera.side': choice('From which side would a director film this moment?', CAMERA_SIDES),
     'scene.camera.lens': score('Which lens suits this moment?', ['Very wide angle, distorted', 'Wide angle', 'Normal lens', 'Zoomed in, telephoto', 'Strongly zoomed in, flattened']),
-    'scene.camera.tilt': noul('Should the camera tilt to a slanted, uneasy (Dutch) angle?'),
     'scene.camera.move': choice('How does the camera move? Keep it still unless the moment needs movement.', CAMERA_MOVES),
     'scene.look.glow': score('How much should lights and bright things glow?', ['No glow', 'Subtle', 'Soft glow', 'Strong glow', 'Dreamy, blooming']),
     'scene.look.vignette': score('How much should the picture\'s edges darken?', ['Not at all', 'Barely', 'Gently', 'Clearly', 'Heavily, like a spyglass']),
@@ -138,12 +125,9 @@ export function sceneQuestions() {
     'scene.look.miniature': noul('Should the scene have a tiny toy-world (tilt-shift) look?'),
     'scene.fog.density': score('How foggy or hazy is the air? Clear unless the text says or clearly implies fog, mist, haze or smoke.', ['Clear air', 'Slight haze', 'Misty', 'Foggy', 'Dense fog']),
     'scene.fog.ground': noul('Does the text say or clearly imply low mist lying on the ground (a misty morning, a foggy moor)?'),
-    'scene.fog.color': choice('What colour should the fog or haze be?', FOG_COLORS),
     'scene.sky.clouds': score('How cloudy should the visible sky be (clear when no sky is visible)?', ['Clear sky', 'A few clouds', 'Partly cloudy', 'Mostly cloudy', 'Completely overcast']),
-    'scene.sky.moon': choice('Which moon, if any, should show in the visible sky?', MOONS),
     'scene.sky.stars': noul('Should stars show in the visible sky?'),
     'scene.sky.shooting_stars': noul('Should shooting stars cross the visible sky?'),
-    'scene.sky.rainbow': noul('Should a rainbow show in the visible sky?'),
     'scene.precipitation.type': choice('What, if anything, should be falling from the sky?', PRECIPITATION),
     'scene.precipitation.amount': score('How heavy should the rain, snow or hail be?', ['None', 'Light', 'Moderate', 'Heavy', 'Downpour or blizzard']),
     'scene.precipitation.lightning': noul('Should there be thunder and lightning?'),
@@ -153,7 +137,7 @@ export function sceneQuestions() {
     'scene.ground.puddles': score('How wet should the ground be?', ['Dry', 'Damp', 'A few puddles', 'Many puddles', 'Flooded']),
     'scene.ground.current': score('If there is a river or stream, how fast does it flow?', ['Still', 'Slow', 'Gently flowing', 'Fast', 'Rushing rapids']),
     'cast.unlisted': noul('Does the text name a person, creature or object to show that none of these models could stand for: ' +
-      subjects.map(s => s.label).join(', ') + '? The place, ground, water, sky (sun, moon, stars, clouds, rainbow), light and weather don\'t count.'),
+      subjects.map(s => s.label).join(', ') + '? The place, ground, water, sky (sun, moon, stars, clouds), light and weather don\'t count.'),
     ...slotQuestions(),
     ...groupQuestions(),
   };
@@ -171,6 +155,10 @@ export function mainQuestion(ids) {
  * mountains rise in the distance. Its climate and what grows there are its biome's own
  * (shared/catalog/settings.js).
  */
+// Asked when the story has earlier pages: whether this page stays where the last one was. If
+// so the place is kept as built (see chooseSetting in interpret.js) rather than chosen afresh.
+export const samePlaceQuestion = () => ({ 'scene.place.same': noul('Does this page take place in the same place as the previous page?') });
+
 export function placeQuestions(setting) {
   const place = byId.get(setting);
   if (!place?.biome || place.land === false) return {};
@@ -269,7 +257,7 @@ export function detailQuestions(subject, {work = false, cast} = {}) {
   if (clipNames(subject).length > 1) q[id + '.motion'] = choice(`What is ${name} doing?`,
     Object.fromEntries(Object.entries(subject.clips).map(([clip, spec]) => [clip, spec.describe])));
   if (moves(subject)) q[id + '.pace'] = score(`How fast or energetically does ${name} move?`, PACES);
-  if (subject.travel === 'line') q[id + '.travel'] = noul(`Is ${name} moving through the scene from place to place (walking, running, driving along), rather than staying in one spot?`);
+  if (subject.travel === 'line') q[id + '.travel'] = noul(`Is ${name} moving through the scene from place to place (walking, running, swimming, driving along), rather than staying in one spot?`);
   if (subject.travel === 'line' && Object.values(subject.clips ?? {}).some(c => c.speed > 0)) {
     q[id + '.interaction'] = choice(`What is the current movement instruction for ${name}? Walking up to something and then stopping is approach. Following a moving target is follow. Use none if absent, negated or later cancelled.`, {
       none: 'No approach or follow instruction', approach: 'Walk up to another object, then stop beside it', follow: 'Keep following another object as it moves',
