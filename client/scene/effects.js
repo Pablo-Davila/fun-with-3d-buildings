@@ -17,21 +17,20 @@ export const LIGHT_PRESETS = {
   sunset: light(0xffffff, 2.8, 16, .45, 1.05, 1, 0xffe9d1, 5, 1.5, .8, 0xf2e2d4),
   dark: light(0x8aa4ff, .35, 40, .1, .75, .3, 0x4a5878, -20, 1, .5, 0x8592a6),
 };
-// `focus` frames the main subject instead of everyone; `aim` is the height aimed at (share of the box);
-// `subject` is the least share of the frame's height the main subject fills when everyone is framed.
-// elevation: degrees above the aim point (near eye level unless the shot is a high one); floor: lowest
-// camera height above the ground beneath it, in metres (default SHOT_FLOOR).
+// Camera shots. Each frames the measured box of the whole cast, or of its main subject (`main`),
+// so that it fills `fill` of the visible picture (its height or width, whichever is larger on
+// screen), seen from `elevation` degrees above the point aimed at, `aim` of the way up the box.
+// A cast shot comes closer when the main subject would fill less than `least` of the picture.
+// floor: lowest camera height above the ground beneath it, in metres (default SHOT_FLOOR).
 export const SHOT_FLOOR = 1;
-// Overall camera distance: every shot (and the least size of the main subject) is scaled by it.
-export const SHOT_REACH = 1.3;
 export const SHOT_PRESETS = {
-  wide: { distance: 2.5, elevation: 12, aim: .7, subject: .19 },
-  medium: { distance: 1.9, elevation: 9, aim: .75, subject: .35 },
-  close: { distance: 1.4, elevation: 6, aim: .7, focus: true },
-  extreme_close: { distance: .7, elevation: 3, aim: .95, focus: true },
-  low: { distance: 1.7, elevation: -2, aim: .75, floor: .25, subject: .35 },
-  high: { distance: 2.3, elevation: 50, aim: .6, subject: .17 },
-  ground: { distance: 1.55, elevation: 1, aim: .15, floor: .1, subject: .22 },
+  wide: { fill: .24, least: .15, elevation: 12, aim: .7 },
+  medium: { fill: .31, least: .27, elevation: 9, aim: .75 },
+  close: { fill: .42, main: true, elevation: 6, aim: .7 },
+  extreme_close: { fill: .85, main: true, elevation: 3, aim: .95 },
+  low: { fill: .35, least: .27, elevation: -2, aim: .75, floor: .25 },
+  high: { fill: .26, least: .13, elevation: 50, aim: .6 },
+  ground: { fill: .38, least: .17, elevation: 1, aim: .15, floor: .1 },
 };
 // The sky's sunlight (@pmndrs/sky, physical) at a high sun and the package's default exposure
 // (40), in three.js light units: a light preset's keyIntensity is relative to it, and the sky's

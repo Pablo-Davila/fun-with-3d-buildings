@@ -132,7 +132,6 @@ export class Subject {
     this.template = this.prepare(this.vrm ? gltf.scene : cloneSkinned(gltf.scene), shape);
     this.state = { scale: 0, x: 0, y: 0, z: 0, yaw: 0, pace: 1, travel: 0, toggle: 0, spin: 0, wheel: 0, clips: {}, gestures: {}, pose: {}, color: new THREE.Color() };
     this.travelled = 0;
-    this.velocity = new THREE.Vector3();  // the first one's travel over the ground (m/s), from the asset's speed
     this.leaving = false;
     this.home = new THREE.Vector3();
     this.heading = 0;
@@ -338,12 +337,22 @@ export class Subject {
 
   // One copy's box in the world, from the subject's measured size: three.js's box of
   // an animated (skinned) model is wrong when the file scales its meshes.
-  instanceBox({ pivot }, box = new THREE.Box3()) {
-    const at = pivot.getWorldPosition(new THREE.Vector3()), scale = pivot.getWorldScale(new THREE.Vector3()).y;
+  // full: at its full size, as if done growing in.
+  instanceBox({ pivot, grow }, box = new THREE.Box3(), { full = false } = {}) {
+    const at = pivot.getWorldPosition(new THREE.Vector3()), scale = pivot.getWorldScale(new THREE.Vector3()).y / (full ? grow : 1);
     const body = this.def.actions ? Math.min(this.size.x, this.size.y * .35) : this.size.x;
     const half = Math.max(body, this.size.z) * scale / 2;
     box.min.set(at.x - half, at.y, at.z - half);
     box.max.set(at.x + half, at.y + this.size.y * scale, at.z + half);
+    return box;
+  }
+
+  // The subject as drawn now: the boxes of its showing copies, wherever they have got to
+  // (walking, flying, afloat), at their full size (not part-way through growing in or out).
+  bounds(box = new THREE.Box3()) {
+    const one = new THREE.Box3();
+    box.makeEmpty();
+    for (const instance of this.instances) if (instance.grow > .05) box.union(this.instanceBox(instance, one, { full: true }));
     return box;
   }
 
@@ -413,7 +422,6 @@ export class Subject {
     const clipSpeed = Object.entries(def.clips ?? {}).reduce((sum, [name, spec]) => sum + (s.clips[name] ?? 0) * (spec.speed ?? 0), 0);
     const speed = (def.speed ?? clipSpeed) * s.pace * s.travel;
     this.travelled += speed * dt;
-    this.velocity.set(0, 0, 0);
     s.wheel += speed * dt / (def.wheels?.radius ?? 1);
 
     // Clips missing from the plan ease out like any other.
@@ -462,7 +470,6 @@ export class Subject {
           this.root.localToWorld(groundPoint);
           pivot.position.y += stage.heightAt(groundPoint.x, groundPoint.z) - this.root.position.y;
         }
-        if (i === 0) this.velocity.set(Math.sin(heading), 0, Math.cos(heading)).multiplyScalar(speed * s.travel);
       } else if (def.travel === 'circle') {
         // A wandering loop round the stage: its distance from the middle swells and dips as it
         // goes, so the path curves in and out, and it rises and dips by a share of it. Turned
@@ -475,7 +482,6 @@ export class Subject {
         const [x, z] = at(angle), [ax, az] = at(angle + .01);
         pivot.position.set(x, this.elevation + radius * (.17 * Math.sin(time * .8 + instance.phase) + .11 * Math.sin(angle * 3 + instance.phase) + (i % 2) * .25), z);
         pivot.rotation.y = Math.atan2(ax - x, az - z);
-        if (i === 0) this.velocity.set(ax - x, 0, az - z).normalize().multiplyScalar(speed);
       }
       pivot.rotation.x = pivot.rotation.z = 0;
       // Wings fold and open: the model squashes along the flap axis.

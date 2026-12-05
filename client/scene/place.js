@@ -120,7 +120,7 @@ export function createPlace(scene, { camera, sun: light, environment, renderer, 
   // The land is created the first time a place is outdoors.
   let land = null;
   const groundOf = (x, z) => land ? land.groundAt(x, z) : 0;
-  const plantState = { extent: 0, lanes: [], lanesKey: '', view: { x: 0, z: 0 } };
+  const plantState = { extent: 0, lanes: [], lanesKey: '', view: { x: 0, z: 0 }, sweep: null };
   // No further than the land is drawn. Tiles are generated within threejs-scatter's per-frame
   // build budget, but a tile is never split: smaller tiles than its default (64 m) keep each
   // one's work inside a frame, so plants stream in without stalls.
@@ -138,7 +138,26 @@ export function createPlace(scene, { camera, sun: light, environment, renderer, 
     const t = length > 0 ? THREE.MathUtils.clamp((x * view.x + z * view.z) / length, 0, 1) : 0;
     return Math.hypot(x - t * view.x, z - t * view.z) - extent;
   };
-  const density = (name, x, z) => fromView(x, z) < clearing(name) || plantState.lanes.some(lane => fromLane(lane, x, z) < clearing(name)) ? 0 : land.plantsAt(x, z);
+  // How far (x, z) is outside the ground a following shot sweeps: the view carried along the
+  // followed traveller's lane (from its middle, `length` each way), as wide as the cast reaches.
+  const toSegment = (x, z, ax, az, bx, bz) => {
+    const ex = bx - ax, ez = bz - az, length = ex * ex + ez * ez;
+    const t = length > 0 ? THREE.MathUtils.clamp(((x - ax) * ex + (z - az) * ez) / length, 0, 1) : 0;
+    return Math.hypot(x - ax - t * ex, z - az - t * ez);
+  };
+  const fromSweep = (x, z) => {
+    const { sweep, view, extent } = plantState;
+    if (!sweep) return Infinity;
+    const qx = x - sweep.x, qz = z - sweep.z, L = sweep.length, det = view.x * sweep.dz - view.z * sweep.dx;
+    if (Math.abs(det) > 1e-6) {
+      const along = (qx * sweep.dz - qz * sweep.dx) / det, across = (view.x * qz - view.z * qx) / det;
+      if (along >= 0 && along <= 1 && Math.abs(across) <= L) return -extent;
+    }
+    const [ax, az, bx, bz] = [-L * sweep.dx, -L * sweep.dz, L * sweep.dx, L * sweep.dz];
+    return Math.min(toSegment(qx, qz, ax, az, bx, bz), toSegment(qx, qz, ax + view.x, az + view.z, bx + view.x, bz + view.z),
+      toSegment(qx, qz, ax, az, ax + view.x, az + view.z), toSegment(qx, qz, bx, bz, bx + view.x, bz + view.z)) - extent;
+  };
+  const density = (name, x, z) => fromView(x, z) < clearing(name) || fromSweep(x, z) < clearing(name) || plantState.lanes.some(lane => fromLane(lane, x, z) < clearing(name)) ? 0 : land.plantsAt(x, z);
   const status = { baking: 0 };  // plant sets being made (their impostors bake meanwhile)
   let layers = [], grownFor = null, plantedFor = -1, bakes = Promise.resolve();
   // Compiles the plants' shaders before they show: a scatter that is never drawn makes
@@ -208,10 +227,11 @@ export function createPlace(scene, { camera, sun: light, environment, renderer, 
      * eases). key: the DirectionalLight lighting the scene now (the sun, or the moon at night). skyLight 0–1: how much of the sky's light gets through its clouds. foam: the water's foam colour (a Color). side: the
      * camera side's azimuth (a new place puts its water opposite it). extent: how far the
      * cast reaches; lanes: the lines travellers walk (stage.js), kept clear of plants too;
-     * view: where the shot stands, before it moves (local x, z). Returns whether the place
+     * view: where the shot stands, before it moves (local x, z); sweep: the lane a following shot moves
+     * along (as stage.js lanes, its middle relative to the followed subject), or null. Returns whether the place
      * is outdoors (drawn).
      */
-    update(dt, { setting, build, ground, wind, seaWind, key, skyLight, foam, side, extent, lanes, view }) {
+    update(dt, { setting, build, ground, wind, seaWind, key, skyLight, foam, side, extent, lanes, view, sweep }) {
       state.indoor = damp(state.indoor, setting && !setting.biome ? 1 : 0, 3, dt);
       const outdoors = Boolean(setting?.biome) && state.indoor < .5;
       root.visible = outdoors;
@@ -235,10 +255,10 @@ export function createPlace(scene, { camera, sun: light, environment, renderer, 
       if (planted) {
         if (land.biome && land.biome !== grownFor) grow(land.biome);
         const reach = Math.ceil(extent);
-        const lanesKey = JSON.stringify(lanes.map(lane => Object.values(lane).map(v => Math.round(v * 10))));
+        const lanesKey = JSON.stringify([...lanes, ...sweep ? [sweep] : []].map(lane => Object.values(lane).map(v => Math.round(v * 10))));
         const moved = Math.hypot(view.x - plantState.view.x, view.z - plantState.view.z) > VIEW_SLACK * (plantState.extent + CAST_CLEARING);
         if (land.version !== plantedFor || reach > plantState.extent || lanesKey !== plantState.lanesKey || moved) {
-          Object.assign(plantState, { extent: Math.max(reach, land.version === plantedFor ? plantState.extent : 0), lanes, lanesKey, view: { x: view.x, z: view.z } });
+          Object.assign(plantState, { extent: Math.max(reach, land.version === plantedFor ? plantState.extent : 0), lanes, lanesKey, view: { x: view.x, z: view.z }, sweep });
           plantedFor = land.version;
           scatter.regenerate();
         }

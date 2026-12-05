@@ -6,7 +6,7 @@ import { sure } from '/shared/interpret.js';
 import { Subject, setupLoader, prefetch, trackRadius } from './subject.js';
 import {updateInteractions} from './interaction.js';
 import {continuingParticipants, layoutSubjects} from './layout.js';
-import { WIND_DIRECTION, windSpeed, GUST, LIGHT_PRESETS, SUN_LUX, SHOT_PRESETS, SHOT_FLOOR, SHOT_REACH, LENS_FOV, GRADE_TINTS, blendPresets, blendColors, motionUniforms } from './effects.js';
+import { WIND_DIRECTION, windSpeed, GUST, LIGHT_PRESETS, SUN_LUX, SHOT_PRESETS, SHOT_FLOOR, LENS_FOV, GRADE_TINTS, blendPresets, blendColors, motionUniforms } from './effects.js';
 import { createPost } from './post.js';
 import { Sky, generateStarCatalog } from '@pmndrs/sky';
 import { createParticles } from './particles.js';
@@ -32,9 +32,10 @@ const SKY_EXPOSURE = 24;
 // wash out white) is a deep storybook blue; sunsets stay golden.
 const SKY_RAYLEIGH = [.8e-3, 5e-3, 35e-3];
 const MAIN_MARGIN = .15, CUT = .12, SETTLE = .35, CAST_WAIT = 6;
-// The camera eases toward a new framing at this rate (per second); on a follow it also
-// moves with the subject at the subject's own speed, so it keeps pace however fast.
+// The camera eases toward a change of framing at this rate (per second).
 const CAMERA_EASE = 2;
+// The least size (metres) a shot frames, so a tiny subject isn't filled edge to edge.
+const LEAST_FRAMED = .6;
 const DRAFT = [.1, .3, 2];  // how deep water a floating model needs: this share of its height, within these metres
 const draft = height => THREE.MathUtils.clamp(DRAFT[0] * height, DRAFT[1], DRAFT[2]);
 // An orbit turns this far round the scene (radians, about 70°), easing in and out like the push-in.
@@ -359,47 +360,45 @@ export async function createStage(canvas) {
     }
     const present = [...subjects.values()].filter(s => s && !s.leaving);
     stage.extent = Math.max(4, ...present.map(s => s.home.length() + Math.max(s.footprint.width, s.footprint.depth) / 2));
-    // The ground travellers walk: x, z (the middle), dx, dz (the heading), length (each way), width (each side).
-    // Each walks out along its heading and back one lane over to its left, turning round
-    // at the ends (subject.js), so its ground is centred one turn's radius to the left.
-    stage.lanes = present.filter(s => s.def.travel === 'line' && !s.interaction && s.plan.travel > .1).map(s => {
-      const radius = trackRadius(s.footprint), dx = Math.sin(s.heading), dz = Math.cos(s.heading);
-      return {
-        x: s.home.x + dz * radius, z: s.home.z - dx * radius, dx, dz,
-        length: (s.layoutPathLength ?? stage.pathLength) + radius, width: Math.max(s.footprint.width, s.footprint.depth) / 2 + radius,
-      };
-    });
+    stage.lanes = present.filter(travels).map(laneOf);
+  }
+  // The ground travellers walk: x, z (the middle), dx, dz (the heading), length (each way), width (each side).
+  // Each walks out along its heading and back one lane over to its left, turning round
+  // at the ends (subject.js), so its ground is centred one turn's radius to the left.
+  const travels = s => s.def.travel === 'line' && !s.interaction && s.plan.travel > .1;
+  function laneOf(s) {
+    const radius = trackRadius(s.footprint), dx = Math.sin(s.heading), dz = Math.cos(s.heading);
+    return {
+      x: s.home.x + dz * radius, z: s.home.z - dx * radius, dx, dz,
+      length: (s.layoutPathLength ?? stage.pathLength) + radius, width: Math.max(s.footprint.width, s.footprint.depth) / 2 + radius,
+    };
   }
 
-  // Camera: fit the subjects' layout box, blended across Jev's shot distribution,
-  // seen from the chosen side, then moved (follow, push in, orbit…) over time.
-  // right/bottom: pixels covered by the readings panel and the composer.
+  /*
+   * Camera: every shot measures what it frames as drawn now (the whole cast, or its main subject)
+   * and stands as far off as makes that fill the shot's share of the visible picture (effects.js
+   * SHOT_PRESETS), from the chosen side; the answers' shots are blended by their chances. So the
+   * camera keeps whatever it frames in the picture wherever it goes: walking, flying, afloat, up
+   * a slope. The moves (push in, orbit…) play over time on top.
+   * right/bottom: pixels covered by the readings panel and the composer.
+   */
   const view = { width: 1, height: 1, right: 0, bottom: 0 };
   function offsetView() {
     camera.aspect = view.width / Math.max(1, view.height);
     camera.setViewOffset(view.width, view.height, view.right / 2, view.bottom / 2, view.width, view.height);
     camera.updateProjectionMatrix();
   }
-  const goal = { position: new THREE.Vector3(0, 1.6, 7), target: new THREE.Vector3(0, .9, 0), azimuth: .18, side: .18, main: null, shoulder: null, ride: new THREE.Vector3(), spot: new THREE.Vector3(0, 1.6, 7) };
+  // spot: where the shot stands with its main subject back where it stands (so a shot that keeps
+  // up with a traveller is one view for the plants to keep clear); sweep: that traveller's lane.
+  // anchor: the middle of the main subject as drawn now, which the camera moves with.
+  const goal = { position: new THREE.Vector3(0, 1.6, 7), target: new THREE.Vector3(0, .9, 0), anchor: new THREE.Vector3(), azimuth: .18, side: .18, main: null, shoulder: null, spot: new THREE.Vector3(0, 1.6, 7), sweep: null };
   let moveStarted = 0, easeUntil = 0, castFrom = 0;
-  // The last frame's framing, and when a pending cut is taken (0 for none).
-  const cut = { position: new THREE.Vector3(), target: new THREE.Vector3(), at: 0, now: null };
-  // A circling flier is framed where it flies: half its loop across, and the height band it rises and dips through.
-  const flightBox = s => {
-    const r = s.loopRadius(stage);
-    return new THREE.Box3(new THREE.Vector3(-r * .5, Math.max(0, s.elevation - .3 * r), -r * .5), new THREE.Vector3(r * .5, s.elevation + s.footprint.height + .55 * r, r * .5));
-  };
-  const boxOf = s => {
-    const p = s.footprint;
-    return s.def.travel === 'circle'
-      ? flightBox(s)
-      : new THREE.Box3(new THREE.Vector3(s.home.x - p.width / 2, s.elevation + s.home.y, s.home.z - p.depth / 2), new THREE.Vector3(s.home.x + p.width / 2, p.height + s.home.y, s.home.z + p.depth / 2));
-  };
-  // Where a subject is drawn: inside the fitted rig when the rig stands in for it,
-  // otherwise its laid-out footprint. Null when the rig draws it as part of another
-  // (a held tool).
-  const drawnBox = s => {
-    if (!workHidden.has(s.def.id)) return boxOf(s);
+  // The last frame's framing (relative to its anchor), anchor and main subject, and when a pending cut is taken (0 for none).
+  const cut = { position: new THREE.Vector3(), target: new THREE.Vector3(), anchor: new THREE.Vector3(), main: null, at: 0, now: null };
+  // What a shot measures of a subject: its copies as drawn now, or inside the fitted rig when the
+  // rig stands in for it. Null when the rig draws it as part of another (a held tool).
+  const boundsOf = s => {
+    if (!workHidden.has(s.def.id)) { const box = s.bounds(); return box.isEmpty() ? null : box; }
     let part = null;
     workRoot?.traverse(node => { if (!part && node.userData.subjectId === s.def.id) part = node; });
     const box = part && new THREE.Box3().setFromObject(part);
@@ -407,24 +406,17 @@ export async function createStage(canvas) {
   };
   function frame(time) {
     const cam = plan?.camera ?? { shot: { medium: 1 }, side: { front: 1 }, move: { still: 1 } };
-    // Circling flyers pass through the shot, so they are framed only when nothing is grounded.
-    const all = [...subjects.values()].filter(s => s && !s.leaving);
-    const grounded = all.filter(s => s.def.travel !== 'circle');
-    const live = grounded.length ? grounded : all;
+    const cast = [...subjects.values()].filter(s => s && !s.leaving);
     // The main subject: the one the story is about; presence only breaks ties. The
     // current one stays until another clearly outranks it.
     const rank = s => (s.plan.focus ?? 0) + .1 * s.plan.presence;
-    const ranked = [...live].sort((a, b) => rank(b) - rank(a));
+    const ranked = [...cast].sort((a, b) => rank(b) - rank(a));
     if (goal.main && ranked.includes(goal.main) && rank(ranked[0]) < rank(goal.main) + MAIN_MARGIN) ranked.splice(0, 0, ...ranked.splice(ranked.indexOf(goal.main), 1));
     const main = ranked[0] ?? null;
-    const box = new THREE.Box3(), focus = (main && drawnBox(main)) ?? new THREE.Box3();
-    // Where each stands: a traveller passes through the shot (a follow keeps up with it).
-    for (const s of live) {
-      const b = drawnBox(s);
-      if (b) box.union(b);
-    }
-    if (box.isEmpty()) box.set(new THREE.Vector3(-1.5, 0, -1), new THREE.Vector3(1.5, 1.8, 1));
-    if (focus.isEmpty()) focus.copy(box);
+    const castBox = new THREE.Box3();
+    for (const s of cast) { const box = boundsOf(s); if (box) castBox.union(box); }
+    if (castBox.isEmpty()) castBox.set(new THREE.Vector3(-1.5, 0, -1), new THREE.Vector3(1.5, 1.8, 1));
+    const mainBox = (main && boundsOf(main)) ?? castBox.clone();
 
     // A move plays only as far as Jev is sure of it; otherwise the camera holds still.
     const t = time - moveStarted, ease = THREE.MathUtils.smoothstep(t, 0, 12);
@@ -434,56 +426,48 @@ export async function createStage(canvas) {
     const azimuth = goal.side + (m.orbit ?? 0) * ORBIT_ARC * ease + (m.pan ?? 0) * .4 * Math.sin(t * .2);
     const reach = 1 + (m.push_in ?? 0) * (THREE.MathUtils.lerp(1.2, .7, ease) - 1) + (m.pull_back ?? 0) * (THREE.MathUtils.lerp(.75, 1.35, ease) - 1);
 
-    const aspect = (view.width - view.right) / Math.max(1, view.height - view.bottom), tan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    // How far off a box fills `share` of the visible picture (its height or width, whichever is
+    // larger on screen), and the point a shot aims at in it.
+    const visible = 1 - view.bottom / Math.max(1, view.height), aspect = (view.width - view.right) / Math.max(1, view.height - view.bottom);
+    const tan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    const distanceToFill = (box, share) => {
+      const size = box.getSize(new THREE.Vector3());
+      return Math.max(size.y / (2 * tan * visible), size.x / (2 * tan * aspect * visible), LEAST_FRAMED / (2 * tan * visible)) / share + size.z / 2;
+    };
+    const aimIn = (box, aim) => box.getCenter(new THREE.Vector3()).setY(THREE.MathUtils.lerp(box.min.y, box.max.y, aim));
     goal.position.set(0, 0, 0); goal.target.set(0, 0, 0);
     let total = 0;
     for (const [name, w] of Object.entries(cam.shot)) {
       if (w < .01) continue;
-      const preset = SHOT_PRESETS[name], b = preset.focus ? focus : box;
-      const size = b.getSize(new THREE.Vector3()), center = b.getCenter(new THREE.Vector3());
-      const visible = 1 - view.bottom / Math.max(1, view.height);
-      const fit = Math.max(size.y / 2 / (tan * visible), size.x / 2 / (tan * aspect * visible), .3) * 1.3 + size.z / 2;
-      let distance = fit * preset.distance * reach * SHOT_REACH;
-      const look = new THREE.Vector3(center.x, b.min.y + size.y * preset.aim, center.z);
-      // Keep the main subject large enough: when the whole stage would leave it too
-      // small, come closer and turn toward it.
-      if (preset.subject && main) {
-        const own = focus.getSize(new THREE.Vector3()), near = (own.y / (2 * tan * visible * preset.subject) + own.z / 2) * reach * SHOT_REACH;
-        if (near < distance) {
-          look.lerp(focus.getCenter(new THREE.Vector3()).setY(focus.min.y + own.y * preset.aim), 1 - near / distance);
-          distance = near;
-        }
-      }
-      const elevation = THREE.MathUtils.degToRad(preset.elevation);
+      const shot = SHOT_PRESETS[name], box = shot.main ? mainBox : castBox;
+      let distance = distanceToFill(box, shot.fill) * reach;
+      const look = aimIn(box, shot.aim);
+      // Come closer, turning toward the main subject, when the cast would leave it too small.
+      const near = shot.least ? distanceToFill(mainBox, shot.least) * reach : Infinity;
+      if (near < distance) { look.lerp(aimIn(mainBox, shot.aim), 1 - near / distance); distance = near; }
+      const elevation = THREE.MathUtils.degToRad(shot.elevation);
       const position = look.clone().add(new THREE.Vector3(Math.sin(azimuth) * Math.cos(elevation), Math.sin(elevation), Math.cos(azimuth) * Math.cos(elevation)).multiplyScalar(distance));
-      position.y = Math.max(position.y, place.heightAt(position.x, position.z) + (preset.floor ?? SHOT_FLOOR));
+      position.y = Math.max(position.y, place.heightAt(position.x, position.z) + (shot.floor ?? SHOT_FLOOR));
       goal.position.addScaledVector(position, w); goal.target.addScaledVector(look, w); total += w;
     }
     goal.position.divideScalar(total || 1); goal.target.divideScalar(total || 1);
-    // Where the shot stands before the moves below carry it about: the plants keep off the ground between here and the cast.
-    goal.spot.copy(goal.position);
+    goal.anchor.copy(mainBox.getCenter(new THREE.Vector3()));
+    // The plants keep off the ground between the shot and the cast, and along a traveller's lane as the shot keeps up with it.
+    const away = main ? mainBox.getCenter(new THREE.Vector3()).sub(main.home).setY(0) : new THREE.Vector3();
+    goal.spot.copy(goal.position).sub(away);
+    const lane = main && travels(main) && laneOf(main);
+    goal.sweep = lane ? { ...lane, x: lane.x - main.home.x, z: lane.z - main.home.z } : null;
 
     // Over the shoulder: from just behind a second character, looking at the main one.
     const shoulder = cam.side.over_shoulder ?? 0;
-    const other = shoulder > .01 && ranked.length > 1 ? drawnBox(ranked[1]) : null;
+    const other = shoulder > .01 && ranked.length > 1 ? boundsOf(ranked[1]) : null;
     goal.shoulder = other ? ranked[1] : null;
     if (goal.shoulder) {
-      const at = other.getCenter(new THREE.Vector3()), to = focus.getCenter(new THREE.Vector3());
-      const away = at.clone().sub(to).setY(0).normalize(), across = new THREE.Vector3(-away.z, 0, away.x);
-      const position = at.clone().addScaledVector(away, 1.8 + other.getSize(new THREE.Vector3()).z / 2).addScaledVector(across, .9).setY(other.max.y);
+      const at = other.getCenter(new THREE.Vector3()), to = mainBox.getCenter(new THREE.Vector3());
+      const back = at.clone().sub(to).setY(0).normalize(), across = new THREE.Vector3(-back.z, 0, back.x);
+      const position = at.clone().addScaledVector(back, 1.8 + other.getSize(new THREE.Vector3()).z / 2).addScaledVector(across, .9).setY(other.max.y);
       goal.position.lerp(position, shoulder);
-      goal.target.lerp(to.setY(focus.min.y + focus.getSize(new THREE.Vector3()).y * .6), shoulder);
-    }
-    // Follow: aim at where the main subject actually is as it travels (a rig plays in place).
-    // A follow keeps up with the main subject when it is the likeliest move (part of one would
-    // let a traveller sail out of the shot).
-    const likeliest = Object.entries(cam.move).reduce((a, b) => b[1] > a[1] ? b : a, ['still', 0])[0];
-    const follow = likeliest === 'follow' ? 1 : 0;
-    goal.ride.set(0, 0, 0);
-    if (follow > .01 && main?.instances[0] && !workHidden.has(main.def.id)) {
-      goal.ride.copy(main.velocity).multiplyScalar(follow);
-      const shift = main.instances[0].pivot.position.clone().setY(0).sub(main.home.clone().setY(0)).multiplyScalar(follow);
-      goal.position.add(shift); goal.target.add(shift);
+      goal.target.lerp(aimIn(mainBox, .6), shoulder);
     }
     // Handheld: a small wandering shake.
     const shake = (m.handheld ?? 0) * .06;
@@ -497,11 +481,11 @@ export async function createStage(canvas) {
       goal.position.copy(INTRO_VIEW.position).sub(INTRO_VIEW.target).multiplyScalar(Math.max(1, 2 / visibleWidth)).add(INTRO_VIEW.target)
         .lerp(CLOSE_VIEW.position, close);
     }
-    // The shoulder, follow and shake moves can carry the framing over higher ground.
+    // The shoulder and shake moves can carry the framing over higher ground.
     if (!intro.active) goal.position.y = Math.max(goal.position.y, cameraFloor(goal.position));
     goal.azimuth = azimuth;
     goal.main = main;
-    return box;
+    return castBox;
   }
 
   // While the start screen shows, the land is made and then every shader the scene can draw is
@@ -652,7 +636,7 @@ export async function createStage(canvas) {
     // Indoors the fill lights the room; outdoors the sky does (moonlight's fill at night), and
     // the fill only carries lightning.
     fill.intensity = (skyShown.outdoors ? 0 : now.fill * dim) + now.flash;
-    const focusBox = goal.main && drawnBox(goal.main);
+    const focusBox = goal.main && boundsOf(goal.main);
     if (focusBox) {
       const top = focusBox.getCenter(new THREE.Vector3());
       spot.target.position.copy(top);
@@ -669,7 +653,7 @@ export async function createStage(canvas) {
     const outdoors = place.update(dt, {
       setting: shown ? byId.get(p.setting) ?? null : null, build: p?.build ?? null,
       ground: { snow: p?.ground.snow ?? 0, puddles: p?.ground.puddles ?? 0, current: p?.ground.current ?? 0 },
-      wind: now.wind * gust, seaWind: p?.wind ?? .1, key: moonlight.moon.light.intensity > key.intensity ? moonlight.moon.light : key, skyLight, foam: now.foam, side: goal.side, extent: stage.extent, lanes: stage.lanes, view: goal.spot,
+      wind: now.wind * gust, seaWind: p?.wind ?? .1, key: moonlight.moon.light.intensity > key.intensity ? moonlight.moon.light : key, skyLight, foam: now.foam, side: goal.side, extent: stage.extent, lanes: stage.lanes, view: goal.spot, sweep: goal.sweep,
     });
     // Outdoors the sky fills the background, its sun where the key light comes from; it re-bakes
     // only when its sun or haze has moved; it also lights the models softly.
@@ -756,11 +740,15 @@ export async function createStage(canvas) {
     for (const source of sources) for (const { effect, amount } of source.emit) wanted.push({ key: source.key + ':' + effect, effect, amount, position: source.position });
     particles.update(dt, wanted, blowing);
 
-    // Continuous changes (a follow, an orbit) ease; a jump in the framing (a new shot) is
-    // a cut once the new framing holds still. The start screen's moves always ease.
+    // The camera moves with its anchor (the main subject as it walks, flies or floats), so it never
+    // trails behind; the framing round the anchor eases toward a change, and a jump in it (larger
+    // than CUT of the viewing distance in one frame: a new shot) is a cut once the new framing
+    // holds still. The start screen's moves always ease.
     if (intro.active) easeUntil = time + 2.5;
-    const jump = goal.position.distanceTo(cut.position) + goal.target.distanceTo(cut.target) > CUT * goal.position.distanceTo(goal.target);
-    cut.position.copy(goal.position); cut.target.copy(goal.target);
+    const carried = goal.main === cut.main ? goal.anchor.clone().sub(cut.anchor) : new THREE.Vector3();
+    const framed = goal.position.clone().sub(goal.anchor), aimed = goal.target.clone().sub(goal.anchor);
+    const jump = framed.distanceTo(cut.position) + aimed.distanceTo(cut.target) > CUT * goal.position.distanceTo(goal.target);
+    cut.position.copy(framed); cut.target.copy(aimed); cut.anchor.copy(goal.anchor); cut.main = goal.main;
     if (jump && time > easeUntil) cut.at = time + SETTLE;
     // Cut once to a new page, rather than reframing as each of its models arrives.
     const castReady = order.every(id => subjects.get(id) !== null) || time - castFrom > CAST_WAIT;
@@ -776,8 +764,8 @@ export async function createStage(canvas) {
         orbit.target.copy(goal.target);
         cut.at = 0;
       } else if (!cut.at) {
-        camera.position.addScaledVector(goal.ride, dt).lerp(goal.position, 1 - Math.exp(-CAMERA_EASE * dt));
-        orbit.target.addScaledVector(goal.ride, dt).lerp(goal.target, 1 - Math.exp(-CAMERA_EASE * dt));
+        camera.position.add(carried).lerp(goal.position, 1 - Math.exp(-CAMERA_EASE * dt));
+        orbit.target.add(carried).lerp(goal.target, 1 - Math.exp(-CAMERA_EASE * dt));
       }
     }
     if (!held) camera.fov = now.fov;
