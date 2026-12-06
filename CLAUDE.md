@@ -10,5 +10,6 @@ A children's storybook, page by page: typing a page → TypeSafe Jev answers typ
 - A model only the interface shows (the start screen's book) goes in `UI_MODELS` in `shared/catalog/index.js`, not the catalog, so Jev is never asked about it.
 - Saved stories store each page's plan (the output of `interpret()`), so a change to the plan's shape must keep older saved plans loadable.
 - Every request costs Jev credit (about 26k input tokens, plus up to ~1.5k of story context; ~$0.001). Keep question text short and put shared guidance in `STATE_TASK`.
-- The key lives only in the gitignored `.env`, read by the Node server; never put it in client code or committed files.
-- Commands: `npm start` (port 4173, `PORT=…` to change; restarts itself when a server or shared file changes), `npm test`, `npm run assets`, `npm run docs`, `npm run probe -- "text"` (add `--story "page 1" "page 2"` to draw pages in sequence).
+- With `OPENAI_KEY`, a fast OpenAI model (`server/describe.js`) first writes scene notes Jev reads beside the page (state `scene`); they are model inference like Jev's answers, so code must never read them to choose anything. Fix wrong notes in `DESCRIBE_TASK` or the schema.
+- The keys (`TYPESAFE_API_KEY`, `OPENAI_KEY`) live only in the gitignored `.env`, read by the Node server; never put them in client code or committed files.
+- Commands: `npm start` (port 4173, `PORT=…` to change; restarts itself when a server or shared file changes), `npm test`, `npm run assets`, `npm run docs`, `npm run probe -- "text"` (add `--story "page 1" "page 2"` to draw pages in sequence, `--no-notes` to skip scene notes, `--show-notes` to print them).
