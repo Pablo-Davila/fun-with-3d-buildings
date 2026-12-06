@@ -414,6 +414,9 @@ export async function createStage(canvas) {
   // What a shot measures of a subject: its copies as drawn now, or inside the fitted rig when the
   // rig stands in for it. Null when the rig draws it as part of another (a held tool).
   const boundsOf = s => {
+    // A give is framed where everyone is standing. The rig walks and the held object
+    // rises and falls; measuring those moving boxes makes the camera chase them.
+    if (workRig?.scenario?.profile === 'give') { const box = s.bounds(); return box.isEmpty() ? null : box; }
     if (!workHidden.has(s.def.id)) { const box = s.bounds(); return box.isEmpty() ? null : box; }
     let part = null;
     workRoot?.traverse(node => { if (!part && node.userData.subjectId === s.def.id) part = node; });
