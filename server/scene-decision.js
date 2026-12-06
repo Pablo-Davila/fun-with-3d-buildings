@@ -2,6 +2,7 @@ import { subjects, byId } from '../shared/catalog/index.js';
 import { STATE_TASK, PAGE_CHARS, storyContext, sceneQuestions, samePlaceQuestion, categoryQuestions, castQuestions, detailQuestions, workQuestions, placementQuestions, placeQuestions, mainQuestion } from '../shared/questions.js';
 import { selectSubjects, chooseSetting, wantedCategories, pickUnstated } from '../shared/interpret.js';
 import { askJev } from './jev.js';
+import { describeScene } from './describe.js';
 
 const details = (ids, options) => Object.assign({}, ...ids.map(id => detailQuestions(byId.get(id), options)));
 
@@ -9,6 +10,8 @@ const details = (ids, options) => Object.assign({}, ...ids.map(id => detailQuest
  * page: the text of the page being drawn. story: the earlier pages, oldest
  * first, sent to Jev as context. active: subject ids on stage in the browser.
  * setting: the place shown in the browser (null for none).
+ * key: the TypeSafe key, or { typesafe, openai }; with an OpenAI key, a fast model first writes
+ *    scene notes for the page (server/describe.js), which Jev reads beside it.
  * 1. The scene questions, whether the page is about anything of each catalog category, the
  *    model questions of the categories already on stage, and the details of the subjects on
  *    stage (and which of them is the main one): steady typing costs this one round trip.
@@ -25,13 +28,15 @@ export async function decideScene(input = {}, key, request = fetch, legacyReques
   const { page = input?.draft, story = [], active = [], setting = null, built = true, work = false } = input ?? {};
   if (typeof page !== 'string' || !page.trim() || page.length > PAGE_CHARS) return [400, { error: `Enter 1–${PAGE_CHARS.toLocaleString('en')} characters.` }];
   if (!Array.isArray(story) || !story.every(p => typeof p === 'string' && p.length <= PAGE_CHARS)) return [400, { error: 'Invalid story pages.' }];
-  if (!key) return [503, { error: 'Add TYPESAFE_API_KEY to .env to enable live scenes.' }];
+  const keys = typeof key === 'object' && key ? key : { typesafe: key };
+  if (!keys.typesafe) return [503, { error: 'Add TYPESAFE_API_KEY to .env to enable live scenes.' }];
   const onStage = (Array.isArray(active) ? active : []).filter(id => subjects.some(s => s.id === id));
   const context = storyContext(story.map(p => p.trim()).filter(Boolean));
-  const state = { task: STATE_TASK, ...(context && { story: context }), page };
+  const notes = await describeScene({ page, story }, keys.openai, request);
+  const state = { task: STATE_TASK, ...(context && { story: context }), page, ...(notes && { scene: notes.text }) };
   const calls = [];
   const ask = async questions => {
-    const result = await askJev(state, questions, key, request);
+    const result = await askJev(state, questions, keys.typesafe, request);
     if (result[0] === 200) calls.push({ questions: Object.keys(questions).length, tokens: result[1].tokens, ms: result[1].ms });
     return result;
   };
@@ -59,5 +64,6 @@ export async function decideScene(input = {}, key, request = fetch, legacyReques
     if (third[0] !== 200) return third;
     Object.assign(answers, third[1].answers);
   }
-  return [200, { answers, model: first[1].model, calls, inputTokens: calls.reduce((sum, call) => sum + call.tokens, 0) }];
+  return [200, { answers, model: first[1].model, calls, inputTokens: calls.reduce((sum, call) => sum + call.tokens, 0),
+    ...(notes && { notes: { text: notes.text, model: notes.model, ms: notes.ms } }) }];
 }

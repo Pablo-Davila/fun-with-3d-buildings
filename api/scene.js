@@ -10,7 +10,7 @@ export async function POST(req) {
     if (text.length > 64000) return json(413, { error: 'Story too long.' });
     let body;
     try { body = JSON.parse(text); } catch { return json(400, { error: 'Invalid JSON.' }); }
-    return json(...await decideScene(body ?? {}, process.env.TYPESAFE_API_KEY));
+    return json(...await decideScene(body ?? {}, { typesafe: process.env.TYPESAFE_API_KEY, openai: process.env.OPENAI_KEY }));
   } catch {
     return json(502, { error: 'Could not complete the request. Check the connection and try again.' });
   }

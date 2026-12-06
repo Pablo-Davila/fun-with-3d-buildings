@@ -44,7 +44,7 @@ npm ci
 cp .env.example .env
 ```
 
-4. Open `.env` and put your key after `TYPESAFE_API_KEY=`.
+4. Open `.env` and put your key after `TYPESAFE_API_KEY=`. Optionally, put an OpenAI key after `OPENAI_KEY=`: a fast OpenAI model then writes notes on each page's scene for Jev to read (see docs/HOW-IT-WORKS.md, "Scene notes"). Without it, Jev reads the page alone.
 5. Start the server, then open http://127.0.0.1:4173 (set `PORT=…` to use another port). It restarts itself when a server or shared file changes; reload the page to pick up client changes:
 
 ```
@@ -53,12 +53,12 @@ npm start
 
 The models are already in `assets/`. `npm run assets` re-downloads anything missing.
 
-The key is read only by the Node server and is never sent to the browser. `.env` is gitignored: never commit it or share it.
+The keys are read only by the Node server and are never sent to the browser. `.env` is gitignored: never commit it or share it.
 
 Other commands:
 - `npm test` runs offline.
 - `npm run docs` regenerates docs/ASSETS.md from the catalog.
-- `npm run probe -- "two foxes run through a forest"` prints what Jev decides for a sentence. `npm run probe -- --story "page 1" "page 2" …` draws each page with the earlier ones as context.
+- `npm run probe -- "two foxes run through a forest"` prints what Jev decides for a sentence. `npm run probe -- --story "page 1" "page 2" …` draws each page with the earlier ones as context. Add `--no-notes` to ask Jev without scene notes, `--show-notes` to print them.
 
 ### Approach and follow
 

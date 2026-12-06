@@ -7,10 +7,12 @@ import { decideScene } from './scene-decision.js';
 import { VENDOR } from './vendor.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-async function typeSafeKey() {
-  if (process.env.TYPESAFE_API_KEY) return process.env.TYPESAFE_API_KEY;
-  try { return parseEnv(await readFile(join(root, '.env'), 'utf8')).TYPESAFE_API_KEY; }
+// The TypeSafe key for Jev and the OpenAI key for scene notes, from the environment or .env.
+async function keys() {
+  let env = {};
+  try { env = parseEnv(await readFile(join(root, '.env'), 'utf8')); }
   catch (error) { if (error.code !== 'ENOENT') throw error; }
+  return { typesafe: process.env.TYPESAFE_API_KEY || env.TYPESAFE_API_KEY, openai: process.env.OPENAI_KEY || env.OPENAI_KEY };
 }
 
 // URL paths mirror the repository layout, so the client also works from a static host.
@@ -45,11 +47,11 @@ const server = http.createServer(async (req, res) => {
   const json = (status, data) => res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(JSON.stringify(data));
   try {
     const { pathname } = new URL(req.url, 'http://localhost');
-    if (pathname === '/api/status' && req.method === 'GET') return json(200, { configured: Boolean(await typeSafeKey()), workPlanner: 2 });
+    if (pathname === '/api/status' && req.method === 'GET') return json(200, { configured: Boolean((await keys()).typesafe), workPlanner: 2 });
     if (pathname === '/api/scene' && req.method === 'POST') {
       const [status, body] = await readJson(req);
       if (status !== 200) return json(status, body);
-      return json(...await decideScene(body ?? {}, await typeSafeKey()));
+      return json(...await decideScene(body ?? {}, await keys()));
     }
     const file = req.method === 'GET' && resolve(pathname);
     if (!file) return res.writeHead(404).end();

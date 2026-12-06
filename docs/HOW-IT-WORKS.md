@@ -10,6 +10,7 @@ Every choice about the scene, stated or not, is a Jev answer: who is on stage, t
 
 ```
 page being typed + earlier pages (context)
+     ──► scene notes (OpenAI, only with OPENAI_KEY): what the picture shows
      ──► request 1: scene questions, one "any …?" per category, and the model
               questions and details of what is on stage
               │ interpret: which place? which categories may the page be about?
@@ -21,6 +22,28 @@ answers ──► plan (targets) ──► three.js eases toward them
 ```
 
 Request 1 asks about 60 questions (about 5k input tokens) on a new page, growing to 100–190 (12–27k) as categories with many models come on stage. Requests 2 and 3, when needed, add 5–60 questions each (1–15k tokens, about 70–150 ms). Earlier pages add up to about 1,500 tokens. Guidance shared by all questions sits once in the request's state (`STATE_TASK`) rather than in each question. `npm run probe -- "text"` prints the plan for any text; `npm run probe -- --story "page 1" "page 2"` draws pages in sequence.
+
+## Scene notes
+
+With `OPENAI_KEY` in `.env`, a fast OpenAI model first writes notes on the page's picture (`server/describe.js`), and Jev reads them in the request state (`scene`) beside the page. `STATE_TASK` tells Jev to use them to settle what the page leaves open, and to follow the page where they disagree. The notes are inference by a model, as Jev's answers are; code only lays them out and never reads them to choose anything.
+
+The model answers in a strict JSON schema (OpenAI structured outputs), laid out for Jev as labelled lines:
+
+```
+Moment: Elsa and Anna hug as the sun sets by the beach, petals drift, fireflies glow.
+Place: coast (a beach or shore by the sea) — golden sand, gentle waves
+Sky: sunset or sunrise; few clouds
+Weather: nothing falling; breeze wind
+Characters:
+- Elsa (one): girl, snowy hair, blue dress with fur; hugging Anna; feels happy
+- Anna (one): girl, brown hair, pink jacket; hugging Elsa; feels happy
+Things:
+Main: Elsa and Anna
+```
+
+They hold only what Jev gets wrong on its own: the single moment a page of several events shows, a sky and weather that fit together (no stars through a storm's clouds), and who is there, how many, doing what (two named people are one each, so a hug is two people rather than four). Particles, fog, the ground and how the land lies are left to Jev: it answers those well, and the notes' guesses about them (stray sparkles, mist in every forest) overrode it for the worse. Each person's `looks` is there so two people of one kind are told apart. Which model shows someone is left to Jev's casting questions; when the notes named catalog models they chose badly (a firefighter for fireflies).
+
+The model is `gpt-5-nano` with `minimal` reasoning, the fastest of the 17 OpenAI chat models timed on a first version of these notes (gpt-5-nano 1.4–1.8 s; the next fastest, gpt-5.4-mini, gpt-6-sol, gpt-6-luna and gpt-4.1, 2.3–2.8 s; the slowest up to 11 s). With the final schema it takes 1.5–2.4 s; with `low` reasoning, 4.5–6 s. `OPENAI_MODEL` and `OPENAI_EFFORT` (`off` for a model without reasoning) try another. A page's notes cost about 1.2k input and 260 output tokens (about $0.0002) and add their time before request 1. They are cached for recent pages; when the call fails or takes over 6 s, Jev is asked without notes. The debug panel's raw response shows them (`notes`).
 
 ## Story pages
 
