@@ -64,6 +64,7 @@ export function describeRig(gltf, rig, restClip) {
   const rest = restClip && gltf.animations.find(clip => clip.name === restClip);
   if (rest) { const mixer = new THREE.AnimationMixer(root); mixer.clipAction(rest).play(); mixer.update(0); }
   root.updateMatrixWorld(true);
+  if (restClip === 'A-pose') straightenToTPose(root, RIGS[rig]);
   const rootInverse = root.matrixWorld.clone().invert();
   const relative = node => rootInverse.clone().multiply(node.matrixWorld);
   const quaternionOf = matrix => new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().extractRotation(matrix));
@@ -79,6 +80,12 @@ export function describeRig(gltf, rig, restClip) {
     bones, hipsParent: relative(hips.parent), hipsRest: position('hips'),
     facing: facingOf(position('leftUpperArm').sub(position('rightUpperArm'))),
   };
+}
+
+// A catalog subject's rig: its rest, `stance`, the share of a clip's standing leg spread it
+// keeps, and `stride`, the share of a travelling clip's leg swing.
+export function describeSubject(gltf, def) {
+  return { ...describeRig(gltf, def.rig, def.rest), stance: def.stance ?? 1, stride: def.stride ?? 1 };
 }
 
 // The same description for a VRM, whose normalized bones rest at identity in a T-pose.
@@ -98,9 +105,58 @@ export function describeVrm(vrm) {
   };
 }
 
+/*
+ * A rig bound in an A-pose (arms hanging down, legs apart): turn each upper and lower
+ * arm to point straight out sideways and each leg down, its foot brought most of the way in
+ * under the hips: the rest the clips are measured from is a T-pose with the feet close, which
+ * keeps a slender, long-legged figure's stance about as wide as other people's.
+ */
+function straightenToTPose(root, names) {
+  const at = name => root.getObjectByName(names[name]).getWorldPosition(new THREE.Vector3());
+  const left = at('leftUpperArm').sub(at('rightUpperArm')).setY(0).normalize();
+  const q = new THREE.Quaternion(), parent = new THREE.Quaternion();
+  for (const [side, out] of [['left', left], ['right', left.clone().negate()]]) {
+    const hip = at(side + 'UpperLeg'), foot = at(side + 'Foot'), under = at('hips').setY(foot.y);
+    const down = foot.lerp(under, .75).sub(hip).normalize();
+    for (const [bone, child, to] of [['UpperArm', 'LowerArm', out], ['LowerArm', 'Hand', out], ['UpperLeg', 'LowerLeg', down], ['LowerLeg', 'Foot', down]]) {
+      const node = root.getObjectByName(names[side + bone]);
+      const along = at(side + child).sub(at(side + bone)).normalize();
+      node.getWorldQuaternion(q).premultiply(new THREE.Quaternion().setFromUnitVectors(along, to));
+      node.quaternion.copy(node.parent.getWorldQuaternion(parent).invert().multiply(q));
+      node.updateMatrixWorld(true);
+    }
+  }
+}
+
 const facingOf = left => new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(left.z, left.x));
 
-export function retarget(clip, source, target) {
+// Turns every key of a leg's track by one rotation, so the leg's average direction (how far
+// it stands out sideways, forward or back) is `keep` of its angle from straight down. The
+// swing about that average (a walk's stride) is kept `swing` of. Only a standing leg narrows: a
+// thigh that sits, kneels or kicks points well away from down on average and is left alone.
+const DOWN = new THREE.Vector3(0, -1, 0), STANDING = Math.PI / 6;
+function shapeLeg(values, keep, swing) {
+  const q = new THREE.Quaternion(), mean = new THREE.Vector3();
+  for (let i = 0; i < values.length; i += 4) mean.add(DOWN.clone().applyQuaternion(q.fromArray(values, i)));
+  mean.normalize();
+  if (mean.angleTo(DOWN) > STANDING) return;
+  const kept = new THREE.Quaternion().slerp(new THREE.Quaternion().setFromUnitVectors(DOWN, mean), keep);
+  const centre = DOWN.clone().applyQuaternion(kept), correction = new THREE.Quaternion().setFromUnitVectors(mean, centre);
+  const d = new THREE.Vector3(), toward = new THREE.Quaternion();
+  for (let i = 0; i < values.length; i += 4) {
+    q.fromArray(values, i).premultiply(correction);
+    // `swing` of the leg's turn away from its average direction (a shorter stride).
+    if (swing < 1) {
+      d.copy(DOWN).applyQuaternion(q);
+      toward.setFromUnitVectors(d, centre).slerp(new THREE.Quaternion(), swing);
+      q.premultiply(toward);
+    }
+    q.toArray(values, i);
+  }
+}
+
+// `travelling`: the clip moves the subject along (a walk or run), so its stride is shortened.
+export function retarget(clip, source, target, travelling = false) {
   const restWorld = {}, tracks = [];
   // Source facing → canonical → target facing.
   const turn = target.facing.clone().invert().multiply(source.facing), turnInverse = turn.clone().invert();
@@ -114,13 +170,14 @@ export function retarget(clip, source, target) {
     if (property === 'quaternion') {
       restWorld[canonical] ??= from.parentWorld.clone().multiply(from.restLocal).invert();
       const parentInverse = to.parentWorld.clone().invert();
+      const swing = travelling ? target.stride ?? 1 : 1;
+      const narrow = (target.stance < 1 || swing < 1) && (canonical === 'leftUpperLeg' || canonical === 'rightUpperLeg');
       const values = track.values.slice();
-      for (let i = 0; i < values.length; i += 4) {
-        // Change from rest in source world space, turned into the target's frame…
-        q.fromArray(values, i).premultiply(from.parentWorld).multiply(restWorld[canonical]).premultiply(turn).multiply(turnInverse);
-        // …applied from the target bone's rest pose in its parent's space.
-        q.premultiply(parentInverse).multiply(to.parentWorld).multiply(to.restLocal).toArray(values, i);
-      }
+      // Change from rest in source world space, turned into the target's frame…
+      for (let i = 0; i < values.length; i += 4) q.fromArray(values, i).premultiply(from.parentWorld).multiply(restWorld[canonical]).premultiply(turn).multiply(turnInverse).toArray(values, i);
+      if (narrow) shapeLeg(values, target.stance ?? 1, swing);
+      // …applied from the target bone's rest pose in its parent's space.
+      for (let i = 0; i < values.length; i += 4) q.fromArray(values, i).premultiply(parentInverse).multiply(to.parentWorld).multiply(to.restLocal).toArray(values, i);
       tracks.push(new THREE.QuaternionKeyframeTrack(`${to.name}.quaternion`, track.times, values));
     } else if (property === 'position' && canonical === 'hips') {
       const values = track.values.slice();

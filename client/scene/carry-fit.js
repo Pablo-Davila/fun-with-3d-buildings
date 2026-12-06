@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { byId, HUMANOID_ACTIONS, HUMANOID_SOURCES } from '../../shared/catalog/index.js';
 import { createProfileRig, fitProfile } from './profile-fit.js';
-import { describeRig, retarget } from './retarget.js';
+import { describeRig, describeSubject, retarget } from './retarget.js';
 import { Subject } from './subject.js';
 
 // How far the actor walks when the page names no place, before the distance answer scales it,
@@ -37,7 +37,7 @@ export function createCarryRig(assets, intent) {
   const walkClip = retarget(
     clip,
     describeRig(assets.carryAnimations, source.rig, source.rest),
-    describeRig(assets.actor, def.rig, def.rest),
+    describeSubject(assets.actor, def),
   );
   const walk = rig.actor.mixer.clipAction(walkClip).setEffectiveWeight(0).play();
 

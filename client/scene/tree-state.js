@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {byId,HUMANOID_ACTIONS,HUMANOID_SOURCES} from '../../shared/catalog/index.js';
 import {Subject} from './subject.js';
-import {describeRig,retarget} from './retarget.js';
+import {describeRig,describeSubject,retarget} from './retarget.js';
 import {inferTrunk} from './contact-fit.js';
 
 // Procedural rigid tipping, not a fracture/physics simulation. Reconstruct from
@@ -54,7 +54,7 @@ export function createTreeStateRig(assets,intent){
   let person,actor,duration=1;
   if(intent.actorId){
     const def=byId.get(intent.actorId),spec=HUMANOID_ACTIONS.idle,source=HUMANOID_SOURCES[spec.from];
-    const idle=retarget(assets.animations.animations.find(c=>c.name===spec.clip),describeRig(assets.animations,source.rig,source.rest),describeRig(assets.actor,def.rig,def.rest));idle.name='idle';
+    const idle=retarget(assets.animations.animations.find(c=>c.name===spec.clip),describeRig(assets.animations,source.rig,source.rest),describeSubject(assets.actor,def));idle.name='idle';
     person=new Subject(def,assets.actor,[idle]);person.addInstance();actor=person.instances[0];actor.actions.idle.setEffectiveWeight(1);
     actor.pivot.scale.setScalar(intent.actorScale);const trunk=inferTrunk(target);actor.pivot.position.set(trunk.center.x-trunk.radius-person.size.y*.4-.5,0,trunk.center.z);
     root.add(person.root);duration=idle.duration;

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { byId } from '../../shared/catalog/index.js';
 import { Subject } from './subject.js';
-import { describeRig, retarget, RIGS } from './retarget.js';
+import { describeRig, describeSubject, retarget, RIGS } from './retarget.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 // The catalogue's stylised trees label foliage Green/DarkGreen; birch bark is
@@ -89,7 +89,7 @@ function attachAxe(instance, template, height, duration, rig) {
 export function createContactRig({ farmer: f, tree: t, axe: a, animations: u }, { actorId = 'farmer', targetId = 'oak_tree', form = 'summer' } = {}) {
   const actorDef = byId.get(actorId), targetDef = byId.get(targetId);
   if (!actorDef?.actions || !RIGS[actorDef.rig]) throw new Error('The pilot supports rigged Quaternius and Mixamo humanoids.');
-  const clip = retarget(u.animations.find(a => a.name === 'TreeChopping_Loop'), describeRig(u, 'ue', 'A_TPose'), describeRig(f, actorDef.rig, actorDef.rest));
+  const clip = retarget(u.animations.find(a => a.name === 'TreeChopping_Loop'), describeRig(u, 'ue', 'A_TPose'), describeSubject(f, actorDef));
   clip.name = 'chop';
   const farmer = new Subject(actorDef, f, [clip]);
   const tree = new Subject(targetDef, t, [], form);

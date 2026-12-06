@@ -1,4 +1,4 @@
-import { quaternius, polypizza, kaykit } from './sources.js';
+import { quaternius, polypizza, kaykit, downloaded } from './sources.js';
 
 // Everyday props: cartoon and low-poly models that take count, place, size and facing.
 const prop = (id, source, label, describe, size, more = {}) => ({ id, source, label, describe, size, ...more });
@@ -139,9 +139,18 @@ export default {
     prop('fire_hydrant', polypizza('DKkMQbEklp', '0e892859-5ccd-4f9a-aa56-c7a9adb6f3de', 'Quaternius'), 'fire hydrant', 'red fire hydrant', .8),
     prop('wet_floor_sign', polypizza('it0AE63TMj', '6d2ff06d-5a79-44e5-b35a-f01439925326', 'J-Toastie', CC_BY), 'wet floor sign', 'yellow wet-floor warning sign', .6),
     prop('utility_box', polypizza('WFVjj4vnGg', '89dde140-cc3f-4ede-b4d3-deed89a2f8a2', 'J-Toastie', CC_BY), 'utility box', 'street electrical utility box', 1.2),
-    prop('campfire', q('survival_pack/Bonfire_Fire'), 'campfire', 'campfire with logs and flames', 1, { glow: ['Fire'], flames: ['Fire'] }),
+    // A stone ring of charred logs and embers, with Quaternius' bonfire flame set in the logs.
+    prop('campfire', downloaded('camp_fire.glb', 'https://sketchfab.com/3d-models/camp-fire-abff5851ea734cbfa2d9a025425ae5b9', '"Camp fire" by jhepic, CC BY 4.0'),
+      'campfire', 'campfire with logs and flames', 1.2,
+      { glow: ['Fire'], flames: ['Fire'], addPart: { source: q('survival_pack/Bonfire_Fire'), materials: ['Fire'], at: [-6, -18, -2], scale: 32 } }),
     prop('lifebuoy', polypizza('7n1vrlFN0GH', '6b9eb5e5-a2d9-41b8-b6b1-4db908eadd46', GOOGLE, CC_BY), 'lifebuoy', 'red and white lifebuoy ring', .75),
     prop('tyres', polypizza('mmq7GmG1AK', 'a90102e9-2031-4a96-a3f2-4d34db1876dd', 'Quaternius'), 'tyres', 'stack of old tyres', .8),
     prop('propane_tank', q('survival_pack/PropaneTank'), 'gas tank', 'propane gas tank', .8),
+    prop('snowman', downloaded('cute_stylized_snowmen_free.glb', 'https://sketchfab.com/3d-models/cute-stylized-snowmen-free-88d7ce11404a4aa8b10ae002e1e35be0', '"Cute Stylized Snowmen free" by Nemykin_Andrey, CC BY 4.0'),
+      'snowman', 'snowman with a knitted red hat and scarf, holding a broom', 1),
+  ],
+  'objects/buildings': [
+    prop('castle', downloaded('frozen_castle.glb', 'https://sketchfab.com/3d-models/frozen-castle-672ded09be644b7eacd3016494785afa', '"frozen castle" by khodjaadam3, CC BY 4.0'),
+      'castle', 'castle or palace, here one of ice and snow with crystal spires', 16, { simplify: .1 }),
   ],
 };

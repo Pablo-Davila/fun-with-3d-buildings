@@ -18,7 +18,9 @@
  *             standing up facing +z; it is turned to, before `yaw`
  *   clips     animations Jev blends by probability: { describe, speed (m/s at normal pace), once }
  *   actions   'humanoid': also every clip of the humanoid library, retargeted
- *   rig, rest skeleton convention ('mixamo' | 'ue' | 'quaternius' | 'vrm') and T-pose clip
+ *   rig, rest skeleton convention ('mixamo' | 'ue' | 'quaternius' | 'biped' | 'vrm') and T-pose clip, or 'A-pose' when bound with arms down
+ *   stance    share (0–1) of the library clips' standing leg spread kept: a narrower stance
+ *   stride    share (0–1) of the library's walks' and runs' leg swing (and speed) kept: shorter steps
  *   gestures  additive animations layered on the clips
  *   travel    'line' | 'circle': moves through the scene (a long line from where it stands, or a
  *             wandering loop round the stage); `speed` m/s when no clip sets it
@@ -40,6 +42,12 @@
  *   glass     material names to render as clear glass (sources that ship it opaque)
  *   cutout    its blended textured materials drawn as cutouts (alpha-tested), so the see-through
  *             sea doesn't draw over them (sails); plants with `sway` always are
+ *   trimNames drop the `_<index>` Sketchfab's exporter appends to node names (bones), when built
+ *   crop      { x, y, z: [min, max] }: keeps the triangles inside the box (one model of several in a file)
+ *   paint     { material: '#rrggbb' }: new base colors for flat-colored materials, when built
+ *   recolor   { material: [{ where: { hue, sat, light }, color, contrast }] }: repaints the parts
+ *             of a material's texture picked out by their color (hair, a dress), when built
+ *   simplify  share of the triangles a heavy source keeps, when built
  *   twoSided  material names drawn from both sides (single-sheet sails, flags); set when
  *             `npm run assets` builds the file
  *   sway      { stiffness, rigid }: wind bends the mesh (plants); higher stiffness bends less;
@@ -53,6 +61,8 @@
  *   keep      node names kept from a multi-model source file
  *   drop      node names removed from the source file (a ground or water plane it ships with)
  *   rename, reparent  { bone: new name } / { bone: new parent bone }: skeleton fixes
+ *   addPart   { source, materials, at, scale }: adds another model's parts drawn with those materials
+ *             (a flame from another fire), moved by `at` [x, y, z] and scaled, before the file is sized
  *             applied when `npm run assets` builds the file (see people.js)
  *   footrest  { height, reach }: metres (at catalog size) above the floor and in front
  *             of the seat's centre where seated feet rest (a bar stool's rung)
@@ -88,7 +98,7 @@ export const CATEGORIES = {
   'objects/lighting': 'lamp or light', 'objects/timepieces': 'clock or watch', 'objects/appliances': 'appliance',
   'objects/electronics': 'electronic device', 'objects/kitchen': 'kitchenware or dish', 'objects/food': 'food',
   'objects/decor': 'decoration, ornament or statue', 'objects/tools': 'tool', 'objects/containers': 'box, barrel, crate or basket',
-  'objects/street': 'outdoor object',
+  'objects/street': 'outdoor object', 'objects/buildings': 'building, castle or tower',
 };
 
 // Kinds the text may leave unstated: someone whose gender it doesn't give ("a friend") is
@@ -101,12 +111,15 @@ export const UNSTATED = {
 export const settings = Object.entries(settingGroups).flatMap(([category, list]) => list.map(s => ({ ...s, category })));
 
 const library = Object.fromEntries(Object.entries(HUMANOID_ACTIONS).map(([key, spec]) => [key, { ...spec, library: 'humanoid' }]));
+// A shorter stride covers less ground per step, so the travelling clips' speeds shrink with it.
+const strided = (stride = 1) => stride === 1 ? library
+  : Object.fromEntries(Object.entries(library).map(([key, spec]) => [key, spec.speed ? { ...spec, speed: spec.speed * stride } : spec]));
 export const subjects = [animals, people, plants, vehicles, objects].flatMap(module => Object.entries(module).flatMap(([category, list]) =>
   list.map(def => ({
     ...def, category,
     file: def.forms ? undefined : `${category}/${def.id}.${def.vrm ? 'vrm' : 'glb'}`,
     forms: def.forms && Object.fromEntries(Object.entries(def.forms).map(([form, spec]) => [form, { ...spec, file: `${category}/${def.id}.${form}.glb` }])),
-    clips: def.actions === 'humanoid' ? { ...library, ...def.clips } : def.clips,
+    clips: def.actions === 'humanoid' ? { ...strided(def.stride), ...def.clips } : def.clips,
   }))));
 
 // The file of a subject's form (its first form when none or an unknown one is named).

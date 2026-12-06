@@ -134,11 +134,8 @@ setPanel(false);
 let story = { id: null, created: 0, pages: [] };   // pages: { text, plan, work, beats? }
 let viewing = null;   // index of a page picked with the pager, or null to follow the draft / latest page
 // The page being edited (its text is in the box), and the new page's draft put aside meanwhile.
-// editBase: the stage shows the page as saved, so the next edit continues from the page before it.
-let editing = null, stash = '', editBase = false;
+let editing = null, stash = '';
 let generation = 0;   // bumped when another story opens, so late answers about the old one are dropped
-// The previous plan feeds hysteresis (who stays on stage, which setting holds) and keeps the place's background models.
-let previous = remember(EMPTY_PLAN);
 // The queue holds at most one request per page index: the latest draft, or an added page still waiting to be drawn.
 let inFlight = false, running = null, queue = [], requested = null, drawn = null, debounce, prefetch, startScreen = false, veiling = null;
 
@@ -162,7 +159,6 @@ const shownIndex = () => viewing ?? (draft() ? pages().length : pages().length -
 
 function show(saved) {
   const plan = upgradePlan(saved);
-  previous = remember(plan);
   missing.hidden = plan.unlisted < UNLISTED;
   const draw = () => { stage.setIntro(false); stage.apply(plan, { story, index: shownIndex() }); };
   if (veiling) return void (veiling.draw = draw);
@@ -246,8 +242,9 @@ async function evaluate(next) {
 // One scene for the text: the draft as it is typed, or a page that needs a single scene.
 async function drawScene(next, started, revision) {
   const canned = !configured && fixtureFor(next.text);
-  // A draft follows what is on stage; an added or redrawn page, the page before it, as when it was first drawn.
-  const from = next.beats ? before(next.index) : previous;
+  // Every scene continues from the page before it, the draft too: who is cast follows the whole
+  // text, not the half-typed sentence drawn a moment ago, so the draft shows what the page will be.
+  const from = before(next.index);
   let plan, work, body = null;
   if (canned) {
     plan = interpret(canned.answers, from);
@@ -510,20 +507,11 @@ function onInput() {
   if (editing !== null) {
     renderStrip();
     // The page as saved plays until its text changes; the edit then draws from the page before it.
-    if (!text || text === pages()[editing].text) { editBase = true; return showPage(editing); }
-    if (editBase) {
-      const before = pages()[editing - 1]?.plan;
-      previous = remember(before ? upgradePlan(before) : EMPTY_PLAN);
-      editBase = false;
-    }
+    if (!text || text === pages()[editing].text) return showPage(editing);
     return drawDraft();
   }
-  // Typing returns the stage to the draft, continuing from the latest page (from its last moment).
-  if (viewing !== null || (played && text)) {
-    viewing = null;
-    const latest = pages().at(-1)?.plan;
-    if (latest) previous = remember(upgradePlan(latest));
-  }
+  // Typing returns the stage to the draft.
+  if (viewing !== null || (played && text)) viewing = null;
   renderStrip();
   if (text) return drawDraft();
   queue = queue.filter(j => j.index < pages().length);
@@ -533,7 +521,6 @@ function onInput() {
   drawn = null;
   workAgent.clear();
   pendingIntent = null;
-  previous = remember(EMPTY_PLAN);
   missing.hidden = true;
   if (veiling) veiling.draw = () => {};
   stage.apply(EMPTY_PLAN);
@@ -566,7 +553,6 @@ function editPage(index) {
   if (!page || input.disabled) return;
   if (editing === null) stash = input.value;
   editing = viewing = index;
-  editBase = true;
   input.value = page.text;
   onInput();
   input.focus();
@@ -578,7 +564,6 @@ function endEdit() {
   input.value = stash;
   editing = null;
   stash = '';
-  editBase = false;
 }
 
 // Leaves the page as it was and goes back to writing the next page.
