@@ -6,7 +6,7 @@
  * against the previous plan to stop flicker while typing.
  */
 import { settings, subjects, byId, UNSTATED } from './catalog/index.js';
-import { CATEGORY_IDS, membersOf, COLORS, SKIES, LIGHT_DIRECTIONS, SHOTS, CAMERA_SIDES, CAMERA_MOVES, GRADES, PRECIPITATION, WATERS, PARTICLES, SUBJECT_LIGHTS, SUBJECT_EMISSIONS } from './questions.js';
+import { CATEGORY_IDS, membersOf, COLORS, SKIES, LIGHT_DIRECTIONS, SHOTS, CAMERA_SIDES, CAMERA_MOVES, GRADES, PRECIPITATION, WATERS, PARTICLES, SUBJECT_LIGHTS, SUBJECT_EMISSIONS, assignRoles } from './questions.js';
 
 // Casting thresholds: "keep" applies to what is already on stage; a category's models are
 // asked about from "ask", lower than "show", as one more question costs little and a
@@ -334,13 +334,22 @@ export function interpret(answers, previous = {}) {
       mountains: likely(scene('place.mountains')),
     } : setting === previous.setting ? previous.build ?? null : null,
     unlisted: answers['cast.unlisted']?.noul ?? 0,
+    roles: rolesOf(plans, answers, previous.roles),
     subjects: plans,
   };
 }
 
 export const activeIds = plan => new Set(plan.subjects.map(s => s.id));
 // What the next request carries over from a plan: hysteresis, and the place with how its land lies.
-export const remember = plan => ({ active: activeIds(plan), setting: plan.setting, build: plan.build ?? null });
+export const remember = plan => ({ active: activeIds(plan), setting: plan.setting, build: plan.build ?? null, roles: plan.roles ?? {} });
+
+// Who each character model on stage plays (questions.js characterQuestions): the words Jev named
+// them by when it was asked, else the roles kept from before.
+function rolesOf(plans, answers, previous = {}) {
+  const ids = plans.map(p => p.id);
+  if (ids.some(id => answers[id + '.character'])) return assignRoles(ids.filter(id => answers[id + '.character']), answers);
+  return Object.fromEntries(ids.filter(id => typeof previous?.[id] === 'string').map(id => [id, previous[id]]));
+}
 
 /*
  * Saved stories keep each page's plan; one saved in an older shape is converted to the

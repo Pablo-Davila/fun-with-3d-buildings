@@ -89,6 +89,13 @@ test('multiple actors with simultaneous work do not silently choose one',()=>{
   const a={...answers(), 'witch.work':choice('sit'),'witch.work_target':choice('wooden_chair')};
   assert.equal(compileWorkPlan(scene('farmer','witch','apple','wooden_chair'),a).status,'blocked');
 });
+test('a request that cannot be carried out does not block one that can',()=>{
+  // "gives the apple to the witch, who is sitting by a campfire": the sit has no seat.
+  const a={...answers('give','apple'),'farmer.work_destination':choice('witch'),'witch.work':choice('sit'),'witch.work_target':choice('campfire')};
+  const p=compileWorkPlan(scene('farmer','witch','apple'),a);
+  assert.equal(p.status,'ready');assert.equal(p.intent.profile,'give');assert.equal(p.intent.destination,'witch');
+  assert.equal(compileWorkPlan(scene('witch'),{'witch.work':choice('sit'),'witch.work_target':choice('campfire')}).status,'blocked','alone, the real reason still shows');
+});
 test('plan identity ignores descriptive text and pace while tracking sizes and participants',()=>{
   const a=compileWorkPlan(scene('farmer','apple'),answers());
   const b=compileWorkPlan(scene(entity('farmer',{pace:1.6}),'apple'),answers());

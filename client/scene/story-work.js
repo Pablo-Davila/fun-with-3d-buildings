@@ -9,6 +9,7 @@ export function storySceneBody(next, previous) {
     setting: previous.setting,
     built: previous.build != null,
     work: true,
+    roles: previous.roles ?? {},
   };
 }
 

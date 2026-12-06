@@ -29,7 +29,7 @@ export function createStoryAgent({prepare,mount=()=>{},onState=()=>{},loop=false
       const old=current;
       current={key:plan.key,plan,rig,result:rig.result,pace:plan.pace,elapsed:0,completed:false,posture:Boolean(plan.worldState)};paused=false;
       if(plan.worldState)rig.fall?.set(plan.worldState);
-      rig.pose(0);mount(rig,old?.rig);old?.rig.dispose();
+      if(rig.lead)rig.enter(0);else rig.pose(0);mount(rig,old?.rig);old?.rig.dispose();
       emit('acting','Executing the validated profile component.',{plan,result:rig.result});
     }catch(error){rig?.dispose();if(version===revision){paused=true;emit('blocked','Could not prepare the interaction: '+error.message,{plan});}}
   }
@@ -37,16 +37,19 @@ export function createStoryAgent({prepare,mount=()=>{},onState=()=>{},loop=false
     if(paused||!current||current.completed)return;
     if(!Number.isFinite(dt)||dt<0)return;
     current.elapsed+=Math.min(dt,.1)*current.pace;
-    const once=current.rig.once===true||current.rig.scenario.profile==='grasp',duration=current.rig.duration;
-    current.rig.pose(once?Math.min(current.elapsed,duration):current.elapsed%duration);
+    // A rig with a lead-in (sitting down) plays it once before its clip.
+    const lead=current.rig.lead??0;
+    if(lead&&current.elapsed<lead){current.rig.enter(current.elapsed/lead);return;}
+    const once=current.rig.once===true||current.rig.scenario.profile==='grasp',duration=current.rig.duration,time=current.elapsed-lead;
+    current.rig.pose(once?Math.min(time,duration):time%duration);
     if(current.posture){
       current.rig.fall.tick(Math.min(dt,.1));
       if(current.rig.fall.done){current.completed=true;emit('completed',current.rig.fall.desired==='fallen'?'The tree is down and stays down.':'The tree is standing.',{plan:current.plan,result:current.result});}
       return;
     }
-    if(once&&current.elapsed>=duration){
+    if(once&&time>=duration){
       // The story page keeps playing the action, the way a ship keeps sailing, while that sentence is on stage.
-      if(loop){current.elapsed=0;current.rig.pose(0);return;}
+      if(loop){current.elapsed=lead;current.rig.pose(0);return;}
       const finished={
         carry:current.rig.destination?'The prop is on the destination and the hand has let go.':'The object stays in the hand.',
         kick:'The foot meets the object and it slides away.',punch:'The fist meets them and a person recoils.',water:'The hand is aimed at the object.',

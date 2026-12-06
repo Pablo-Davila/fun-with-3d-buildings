@@ -50,6 +50,13 @@ body.panel-open #composer { left: calc((100vw - min(360px, 42vw)) / 2); width: m
 #input { display: block; width: 100%; resize: none; border: 1px solid #ffffff2a; border-radius: 14px; padding: 14px 56px 30px 16px; color: var(--ink);
   background: #101317d9; backdrop-filter: blur(10px); font-family: inherit; font-size: 16px; line-height: 1.4; outline: none; }
 #input:focus { border-color: #ffffff55; }
+/* Editing an earlier page (app.js): a note above the box with a way back to the next page. */
+#editing { display: flex; align-items: center; gap: 8px; width: fit-content; margin: 0 0 6px 6px; padding: 3px 4px 3px 10px; border-radius: 999px;
+  background: #101317d9; color: var(--ink); font-size: 12px; box-shadow: inset 0 0 0 1px #7cc4ff55; }
+#editing[hidden] { display: none; }
+#edit-cancel { border: 1px solid #ffffff33; border-radius: 999px; background: transparent; color: var(--ink); padding: 1px 9px; font: inherit; cursor: pointer; }
+#edit-cancel:hover { border-color: #ffffff77; }
+#composer.editing #input, #composer.editing #input:focus { border-color: var(--accent); }
 #status { position: absolute; right: 56px; bottom: 10px; display: flex; gap: 6px; align-items: center; color: var(--muted); font-size: 11px; pointer-events: none; }
 #status .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); }
 #status.pending .dot { background: #f2c14e; animation: pulse 1s infinite; }
@@ -71,6 +78,10 @@ body.panel-open #composer { left: calc((100vw - min(360px, 42vw)) / 2); width: m
 /* The blank page the first scene comes in behind (app.js). */
 #veil { position: fixed; inset: 0; z-index: 1; background: #f4ecdc; opacity: 0; pointer-events: none; transition: opacity .6s ease; }
 body.veiled #veil { opacity: 1; transition: opacity .25s ease-in; }
+/* Fog between a page's moments (app.js crossMist): it rolls in, the next moment is built behind it, and it clears. */
+#mist { position: fixed; inset: 0; z-index: 1; pointer-events: none; opacity: 0; transition: opacity .7s ease-out;
+  background: radial-gradient(ellipse at 50% 55%, #eef0f0f2 0%, #e4e8eafa 55%, #d9dee2 100%); backdrop-filter: blur(18px); }
+#mist.shown { opacity: 1; transition: opacity .45s ease-in; }
 
 /* Story so far: the pages above the box, with a pager to show earlier scenes. */
 #story[hidden] { display: none; }
@@ -93,6 +104,7 @@ body.veiled #veil { opacity: 1; transition: opacity .25s ease-in; }
 #pages button:hover { color: var(--ink); background: #ffffff0a; }
 #pages li.shown button { color: var(--ink); background: #7cc4ff1a; box-shadow: inset 2px 0 var(--accent); }
 #pages li.shown button::before { color: var(--accent); }
+#pages li.editing button::after { content: '✎'; grid-column: 2; justify-self: end; margin-top: -1.4em; color: var(--accent); font-size: 12px; }
 
 /* Saved stories drawer. */
 #library { position: fixed; top: 0; left: 0; bottom: 0; width: min(360px, 88vw); overflow-y: auto; padding: 20px 16px 28px; z-index: 4;

@@ -254,6 +254,8 @@ export async function createStage(canvas) {
   let plan = null, order = [], anchors = new Set();
   // A fitted interaction rig replaces the catalog copies of its participants.
   let workRoot = null, workAnchor = null, workRig = null, workTick = () => {};
+  // paused: nothing moves (dt 0); hidden: the scene is covered, so changes take effect at once.
+  let paused = false, hidden = false;
   const workHidden = new Set();
   function syncWork() {
     for (const [id, subject] of subjects) if (subject?.root) subject.root.visible = !workHidden.has(id);
@@ -595,16 +597,20 @@ export async function createStage(canvas) {
   });
   function drawFrame() {
     clock.update();
-    const dt = Math.min(clock.getDelta(), .1), time = clock.getElapsed();
+    // Paused (a moment's change coming in behind the fog): frames still render, nothing moves.
+    const dt = paused ? 0 : Math.min(clock.getDelta(), .1), time = clock.getElapsed();
+    if (paused) clock.getDelta();
     adaptResolution(dt, time);
     const p = plan;
-    for (const field of ['keyIntensity', 'elevation', 'fill', 'exposure', 'environment', 'skySun', 'skyHaze', 'rainLight']) now[field] = damp(now[field], target.light[field], 2.5, dt);
-    for (const field of ['key', 'tint', 'foam']) now[field].lerp(target.light[field], 1 - Math.exp(-2.5 * dt));
-    now.grade.lerp(target.grade, 1 - Math.exp(-2.5 * dt));
-    for (const [field, value] of Object.entries({ glow: p?.look.glow ?? 0, vignette: p?.look.vignette ?? 0 })) now[field] = damp(now[field], value, 2.5, dt);
+    // Behind the fog the light, weather and lens take their new values at once rather than easing.
+    const ease = hidden ? 60 : dt;
+    for (const field of ['keyIntensity', 'elevation', 'fill', 'exposure', 'environment', 'skySun', 'skyHaze', 'rainLight']) now[field] = damp(now[field], target.light[field], 2.5, ease);
+    for (const field of ['key', 'tint', 'foam']) now[field].lerp(target.light[field], 1 - Math.exp(-2.5 * ease));
+    now.grade.lerp(target.grade, 1 - Math.exp(-2.5 * ease));
+    for (const [field, value] of Object.entries({ glow: p?.look.glow ?? 0, vignette: p?.look.vignette ?? 0 })) now[field] = damp(now[field], value, 2.5, ease);
     const weatherNow = { wind: p?.wind ?? .1, rain: p?.precipitation.rain ?? 0, snow: p?.precipitation.snow ?? 0, hail: p?.precipitation.hail ?? 0, fog: p?.fog.density ?? 0, mist: p?.fog.ground ?? 0, stars: p?.sky.stars ?? 0, clouds: p?.sky.clouds ?? 0 };
-    for (const [field, value] of Object.entries(weatherNow)) now[field] = damp(now[field], value, 2, dt);
-    now.fov = damp(now.fov, target.fov, 2, dt);
+    for (const [field, value] of Object.entries(weatherNow)) now[field] = damp(now[field], value, 2, ease);
+    now.fov = damp(now.fov, target.fov, 2, ease);
     now.spot = damp(now.spot, p?.lighting.spotlight ?? 0, 3, dt);
     lightning(dt, time, p?.precipitation.lightning ?? 0);
     // Gusts: the wind rises and falls, more strongly the windier it is; everything it moves
@@ -820,7 +826,7 @@ export async function createStage(canvas) {
       workAnchor = anchor;
       workHidden.clear();
       syncWork();
-      if (!root) return;
+      if (!root) return Promise.resolve();
       const show = () => {
         if (workRoot !== root) return;
         root.visible = true;
@@ -829,7 +835,17 @@ export async function createStage(canvas) {
       };
       root.visible = false;
       scene.add(root);
-      post.compile(root).then(show, show);
+      // Resolves once the rig is compiled and shown.
+      return post.compile(root).then(show, show);
+    },
+    // A change made behind a cover (app.js, between a page's moments): `paused` stops all motion,
+    // `hidden` makes the light, weather and lens take new values at once.
+    setPaused(on) { paused = on; },
+    setHidden(on) { hidden = on; },
+    // Resolves once the cast has loaded (or CAST_WAIT has passed) and the camera has cut to its framing.
+    cutToCast() {
+      if (held) return Promise.resolve();
+      return new Promise(resolve => { const before = cut.now; cut.now = () => { before?.(); resolve(); }; });
     },
     setWorkTick(fn) { workTick = fn; },
     // Shows or hides the start screen (the floating book and its sky). It fades and eases in, or

@@ -23,8 +23,15 @@ export function compileWorkPlan(scene,answers) {
   if(fallen.length>1)return bad('This prototype changes the posture of one tree instance at a time.');
   if(fallen.length)return treePlan(fallen[0],'fallen');
   if(people.length&&!people.some(p=>answers[p.id+'.work']))return bad('The server has not loaded the planner questions. Restart npm start, then retry.');
-  const requests=people.filter(p=>answers[p.id+'.work']?.choice&&answers[p.id+'.work'].choice!=='none');
-  if(!requests.length){
+  const asked=people.filter(p=>answers[p.id+'.work']?.choice&&answers[p.id+'.work'].choice!=='none');
+  // A request that can't be carried out (its target isn't in the scene, or a seat that isn't seating:
+  // "sitting by a campfire") is not a second interaction competing with one that can; when none can,
+  // they are all kept, so the reason shown is still the real one.
+  const doable=p=>{const work=answers[p.id+'.work'].choice,target=answers[p.id+'.work_target']?.choice;
+    if(!Object.hasOwn(profiles,work)||target===p.id||!scene.subjects.some(s=>s.id===target))return false;
+    return work!=='sit'||byId.get(target)?.category==='objects/furniture/seating';};
+  const requests=asked.length>1&&asked.some(doable)?asked.filter(doable):asked;
+  if(!asked.length){
     const standing=trees.filter(p=>answers[p.id+'.state.posture']?.choice==='standing');
     return standing.length===1?treePlan(standing[0],'standing'):{status:'none',reason:'No supported current object interaction was requested.'};
   }

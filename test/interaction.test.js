@@ -53,8 +53,10 @@ test('Jev pipeline carries relations, including newly arriving targets', async (
     };
     const [status, body] = await decideScene({ page: 'A fox follows a horse.', active, setting: 'grassland' }, 'test-key', mock);
     assert.equal(status, 200);
-    // The mammals' models, then the arrivals' details; both ride along in the first request once on stage.
-    assert.equal(calls.length, [3, 2, 1][active.length]);
+    // The mammals' models, then who each of the two animals plays, then the arrivals' details;
+    // details ride along in the first request once on stage (the roles, answered none here, are asked again).
+    assert.equal(calls.length, [4, 3, 2][active.length]);
+    assert.ok(calls.some(questions => 'fox.character' in questions && 'horse.character' in questions));
     assert.deepEqual(interpret(body.answers).subjects.find(s => s.id === 'fox').interaction, { kind: 'follow', target: 'horse' });
   }
 });

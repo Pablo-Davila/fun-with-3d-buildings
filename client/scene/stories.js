@@ -1,10 +1,14 @@
 /*
  * Stories are saved in this browser's localStorage, newest first:
- * { id, created, updated, pages: [{ text, plan }] }. Each page keeps the plan
- * it was drawn with, so revisiting it needs no new Jev request. Stories can be
+ * { id, created, updated, pages: [{ text, plan, work, beats }] }. Each page keeps the plan
+ * it was drawn with, so revisiting it needs no new Jev request. A page drawn as several
+ * moments (shared/beats.js) also keeps beats: [{ text, plan, work }], and its plan is the
+ * last moment's; a page without beats is one scene, as every page saved before them is. Stories can be
  * exported to a JSON storybook file and imported back (below). An export keeps each page's text
  * only; the scenes stay in this browser.
  */
+import { MAX_BEATS } from '../../shared/beats.js';
+
 const KEY = 'jev-and-3d.stories';
 
 export function loadStories() {
@@ -84,6 +88,10 @@ function readStory(raw, n) {
     if (page.plan != null && !isObject(page.plan)) return { error: `page ${i + 1} of ${where} has an unreadable scene` };
     const clean = { text: page.text, plan: page.plan ?? null };
     if (isObject(page.work)) clean.work = page.work;
+    // Moments are kept only when every one can be shown; otherwise the page is one scene.
+    if (Array.isArray(page.beats) && page.beats.length > 1 && page.beats.length <= MAX_BEATS &&
+      page.beats.every(beat => isObject(beat) && typeof beat.text === 'string' && isObject(beat.plan)))
+      clean.beats = page.beats.map(beat => ({ text: beat.text, plan: beat.plan, work: isObject(beat.work) ? beat.work : null }));
     pages.push(clean);
   }
   const id = typeof raw.id === 'string' && /^[\w-]{1,64}$/.test(raw.id) ? raw.id : null;
