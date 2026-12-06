@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { byId,CONTACT_RIGS,HUMANOID_ACTIONS,HUMANOID_SOURCES } from '../../shared/catalog/index.js';
 import { INTERACTION_PROFILES } from '../../shared/interaction-profiles.js';
 import { Subject } from './subject.js';
-import { describeRig,retarget,RIGS } from './retarget.js';
+import { describeRig,describeSubject,retarget,RIGS } from './retarget.js';
 import { createContactRig,placeContactRig,contactMetrics } from './contact-fit.js';
 import { placementPasses } from '../../shared/contact-cases.js';
 
@@ -284,13 +284,13 @@ export function createProfileRig(assets,c) {
     const old=createContactRig({farmer:assets.actor,tree:assets.target,axe:assets.axe,animations:assets.animations},{actorId:c.actorId,targetId:c.targetId,form:c.form??'summer'});
     if(assets.idleAnimations){
       const def=byId.get(c.actorId),spec=HUMANOID_ACTIONS.idle,source=HUMANOID_SOURCES[spec.from];
-      const idle=retarget(assets.idleAnimations.animations.find(a=>a.name===spec.clip),describeRig(assets.idleAnimations,source.rig,source.rest),describeRig(assets.actor,def.rig,def.rest));
+      const idle=retarget(assets.idleAnimations.animations.find(a=>a.name===spec.clip),describeRig(assets.idleAnimations,source.rig,source.rest),describeSubject(assets.actor,def));
       old.actor.actions.idle=old.actor.mixer.clipAction(idle).setEffectiveWeight(0).play();
     }
     return {...old,scenario:c,profile,legacy:old};
   }
   const def=byId.get(c.actorId),spec=HUMANOID_ACTIONS[profile.action],source=HUMANOID_SOURCES[spec.from];
-  const clip=retarget(assets.animations.animations.find(a=>a.name===spec.clip),describeRig(assets.animations,source.rig,source.rest),describeRig(assets.actor,def.rig,def.rest));
+  const clip=retarget(assets.animations.animations.find(a=>a.name===spec.clip),describeRig(assets.animations,source.rig,source.rest),describeSubject(assets.actor,def));
   clip.name=profile.action;
   // Watering lives in the second library, which has no standing idle. The idle
   // comes from the first library when the action file does not include it.
@@ -298,14 +298,14 @@ export function createProfileRig(assets,c) {
   const idleSource=assets.idleAnimations?HUMANOID_SOURCES[HUMANOID_ACTIONS.idle.from]:source;
   const idleClip=idleFile.animations.find(a=>a.name===HUMANOID_ACTIONS.idle.clip);
   if(!idleClip)throw Error('The idle clip is missing for '+c.profile+'.');
-  const idle=retarget(idleClip,describeRig(idleFile,idleSource.rig,idleSource.rest),describeRig(assets.actor,def.rig,def.rest));
+  const idle=retarget(idleClip,describeRig(idleFile,idleSource.rig,idleSource.rest),describeSubject(assets.actor,def));
   idle.name='idle';
   // A give walks up before the handoff. The walk clip lives in the same library as Interact.
   const approach=[];
   if(c.profile==='give'){
     const walkSpec=HUMANOID_ACTIONS.walk,walkSource=assets.animations.animations.find(a=>a.name===walkSpec.clip);
     if(walkSource){
-      const walk=retarget(walkSource,describeRig(assets.animations,source.rig,source.rest),describeRig(assets.actor,def.rig,def.rest));
+      const walk=retarget(walkSource,describeRig(assets.animations,source.rig,source.rest),describeSubject(assets.actor,def),true);
       walk.name='walk';
       approach.push(walk);
     }
@@ -316,7 +316,7 @@ export function createProfileRig(assets,c) {
   if((c.profile==='kick'||c.profile==='punch')&&personTarget){
     const spec=HUMANOID_ACTIONS.hit,animSource=HUMANOID_SOURCES[spec.from];
     const sourceClip=assets.animations.animations.find(a=>a.name===spec.clip);
-    const hit=retarget(sourceClip,describeRig(assets.animations,animSource.rig,animSource.rest),describeRig(assets.target,targetDef.rig,targetDef.rest));
+    const hit=retarget(sourceClip,describeRig(assets.animations,animSource.rig,animSource.rest),describeSubject(assets.target,targetDef));
     hit.name='hit';
     borrowed=[hit];
   }
@@ -563,7 +563,7 @@ export function fitProfile(rig,method) {
     // The extended hand stops short of the receiver, at the hand across from it.
     const gap=arm+.3;
     const scale=c.actorScale??1,stride=1.8*Math.max(scale,.5);
-    const walkTime=walkAction?stride/Math.max(.4,HUMANOID_ACTIONS.walk.speed*scale):0;
+    const walkTime=walkAction?stride/Math.max(.4,(rig.person.def.clips?.walk?.speed??HUMANOID_ACTIONS.walk.speed)*scale):0;
     rig.approach=walkTime;rig.handoff=walkTime+release;rig.duration=walkTime+clipDuration;
     let releaseFrom=null;
     const holdAt=()=>fingerTip(rig.actor.model,rig.person.def.rig,'left')??hand.getWorldPosition(V());
@@ -683,7 +683,7 @@ export function createGiveRig(assets,intent){
     const reachClip=assets.animations?.animations.find(a=>a.name===HUMANOID_ACTIONS.give.clip);
     if(def.actions==='humanoid'&&def.rig&&idleClip){
       const source=HUMANOID_SOURCES[HUMANOID_ACTIONS.idle.from];
-      const described=describeRig(assets.animations,source.rig,source.rest),target=describeRig(assets.receiver,def.rig,def.rest);
+      const described=describeRig(assets.animations,source.rig,source.rest),target=describeSubject(assets.receiver,def);
       const idle=retarget(idleClip,described,target);
       idle.name='idle';
       borrowed.push(idle);

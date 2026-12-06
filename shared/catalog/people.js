@@ -1,4 +1,4 @@
-import { three, quaternius, MIXAMO, rocketbox } from './sources.js';
+import { three, quaternius, MIXAMO, rocketbox, downloaded } from './sources.js';
 import { creatureClips } from './actions.js';
 
 /*
@@ -27,6 +27,18 @@ const BIPED_THIGHS = { Bip_L_Thigh: 'Bip_Pelvis', Bip_R_Thigh: 'Bip_Pelvis' };
 // One file each: the interaction fits (sitting, chopping) load a person's single file.
 const avatar = (id, path, label, describe, size) => ({
   id, source: rocketbox(path), rig: 'biped', rest: 'TPose', actions: 'humanoid', reparent: BIPED_THIGHS, size, travel: 'line', label, describe: `realistic ${describe}`,
+});
+
+// Sketchfab characters (CC BY 4.0), downloaded by hand into assets/downloads/.
+const sketchfab = (file, page, title, author) => downloaded(file, 'https://sketchfab.com/3d-models/' + page, `"${title}" by ${author}, CC BY 4.0`);
+
+const ruffleDress = (id, label, describe, hair, dress) => ({
+  id, source: sketchfab('rigged_female_fashion_character_in_ruffle_dress.glb', 'rigged-female-fashion-character-in-ruffle-dress-8290d9dbb229407592e4a0209d4a3e12', 'Rigged Female Fashion Character in Ruffle Dress', 'florah'),
+  rig: 'mixamo', rest: 'A-pose', trimNames: true, simplify: .15, actions: 'humanoid',
+  // Long legs make the library clips' stance wide and steps long: keep under a third of each
+  // leg's spread, and half of each step.
+  stance: .3, stride: .5, size: 1.7, travel: 'line', label, describe,
+  recolor: { 'Material.001': [{ where: { light: [0, .33], sat: [.3, 1] }, color: hair, contrast: .6 }, { where: { sat: [0, .38], light: [.38, .8] }, color: dress }] },
 });
 
 export default {
@@ -59,6 +71,10 @@ export default {
     avatar('girl', 'Children/Female_Child_01', 'girl', 'girl in a pink top and jeans, for any everyday girl', 1.4),
     avatar('businesswoman', 'Professions/Business_Female_01', 'woman in a suit', 'businesswoman in a black suit', 1.7),
     woman('noblewoman', 'modular_women/Medieval.glb', 'medieval woman', 'medieval woman in a long dress'),
+    // One Sketchfab body for two sisters. Its single texture holds skin, hair and dress, so
+    // each is repainted by color: the dark brown hair and the grey-beige dress.
+    ruffleDress('ice_queen', 'ice queen', 'snow queen: a young queen with ice magic, platinum blonde hair and an icy blue dress', '#ece3cf', '#9fd3f0'),
+    ruffleDress('princess', 'princess', 'young princess with auburn hair in a dark green dress, such as a snow queen\'s younger sister', '#7a3318', '#2f5a3e'),
     woman('witch', 'modular_women/Witch.glb', 'witch', 'witch, a woman with a pointed hat'),
     woman('scifi_woman', 'modular_women/SciFi.glb', 'sci-fi woman', 'futuristic woman in a sci-fi outfit'),
     avatar('female_soldier', 'Professions/Military_Female_01', 'female soldier', 'woman soldier in camouflage army fatigues and a helmet', 1.7),
