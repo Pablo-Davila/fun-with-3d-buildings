@@ -870,7 +870,7 @@ export async function createStage(canvas) {
     },
     // Gives the camera back to the scene's own framing after the reader moved it; it eases back.
     followCamera: () => hold(null),
-    // Shows the picture in a drawing style ('none', 'pencil' or 'ghibli').
+    // Shows the picture in a drawing style ('none' or 'pencil').
     setStyle(name) { style = name; },
     // Called with true when the reader takes the camera, false when the automatic camera returns.
     onCameraHeld(fn) { onHold = fn; },

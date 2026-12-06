@@ -53,16 +53,14 @@ The cube opens the model gallery (`client/scene/gallery.js`), which needs no Jev
 The pencil opens the drawing styles (remembered between visits). A style replaces the picture with a drawing of it, made in `client/scene/post.js` from the picture as shown (after tone mapping):
 
 - **Pencil** (`client/scene/pencil.js`): paper shaded in graphite by the picture's brightness, with strokes along its main shapes (brightness edges in the softened picture, thinned to their middle; small things only where they stand out strongly, so faint texture like ripples is left out), where surfaces face differently (per-pixel noise breaks these into scribbles), and where one surface passes in front of another nearby (depth jumps; faded out from 100 to 300 m, where distant waves would fill the water in).
-- **Ghibli** (`client/scene/ghibli.js`): cel shading in each surface's own colours. How lit each pixel is (the picture divided by its surface's unlit colour) falls into flat bands a stop of light apart, so a dim scene is banded as a bright one is; shaded bands lean toward a cool blue, and the light's colour is kept. Surfaces whose colour already includes their lighting (the sea, the clouds) and the sky show as they are. The demo's soft tree blobs come from its specially modelled foliage, so our trees band into smaller patches.
 
-For the styles the scene pass renders two extra targets, always (changing its targets would rebuild every material's shader): which way each surface faces, and each surface's own colour, unlit.
+For the styles the scene pass renders an extra target, always (changing its targets would rebuild every material's shader): which way each surface faces.
 
 The looks the styles are modelled on (painterly brush strokes are not built yet):
 
 | Style | Reference | Technique | Code we may use |
 |---|---|---|---|
-| Pencil (built) | [Pencil lines](https://tympanus.net/Tutorials/PencilLines/) | Sobel edges in brightness and surface facing, read through a wobble | Yes, MIT ([mayacoda/pencil-lines](https://github.com/mayacoda/pencil-lines)); ported |
-| Ghibli (built) | [ghibli-style-shader](https://ghibli-style-shader.vercel.app/) | Light in a few flat bands per surface (theirs: per material, a fixed teal palette, on foliage modelled for it) | Yes, MIT ([craftzdog/ghibli-style-shader](https://github.com/craftzdog/ghibli-style-shader)); done as a filter in our own colours |
+| Pencil (built) | [Pencil lines](https://tympanus.net/Tutorials/PencilLines/) | Sobel edges in brightness and surface facing (we add depth jumps and leave out the wobble) | Yes, MIT ([mayacoda/pencil-lines](https://github.com/mayacoda/pencil-lines)); ported |
 | Painterly brush strokes | [Voxel Paris](https://mclee.dev/lab/voxel-paris/) (PainterlyPass) | Brush strokes placed from the depth buffer | Check [minchenlee/three-painterly](https://github.com/minchenlee/three-painterly) |
 
 ## Who is on stage

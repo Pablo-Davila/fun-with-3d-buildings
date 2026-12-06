@@ -1,10 +1,9 @@
 import * as THREE from 'three/webgpu';
-import { pass, mrt, output, emissive, diffuseColor, normalView, renderOutput, uniform, vec4, select } from 'three/tsl';
+import { pass, mrt, output, emissive, normalView, renderOutput, uniform, vec4, select } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { dof } from 'three/addons/tsl/display/DepthOfFieldNode.js';
 import { vignette } from 'three/addons/tsl/display/CRT.js';
 import { pencilDrawing } from './pencil.js';
-import { ghibliPainting } from './ghibli.js';
 
 /*
  * Finishing effects on three.js's render pipeline: the sky's fog (@pmndrs/sky: geometry fades
@@ -22,10 +21,8 @@ export function createPost(renderer, scene, camera, sky) {
   const scenePass = pass(scene, camera);
   // Glow comes from the light surfaces give off (flames, bulbs, the moon, the sun),
   // rendered alongside the picture, so brightly lit things don't glow. For drawing styles, a
-  // third target holds in w which way each surface faces (view-space normal z, 0.01–1), and a
-  // fourth each surface's own colour, unlit (`diffuseColor`: its colour, texture and vertex
-  // colours). They are always rendered: changing what the pass renders would rebuild every
-  // material's shader.
+  // third target holds in w which way each surface faces (view-space normal z, 0.01–1). It is
+  // always rendered: changing what the pass renders would rebuild every material's shader.
   const facing = normalView.z.mul(.495).add(.505);
   // What is see-through and leaves no depth (rain, ripples, clouds) writes 0 to `surface`, which
   // its blending adds nothing of, so its invisible quads leave no edges. What is see-through but
@@ -35,16 +32,12 @@ export function createPost(renderer, scene, camera, sky) {
     const materials = [object.material].flat();
     return !materials.some(material => material.transparent) ? 1 : materials.some(material => material.depthWrite) ? 2 : 0;
   });
-  const targets = mrt({ output, emissive, surface: vec4(0, 0, 0, select(cover.equal(2), 1, facing)).mul(cover.min(1)), albedo: diffuseColor });
-  // Both blend as the picture does (MRT targets default to none), so see-through things lay
-  // their colour over what is behind them, or leave `surface` be. `albedo` is cleared
-  // see-through, so its alpha is how much surface was drawn there (none where the sky shows).
+  const targets = mrt({ output, emissive, surface: vec4(0, 0, 0, select(cover.equal(2), 1, facing)).mul(cover.min(1)) });
+  // It blends as the picture does (MRT targets default to none), so see-through things leave it be.
   targets.setBlendMode('surface', new THREE.BlendMode(THREE.MaterialBlending));
-  targets.setBlendMode('albedo', new THREE.BlendMode(THREE.MaterialBlending));
-  targets.setClearColor('albedo', new THREE.Color(0, 0, 0), 0);
   scenePass.setMRT(targets);
   const color = scenePass.getTextureNode('output'), light = scenePass.getTextureNode('emissive');
-  const surface = scenePass.getTextureNode('surface'), depth = scenePass.getTextureNode('depth'), albedo = scenePass.getTextureNode('albedo');
+  const surface = scenePass.getTextureNode('surface'), depth = scenePass.getTextureNode('depth');
   const u = {
     focus: uniform(10), blurReach: uniform(4), bokeh: uniform(0), tint: uniform(new THREE.Color(1, 1, 1)), darkness: uniform(0),
     stride: uniform(1),
@@ -52,7 +45,6 @@ export function createPost(renderer, scene, camera, sky) {
   // Drawing styles: each draws a new picture from the one shown (stride: CSS pixels to screen pixels).
   const STYLES = {
     pencil: shown => pencilDrawing(shown, { surface, depth, camera, stride: u.stride }),
-    ghibli: shown => ghibliPainting(shown, { albedo }),
   };
   const glow = bloom(light, 0, .6, 0);
   let built = null;

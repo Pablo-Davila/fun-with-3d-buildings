@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { Fn, uniform, vec2, vec3, vec4, dot, sin, normalize, positionLocal, modelWorldMatrix, modelWorldMatrixInverse } from 'three/tsl';
+import { Fn, uniform, vec2, vec3, vec4, dot, sin, positionLocal, modelWorldMatrix, modelWorldMatrixInverse } from 'three/tsl';
 import { DEFAULT_WIND } from 'threejs-water';
 
 /*
