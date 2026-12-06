@@ -44,6 +44,23 @@ test('a carry names a different destination and refuses to set the object back w
   assert.equal(justCarry.status,'ready');assert.equal(justCarry.intent.destination,undefined);
   assert.equal(compileWorkPlan(scene('farmer','apple'),answers('carry','apple')).status,'ready');
   assert.equal(compileWorkPlan(scene('farmer','bread','dining_table'),answers('pick_up','bread','dining_table')).intent.pedestal,'dining_table');
+  // The destination question can miss "carries it to a table" and leave that place on the apple.
+  const carried={...answers('carry','apple','ground'),'farmer.work_destination':choice('none'),'apple.on':choice('dining_table')};
+  const toTable=compileWorkPlan(scene('farmer','apple','dining_table'),carried);
+  assert.equal(toTable.intent.destination,'dining_table');
+  const fromTable={...answers('carry','apple','coffee_table'),'farmer.work_destination':choice('none'),'apple.on':choice('coffee_table')};
+  assert.equal(compileWorkPlan(scene('farmer','apple','coffee_table'),fromTable).intent.destination,undefined);
+});
+test('a carried object starts on its support, not on the place it is carried to',()=>{
+  const present=id=>({[id+'.present']:{noul:1}});
+  const carried={...present('farmer'),...present('apple'),...present('dining_table'),...answers('carry','apple','ground'),'farmer.work_destination':choice('none'),'apple.on':choice('dining_table')};
+  const page=interpret(carried);
+  assert.equal(page.subjects.find(s=>s.id==='apple').on,undefined);
+  assert.equal(compileWorkPlan(page,carried).intent.destination,'dining_table');
+  const pickup={...present('farmer'),...present('apple'),...present('coffee_table'),...answers('pick_up','apple','coffee_table'),'apple.on':choice('crate')};
+  assert.equal(interpret(pickup).subjects.find(s=>s.id==='apple').on,'coffee_table');
+  const resting={...present('apple'),...present('dining_table'),'apple.on':choice('dining_table')};
+  assert.equal(interpret(resting).subjects.find(s=>s.id==='apple').on,'dining_table');
 });
 test('planner chooses distinct contact profiles and preserves target form',()=>{
   const p=compileWorkPlan(scene('farmer',entity('oak_tree',{form:'autumn'})),answers('chop','oak_tree'));
@@ -52,7 +69,7 @@ test('planner chooses distinct contact profiles and preserves target form',()=>{
 });
 test('unsupported, missing, incompatible and ambiguous plans are blocked before asset loading',()=>{
   for(const [s,a] of [
-    [scene('farmer','apple'),answers('open','apple')],
+    [scene('farmer','apple'),answers('insert','apple')],
     [scene('farmer','apple'),answers('__proto__','apple')],
     [scene('farmer','apple'),answers('chop','apple')],
     [scene('farmer','oak_tree'),answers('sit','oak_tree')],
@@ -174,6 +191,15 @@ test('two of the same person sitting on one seat plan a shared fit, one sitter e
   const p=compileWorkPlan(scene(entity('farmer',{count:2}),'sofa'),answers('sit','sofa'));
   assert.equal(p.status,'ready');assert.equal(p.intent.actorId,'farmer');assert.deepEqual(p.intent.companions,[{actorId:'farmer',actorScale:1}]);
   assert.equal(compileWorkPlan(scene(entity('farmer',{count:2}),'apple'),answers()).status,'blocked','other actions still need one instance');
+});
+test('give, hug and open take whoever or whatever the page names',()=>{
+  const given=compileWorkPlan(scene('farmer','apple','witch'),{...answers('give','apple'),'farmer.work_destination':choice('witch')});
+  assert.equal(given.status,'ready');assert.equal(given.intent.profile,'give');assert.equal(given.intent.destination,'witch');
+  const implied={...answers('give','apple'),'farmer.work_destination':choice('none'),'apple.on':choice('witch')};
+  assert.equal(compileWorkPlan(scene('farmer','apple','witch'),implied).intent.destination,'witch');
+  assert.equal(compileWorkPlan(scene('farmer','crate'),answers('hug','crate')).intent.profile,'hug');
+  assert.equal(compileWorkPlan(scene('farmer','dining_table'),answers('open','dining_table')).intent.profile,'open');
+  assert.equal(compileWorkPlan(scene('farmer','refrigerator'),answers('open','refrigerator')).status,'ready');
 });
 test('kick takes any object on the page and water takes any plant',()=>{
   assert.equal(compileWorkPlan(scene('farmer','crate'),answers('kick','crate')).intent.profile,'kick');

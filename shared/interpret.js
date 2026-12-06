@@ -154,10 +154,15 @@ function place(plans, answers) {
     const others = new Set(plans.filter(p => p.id !== plan.id && p.count === 1).map(p => p.id));
     const faces = sure(plan.id + '.faces', others);
     if (faces) plan.faces = faces.target;
-    if (def.travel === 'circle' || def.place === 'air' || plan.travel > .5) continue;
-    const on = sure(plan.id + '.on', others), by = !on && sure(plan.id + '.by', others);
+    // A traveller is not glued beside something, but someone on or in a thing
+    // (a sailor, a rider) stays with it. That thing does the moving.
+    if (def.travel === 'circle' || def.place === 'air') continue;
+    const on = sure(plan.id + '.on', others);
     if (on) links.set(plan.id, { ...on, kind: 'on' });
-    else if (by) links.set(plan.id, { ...by, kind: 'by', side: likeliest(answers[plan.id + '.by_side'], ['front', 'back', 'left', 'right']) });
+    else if (plan.travel <= .5) {
+      const by = sure(plan.id + '.by', others);
+      if (by) links.set(plan.id, { ...by, kind: 'by', side: likeliest(answers[plan.id + '.by_side'], ['front', 'back', 'left', 'right']) });
+    }
   }
   for (;;) {
     const loop = [...links.keys()].map(start => {
@@ -168,9 +173,22 @@ function place(plans, answers) {
     if (!loop) break;
     links.delete(loop.reduce((a, b) => links.get(b).p < links.get(a).p ? b : a));
   }
+  // work_support is where a moved object starts. The general resting answer often
+  // names where a carry ends ("on the table"), which would stage the person there.
+  const moved = new Set(['pick_up', 'carry', 'kick', 'push', 'throw', 'water', 'give']);
+  for (const actor of plans) {
+    if (!moved.has(answers[actor.id + '.work']?.choice)) continue;
+    const target = plans.find(p => p.id === answers[actor.id + '.work_target']?.choice);
+    if (!target || target.id === actor.id) continue;
+    const surface = plans.find(p => p.id === answers[actor.id + '.work_support']?.choice);
+    if (surface && surface !== target) {
+      if (links.get(surface.id)?.target === target.id) links.delete(surface.id);
+      links.set(target.id, { target: surface.id, p: 1, kind: 'on' });
+    } else links.delete(target.id);
+  }
   for (const plan of plans) {
     const link = links.get(plan.id);
-    if (link?.kind === 'on') plan.on = link.target;
+    if (link?.kind === 'on') { plan.on = link.target; plan.travel = 0; }
     if (link?.kind === 'by') plan.by = { target: link.target, side: link.side };
   }
 }

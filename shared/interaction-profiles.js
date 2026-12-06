@@ -21,6 +21,15 @@ export const INTERACTION_PROFILES = {
   throw: {label:'Throw · object leaves the hand',action:'throw',phase:'The frame where the throwing hand reaches farthest forward.',contact:'Hand holds, then releases along the throw',rootAxes:['x','z','yaw'],gapLimit:2,
     palmBlend:.5,soleOffsetRatio:.04,groundLimit:1.5,
     checks:['Release along the throw'],limitations:'The object starts in the hand and travels forward. It does not bounce or land on a named surface.'},
+  give: {label:'Give · object changes hands',action:'give',phase:'The frame where the hand reaches farthest forward, then the object is released.',contact:'Hand holds, then the object meets the receiver',rootAxes:['x','z','yaw'],gapLimit:2,
+    palmBlend:.5,soleOffsetRatio:.04,groundLimit:1.5,
+    checks:['The object leaves one hand and reaches the receiver'],limitations:'The receiver keeps it. A model with no hand receives it at its middle. It does not show fingers closing.'},
+  hug: {label:'Hug · two figures hold each other',action:'hug',phase:'A standing hold, sampled over the idle loop.',contact:'Palm → the other figure',rootAxes:['x','z','yaw'],gapLimit:.4,
+    palmBlend:.5,soleOffsetRatio:.04,groundLimit:1.5,
+    checks:['The two face each other'],limitations:'Both play a standing hold. There is no embrace clip, and their bodies may overlap.'},
+  open: {label:'Open · hand meets a thing',action:'open',phase:'The most extended frame of the reach.',contact:'Palm → the thing being opened or closed',rootAxes:['x','z','yaw'],gapLimit:2,
+    palmBlend:.5,soleOffsetRatio:.04,groundLimit:1.5,
+    checks:['Hand aimed at the thing'],limitations:'The hand reaches it. A model opens only when it has its own open animation.'},
 };
 
 export const PROFILE_CASES = [
@@ -56,6 +65,7 @@ export function profileFiles(c,byId,actions,sources) {
   const form=c.form??(target.forms?.summer?'summer':Object.keys(target.forms??{})[0]);
   return {actor:actor.file,target:target.forms?target.forms[form].file:target.file,animations:source.file,
     ...(c.profile==='strike'?{axe:byId.get('axe').file,idleAnimations:sources[actions.idle.from].file}:{}),
-    ...(c.profile==='water'||c.profile==='throw'?{idleAnimations:sources[actions.idle.from].file}:{}),
+    ...(c.profile==='water'||c.profile==='throw'||c.profile==='give'?{idleAnimations:sources[actions.idle.from].file}:{}),
+    ...(c.profile==='give'&&c.destination?{receiver:byId.get(c.destination).file}:{}),
     ...(c.pedestal?{pedestal:byId.get(c.pedestal).file}:{})};
 }
