@@ -5,6 +5,7 @@ import { compileWorkPlan } from '../shared/work-plan.js';
 import { interpret } from '../shared/interpret.js';
 import { fixtureFor } from '../client/scene/story-work.js';
 import { prepareWork } from '../client/scene/prepare-work.js';
+import { RIGS } from '../client/scene/retarget.js';
 import { loadModel } from './helpers/load-model.js';
 
 const cache = new Map();
@@ -146,6 +147,60 @@ test('the offline kick and water sentences are ready plans', () => {
     const canned = fixtureFor(text);
     const work = compileWorkPlan(interpret(canned.answers), canned.answers);
     assert.equal(work.status, 'ready', `${text} ${work.reason ?? ''}`);
+  }
+});
+
+test('give, hug and open work on a person and on something that is not one', async () => {
+  const given = await prepareWork(compileWorkPlan(scene('farmer', 'apple', 'witch'), {
+    ...answers('give', 'apple'), 'farmer.work_destination': choice('witch'),
+  }).intent, get);
+  const boxed = await prepareWork(compileWorkPlan(scene('farmer', 'apple', 'crate'), {
+    ...answers('give', 'apple'), 'farmer.work_destination': choice('crate'),
+  }).intent, get);
+  const hugged = await play('hug', 'witch');
+  const held = await play('hug', 'crate');
+  const opened = await play('open', 'crate');
+  const other = await play('open', 'dining_table');
+  try {
+    assert.equal(given.result.status, 'pass');
+    given.pose(given.duration * .05);
+    assert.equal(given.held, true);
+    const start = given.target.getWorldPosition(new THREE.Vector3());
+    given.pose(given.duration);
+    const bone = given.receiver.instances[0].model.getObjectByName(RIGS[given.receiver.def.rig].rightHand);
+    const end = given.target.getWorldPosition(new THREE.Vector3());
+    assert.ok(end.distanceTo(bone.getWorldPosition(new THREE.Vector3())) < .35);
+    assert.ok(end.distanceTo(start) > .25);
+    assert.equal(given.actor.pivot.position.y, 0);
+    given.placeDestination(2.4, -1);
+    given.pose(given.duration);
+    const where = given.receiver.instances[0].pivot.position;
+    assert.ok(Math.abs(where.x - 2.4) < .05 && Math.abs(where.z + 1) < .05);
+    const moved = given.receiver.instances[0].model.getObjectByName(RIGS[given.receiver.def.rig].rightHand);
+    assert.ok(given.target.getWorldPosition(new THREE.Vector3()).distanceTo(moved.getWorldPosition(new THREE.Vector3())) < .35);
+    boxed.pose(boxed.duration);
+    const middle = boxed.receiver.instances[0].pivot.getWorldPosition(new THREE.Vector3());
+    assert.ok(boxed.target.getWorldPosition(new THREE.Vector3()).distanceTo(middle) < .4);
+    assert.equal(boxed.held, false);
+    for (const rig of [hugged, held]) {
+      assert.equal(rig.result.status, 'pass');
+      assert.equal(rig.actor.pivot.position.y, 0);
+      rig.pose(rig.duration * .5);
+      const yaw = rig.target.rotation.y;
+      const forward = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
+      const toward = rig.actor.pivot.position.clone().sub(rig.target.position);
+      toward.y = 0;
+      assert.ok(forward.dot(toward.normalize()) > .8);
+    }
+    for (const rig of [opened, other]) {
+      assert.equal(rig.result.status, 'pass');
+      const before = rig.target.position.clone();
+      rig.pose(0);
+      rig.pose(rig.duration);
+      assert.ok(rig.target.position.distanceTo(before) < .02);
+    }
+  } finally {
+    for (const rig of [given, boxed, hugged, held, opened, other]) rig.dispose();
   }
 });
 

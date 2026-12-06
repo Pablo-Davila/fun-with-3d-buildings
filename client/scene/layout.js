@@ -70,6 +70,7 @@ export function layoutSubjects(subjects, order, stage, {room = 16, anchors = new
       subject.home.z = Math.max(subject.home.z, front + subject.footprint.depth / 2 + .5);
   }
   // Then those placed relative to another, holders first.
+  for (const subject of present) delete subject.aboard;
   const done = new Set(row), sharing = new Map();
   const relate = (subject, depth = 0) => {
     if (done.has(subject)) return;
@@ -85,6 +86,8 @@ export function layoutSubjects(subjects, order, stage, {room = 16, anchors = new
       sharing.set(other, group);
       const top = surfaceOf(other), scale = other.plan.scale, n = group.length;
       const x = (top.left + (group.indexOf(subject) + .5) * (top.right - top.left) / n) * scale, z = top.z * scale;
+      // Kept in the holder's own frame, so a boat or a horse carries them as it moves.
+      subject.aboard = { x, y: top.y * scale, z };
       subject.home.set(other.home.x + Math.cos(yaw) * x + Math.sin(yaw) * z, other.home.y + other.elevation + top.y * scale, other.home.z - Math.sin(yaw) * x + Math.cos(yaw) * z);
       subject.heading = yaw;
     } else {
@@ -115,6 +118,30 @@ export function layoutSubjects(subjects, order, stage, {room = 16, anchors = new
 
 const angleBetween = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 
+// Someone on or in another subject keeps that spot while it sails, drives or walks.
+// The offset is in the holder's frame (see layoutSubjects). Holders are moved first.
+export function rideAlong(subjects) {
+  const riding = [...subjects.values()].filter(s => s?.aboard && s.plan?.on && !s.leaving);
+  const depth = s => { let n = 0, id = s.plan.on; while (id && n < 8) { n++; id = subjects.get(id)?.plan?.on; } return n; };
+  riding.sort((a, b) => depth(a) - depth(b));
+  const local = new THREE.Vector3(), world = new THREE.Quaternion(), parent = new THREE.Quaternion();
+  for (const subject of riding) {
+    const holder = subjects.get(subject.plan.on), seat = holder?.instances?.[0]?.pivot;
+    if (!holder || holder.leaving || !seat) continue;
+    local.set(subject.aboard.x, subject.aboard.y, subject.aboard.z);
+    seat.updateWorldMatrix(true, false);
+    seat.localToWorld(local);
+    seat.getWorldQuaternion(world);
+    for (const instance of subject.instances) {
+      const pivot = instance.pivot;
+      if (!pivot?.parent) continue;
+      pivot.parent.updateWorldMatrix(true, false);
+      pivot.position.copy(pivot.parent.worldToLocal(local.clone()));
+      pivot.quaternion.copy(parent.copy(pivot.parent.getWorldQuaternion(parent)).invert().multiply(world));
+    }
+  }
+}
+
 // A subject's broadest upward surface at catalog size, in its own frame: where things
 // set on it rest. Measured once; a model without one is topped by its bounding box.
 const surfaces = new WeakMap();
@@ -122,7 +149,9 @@ function surfaceOf(subject) {
   if (!surfaces.has(subject)) {
     let top = { y: subject.size.y, left: -subject.size.x / 2, right: subject.size.x / 2, z: 0 };
     try {
-      const seat = inferSeat(subject.template, 1.01);
+      // Any height, so a boat's deck counts and not only a patch up the mast.
+      // Sitting keeps the narrower seat search.
+      const seat = inferSeat(subject.template, 1.01, 0);
       top = { y: seat.point.y, left: seat.left, right: seat.right, z: seat.point.z };
     } catch { /* no broad upward patch */ }
     surfaces.set(subject, top);

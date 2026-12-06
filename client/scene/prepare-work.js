@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {byId,HUMANOID_ACTIONS,HUMANOID_SOURCES} from '../../shared/catalog/index.js';
 import {profileFiles} from '../../shared/interaction-profiles.js';
-import {createProfileRig,fitProfile} from './profile-fit.js';
+import {createGiveRig,createProfileRig,fitProfile} from './profile-fit.js';
 import {createCarryRig} from './carry-fit.js';
 import {createTreeFall,treeStateFiles,createTreeStateRig} from './tree-state.js';
 
@@ -76,6 +76,7 @@ export async function prepareWork(intent,load){
   const assets=Object.fromEntries(await Promise.all(Object.entries(files).map(async([key,file])=>[key,await load(file)])));
   if(intent.profile==='world')return createTreeStateRig(assets,intent);
   if(intent.profile==='carry')return createCarryRig(assets,intent);
+  if(intent.profile==='give')return createGiveRig(assets,intent);
   const rig=createProfileRig(assets,intent);
   try{
     fitProfile(rig,'fit');

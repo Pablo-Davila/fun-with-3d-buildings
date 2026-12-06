@@ -10,7 +10,7 @@ const V=()=>new THREE.Vector3(),UP=new THREE.Vector3(0,1,0);
 // The broadest upward patch between 20% and 98% of the seat's height (a chair's
 // back top is excluded); a seat with nothing above it (stool, ottoman) is sat on
 // its top, so when nothing lies below the top that is searched too.
-export function inferSeat(target,top=.98) {
+export function inferSeat(target,top=.98,floor=.2) {
   target.updateWorldMatrix(true,true);
   const bounds=new THREE.Box3().setFromObject(target,true),height=bounds.max.y-bounds.min.y,bins=new Map(),toLocal=target.matrixWorld.clone().invert();
   target.traverse(mesh=>{
@@ -21,7 +21,7 @@ export function inferSeat(target,top=.98) {
       const a=point(i),b=point(i+1),c=point(i+2),normal=b.clone().sub(a).cross(c.clone().sub(a)),area=normal.length()/2;
       if(area<1e-10||normal.normalize().y<.8)continue;
       const p=a.clone().add(b).add(c).divideScalar(3);
-      if(p.y<bounds.min.y+height*.2||p.y>bounds.min.y+height*top)continue;
+      if(p.y<bounds.min.y+height*floor||p.y>bounds.min.y+height*top)continue;
       const key=Math.round((p.y-bounds.min.y)/.02),bin=bins.get(key)??{area:0,point:V(),left:Infinity,right:-Infinity};
       bin.area+=area;bin.point.addScaledVector(p,area);bins.set(key,bin);
       // Its extent across the seat (the seat's own x), so several can share it.
@@ -115,7 +115,7 @@ export function createProfileRig(assets,c) {
     actor.mixer.setTime(Math.max(0,Math.min(clip.duration-1e-6,time)));root.updateMatrixWorld(true);
     if(c.profile==='support'&&profile.footSupport==='ground'){reachGround(bone,footTarget);root.updateMatrixWorld(true);}
   };
-  const rig={root,actor,target,person,prop,pedestal,scenario:c,profile,duration:clip.duration,rawPose,palm,foot,hips,bone,pose:rawPose,footTarget,once:['kick','water','push','throw'].includes(c.profile)};
+  const rig={root,actor,target,person,prop,pedestal,scenario:c,profile,duration:clip.duration,rawPose,palm,foot,hips,bone,pose:rawPose,footTarget,once:['kick','water','push','throw','give'].includes(c.profile)};
   rig.effector=()=>c.profile==='kick'?foot():c.profile==='support'?hips():palm();
   rig.dispose=()=>{person.dispose();prop.dispose();pedestal?.dispose();};
   return rig;
@@ -165,7 +165,7 @@ export function fitProfile(rig,method) {
     }
     if(!best)throw Error('No descending reach phase found.');
     phase=best.phase;
-  }else if(c.profile==='kick'||c.profile==='water'||c.profile==='push'||c.profile==='throw'){
+  }else if(c.profile==='kick'||c.profile==='water'||c.profile==='push'||c.profile==='throw'||c.profile==='hug'||c.profile==='open'||c.profile==='give'){
     // The limb is aimed at the object, and the body stays on the ground.
     // A kick or a push then slides the object. A throw releases it. A short plant is still aimed at.
     const sample=()=>c.profile==='kick'?rig.foot():rig.palm();
@@ -252,7 +252,7 @@ export function fitProfile(rig,method) {
   const chained=c.profile!=='support'||['left','right'].every(s=>rig.bone(s+'Foot')?.parent===rig.bone(s+'LowerLeg')&&rig.bone(s+'LowerLeg')?.parent===rig.bone(s+'UpperLeg'));
   const legPose=c.profile!=='support'||chained&&thighForward>=(rig.profile.thighForwardMin??-1)&&thighDown<=(rig.profile.thighDownMax??1);
   const met=maxGap<=rig.profile.gapLimit&&groundError<=rig.profile.groundLimit&&drift<=.03&&legPose;
-  const loose=['kick','water','push','throw'].includes(c.profile);
+  const loose=['kick','water','push','throw','give','hug','open'].includes(c.profile);
   rig.result={status:met||loose?'pass':'fail',reason:legPose?null:chained?'leg_pose':'leg_rig',gapM:maxGap,groundErrorM:groundError,attachmentDriftM:c.profile==='grasp'&&allowed?drift:null,cycleDepthM:null,eventPhase:phase,scope:'Contact/attachment and ground proxies only. No full-interaction score.'};
   const reach=Number.isFinite(c.reach)&&c.reach>0?c.reach:1;
   const ordinary=c.profile==='kick'?2.6:c.profile==='push'?2:2.5;
@@ -308,5 +308,75 @@ export function fitProfile(rig,method) {
       rig.target.position.y=from.y+Math.sin(u*Math.PI)*arc;rig.held=u<1;
     };
   }
+  if(c.profile==='give'){
+    const hand=rig.bone('rightHand'),release=Math.min(Math.max(phase*rig.duration,.2),rig.duration*.55);
+    const heldLocal=()=>{
+      rig.rawPose(release);rig.root.updateMatrixWorld(true);
+      rig.target.position.copy(rig.target.parent.worldToLocal(hand.getWorldPosition(V())));
+      rig.target.quaternion.identity();rig.root.updateMatrixWorld(true);
+      return hand.matrixWorld.clone().invert().multiply(rig.target.matrixWorld);
+    };
+    const grip=heldLocal();
+    let releaseFrom=null;
+    const receiverHand=()=>{
+      const who=rig.receiver;if(!who)return null;
+      const name=RIGS[who.def.rig]?.rightHand;
+      return name?who.instances[0].model.getObjectByName(name):null;
+    };
+    const placeReceiver=()=>{
+      const pivot=rig.receiver?.instances[0]?.pivot;if(!pivot)return;
+      const actor=rig.actor.pivot.position;
+      const spot=aim??{x:actor.x,z:actor.z+1.1};
+      pivot.position.set(spot.x,0,spot.z);
+      pivot.rotation.y=Math.atan2(actor.x-spot.x,actor.z-spot.z);
+    };
+    rig.pose=time=>{
+      placeReceiver();
+      rig.rawPose(Math.min(Math.max(time,0),rig.duration-1e-4));
+      rig.root.updateMatrixWorld(true);
+      if(time<=release){
+        const local=rig.target.parent.matrixWorld.clone().invert().multiply(hand.matrixWorld).multiply(grip);
+        local.decompose(rig.target.position,rig.target.quaternion,rig.target.scale);
+        releaseFrom=rig.target.position.clone();rig.held=true;return;
+      }
+      const from=releaseFrom??rig.target.position,u=Math.min(1,(time-release)/Math.max(rig.duration-release,1e-3));
+      const bone=receiverHand();
+      const spot=bone?bone.getWorldPosition(V()):rig.receiver?.instances[0]?.pivot.getWorldPosition(V());
+      if(spot){
+        rig.target.position.lerpVectors(from,rig.target.parent.worldToLocal(spot),u);rig.held=u<1;return;
+      }
+      rig.target.position.copy(from).addScaledVector(heading(from),.8*u);rig.held=u<1;
+    };
+  }
+  if(c.profile==='open'){
+    const toggle=rig.prop.instances[0]?.toggle,base=rig.pose;
+    if(toggle)rig.pose=time=>{base(time);toggle.time=Math.min(1,Math.max(0,time/rig.duration))*toggle.openTime;};
+  }
+  if(c.profile==='hug'){
+    const base=rig.pose;
+    const face=()=>{
+      const here=rig.target.position,there=rig.actor.pivot.position;
+      rig.target.rotation.y=Math.atan2(there.x-here.x,there.z-here.z);
+    };
+    rig.pose=time=>{base(time);face();};
+    face();
+  }
   rig.pose(phase*rig.duration);return rig.result;
+}
+
+// A give loads the receiver beside the handoff. Any model can receive; a person takes it in the hand.
+export function createGiveRig(assets,intent){
+  const rig=createProfileRig(assets,{...intent,profile:'give'});
+  if(assets.receiver&&intent.destination){
+    const receiver=new Subject(byId.get(intent.destination),assets.receiver);
+    receiver.addInstance();
+    rig.root.add(receiver.root);
+    receiver.instances[0].pivot.position.set(0,0,1.1);
+    receiver.instances[0].pivot.rotation.y=Math.PI;
+    rig.receiver=receiver;
+    const dispose=rig.dispose;
+    rig.dispose=()=>{dispose();receiver.dispose();};
+  }
+  try{fitProfile(rig,'fit');return rig;}
+  catch(error){rig.dispose();throw error;}
 }

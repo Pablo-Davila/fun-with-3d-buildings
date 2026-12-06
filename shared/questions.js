@@ -226,17 +226,17 @@ export function workQuestions(subject, cast = subjects.map(s => s.id)) {
   const id = subject.id, name = 'the ' + subject.label, q = {};
   if (!(subject.actions === 'humanoid' && CONTACT_RIGS.includes(subject.rig))) return q;
   q[id + '.work'] = choice(`Which current object interaction does ${name} perform? Later words override earlier ones. Use none for absent, negated or cancelled instructions; unsupported for a different object interaction.`, {
-    none: 'No current object interaction', chop: 'Chop a tree with an axe', pick_up: 'Pick up an object and keep holding it', sit: 'Sit on a seat', carry: 'Carry an object, setting it down only where the text names a place', kick: 'Kick an object', water: 'Water a plant or aim the hand at an object', push: 'Push an object', throw: 'Throw an object', unsupported: 'Another object interaction, such as give, hug, or open',
+    none: 'No current object interaction', chop: 'Chop a tree with an axe', pick_up: 'Pick up an object and keep holding it', sit: 'Sit on a seat', carry: 'Carry an object to a place the text names, or keep holding it', kick: 'Kick an object', water: 'Water a plant or aim the hand at an object', push: 'Push an object', throw: 'Throw an object', give: 'Give an object to someone or something', hug: 'Hug someone or hold them close', open: 'Open or close something', unsupported: 'Another object interaction',
   });
   const others = cast.filter(c => c !== id && byId.has(c));
   const named = Object.fromEntries(others.map(c => [c, byId.get(c).label]));
   const surfaces = Object.fromEntries(others.map(c => [c, 'On the ' + byId.get(c).label]));
-  q[id + '.work_target'] = choice(`Which model does ${name} act on: the seat, the plant, or the loose object in the hand, being kicked, pushed, or thrown? Never the surface that object rests on or is carried to.`,
+  q[id + '.work_target'] = choice(`Which model does ${name} act on: the seat, the plant, the person being hugged, or the loose object in the hand, being kicked, pushed, thrown, given, or opened? Never the surface that object rests on or is carried to.`,
     {none:'No target',...named});
-  q[id + '.work_support'] = choice(`What is that object resting on before it is picked up? Ground unless the text names a surface.`, {
+  q[id + '.work_support'] = choice(`What is that object resting on before it is moved? Ground unless the text says it is already on a surface. A place it is carried to is not this.`, {
     ground:'On the ground, or no surface named',...surfaces,unsupported:'On a surface that is not one of these models',
   });
-  q[id + '.work_destination'] = choice(`Where does the object end up? None unless the text names a place it is set down, or kicked, pushed, or thrown toward. The object being acted on is not that place.`, {
+  q[id + '.work_destination'] = choice(`Where does the object end up? None unless the text names a place it is carried to, set down on, given to, or kicked, pushed, or thrown toward. The object being acted on is not that place.`, {
     none:'No place named',...surfaces,
   });
   q[id + '.work_distance'] = score(`How far does the action send or carry the object? Normal unless the text says it barely moves, goes a short way, goes far, or crosses the scene. A gentle action stays closer; a hard one sends it farther.`, [
@@ -259,7 +259,7 @@ export function placementQuestions(subject, cast = []) {
   const others = cast.filter(c => c !== id && byId.has(c)).map(c => [c, 'the ' + byId.get(c).label]);
   if (!others.length) return {};
   return {
-    [id + '.on']: choice(`What does ${name} stand, sit or lie on?`, { ground: 'The ground or floor, or nothing (it flies, swims or hangs)', ...Object.fromEntries(others.map(([c, label]) => [c, 'On top of ' + label])) }),
+    [id + '.on']: choice(`What is ${name} on or in? The ground, unless they are on something or riding in it. A place an object is only carried to is not this.`, { ground: 'The ground or floor, or nothing (it flies, swims or hangs)', ...Object.fromEntries(others.map(([c, label]) => [c, 'On top of ' + label])) }),
     [id + '.by']: choice(`Which model is ${name} right beside? None unless the text puts them together or they belong together (a chair at a desk).`, { none: 'None', ...Object.fromEntries(others) }),
     [id + '.by_side']: choice(`On which side of that model is ${name}?`, BESIDE),
     [id + '.faces']: choice(`Which model does ${name} face or turn toward? None unless the text or the action says so.`, { none: 'None', ...Object.fromEntries(others) }),

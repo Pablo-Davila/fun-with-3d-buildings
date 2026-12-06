@@ -18,8 +18,8 @@ test('the story request opts into work questions', () => {
 });
 
 test('offline fixtures compile to one ready profile and name every catalog copy to hide', () => {
-  assert.equal(WORK_FIXTURES.length, 10);
-  const expected = { chop: 'strike', pick_up: 'grasp', sit: 'support', carry: 'carry', kick: 'kick', water: 'water', push: 'push', throw: 'throw' };
+  assert.equal(WORK_FIXTURES.length, 13);
+  const expected = { chop: 'strike', pick_up: 'grasp', sit: 'support', carry: 'carry', kick: 'kick', water: 'water', push: 'push', throw: 'throw', give: 'give', hug: 'hug', open: 'open' };
   for (const fixture of WORK_FIXTURES) {
     const canned = fixtureFor(fixture.text);
     const plan = interpret(canned.answers);
@@ -37,7 +37,7 @@ test('offline fixtures compile to one ready profile and name every catalog copy 
     if (fixture.bearing) assert.equal(work.intent.bearing, fixture.bearing);
     if (fixture.destination) {
       assert.equal(work.intent.destination, fixture.destination);
-      assert.equal(hidden.includes(fixture.destination), fixture.action === 'carry');
+      assert.equal(hidden.includes(fixture.destination), fixture.action === 'carry' || fixture.action === 'give');
     }
   }
   assert.equal(fixtureFor('A girl and her dog walked along the beach'), null);

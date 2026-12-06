@@ -51,6 +51,7 @@ export function createStoryAgent({prepare,mount=()=>{},onState=()=>{},loop=false
         carry:current.rig.destination?'The prop is on the destination and the hand has let go.':'The object stays in the hand.',
         kick:'The foot meets the object and it slides away.',water:'The hand is aimed at the object.',
         push:'The object slides with the push.',throw:'The object leaves the hand.',
+        give:'The object reaches whoever it was given to.',hug:'The two hold each other.',open:'The hand has met the thing.',
       };
       current.completed=true;emit('completed',finished[current.rig.scenario.profile]??'Pickup clip completed; the prop remains attached.',{plan:current.plan,result:current.result});
     }

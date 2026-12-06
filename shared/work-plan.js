@@ -1,7 +1,7 @@
 import {byId,CONTACT_RIGS} from './catalog/index.js';
 import {readAssetStates} from './asset-state.js';
 
-const profiles={chop:'strike',pick_up:'grasp',sit:'support',carry:'carry',kick:'kick',water:'water',push:'push',throw:'throw'};
+const profiles={chop:'strike',pick_up:'grasp',sit:'support',carry:'carry',kick:'kick',water:'water',push:'push',throw:'throw',give:'give',hug:'hug',open:'open'};
 // How far a kick, push, throw or carry sends the object, as a multiple of its ordinary distance.
 export const WORK_REACH=[.25,.55,1,2.2,4];
 const band=answer=>{const score=answer?.score;return WORK_REACH[Number.isFinite(score)?Math.max(0,Math.min(4,Math.round(score))):2];};
@@ -36,7 +36,7 @@ export function compileWorkPlan(scene,answers) {
   const sitters=seated.length>1?seated.slice(1):[];
   if(requests.length>1&&!sitters.length)return bad('This prototype executes one object interaction at a time, or several people sitting on one seat.');
   const actor=requests[0],action=answers[actor.id+'.work'].choice,profile=Object.hasOwn(profiles,action)?profiles[action]:null;
-  if(!profile)return bad('That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry, kick, water, push, throw.');
+  if(!profile)return bad('That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry, kick, water, push, throw, give, hug, open.');
   const targetId=answers[actor.id+'.work_target']?.choice,target=scene.subjects.find(p=>p.id===targetId),def=byId.get(targetId);
   if(!target||!def||target.id===actor.id)return bad('The requested target is missing or ambiguous.');
   // Sitters spread over several copies of the seat (two men on two chairs), never fewer sitters than seats.
@@ -52,9 +52,16 @@ export function compileWorkPlan(scene,answers) {
   const surface=scene.subjects.find(p=>p.id===support);
   const pedestal=(profile==='grasp'||profile==='carry')&&support!=='ground'&&one(surface)?support:null;
   const named=answers[actor.id+'.work_destination']?.choice??'none';
-  const place=scene.subjects.find(p=>p.id===named);
-  const sends=['carry','kick','push','throw'].includes(profile);
-  const destination=sends&&named!==targetId&&named!==actor.id&&one(place)?named:null;
+  let place=scene.subjects.find(p=>p.id===named);
+  const sends=['carry','kick','push','throw','give'].includes(profile);
+  // "Carries it to a table" or "gives it to someone" is sometimes answered as where the object rests.
+  // That surface is the end when it is not the surface the object starts on.
+  if((profile==='carry'||profile==='give')&&!(named!==targetId&&named!==actor.id&&one(place))){
+    const resting=answers[targetId+'.on']?.choice;
+    const end=scene.subjects.find(p=>p.id===resting);
+    if(resting&&resting!==support&&resting!==targetId&&resting!==actor.id&&one(end))place=end;
+  }
+  const destination=sends&&place&&place.id!==targetId&&place.id!==actor.id&&one(place)?place.id:null;
   const reach=band(answers[actor.id+'.work_distance']);
   const height=answers[actor.id+'.work_height']?.choice;
   const bearing=answers[actor.id+'.work_bearing']?.choice;

@@ -4,7 +4,8 @@ import {byId} from '../shared/catalog/index.js';
 import {interpret} from '../shared/interpret.js';
 import {Subject} from '../client/scene/subject.js';
 import {updateInteractions} from '../client/scene/interaction.js';
-import {continuingParticipants,layoutSubjects} from '../client/scene/layout.js';
+import * as THREE from 'three';
+import {continuingParticipants,layoutSubjects,rideAlong} from '../client/scene/layout.js';
 import {loadModel} from './helpers/load-model.js';
 
 const models=new Map(),choice=value=>({choice:value,probabilities:{[value]:1}});
@@ -141,4 +142,45 @@ test('several beside the same side of a model stand one after another, not in on
   assert.ok(horizontalDistance(farmer.home,witch.home)>.3,'they do not stand in one spot');
   for(const s of [farmer,witch])assert.ok(horizontalDistance(s.home,chair.home)>chair.footprint.width/2,'beside the chair, not on it');
   for(const s of subjects.values())s.dispose();
+});
+
+test('a sailor stands on the deck of a sailboat, not up the mast',async()=>{
+  for(const id of ['sailboat','farmer'])if(!models.has(id))models.set(id,await loadModel(byId.get(id).file));
+  const pick=value=>({choice:value,probabilities:{[value]:1}});
+  const next=interpret({'sailboat.present':{noul:1},'farmer.present':{noul:1},'farmer.on':pick('sailboat'),'farmer.travel':{noul:1},'sailboat.travel':{noul:1}});
+  const subjects=new Map(next.subjects.map(p=>{const s=new Subject(byId.get(p.id),models.get(p.id));s.setPlan(p);return [p.id,s];}));
+  layoutSubjects(subjects,next.subjects.map(p=>p.id),{pathLength:6,circleRadius:4});
+  const boat=subjects.get('sailboat'),farmer=subjects.get('farmer');
+  assert.ok(farmer.home.y>0.15&&farmer.home.y<1.2,'his feet are on the deck');
+  assert.ok(Math.abs(farmer.home.x-boat.home.x)<boat.footprint.width/2&&Math.abs(farmer.home.z-boat.home.z)<boat.footprint.depth/2);
+  assert.ok(farmer.aboard&&farmer.aboard.y<1.2);
+  for(const s of subjects.values())s.dispose();
+});
+
+test('a person in a car stands on the roof',async()=>{
+  for(const id of ['sports_car','farmer'])if(!models.has(id))models.set(id,await loadModel(byId.get(id).file));
+  const pick=value=>({choice:value,probabilities:{[value]:1}});
+  const next=interpret({'sports_car.present':{noul:1},'farmer.present':{noul:1},'farmer.on':pick('sports_car'),'farmer.travel':{noul:1},'sports_car.travel':{noul:1}});
+  const subjects=new Map(next.subjects.map(p=>{const s=new Subject(byId.get(p.id),models.get(p.id));s.setPlan(p);return [p.id,s];}));
+  layoutSubjects(subjects,next.subjects.map(p=>p.id),{pathLength:6,circleRadius:4});
+  const car=subjects.get('sports_car'),farmer=subjects.get('farmer');
+  const top=car.footprint.height;
+  assert.ok(farmer.home.y>top*.9,`feet at ${farmer.home.y.toFixed(2)} m on a car ${top.toFixed(2)} m tall`);
+  assert.ok(Math.abs(farmer.home.x-car.home.x)<car.footprint.width/2&&Math.abs(farmer.home.z-car.home.z)<car.footprint.depth/2);
+  for(const s of subjects.values())s.dispose();
+});
+
+test('a rider stays on a holder after the holder moves',()=>{
+  const boatRoot=new THREE.Group(),boatPivot=new THREE.Group(),manRoot=new THREE.Group(),manPivot=new THREE.Group();
+  boatRoot.add(boatPivot);manRoot.add(manPivot);
+  boatPivot.position.set(4,.5,-2);boatPivot.rotation.y=Math.PI/2;
+  const subjects=new Map([
+    ['sailboat',{plan:{},leaving:false,instances:[{pivot:boatPivot}]}],
+    ['casual_man',{plan:{on:'sailboat'},aboard:{x:0,y:1,z:1},leaving:false,instances:[{pivot:manPivot}]}],
+  ]);
+  rideAlong(subjects);
+  assert.ok(Math.abs(manPivot.position.x-5)<1e-6&&Math.abs(manPivot.position.y-1.5)<1e-6&&Math.abs(manPivot.position.z+2)<1e-6);
+  boatPivot.position.set(10,.2,1);
+  rideAlong(subjects);
+  assert.ok(Math.abs(manPivot.position.x-11)<1e-6&&Math.abs(manPivot.position.y-1.2)<1e-6&&Math.abs(manPivot.position.z-1)<1e-6);
 });

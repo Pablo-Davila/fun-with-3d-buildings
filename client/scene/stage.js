@@ -5,7 +5,7 @@ import { byId } from '/shared/catalog/index.js';
 import { sure } from '/shared/interpret.js';
 import { Subject, setupLoader, prefetch, trackRadius } from './subject.js';
 import {updateInteractions} from './interaction.js';
-import {continuingParticipants, layoutSubjects} from './layout.js';
+import {continuingParticipants, layoutSubjects, rideAlong} from './layout.js';
 import { WIND_DIRECTION, windSpeed, GUST, LIGHT_PRESETS, SUN_LUX, SHOT_PRESETS, SHOT_FLOOR, LENS_FOV, GRADE_TINTS, blendPresets, blendColors, motionUniforms } from './effects.js';
 import { createPost } from './post.js';
 import { Sky, generateStarCatalog } from '@pmndrs/sky';
@@ -281,7 +281,12 @@ export async function createStage(canvas) {
     const anchor = workAnchor && subjects.get(workAnchor);
     // The rig stands in for its anchor (the seat sat on), so it goes and turns where that would.
     if (workRoot && anchor?.home) {
-      workRoot.position.set(anchor.state.x, anchor.state.y, anchor.state.z);
+      // Standing fits keep their feet on the ground. The rig already raises an object
+      // onto a pedestal; adding that height again lifts the person onto the table.
+      // Sitting uses the seat's own height, including a seat that itself rests on something.
+      const seated = workRig?.scenario?.profile === 'support';
+      const y = (anchor.root?.position.y ?? 0) + (seated ? anchor.state.y : 0);
+      workRoot.position.set(anchor.state.x, y, anchor.state.z);
       workRoot.rotation.y = anchor.state.yaw;
       const place = workRig?.scenario?.destination && subjects.get(workRig.scenario.destination);
       if (place?.home && workRig.placeDestination) {
@@ -734,6 +739,7 @@ export async function createStage(canvas) {
       sources.push(...subject.sources());
       if (subject.gone) { subject.dispose(); subjects.delete(id); layout(); }
     }
+    rideAlong(subjects);
     // Anything standing between the camera and the main subject turns see-through
     // (except the shoulder an over-the-shoulder shot looks past), and anything the
     // camera is inside disappears.

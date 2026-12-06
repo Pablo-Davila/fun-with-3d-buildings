@@ -216,6 +216,25 @@ test('placement: on top of, beside and facing another cast member; circular link
   assert.equal(of('casual_man').on, undefined, 'an unsure answer places nothing');
 });
 
+test('someone on a travelling thing stays with it instead of walking alongside', () => {
+  const pick = (value, p = 1) => ({ type: 'choice', choice: value, probabilities: { [value]: p } });
+  const plan = interpret({
+    'casual_man.present': noul(1), 'sailboat.present': noul(1),
+    'casual_man.travel': noul(1), 'sailboat.travel': noul(1),
+    'casual_man.on': pick('sailboat'), 'casual_man.by': pick('sailboat'),
+  });
+  const of = id => plan.subjects.find(s => s.id === id);
+  assert.equal(of('casual_man').on, 'sailboat');
+  assert.equal(of('casual_man').travel, 0, 'the boat carries him');
+  assert.equal(of('casual_man').by, undefined);
+  assert.ok(of('sailboat').travel > .5);
+  const walking = interpret({
+    'casual_man.present': noul(1), 'sailboat.present': noul(1),
+    'casual_man.travel': noul(1), 'casual_man.by': pick('sailboat'), 'casual_man.by_side': pick('front'),
+  });
+  assert.equal(walking.subjects.find(s => s.id === 'casual_man').by, undefined, 'a walker is not glued beside the boat');
+});
+
 test('every outdoor place is a threejs-biomes biome', async () => {
   const { BIOMES } = await import('threejs-biomes');
   const ids = new Set(Object.values(BIOMES).map(b => b.id));
