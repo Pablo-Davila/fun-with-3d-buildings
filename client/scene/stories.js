@@ -4,10 +4,9 @@
  * it was drawn with, so revisiting it needs no new Jev request. A page drawn as several
  * moments (shared/beats.js) also keeps beats: [{ text, plan, work }], and its plan is the
  * last moment's; a page without beats is one scene, as every page saved before them is. Stories can be
- * exported to a JSON storybook file and imported back (below). An export keeps each page's text
- * only; the scenes stay in this browser.
+ * exported to a JSON storybook file and imported back (below). A storybook file is the page
+ * texts only; the scenes stay in this browser, and an imported file is drawn again.
  */
-import { MAX_BEATS } from '../../shared/beats.js';
 
 const KEY = 'jev-and-3d.stories';
 
@@ -40,10 +39,9 @@ export const newStoryId = () => Date.now().toString(36) + Math.random().toString
 /*
  * Export and import. A storybook file is JSON:
  * { format: 'jev-and-3d.storybook', version: 1, exported, stories: [{ id, created, updated, pages: [{ text }] }] }.
- * The file keeps the prompts (each page's text) and leaves out the scenes Jev decided
- * (plan, work, and any moments). Opening an imported page that has no scene asks Jev to draw it.
- * An older file that still includes scenes is read as before, and those scenes are
- * upgraded when shown, as saved ones are.
+ * The file keeps the prompts (each page's text). Import leaves out the scenes Jev decided
+ * (plan, work, beats), including those in a file saved by an older version, and opening
+ * an imported page asks Jev to draw it.
  */
 export const FORMAT = 'jev-and-3d.storybook';
 export const VERSION = 1;
@@ -85,14 +83,8 @@ function readStory(raw, n) {
   for (const [i, page] of raw.pages.entries()) {
     if (!isObject(page) || typeof page.text !== 'string' || !page.text.trim())
       return { error: `page ${i + 1} of ${where} has no text` };
-    if (page.plan != null && !isObject(page.plan)) return { error: `page ${i + 1} of ${where} has an unreadable scene` };
-    const clean = { text: page.text, plan: page.plan ?? null };
-    if (isObject(page.work)) clean.work = page.work;
-    // Moments are kept only when every one can be shown; otherwise the page is one scene.
-    if (Array.isArray(page.beats) && page.beats.length > 1 && page.beats.length <= MAX_BEATS &&
-      page.beats.every(beat => isObject(beat) && typeof beat.text === 'string' && isObject(beat.plan)))
-      clean.beats = page.beats.map(beat => ({ text: beat.text, plan: beat.plan, work: isObject(beat.work) ? beat.work : null }));
-    pages.push(clean);
+    // Scene decisions in the file, including an older storybook's, are not the story.
+    pages.push({ text: page.text, plan: null });
   }
   const id = typeof raw.id === 'string' && /^[\w-]{1,64}$/.test(raw.id) ? raw.id : null;
   const created = timestamp(raw.created) ?? Date.now();

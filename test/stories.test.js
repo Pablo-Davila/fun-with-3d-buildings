@@ -38,16 +38,18 @@ test('files that are not storybooks are refused with a readable reason', () => {
   assert.throws(() => parseStorybook(JSON.stringify([{ pages: [{ text: 5 }] }])), /page 1 of story 1 has no text/);
 });
 
-test('unreadable stories are skipped and fields are cleaned', () => {
+test('unreadable stories are skipped, and an old file\'s scene decisions are left out', () => {
   const { stories, skipped } = parseStorybook(JSON.stringify([
-    { id: '../evil', pages: [{ text: 'Ok.', extra: 1 }] },
+    { id: '../evil', pages: [{ text: 'Ok.', extra: 1, plan: { setting: 'forest' }, work: { status: 'ready' } }] },
     { pages: [] },
-    { pages: [{ text: 'Bad plan.', plan: 'x' }] },
+    { pages: [{ text: 'Bad plan.', plan: 'x', beats: [{ text: 'Bad plan.', plan: { setting: 'forest' } }] }] },
   ]));
-  assert.equal(stories.length, 1);
+  assert.equal(stories.length, 2);
   assert.deepEqual(stories[0].pages, [{ text: 'Ok.', plan: null }]);
   assert.equal(stories[0].id, null);
-  assert.equal(skipped.length, 2);
+  assert.deepEqual(stories[1].pages, [{ text: 'Bad plan.', plan: null }]);
+  assert.ok(!('work' in stories[0].pages[0]) && !('beats' in stories[1].pages[0]));
+  assert.equal(skipped.length, 1);
 });
 
 test('importing never overwrites a story and skips ones already saved', () => {
