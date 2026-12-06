@@ -29,6 +29,7 @@ async function prepareSitters(intent,load){
   });
   const failed=rigs.find(rig=>rig.result?.status!=='pass');
   return {root,rigs,scenario:intent,profile:rigs[0].profile,duration:rigs[0].duration,result:failed?.result??rigs[0].result,held:false,
+    lead:rigs.every(rig=>rig.lead)?rigs[0].lead:0,enter(k){for(const rig of rigs)rig.enter(k);},
     pose(time){for(const rig of rigs)rig.pose(time);},dispose(){for(const rig of rigs)rig.dispose();}};
 }
 
@@ -70,6 +71,48 @@ function holdMissedPickup(rig){
   rig.pose(0);
 }
 
+// A ground pickup the clip's reach falls short of still plays: the clip reaches down, and the
+// object rises the rest of the way into the hand as the palm comes lowest (the fitted phase),
+// then stays held. Holding it from the start (holdMissedPickup) would leave the scene still.
+const RISE=.15;   // the share of the clip over which the object rises to the hand
+function reachMissedPickup(rig){
+  const hand=rig.bone('rightHand'),at=rig.eventPhase*rig.duration,from=Math.max(0,at-RISE*rig.duration);
+  const rest={p:rig.target.position.clone(),q:rig.target.quaternion.clone(),s:rig.target.scale.clone()};
+  rig.rawPose(at);rig.root.updateMatrixWorld(true);
+  rig.target.position.copy(rig.target.parent.worldToLocal(hand.getWorldPosition(new THREE.Vector3())));
+  rig.target.quaternion.identity();
+  rig.root.updateMatrixWorld(true);
+  const heldLocal=hand.matrixWorld.clone().invert().multiply(rig.target.matrixWorld);
+  const held={p:new THREE.Vector3(),q:new THREE.Quaternion(),s:new THREE.Vector3()};
+  rig.pose=time=>{
+    rig.rawPose(time);rig.root.updateMatrixWorld(true);
+    const k=time>=at?1:time<=from?0:THREE.MathUtils.smoothstep(time,from,at);
+    rig.target.parent.matrixWorld.clone().invert().multiply(hand.matrixWorld).multiply(heldLocal).decompose(held.p,held.q,held.s);
+    rig.target.position.copy(rest.p).lerp(held.p,k);
+    rig.target.quaternion.copy(rest.q).slerp(held.q,k);
+    rig.target.scale.copy(rest.s).lerp(held.s,k);
+    rig.root.updateMatrixWorld(true);
+    rig.held=k>=1;
+  };
+  rig.once=true;
+  rig.result={...rig.result,status:'pass',scope:'The kneel falls short of the object, so it rises to the hand as the hand reaches down.'};
+  rig.pose(0);
+}
+
+// Sitting is drawn from standing: the clip set has only a seated loop, so a sit first eases
+// over LEAD seconds from the standing idle, a step in front of the seat, into the fitted seated
+// pose, then plays the loop. The agent plays rig.enter(0…1) for rig.lead seconds before rig.pose.
+const LEAD=1.2,STEP=.25;   // seconds; the step in front of the seat, as a share of the sitter's height
+function sitDown(rig){
+  const pivot=rig.actor.pivot,seated=pivot.position.clone(),yaw=pivot.rotation.y;
+  const sit=rig.actor.actions[rig.profile.action],idle=rig.actor.actions.idle,pose=rig.pose;
+  const standing=seated.clone().addScaledVector(new THREE.Vector3(Math.sin(yaw),0,Math.cos(yaw)),rig.person.size.y*pivot.scale.y*STEP).setY(0);
+  const blend=k=>{sit.setEffectiveWeight(k);idle.setEffectiveWeight(1-k);pivot.position.lerpVectors(standing,seated,k);};
+  rig.lead=LEAD;
+  rig.enter=k=>{blend(THREE.MathUtils.smoothstep(k,0,1));pose(0);};
+  rig.pose=time=>{blend(1);pose(time);};
+}
+
 export async function prepareWork(intent,load){
   if(intent.profile==='support'&&intent.companions?.length)return prepareSitters(intent,load);
   const files=intent.profile==='world'?treeStateFiles(intent):profileFiles(intent,byId,HUMANOID_ACTIONS,HUMANOID_SOURCES);
@@ -80,8 +123,11 @@ export async function prepareWork(intent,load){
   const rig=createProfileRig(assets,intent);
   try{
     fitProfile(rig,'fit');
+    const short=rig.result?.status==='fail'&&!rig.pedestal;
     const missed=rig.result?.status==='fail'||rig.result?.reason==='object_too_large'||rig.result?.status==='pass'&&feetOnFurniture(rig);
-    if(intent.profile==='grasp'&&missed)holdMissedPickup(rig);
+    if(intent.profile==='grasp'&&short)reachMissedPickup(rig);
+    else if(intent.profile==='grasp'&&missed)holdMissedPickup(rig);
+    if(intent.profile==='support'&&rig.result?.status==='pass')sitDown(rig);
     if(intent.profile==='strike')rig.fall=createTreeFall(rig.target,{actorPosition:rig.actor.pivot.getWorldPosition(new THREE.Vector3())});
     return rig;
   }catch(error){rig.dispose();throw error;}

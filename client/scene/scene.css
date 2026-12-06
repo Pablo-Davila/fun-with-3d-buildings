@@ -87,6 +87,9 @@ body.veiled #veil { opacity: 1; transition: opacity .25s ease-in; }
 #prev, #next { width: 28px; height: 26px; border: 0; border-radius: 6px; background: transparent; color: var(--ink); font-size: 18px; line-height: 1; cursor: pointer; }
 #prev:hover:not(:disabled), #next:hover:not(:disabled) { background: #ffffff14; }
 #prev:disabled, #next:disabled { color: #ffffff30; cursor: default; }
+#redraw { margin-left: 4px; border: 1px solid #ffffff26; border-radius: 999px; background: transparent; color: var(--ink); padding: 3px 10px; font: inherit; font-size: 12px; cursor: pointer; }
+#redraw:hover:not(:disabled) { border-color: #ffffff66; }
+#redraw:disabled { color: #ffffff30; border-color: #ffffff14; cursor: default; }
 .new-story { margin-left: auto; border: 1px solid #ffffff26; border-radius: 999px; background: transparent; color: var(--ink); padding: 3px 10px; font: inherit; font-size: 12px; cursor: pointer; }
 .new-story:hover { border-color: #ffffff66; }
 #pages { position: relative; max-height: min(26vh, 220px); overflow-y: auto; margin: 0; padding: 4px 0; list-style: none; counter-reset: page; }

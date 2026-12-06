@@ -219,6 +219,7 @@ async function evaluate(next) {
   const planning = next.beats && pages()[next.index]?.plan;
   const revision = planning || next.index !== shownIndex() ? workAgent.revision : workAgent.invalidate();
   if (next.index === shownIndex() && !planning) setStatus('pending', 'Jev is deciding…');
+  renderStrip();
   try {
     if (next.beats && configured && await drawMoments(next)) return;
     await drawScene(next, started, revision);
@@ -227,12 +228,13 @@ async function evaluate(next) {
     pendingIntent = null;
     if (workAgent.state.phase !== 'idle') workAgent.clear();
     // The box may already be back on a sentence that can play, for example the period was put back.
-    if (!next.beats && !sameJob(job(draft()), next)) { drawDraft(); return; }
+    if (!next.beats && next.index === pages().length && !sameJob(job(draft()), next)) { drawDraft(); return; }
     panel.fail(String(error.message));
     setStatus('error', error.message);
   } finally {
     inFlight = false;
     running = null;
+    renderStrip();
     queue = queue.filter(j => j.generation === generation);
     if (queue.length) evaluate(queue.shift());
   }
@@ -241,7 +243,7 @@ async function evaluate(next) {
 // One scene for the text: the draft as it is typed, or a page that needs a single scene.
 async function drawScene(next, started, revision) {
   const canned = !configured && fixtureFor(next.text);
-  // A draft follows what is on stage; an added page, the page before it.
+  // A draft follows what is on stage; an added or redrawn page, the page before it, as when it was first drawn.
   const from = next.beats ? before(next.index) : previous;
   let plan, work, body = null;
   if (canned) {
@@ -255,8 +257,8 @@ async function drawScene(next, started, revision) {
   }
   if (next.generation !== generation) return;
   const page = pages()[next.index];
-  // A page already drawn as moments keeps them (its plan is their last).
-  if (page?.text === next.text && !page.beats) { page.plan = plan; page.work = work.status === 'ready' ? work : null; persist(); }
+  // A page already drawn as moments keeps them (its plan is their last), unless it is redrawn as one scene.
+  if (page?.text === next.text && (!page.beats || next.redraw)) { delete page.beats; page.plan = plan; page.work = work.status === 'ready' ? work : null; persist(); }
   // A draft erased meanwhile must not count as drawn: pasting the same sentence again would skip the action.
   if (next.index !== shownIndex()) return;
   drawn = { ...next, plan, work };
@@ -275,7 +277,7 @@ async function drawScene(next, started, revision) {
  * An added page is drawn as the moments it tells (shared/beats.js), without asking the
  * reader: Jev plans them from the whole page, then each moment is drawn in turn, carrying the
  * cast and place over from the one before, and the page plays them as they arrive.
- * Returns false when the page needs one scene that it doesn't have yet (drawScene draws it).
+ * Returns false when the page needs one scene that it doesn't have yet, or is redrawn (drawScene draws it).
  */
 let building = null;   // { index, text, generation, total, beats }: the moments of a page being drawn
 async function drawMoments(next) {
@@ -284,7 +286,7 @@ async function drawMoments(next) {
   try { texts = (await postJson('/api/beats', { page: next.text })).beats; }
   catch { texts = null; }
   if (next.generation !== generation) return true;
-  if (!Array.isArray(texts) || texts.length < 2) return Boolean(pageNow()?.plan);
+  if (!Array.isArray(texts) || texts.length < 2) return !next.redraw && Boolean(pageNow()?.plan);
   let carried = before(next.index);
   const run = building = { index: next.index, text: next.text, generation: next.generation, total: texts.length, beats: [] };
   try {
@@ -366,6 +368,17 @@ function showPage(index) {
   }
 }
 
+// Asks Jev again for the page on stage and replaces its saved plan (to see a change to the
+// questions or the scene notes on a saved story).
+function redrawPage() {
+  const index = shownIndex(), page = pages()[index];
+  if (!page || redrawing(index)) return;
+  // Drawn as an added page is, from the page before it: its moments planned again, each drawn in turn (drawMoments), or one scene.
+  evaluate({ ...job(page.text, index, true), redraw: true });
+  renderStrip();
+}
+const redrawing = index => running?.index === index || queue.some(j => j.index === index);
+
 function renderStrip() {
   const count = pages().length, shown = shownIndex();
   strip.hidden = !count;
@@ -385,6 +398,7 @@ function renderStrip() {
   strip.querySelector('#page-label').textContent = shown >= count ? `Draft · page ${count + 1}` : `${editing === null ? 'Page' : 'Editing page'} ${shown + 1} of ${count}`;
   strip.querySelector('#prev').disabled = shown <= 0;
   strip.querySelector('#next').disabled = shown >= count - (newDraft() ? 0 : 1);
+  strip.querySelector('#redraw').disabled = shown >= count || redrawing(shown);
   input.placeholder = editing !== null ? `Page ${editing + 1}: rewrite this page`
     : count ? `Page ${count + 1}: what happens next?` : 'Once upon a time… write the first page';
   document.querySelector('#composer').classList.toggle('editing', editing !== null);
@@ -640,6 +654,7 @@ input.addEventListener('keydown', event => {
 document.querySelector('#field').addEventListener('submit', event => { event.preventDefault(); addPage(); input.focus(); });
 document.querySelector('#prev').addEventListener('click', () => goTo(shownIndex() - 1));
 document.querySelector('#next').addEventListener('click', () => goTo(shownIndex() + 1));
+document.querySelector('#redraw').addEventListener('click', redrawPage);
 for (const button of document.querySelectorAll('.new-story')) button.addEventListener('click', () => openStory(null));
 document.querySelector('#library-toggle').addEventListener('click', () => setLibrary(library.classList.contains('hidden')));
 document.querySelector('#library-close').addEventListener('click', () => setLibrary(false));

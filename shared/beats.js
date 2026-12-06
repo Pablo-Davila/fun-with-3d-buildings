@@ -71,13 +71,14 @@ export const BEAT_SURE = .5;
 const BEAT_COUNTS = ['One scene shows the whole page', 'Two moments', 'Three moments', 'Four moments'];
 
 // The beat-plan questions for a page's parts: how many moments, and whether each part after the first starts one.
+// The start question names what starts a moment: asked bare, Jev kept "sits on a chair and picks up an apple" as one.
 export function beatQuestions(parts) {
   if (parts.length < 2) return {};
   const questions = {
     'beats.count': { type: 'score', instructions: 'How many moments does this page need?', criteria: BEAT_COUNTS.slice(0, Math.min(MAX_BEATS, parts.length)) },
   };
   for (let i = 2; i <= parts.length; i++)
-    questions['beats.starts.' + i] = { type: 'noul', instructions: `Does part ${i} start a new moment?` };
+    questions['beats.starts.' + i] = { type: 'noul', instructions: `Does part ${i} start a new moment (a new place or time, or the next action of a character who already acted before it; speaking, looking or feeling is not an action)?` };
   return questions;
 }
 
