@@ -45,29 +45,39 @@ function feetOnFurniture(rig){
 }
 
 // A kneel that misses, an object larger than the hand, or a stance that would put the
-// feet on the furniture still leaves the object in the hand.
+// feet on the furniture still plays the pickup. The object rests where it started, meets
+// the hand as the hand comes down, and goes back when the clip starts over.
 function holdMissedPickup(rig){
-  const hand=rig.bone('rightHand');
+  const c=rig.scenario,hand=rig.bone('rightHand');
   const action=rig.actor.actions[rig.profile.action];
-  rig.actor.actions.idle.setEffectiveWeight(1);
-  action.setEffectiveWeight(0);
-  rig.actor.mixer.setTime(0);
+  rig.target.position.set(c.x??0,rig.pedestal?.size.y??0,c.z??0);
+  rig.target.rotation.set(0,c.yaw??0,0);
+  rig.target.scale.setScalar(c.targetScale??1);
+  const start={p:rig.target.position.clone(),q:rig.target.quaternion.clone(),s:rig.target.scale.clone()};
+  const phase=rig.eventPhase>0?rig.eventPhase:.4;
+  rig.eventPhase=phase;
+  action.setEffectiveWeight(1);
+  rig.actor.actions.idle.setEffectiveWeight(0);
+  rig.rawPose(phase*rig.duration);
   rig.root.updateMatrixWorld(true);
   rig.target.position.copy(rig.target.parent.worldToLocal(hand.getWorldPosition(new THREE.Vector3())));
   rig.target.quaternion.identity();
   rig.root.updateMatrixWorld(true);
   const heldLocal=hand.matrixWorld.clone().invert().multiply(rig.target.matrixWorld);
-  rig.pose=()=>{
-    action.setEffectiveWeight(0);
-    rig.actor.actions.idle.setEffectiveWeight(1);
-    rig.actor.mixer.setTime(0);
-    rig.root.updateMatrixWorld(true);
-    const local=rig.target.parent.matrixWorld.clone().invert().multiply(hand.matrixWorld).multiply(heldLocal);
-    local.decompose(rig.target.position,rig.target.quaternion,rig.target.scale);
-    rig.held=true;
+  rig.pose=time=>{
+    action.setEffectiveWeight(1);
+    rig.actor.actions.idle.setEffectiveWeight(0);
+    rig.rawPose(time);
+    rig.held=time+1e-4>=phase*rig.duration;
+    if(rig.held){
+      const local=rig.target.parent.matrixWorld.clone().invert().multiply(hand.matrixWorld).multiply(heldLocal);
+      local.decompose(rig.target.position,rig.target.quaternion,rig.target.scale);
+    }else{
+      rig.target.position.copy(start.p);rig.target.quaternion.copy(start.q);rig.target.scale.copy(start.s);
+    }
   };
   rig.once=true;
-  rig.result={...rig.result,status:'pass',scope:'The kneel could not reach the object, so it starts in the hand.'};
+  rig.result={...rig.result,status:'pass',scope:'The kneel could not reach the object, so it meets the hand as the hand comes down, and the pickup plays again.'};
   rig.pose(0);
 }
 

@@ -113,7 +113,7 @@ test('a moment is drawn with the page up to its end as context; later moments as
   assert.equal((await decideScene({ page: 'A fox.', moment: 'A much longer moment than the page.' }, 'key', jev))[0], 400);
 });
 
-test('a page without moments is one; storybook files keep moments that can be shown', () => {
+test('a page without moments is one; a storybook file keeps the page text only', () => {
   const plan = { setting: 'grassland' };
   assert.deepEqual(pageBeats({ text: 'Hi.', plan }), [{ text: 'Hi.', plan, work: null }]);
   const beats = [{ text: 'A.', plan, work: null }, { text: 'B.', plan: { setting: 'indoors' }, work: null }];
@@ -122,8 +122,11 @@ test('a page without moments is one; storybook files keep moments that can be sh
 
   const story = { id: 's', created: 1, updated: 2, pages: [{ text: 'A. B.', plan: beats[1].plan, beats }, { text: 'Old page.', plan }] };
   const read = parseStorybook(storybookFile([story])).stories[0];
-  assert.deepEqual(read.pages[0].beats, beats);
-  assert.ok(!('beats' in read.pages[1]), 'a page saved before moments stays one scene');
+  assert.deepEqual(read.pages, [{ text: 'A. B.', plan: null }, { text: 'Old page.', plan: null }]);
+  assert.ok(!('beats' in read.pages[0]));
+  const kept = parseStorybook(JSON.stringify([story])).stories[0];
+  assert.deepEqual(kept.pages, [{ text: 'A. B.', plan: null }, { text: 'Old page.', plan: null }]);
+  assert.ok(!('beats' in kept.pages[0]));
   const broken = parseStorybook(JSON.stringify([{ pages: [{ text: 'A. B.', plan, beats: [{ text: 'A.' }, { text: 'B.', plan }] }] }])).stories[0];
   assert.ok(!('beats' in broken.pages[0]));
   assert.ok(holdMs('short') >= 4000 && holdMs('x'.repeat(5000)) <= 9000);
