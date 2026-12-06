@@ -92,14 +92,14 @@ export const WATERS = { none: 'Away from water', river: 'On the bank of a river 
 // Ambient particles, each its own yes/no so several can show at once, asked as what is happening.
 export const PARTICLES = {
   fireflies: 'Are fireflies glowing in the air?', leaves: 'Are autumn leaves (red, orange or yellow) falling or blowing around?', greenLeaves: 'Are green leaves falling or blowing around?', petals: 'Are flower petals or blossoms falling?',
-  bubbles: 'Are bubbles floating in the air?', dust: 'Is dust or sand blowing around?', sparkles: 'Are magic sparkles or glitter in the air?', confetti: 'Is confetti falling?',
+  bubbles: 'Are bubbles floating in the air?', sparkles: 'Are magic sparkles or glitter in the air?', confetti: 'Is confetti falling?',
 };
 // What a subject on stage gives off: light, and particles from itself.
 export const SUBJECT_LIGHTS = {
   none: 'No light', fire: 'Flickering firelight (fire, candle, torch)', warm: 'Steady warm light (lamp, bulb)',
   white: 'Bright white light', cool: 'Cool blue light (screen, moonlight)', magic: 'Coloured or magical glow',
 };
-export const SUBJECT_EMISSIONS = { none: 'Nothing', smoke: 'Smoke', sparks: 'Sparks', steam: 'Steam', sparkles: 'Magic sparkles', bubbles: 'Bubbles' };
+export const SUBJECT_EMISSIONS = { none: 'Nothing', smoke: 'Smoke', sparks: 'Sparks', sparkles: 'Magic sparkles', bubbles: 'Bubbles' };
 // Surroundings height score → metres where the place's sky begins.
 export const COLORS = {
   original: 'Its own original color (no color stated for it)', white: 'White', black: 'Black', red: 'Red', orange: 'Orange',

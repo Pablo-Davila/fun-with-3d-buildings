@@ -37,8 +37,8 @@ Everything in a scene besides its subjects. Each section's Jev questions are key
 - [x] `strength`: sways plants, slants rain, drifts snow and particles, gusts, waves
 
 ### Particles · `scene.particles.*`
-- [x] Ambient: fireflies, leaves, petals, bubbles, dust, sparkles, confetti
-- [x] From subjects: `<id>.emit` (smoke, sparks, steam, sparkles, bubbles)
+- [x] Ambient: fireflies, leaves, petals, bubbles, sparkles, confetti
+- [x] From subjects: `<id>.emit` (smoke, sparks, sparkles, bubbles)
 - [ ] Tuning by eye (Kenney Particle Pack sprites are in place)
 
 ## Part 3: Setting

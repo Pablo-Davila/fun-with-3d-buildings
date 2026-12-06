@@ -28,10 +28,12 @@ const PUSH = .11, DRIFT = .4;
  *   max             most particles alive at once (default 2000)
  *   colors          two hex colours each particle picks between
  *   alpha           peak opacity
- *   shape           'area' (a disc `width` across at `height`, emitting straight down or up by `speed`), 'sphere' (`radius`), 'ring' (round the stage, `radius` away,
+ *   shape           'area' (a disc `width` across at `height`, emitting straight down or up by `speed`; its particles stay in a box `width` across
+ *                   round the stage, so one carried out of it by the wind or left behind as the stage moves comes back in on the far side),
+ *                   'sphere' (`radius`), 'ring' (round the stage, `radius` away,
  *                   `thickness` thick, at `height`), 'sky' (dome of `radius`), 'up' (narrow upward cone)
  *   gravity         m/s² downward (negative rises); wind: how strongly wind pushes it (times PUSH m/s² per m/s of wind),
- *                   up to DRIFT of the wind's speed; an area starts upwind by half the way it drifts, so it drifts across the stage
+ *                   up to DRIFT of the wind's speed
  *   wander          random drift; drift: how often it turns (default .4; lower is longer, smoother paths); spin: tumbling (radians/s); stretch: streaks along motion, this long per m/s
  *   twinkle         size pulses; otherwise size and opacity fade in and out
  */
@@ -43,13 +45,11 @@ export const PRESETS = {
   greenLeaves: { model: 'leaf', rate: 10, life: [7, 10], size: [1, 1.4], speed: [0, 0], colors: [0x5c9a2c, 0x2f6e1e], shape: 'area', width: 18, height: 9, gravity: .6, wind: 1.5, wander: .6, spin: 3 },
   petals: { model: 'blossom', rate: 12, life: [7, 10], size: [.8, 1.2], speed: [0, 0], colors: [0xffc4dc, 0xffffff], shape: 'area', width: 18, height: 9, gravity: .4, wind: 1.5, wander: .8, spin: 2.5 },
   bubbles: { sprite: 'circle_05', rate: 8, life: [4, 7], size: [.1, .3], speed: [.4, .8], colors: [0xdff6ff, 0xffffff], alpha: .7, shape: 'area', width: 10, height: 0, wander: .5 },
-  dust: { sprite: 'smoke_08', rate: 30, life: [3, 5], size: [1, 3], speed: [0, .3], colors: [0xc9a86a, 0xe0c895], alpha: .25, shape: 'area', width: 24, height: .2, wind: 6, wander: .8 },
   sparkles: { sprite: 'star_06', additive: true, rate: 20, life: [1, 2.5], size: [.1, .3], speed: [0, .2], colors: [0xfff1a8, 0xffffff], shape: 'sphere', radius: 4, height: 1.5, twinkle: true },
   confetti: { sprite: null, rate: 60, life: [4, 6], size: [.05, .09], speed: [0, 0], colors: [0xff4f7a, 0x4fc3ff], shape: 'area', width: 12, height: 7, gravity: .8, wind: 1, wander: 1, spin: 6 },
   shootingStars: { sprite: 'trace_01', additive: true, rate: .5, life: [.6, 1], size: [.3, .5], speed: [25, 35], colors: [0xffffff, 0xcfe0ff], shape: 'sky', radius: 30, stretch: .08 },
   smoke: { sprite: 'smoke_01', rate: 6, life: [3, 5], size: [.4, 1.6], speed: [.6, 1], colors: [0x6b6b6b, 0x9a9a9a], alpha: .45, shape: 'up', wind: 1.2, wander: .3 },
   sparks: { sprite: 'spark_05', additive: true, rate: 10, life: [.6, 1.4], size: [.04, .1], speed: [1.5, 3], colors: [0xffb347, 0xffe08a], shape: 'up', gravity: 1, wind: .5, wander: .6 },
-  steam: { sprite: 'smoke_08', rate: 8, life: [1.5, 2.5], size: [.1, .5], speed: [.3, .6], colors: [0xffffff, 0xf2f2f2], alpha: .35, shape: 'up', wind: .8, wander: .2 },
 };
 
 const v3 = (x, y, z) => new Q.Vector3(x, y, z);
@@ -67,6 +67,24 @@ function shapeOf(preset) {
     case 'sky': return new Q.HemisphereEmitter({ radius: preset.radius, thickness: 0 });
     default: return new Q.ConeEmitter({ radius: .08, angle: .25 });
   }
+}
+
+// Keeps a world-space particle in a box `size` across round `center` (x and z): one that leaves
+// it comes back in on the far side, so an area's weather is always round the stage wherever it moves.
+class WrapAround {
+  constructor(box) { this.type = 'WrapAround'; this.box = box; }
+  initialize() {}
+  update(particle) {
+    const { center, size } = this.box, half = size / 2;
+    for (const axis of ['x', 'z']) {
+      const offset = particle.position[axis] - center[axis] + half;
+      particle.position[axis] = center[axis] - half + offset - Math.floor(offset / size) * size;
+    }
+  }
+  frameUpdate() {}
+  toJSON() { return { type: this.type }; }
+  clone() { return new WrapAround(this.box); }
+  reset() {}
 }
 
 function build(preset, map, geometry) {
@@ -88,6 +106,8 @@ function build(preset, map, geometry) {
   if (preset.wander) behaviors.push(new Q.Noise(new Q.ConstantValue(preset.drift ?? .4), new Q.ConstantValue(preset.wander)));
   if (preset.spin && geometry) behaviors.push(new Q.Rotation3DOverLife(new Q.AxisAngleGenerator(v3(.3, 1, .5).normalize(), new Q.ConstantValue(preset.spin))));
   else if (preset.spin) behaviors.push(new Q.RotationOverLife(new Q.ConstantValue(preset.spin)));
+  const box = { center: new THREE.Vector3(), size: preset.width };
+  if (preset.shape === 'area') behaviors.push(new WrapAround(box));
   const system = new Q.ParticleSystem({
     looping: true, duration: 10, worldSpace: true, maxParticle: preset.max ?? 2000,
     shape: shapeOf(preset), material,
@@ -101,7 +121,7 @@ function build(preset, map, geometry) {
   });
   // Emitters face +Z; areas, rings and cones turn to face up, the sky dome too.
   if (preset.shape !== 'sphere') system.emitter.rotation.x = -Math.PI / 2;
-  return { system, rate, wind, speed, limit };
+  return { system, rate, wind, speed, limit, box };
 }
 
 // A scenery model as one particle shape, scaled to its catalog size.
@@ -155,6 +175,8 @@ export function createParticles(scene) {
     update(dt, wanted, wind) {
       const seen = new Set();
       for (const { key, effect, amount, position, scale = 1 } of wanted) {
+        // Pages saved earlier may name an effect that has since been removed.
+        if (!PRESETS[effect]) continue;
         seen.add(key);
         const entry = live.get(key);
         if (!entry) { if (!loading.has(key) && amount > .01) create(key, effect); continue; }
@@ -163,8 +185,9 @@ export function createParticles(scene) {
         entry.wind.value = (preset.wind ?? 0) * wind * PUSH * scale;
         entry.limit.value = Math.hypot(Math.max(...preset.speed.map(Math.abs)) * scale, drift);
         const y = ['area', 'sphere', 'ring'].includes(preset.shape) ? preset.height * scale : 0;
-        const upwind = preset.wind && preset.shape === 'area' ? drift * (preset.life[0] + preset.life[1]) / 4 : 0;
-        entry.system.emitter.position.set(position.x - WIND_DIRECTION.x * upwind, position.y + y, position.z - WIND_DIRECTION.y * upwind);
+        entry.system.emitter.position.set(position.x, position.y + y, position.z);
+        entry.box.center.copy(position);
+        entry.box.size = preset.width * scale;
         entry.system.emitter.scale.setScalar(scale);
         [entry.speed.a, entry.speed.b] = entry.preset.speed.map(v => v * scale);
       }

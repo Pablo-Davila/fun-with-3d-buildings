@@ -129,7 +129,7 @@ export const modelFiles = [
 ];
 
 // Particle sprites (Kenney Particle Pack, white on transparent; tinted per effect).
-export const PARTICLE_SPRITES = ['circle_05', 'light_01', 'magic_02', 'smoke_01', 'smoke_08', 'spark_05', 'star_06', 'trace_01'];
+export const PARTICLE_SPRITES = ['circle_05', 'light_01', 'magic_02', 'smoke_01', 'spark_05', 'star_06', 'trace_01'];
 export const textures = {
   ...Object.fromEntries(PARTICLE_SPRITES.map(name => [name, { file: `particles/${name}.png`, source: kenneyPack('particle-pack', `PNG (Transparent)/${name}.png`) }])),
 };
