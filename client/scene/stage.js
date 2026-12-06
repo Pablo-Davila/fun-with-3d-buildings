@@ -110,7 +110,7 @@ export async function createStage(canvas) {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
-  setupLoader(renderer);
+  setupLoader();
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(38, 1, .05, 3000);
