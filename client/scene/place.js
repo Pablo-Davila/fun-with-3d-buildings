@@ -4,6 +4,7 @@ import { Scatter, disposeLayers } from 'threejs-scatter';
 import { createVegetationLayers, setTreeEnvironment, species, rocks } from 'threejs-trees';
 import { WIND_DIRECTION } from './effects.js';
 import { createLand, afterFrame, VIEW } from './land.js';
+import { loadLeafLibrary } from './leaf-atlases.js';
 
 const damp = THREE.MathUtils.damp;
 // Plants: the biome's own scatter table (threejs-biomes) grown by threejs-trees and spread
@@ -160,6 +161,8 @@ export function createPlace(scene, { camera, sun: light, environment, renderer, 
   const density = (name, x, z) => fromView(x, z) < clearing(name) || fromSweep(x, z) < clearing(name) || plantState.lanes.some(lane => fromLane(lane, x, z) < clearing(name)) ? 0 : land.plantsAt(x, z);
   const status = { baking: 0 };  // plant sets being made (their impostors bake meanwhile)
   let layers = [], grownFor = null, plantedFor = -1, bakes = Promise.resolve();
+  // The leaf atlases drawn ahead (leaf-atlases.js), fetched while the start screen shows.
+  const leaves = loadLeafLibrary().catch(error => { console.warn('Leaf atlases not loaded', error); return null; });
   // Compiles the plants' shaders before they show: a scatter that is never drawn makes
   // one of each mesh the real one can draw (every level of detail and impostor).
   const precompile = async built => {
@@ -180,6 +183,7 @@ export function createPlace(scene, { camera, sun: light, environment, renderer, 
     const widen = THREE.MathUtils.clamp(Math.sqrt(DENSE / plantsPerM2(biome)), 1, WIDEST);
     bakes = bakes.then(async () => {
       if (!current()) return;
+      const assets = await leaves;
       status.baking++;
       const release = holdShaders(renderer);
       try {
@@ -187,7 +191,7 @@ export function createPlace(scene, { camera, sun: light, environment, renderer, 
           await afterFrame();
           if (!current()) break;
           const made = await inTurn(async renderer => {
-            const made = await createVegetationLayers({ triangleBudget: TRIANGLE_BUDGET / biome.scatter.length, crossfade: CROSSFADE,
+            const made = await createVegetationLayers({ assets, style: 'textured', triangleBudget: TRIANGLE_BUDGET / biome.scatter.length, crossfade: CROSSFADE,
               lodDistances: sizeOf(entry.species) < SMALL_PLANT ? LOD_DISTANCES.map(d => d * widen) : LOD_DISTANCES, species: [{ name: entry.species, spacing: entry.spacing, density: entry.probability }], density, renderer });
             uprightImpostors(renderer, made);
             return made;
