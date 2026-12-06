@@ -256,6 +256,7 @@ export async function createStage(canvas) {
   let workRoot = null, workAnchor = null, workRig = null, workTick = () => {};
   // paused: nothing moves (dt 0); hidden: the scene is covered, so changes take effect at once.
   let paused = false, hidden = false;
+  const snapshots = [];
   const workHidden = new Set();
   function syncWork() {
     for (const [id, subject] of subjects) if (subject?.root) subject.root.visible = !workHidden.has(id);
@@ -597,12 +598,12 @@ export async function createStage(canvas) {
   });
   function drawFrame() {
     clock.update();
-    // Paused (a moment's change coming in behind the fog): frames still render, nothing moves.
+    // Paused (a moment's change coming in behind a still of the last picture): frames still render, nothing moves.
     const dt = paused ? 0 : Math.min(clock.getDelta(), .1), time = clock.getElapsed();
     if (paused) clock.getDelta();
     adaptResolution(dt, time);
     const p = plan;
-    // Behind the fog the light, weather and lens take their new values at once rather than easing.
+    // Behind the cover the light, weather and lens take their new values at once rather than easing.
     const ease = hidden ? 60 : dt;
     for (const field of ['keyIntensity', 'elevation', 'fill', 'exposure', 'environment', 'skySun', 'skyHaze', 'rainLight']) now[field] = damp(now[field], target.light[field], 2.5, ease);
     for (const field of ['key', 'tint', 'foam']) now[field].lerp(target.light[field], 1 - Math.exp(-2.5 * ease));
@@ -803,6 +804,8 @@ export async function createStage(canvas) {
     post.render({
       bloom: now.glow * 1.5, miniature: p?.look.miniature ?? 0, focus: camera.position.distanceTo(orbit.target), tint: now.grade, darkEdges: now.vignette + .4 * now.spot, style,
     });
+    // The picture can be copied only in the task that drew it.
+    for (const take of snapshots.splice(0)) take();
   }
 
   return {
@@ -838,10 +841,21 @@ export async function createStage(canvas) {
       // Resolves once the rig is compiled and shown.
       return post.compile(root).then(show, show);
     },
-    // A change made behind a cover (app.js, between a page's moments): `paused` stops all motion,
+    // A change made behind a cover (app.js, between a page's moments: a still of the last picture): `paused` stops all motion,
     // `hidden` makes the light, weather and lens take new values at once.
     setPaused(on) { paused = on; },
     setHidden(on) { hidden = on; },
+    // Copies the next frame drawn into a 2D canvas (sized to the picture); resolves true once
+    // copied, false if the browser would not copy it.
+    snapshot(target) {
+      return new Promise(resolve => snapshots.push(() => {
+        try {
+          target.width = canvas.width; target.height = canvas.height;
+          target.getContext('2d').drawImage(canvas, 0, 0);
+          resolve(true);
+        } catch { resolve(false); }
+      }));
+    },
     // Resolves once the cast has loaded (or CAST_WAIT has passed) and the camera has cut to its framing.
     cutToCast() {
       if (held) return Promise.resolve();

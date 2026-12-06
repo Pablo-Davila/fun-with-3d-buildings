@@ -336,7 +336,7 @@ function momentsOf(index) {
  */
 let playback = null;   // { index, at, timer, waiting }
 function stopPlayback() {
-  if (misting) clearMist();
+  if (crossing) clearStill();
   if (!playback) return false;
   clearTimeout(playback.timer);
   playback = null;
@@ -352,8 +352,8 @@ function step(run) {
   const beat = beats[run.at];
   run.waiting = !beat?.plan;
   if (run.waiting) return;
-  // A page's first moment comes in as any page does; each later one behind the fog (crossMist).
-  if (run.at > 0) return void crossMist(run, beat);
+  // A page's first moment comes in as any page does; each later one dissolves in from a still (crossFade).
+  if (run.at > 0) return void crossFade(run, beat);
   show(beat.plan);
   showWork(beat.work, workAgent.revision);
   playing(run, beat, total);
@@ -367,49 +367,53 @@ function playing(run, beat, total) {
 }
 
 /*
- * From one moment to the next: everything stops where it is and fog rolls over the picture
- * (#mist); behind it the next moment is built (its cast loaded and placed, light and weather set,
- * its interaction fitted and compiled, the camera cut to it) until frames run smoothly; then the
- * fog clears, and only then do the moment's actions play, so none of them is missed.
+ * From one moment to the next: everything stops where it is and that picture is held as a still
+ * (#still), which softens slightly while the next moment is built behind it (its cast loaded and
+ * placed, light and weather set, its interaction fitted and compiled, the camera cut to it) until
+ * frames run smoothly. The still then dissolves into the new moment, and only then do the
+ * moment's actions play, so none of them is missed.
  */
-const mist = document.querySelector('#mist');
-const MIST = { in: 450, out: 700, most: 8000 };   // milliseconds: fog rolling in, clearing, and the longest wait behind it
+const still = document.querySelector('#still');
+const DISSOLVE = { out: 1100, most: 8000 };   // milliseconds: the dissolve, and the longest wait behind the still
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
-let misting = null;   // the run whose moment change is behind the fog
-async function crossMist(run, beat) {
-  misting = run;
-  const live = () => playback === run && misting === run;
+let crossing = null;   // the run whose moment change is behind the still
+async function crossFade(run, beat) {
+  crossing = run;
+  const live = () => playback === run && crossing === run;
   stage.setPaused(true);
   actionHeld = true;
-  mist.classList.add('shown');
   try {
-    await wait(MIST.in);
+    // Without a copy of the picture (a browser that won't give one) the moment cuts in once built.
+    const held = await stage.snapshot(still);
     if (!live()) return;
+    still.className = held ? 'shown' : '';
     stage.setHidden(true);
     stage.setPaused(false);
     const framed = stage.cutToCast();
     show(beat.plan);
     await Promise.race([
       (async () => { await showWork(beat.work, workAgent.revision); await workShown; await framed; await framesSettle(); })(),
-      wait(MIST.most),
+      wait(DISSOLVE.most),
     ]);
     if (!live()) return;
     stage.setHidden(false);
-    mist.classList.remove('shown');
-    await wait(MIST.out);
-    if (!live()) return;
+    if (held) {
+      still.className = 'dissolving';
+      await wait(DISSOLVE.out);
+      if (!live()) return;
+    }
     actionHeld = false;
     const { total } = momentsOf(run.index);
     playing(run, beat, total);
-  } finally { if (misting === run) clearMist(); }
+  } finally { if (crossing === run) clearStill(); }
 }
-// Lifts the fog and lets everything move again (also when the reader leaves the page meanwhile).
-function clearMist() {
-  misting = null;
+// Takes the still away and lets everything move again (also when the reader leaves the page meanwhile).
+function clearStill() {
+  crossing = null;
   stage.setPaused(false);
   stage.setHidden(false);
   actionHeld = false;
-  mist.classList.remove('shown');
+  still.className = '';
 }
 
 // Shows a page that was already added; one drawn before (or saved) needs no request.
