@@ -31,7 +31,7 @@ export const STATE_TASK = 'A live 3D scene illustrates one page of a children\'s
   'Everything chosen must be believable for this place, time of day and weather; a good director adds atmosphere, not clutter. ' +
   'When the text does not state the place, time or weather, infer the most likely ones from who is there and what they are doing, and fill the scene in as that place would look (weather, particles, things in the sky), keeping only what is believable there. ' +
   'How far an action sends an object is separate from how near or far that object stands in the picture. ' +
-  'Film a kick, a push, or a throw from the side, so the object travels across the picture rather than toward the lens.';
+  'Film whatever moves from the side, so it crosses the picture rather than coming toward or away from the lens.';
 
 // Jev sees the most recent earlier pages that fit in STORY_CHARS; the browser sends only those.
 export const PAGE_CHARS = 1500;

@@ -19,7 +19,8 @@ const damp = THREE.MathUtils.damp;
 const STUDIO_BACKDROP = new THREE.Color(0x3b424b);
 const PROP_LIGHTS = 4;
 const SPOT_LUX = 3;
-// Camera azimuth for each side (0 looks from +Z, the front); key-light azimuth relative to the camera.
+// Camera azimuth for each side, turned from the way the main subject faces (0 looks at its front);
+// key-light azimuth relative to the camera.
 const CAMERA_AZIMUTH = { front: .18, left: -Math.PI / 2, right: Math.PI / 2, behind: Math.PI, over_shoulder: Math.PI };
 const LIGHT_AZIMUTH = { front: .45, side: Math.PI / 2, back: Math.PI, top: .64, unspecified: .64 };
 // Camera steadiness: another subject becomes the main one only when it outranks the
@@ -95,12 +96,6 @@ const WAVE_REACH = [.5, 5, 12, 20];  // metres round the camera it looks for the
 // steps down toward one pixel per screen point, and back up (to at most 2) once they are
 // quicker than FAST_FRAME. A step up waits RAISE_WAIT seconds after a step down.
 const SLOW_FRAME = 1 / 45, FAST_FRAME = 1 / 58, RESOLUTION_STEP = .25, RESOLUTION_WAIT = 1.5, RAISE_WAIT = 10;
-// The circular mean of the camera side answers (0 looks from +Z, the front).
-function sideAzimuth(sides) {
-  let x = 0, z = 0;
-  for (const [side, w] of Object.entries(sides)) { x += w * Math.sin(CAMERA_AZIMUTH[side]); z += w * Math.cos(CAMERA_AZIMUTH[side]); }
-  return Math.atan2(x, z);
-}
 
 /*
  * The live scene. apply(plan) sets targets from interpret(); every frame the
@@ -455,8 +450,10 @@ export async function createStage(canvas) {
     // A move plays only as far as Jev is sure of it; otherwise the camera holds still.
     const t = time - moveStarted, ease = THREE.MathUtils.smoothstep(t, 0, 12);
     const m = Object.fromEntries(Object.entries(cam.move).map(([name, w]) => [name, sure(w)]));
-    // Side: the circular mean of the side answers, then orbit and pan turn it over time.
-    goal.side = sideAzimuth(cam.side);
+    // Side: the likeliest side answer, round the way the main subject faces (left and right are
+    // opposite, so a mean of the answers would cancel them out), then orbit and pan turn it over time.
+    const [side] = Object.entries(cam.side).reduce((a, b) => (b[1] > a[1] ? b : a), ['front', 0]);
+    goal.side = (main?.heading ?? 0) + CAMERA_AZIMUTH[side];
     const azimuth = goal.side + (m.orbit ?? 0) * ORBIT_ARC * ease + (m.pan ?? 0) * .4 * Math.sin(t * .2);
     const reach = 1 + (m.push_in ?? 0) * (THREE.MathUtils.lerp(1.2, .7, ease) - 1) + (m.pull_back ?? 0) * (THREE.MathUtils.lerp(.75, 1.35, ease) - 1);
 
