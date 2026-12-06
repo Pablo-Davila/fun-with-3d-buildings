@@ -18,6 +18,14 @@ const DEBOUNCE_MS = 500;
 // cover the screen, then, once the scene is built and framed, the least and most it stays while
 // frames settle.
 const VEIL = { in: 250, least: 350, most: 3000 };
+// Starting sentences offered under the empty bar on the start screen; they fade out once the
+// reader types (keeping their space, so the bar doesn't move) and go once the story has a page.
+const EXAMPLES = [
+  'A girl and her dog walked along the beach at sunset',
+  'On a sunny farm, a brown horse ate grass while the farmer chopped down a tree',
+  'A pirate ship sailed across the stormy sea',
+  'One rainy night, a lonely robot sat under a street lamp',
+];
 const EMPTY_PLAN = interpret({});
 
 const input = document.querySelector('#input');
@@ -143,12 +151,13 @@ function show(saved) {
   if (veiling) return void (veiling.draw = draw);
   if (!startScreen) return draw();
   // Leaving the start screen (the camera is close on the book's pages): a blank page covers
-  // the screen, the scene is built behind it and the camera cuts to it, and
-  // the page gives way once frames run smoothly again.
+  // the screen, the scene is built behind it (once the stage has finished preparing: the land,
+  // the shaders) and the camera cuts to it, and the page gives way once frames run smoothly again.
   startScreen = false;
   veiling = { draw };
   document.body.classList.add('veiled');
   setTimeout(async () => {
+    await stage.ready;
     const framed = stage.leaveIntro();
     veiling.draw();
     veiling = null;
@@ -394,7 +403,8 @@ function onInput() {
   const played = stopPlayback();
   const text = draft();
   send.disabled = !text;
-  examples.hidden = Boolean(text) || pages().length > 0;
+  examples.hidden = pages().length > 0;
+  examples.classList.toggle('faded', Boolean(text));
   stage.zoomIntro(Boolean(text));
   // Typing returns the stage to the draft, continuing from the latest page (from its last moment).
   if (viewing !== null || (played && text)) {
@@ -550,27 +560,30 @@ addEventListener('keydown', event => { if (event.key === 'Escape') setLibrary(fa
 addEventListener('pointerdown', event => {
   if (!library.classList.contains('hidden') && !event.target.closest('#library, #library-toggle')) setLibrary(false);
 });
-// The composer changes size as it grows, and moves (the opening, the panel) by a CSS transition.
+// The composer changes size as it grows, and moves (the panel) by a CSS transition.
 new ResizeObserver(updateInsets).observe(document.querySelector('#composer'));
 document.querySelector('#composer').addEventListener('transitionend', updateInsets);
 
+function addExample(text) {
+  const button = Object.assign(document.createElement('button'), { type: 'button', textContent: text });
+  button.addEventListener('click', () => { input.value = text; onInput(); input.focus(); });
+  examples.append(button);
+}
+for (const example of EXAMPLES) addExample(example);
+
+// Every visit starts on a new story: the start screen shows in full at once, while the stage
+// prepares behind it (stage.ready, awaited before the first scene is drawn). Saved stories open
+// from Stories.
 stage.apply(EMPTY_PLAN);
-// The opening (opening.js) types the bar's first words while the stage prepares; then the bar
-// moves to its place and the start screen fades in. Every visit starts on a new story (the
-// start screen); saved stories open from Stories.
-await Promise.all([stage.ready, window.openingTyped]);
-document.body.classList.remove('opening');
+stage.setIntro(true, true);
 onInput();
+input.disabled = false;
+input.focus();
+// Without an API key, the interaction examples run offline; they are offered as buttons.
 try {
   configured = Boolean((await (await fetch('/api/status')).json()).configured);
   if (!configured) {
-    setStatus('', 'no API key: the interaction examples run offline');
-    for (const fixture of WORK_FIXTURES) {
-      const button = Object.assign(document.createElement('button'), { type: 'button', textContent: fixture.text });
-      button.addEventListener('click', () => { input.value = fixture.text; onInput(); input.focus(); });
-      examples.append(button);
-    }
+    if (!draft()) setStatus('', 'no API key: the interaction examples run offline');
+    for (const fixture of WORK_FIXTURES) addExample(fixture.text);
   }
 } catch { setStatus('error', 'server unavailable, reload to reconnect'); }
-input.disabled = false;
-input.focus();

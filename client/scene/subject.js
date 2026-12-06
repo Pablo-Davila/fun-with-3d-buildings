@@ -1,7 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { uniform } from 'three/tsl';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
@@ -21,9 +20,8 @@ const SPACING = 1.25, ELEVATION = { air: 2.6, hang: 1.7 };
 
 let loader;
 const files = new Map();
-export function setupLoader(renderer) {
+export function setupLoader() {
   loader = new GLTFLoader()
-    .setKTX2Loader(new KTX2Loader().setTranscoderPath('/vendor/three/examples/jsm/libs/basis/').detectSupport(renderer))
     .setDRACOLoader(new DRACOLoader().setDecoderPath('/vendor/three/examples/jsm/libs/draco/gltf/'))
     .setMeshoptDecoder(MeshoptDecoder)
     .register(parser => new VRMLoaderPlugin(parser));

@@ -6,7 +6,8 @@ import { loadFile } from './subject.js';
 /*
  * The start screen, shown before a story has any pages: an open storybook
  * floating in front of an animated night sky, with sparkles rising from its
- * pages. setActive(true) fades it in, setActive(false) ends it at once (the
+ * pages. setActive(true) fades it in (setActive(true, true) shows it in full at once, as
+ * the page loads), setActive(false) ends it at once (the
  * first scene is drawn behind a blank page: app.js); the stage frames INTRO_VIEW
  * while it is active. setZoom(true) (the first page is being written) moves the
  * camera down into the pages (CLOSE_VIEW).
@@ -156,9 +157,10 @@ export function createIntro(scene) {
     weight: 0,
     zoom: 0,          // 0 = the whole book in view, 1 = close on its pages
     zooming: false,
-    setActive(on) {
+    setActive(on, instantly = false) {
       intro.active = on;
       if (!on) Object.assign(intro, { weight: 0, zoom: 0, zooming: false });
+      else if (instantly) intro.weight = 1;
     },
     setZoom(on) { intro.zooming = on; },
     // How close the camera is on the pages: 0 … 1.

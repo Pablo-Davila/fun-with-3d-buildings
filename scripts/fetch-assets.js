@@ -188,12 +188,14 @@ async function buildModel({ file, source, subject = {}, library, shapes }) {
   if (subject.rename) renameBones(document, subject.rename);
   if (subject.reparent) reparentBones(document, subject.reparent);
   if (library) trimLibrary(document, Object.keys(HUMANOID_SOURCES).find(k => HUMANOID_SOURCES[k] === library), library.rest);
+  // textureCompress below leaves KTX2 textures as they are, and the app has no KTX2 loader.
+  if (document.getRoot().listExtensionsUsed().some(e => e.extensionName === 'KHR_texture_basisu')) throw new Error(`${file}: the source has KTX2 textures, which the app does not load; use a source with PNG, JPEG or WebP textures`);
   // Geometry is re-encoded below, so a Draco-compressed source drops its Draco first.
   document.getRoot().listExtensionsUsed().find(e => e.extensionName === 'KHR_draco_mesh_compression')?.dispose();
   // Meshopt quantization re-centres each mesh into its node transform, which moves the
   // pivots of parts the app rotates (clock hands, wheels, fan blades); those models use
   // Draco, which dequantizes inside the decoder. An already-quantized source is not
-  // quantized again (that breaks morph targets). textureCompress skips KTX2 textures.
+  // quantized again (that breaks morph targets).
   const quantized = document.getRoot().listExtensionsUsed().some(e => e.extensionName === 'EXT_meshopt_compression');
   const pivots = subject.clock || subject.wheels || subject.spin;
   const geometry = quantized ? [] : pivots ? [draco()] : [meshopt({ encoder: MeshoptEncoder, level: 'medium' })];

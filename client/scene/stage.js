@@ -110,46 +110,25 @@ export async function createStage(canvas) {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
-  setupLoader(renderer);
+  setupLoader();
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(38, 1, .05, 3000);
   camera.position.set(0, 1.6, 7);
-  // OrbitControls zooms (scroll) and pans (right drag); dragging turns the view (below).
+  // The reader's mouse (OrbitControls): left drag moves the camera across the picture (pan),
+  // right drag orbits it round the point it is looking at (`orbit.target`), scroll zooms.
+  // On a touch screen one finger pans and two zoom and orbit.
   const orbit = new OrbitControls(camera, canvas);
   orbit.enableDamping = true;
-  orbit.enableRotate = false;
+  orbit.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE };
+  orbit.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE };
   orbit.target.set(0, .9, 0);
   // A view the reader moves with the mouse (position, aim and lens) stays until a different page is shown.
   // Until the reader asks for the automatic camera back (`followCamera`).
   let shown = null, held = null, onHold = () => {};
   const hold = next => { if (!held !== !next) onHold(!!next); held = next; };
   orbit.addEventListener('start', () => hold(shown ?? {}));
-  // Dragging turns the camera where it stands, as if grabbing the picture: everything on screen,
-  // near and far, moves with the cursor by as much as it moved, in every scene; drag down to look
-  // up at the sky (up to nearly overhead). Orbiting the subject instead (OrbitControls' rotate,
-  // with either sign) moves things nearer than the subject one way and things beyond it the
-  // other, so it feels reversed in whichever scenes those dominate; OrbitControls has no
-  // turn-in-place mode, so the turn is done here.
-  const look = new THREE.Spherical(), gaze = new THREE.Vector3();
-  let dragging = null;
-  // The start screen's camera is its own: it can't be turned, zoomed, panned or flown (below).
-  canvas.addEventListener('pointerdown', event => {
-    if (event.button !== 0 || !event.isPrimary || intro.active) return;
-    dragging = { x: event.clientX, y: event.clientY };
-    canvas.setPointerCapture(event.pointerId);
-  });
-  canvas.addEventListener('pointermove', event => {
-    if (!dragging || !event.isPrimary) return;
-    const perPixel = THREE.MathUtils.degToRad(camera.fov) / canvas.clientHeight;
-    look.setFromVector3(gaze.subVectors(orbit.target, camera.position));
-    look.theta += (event.clientX - dragging.x) * perPixel;
-    look.phi = THREE.MathUtils.clamp(look.phi - (event.clientY - dragging.y) * perPixel, .05, Math.PI - .05);
-    orbit.target.copy(camera.position).add(gaze.setFromSpherical(look));
-    dragging = { x: event.clientX, y: event.clientY };
-    hold(shown ?? {});
-  });
-  for (const type of ['pointerup', 'pointercancel']) canvas.addEventListener(type, () => { dragging = null; });
+  // The start screen's camera is its own: it can't be orbited, zoomed, panned or flown (below).
   // Keys fly the camera while no text box has focus (click the scene to leave the page's text).
   const keys = new Set(), flying = Object.values(FLY_KEYS).flat();
   const typing = event => event.target.closest?.('input, textarea, select, [contenteditable]') || event.metaKey || event.ctrlKey || event.altKey;
@@ -853,8 +832,12 @@ export async function createStage(canvas) {
       post.compile(root).then(show, show);
     },
     setWorkTick(fn) { workTick = fn; },
-    // Shows or hides the start screen (the floating book and its sky).
-    setIntro: on => intro.setActive(on),
+    // Shows or hides the start screen (the floating book and its sky). It fades and eases in, or
+    // with `instantly` (as the page loads) shows in full at once, the camera cut to its framing.
+    setIntro(on, instantly = false) {
+      intro.setActive(on, instantly);
+      if (on && instantly) cut.now = () => {};
+    },
     // Moves the start screen's camera into the book's pages (the first page is being written) or back out.
     zoomIntro: on => intro.setZoom(on),
     // Ends the start screen at once and cuts to the scene's framing once its cast has loaded

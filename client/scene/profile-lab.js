@@ -10,7 +10,7 @@ import {createProfileRig,fitProfile} from './profile-fit.js';
 const $=id=>document.getElementById(id),canvas=$('scene'),renderer=new THREE.WebGPURenderer({canvas,antialias:true});
 await renderer.init();
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.toneMapping=THREE.ACESFilmicToneMapping;
-setupLoader(renderer);
+setupLoader();
 const pmrem=new THREE.PMREMGenerator(renderer),environment=pmrem.fromScene(new RoomEnvironment(),.04).texture;
 const camera=new THREE.PerspectiveCamera(42,1,.03,100),orbit=new OrbitControls(camera,canvas);orbit.enableDamping=true;
 let panels=[],ready=false,playing=false,phase=0,version=0;

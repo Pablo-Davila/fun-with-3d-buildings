@@ -9,7 +9,7 @@ import {prepareWork} from './prepare-work.js';
 
 const $=id=>document.getElementById(id),canvas=$('scene'),renderer=new THREE.WebGPURenderer({canvas,antialias:true});
 await renderer.init();
-renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.toneMapping=THREE.ACESFilmicToneMapping;setupLoader(renderer);
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.toneMapping=THREE.ACESFilmicToneMapping;setupLoader();
 const pmrem=new THREE.PMREMGenerator(renderer),environment=pmrem.fromScene(new RoomEnvironment(),.04).texture;
 const scene=new THREE.Scene();scene.background=new THREE.Color('#28343b');scene.environment=environment;
 scene.add(new THREE.HemisphereLight(0xffffff,0x77816e,2));const light=new THREE.DirectionalLight(0xffffff,3);light.position.set(3,5,3);scene.add(light);
