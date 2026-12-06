@@ -28,7 +28,7 @@ Request 1 asks about 60 questions (about 5k input tokens) on a new page, growing
 
 A story is a list of pages. The request state holds the page being drawn (`page`) and the earlier pages (`story`, the most recent ones that fit in `STORY_CHARS`, 6,000 characters). `STATE_TASK` tells Jev to draw only the page, using the earlier pages to resolve who "she" or "the dog" is and to keep the place, time and weather unless the page changes them. A character from earlier pages appears only if the page includes or implies it. Each page is cast afresh, so a generic character ("a girl") can be drawn with a different model on a later page.
 
-Enter adds the draft as a page. Each page keeps the plan it was drawn with, so the pager shows earlier scenes without asking Jev again. Stories are saved in the browser's localStorage (`client/scene/stories.js`) as `{ id, created, updated, pages: [{ text, plan, work, beats }] }`.
+Enter adds the draft as a page. Each page keeps the plan it was drawn with, so the pager shows earlier scenes without asking Jev again. Clicking a page loads its text into the box to edit (the new page's draft is put aside until the edit ends); the edit is drawn as it is typed from the page before it, and Enter replaces the page and plans its moments again. Later pages were drawn with the old page as context, so their saved scenes are dropped and they are drawn again in order, each from the new scene before it. Stories are saved in the browser's localStorage (`client/scene/stories.js`) as `{ id, created, updated, pages: [{ text, plan, work, beats }] }`.
 
 ### Pages that tell several moments
 
