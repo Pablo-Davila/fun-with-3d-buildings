@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pageParts, beatQuestions, planBeats, pageBeats, holdMs, MAX_BEATS, MAX_PARTS, BEATS_TASK } from '../shared/beats.js';
+import { pageParts, pageUntil, beatQuestions, planBeats, pageBeats, holdMs, MAX_BEATS, MAX_PARTS, BEATS_TASK } from '../shared/beats.js';
 import { decideBeats } from '../server/beat-decision.js';
 import { decideScene } from '../server/scene-decision.js';
 import { parseStorybook, storybookFile } from '../client/scene/stories.js';
@@ -27,6 +27,21 @@ test('a page splits into sentences and clauses, keeping every word', () => {
   const long = Array.from({ length: 20 }, (_, i) => `Sentence ${i}.`).join(' ');
   assert.equal(pageParts(long).length, MAX_PARTS);
   assert.equal(pageParts(long).join(' '), long);
+});
+
+test('a clause too short to show anything joins the next one in its sentence', () => {
+  assert.deepEqual(pageParts('Luckily, a woodcutter walked past with his axe. He heard the loud screams, and he rushed inside.'),
+    ['Luckily, a woodcutter walked past with his axe.', 'He heard the loud screams,', 'and he rushed inside.']);
+  assert.deepEqual(pageParts('That evening, back home, she promised her mother.'), ['That evening, back home, she promised her mother.']);
+  assert.deepEqual(pageParts('She ran. Fast, far.'), ['She ran.', 'Fast, far.']);
+});
+
+test('a moment reads the page up to its own end', () => {
+  const page = 'She wandered off the path to pick flowers, while the wolf hurried away.  "Run!" she cried.';
+  assert.equal(pageUntil(page, 'She wandered off the path to pick flowers.'), 'She wandered off the path to pick flowers.');
+  assert.equal(pageUntil(page, 'while the wolf hurried away.'), 'She wandered off the path to pick flowers, while the wolf hurried away.');
+  assert.equal(pageUntil(page, '"Run!" she cried.'), page);
+  assert.equal(pageUntil(page, 'Something else.'), page);
 });
 
 test('the count comes first; the likeliest starts then split the parts', () => {
@@ -70,7 +85,7 @@ test('the beat plan is one small request with only the page\'s parts as state', 
   assert.equal((await decideBeats({ page: PAGE }, null, jev))[0], 503);
 });
 
-test('a moment is drawn with the whole page as context; later moments ask whether the place holds', async () => {
+test('a moment is drawn with the page up to its end as context; later moments ask whether the place holds', async () => {
   const states = [], asked = [];
   const jev = async (url, options) => {
     const { state, questions } = JSON.parse(options.body);
@@ -83,6 +98,9 @@ test('a moment is drawn with the whole page as context; later moments ask whethe
   assert.equal(states[0].page, PAGE);
   assert.equal(states[0].moment, 'Poor Grandmother hid in the wardrobe.');
   assert.ok(!('scene.place.same' in asked[0]), 'the first moment of the first page has nothing to stay in');
+  states.length = asked.length = 0;
+  await decideScene({ page: PAGE, moment: 'When Grandmother asked who was there, he answered in a sweet little voice.' }, 'key', jev);
+  assert.equal(states[0].page, 'The wolf reached the little cottage and knocked on the door. When Grandmother asked who was there, he answered in a sweet little voice.');
   states.length = asked.length = 0;
   await decideScene({ page: PAGE, moment: 'and then he rushed inside.', follows: true }, 'key', jev);
   assert.match(asked[0]['scene.place.same'].instructions, /moment before it/);

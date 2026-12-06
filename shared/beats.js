@@ -16,9 +16,24 @@ export const MAX_PARTS = 12;
 const SENTENCE = /(?<=[.!?…]["'”’)\]]*)\s+(?=[^\s\p{Ll}])/u;
 const CLAUSE = /(?<=[,;:])\s+/u;
 
+// A clause too short to show anything alone ("Luckily,", "A little while later,") joins the next one in its sentence,
+// so that it is never asked about, or drawn, as a moment of its own.
+export const SHORT_CLAUSE = 5;
+const words = text => text.trim().split(/\s+/u).filter(Boolean).length;
+function joinShort(clauses) {
+  const joined = [];
+  let carry = '';
+  for (const [i, clause] of clauses.entries()) {
+    const part = carry ? carry + ' ' + clause : clause;
+    if (i < clauses.length - 1 && words(part) < SHORT_CLAUSE) carry = part;
+    else { joined.push(part); carry = ''; }
+  }
+  return joined;
+}
+
 // The page's parts, in order; joined with single spaces they give back the page's words.
 export function pageParts(page) {
-  const parts = String(page ?? '').trim().split(SENTENCE).flatMap(sentence => sentence.split(CLAUSE))
+  const parts = String(page ?? '').trim().split(SENTENCE).flatMap(sentence => joinShort(sentence.split(CLAUSE)))
     .map(part => part.trim()).filter(Boolean);
   if (parts.length <= MAX_PARTS) return parts;
   return [...parts.slice(0, MAX_PARTS - 1), parts.slice(MAX_PARTS - 1).join(' ')];
@@ -59,6 +74,23 @@ export function planBeats(parts, answers = {}) {
     .slice(0, count - 1).map(start => start.at).sort((a, b) => a - b);
   const bounds = [0, ...starts, parts.length];
   return bounds.slice(1).map((end, i) => parts.slice(bounds[i], end).join(' ').replace(/[,;:]$/u, '.'));
+}
+
+/*
+ * The page as Jev reads it for one moment: up to the end of that moment. What the page tells
+ * later has not happened yet, so it can't leak into the moment's scene. The moment's text may end
+ * in "." where the page has "," (planBeats); a moment not found leaves the page whole.
+ */
+export function pageUntil(page, moment) {
+  const core = String(moment ?? '').trim().replace(/[.,;:]$/u, '');
+  if (!core) return page;
+  const pattern = new RegExp(core.split(/\s+/u).map(word => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s+'), 'gu');
+  let end = -1;
+  for (const match of String(page).matchAll(pattern)) end = match.index + match[0].length;
+  if (end < 0) return page;
+  const head = String(page).slice(0, end);
+  if (/[.!?…]["'”’)\]]*$/u.test(head)) return head;
+  return head + (String(page).slice(end).match(/^[.!?…]["'”’)\]]*/u)?.[0] || '.');
 }
 
 /*

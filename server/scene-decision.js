@@ -2,6 +2,7 @@ import { subjects, byId } from '../shared/catalog/index.js';
 import { STATE_TASK, PAGE_CHARS, storyContext, sceneQuestions, samePlaceQuestion, categoryQuestions, castQuestions, detailQuestions, workQuestions, placementQuestions, placeQuestions, mainQuestion } from '../shared/questions.js';
 import { selectSubjects, chooseSetting, wantedCategories, pickUnstated } from '../shared/interpret.js';
 import { askJev } from './jev.js';
+import { pageUntil } from '../shared/beats.js';
 
 const details = (ids, options) => Object.assign({}, ...ids.map(id => detailQuestions(byId.get(id), options)));
 
@@ -10,7 +11,8 @@ const details = (ids, options) => Object.assign({}, ...ids.map(id => detailQuest
  * first, sent to Jev as context. active: subject ids on stage in the browser.
  * setting: the place shown in the browser (null for none).
  * moment (optional): the part of the page this scene shows, when the page is drawn as several
- * moments (shared/beats.js); follows: true for every moment after the page's first.
+ * moments (shared/beats.js); follows: true for every moment after the page's first. Jev reads the
+ * page only up to the end of the moment, so what happens later can't appear in it.
  * 1. The scene questions, whether the page is about anything of each catalog category, the
  *    model questions of the categories already on stage, and the details of the subjects on
  *    stage (and which of them is the main one): steady typing costs this one round trip.
@@ -31,7 +33,7 @@ export async function decideScene(input = {}, key, request = fetch, legacyReques
   if (!key) return [503, { error: 'Add TYPESAFE_API_KEY to .env to enable live scenes.' }];
   const onStage = (Array.isArray(active) ? active : []).filter(id => subjects.some(s => s.id === id));
   const context = storyContext(story.map(p => p.trim()).filter(Boolean));
-  const state = { task: STATE_TASK, ...(context && { story: context }), page, ...(moment && { moment }) };
+  const state = { task: STATE_TASK, ...(context && { story: context }), page: moment ? pageUntil(page, moment) : page, ...(moment && { moment }) };
   const calls = [];
   const ask = async questions => {
     const result = await askJev(state, questions, key, request);
