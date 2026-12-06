@@ -853,8 +853,12 @@ export async function createStage(canvas) {
       post.compile(root).then(show, show);
     },
     setWorkTick(fn) { workTick = fn; },
-    // Shows or hides the start screen (the floating book and its sky).
-    setIntro: on => intro.setActive(on),
+    // Shows or hides the start screen (the floating book and its sky). It fades and eases in, or
+    // with `instantly` (as the page loads) shows in full at once, the camera cut to its framing.
+    setIntro(on, instantly = false) {
+      intro.setActive(on, instantly);
+      if (on && instantly) cut.now = () => {};
+    },
     // Moves the start screen's camera into the book's pages (the first page is being written) or back out.
     zoomIntro: on => intro.setZoom(on),
     // Ends the start screen at once and cuts to the scene's framing once its cast has loaded

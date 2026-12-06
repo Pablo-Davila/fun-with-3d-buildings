@@ -65,6 +65,9 @@ export function createLand(scene, { camera, renderer, sun, environment }) {
   // Each part is made between frames.
   const ready = (async () => {
     terrain = await WorldTerrain.create({ world, camera, scene, ...TERRAIN, createWorker: () => new Worker('/vendor/threejs-biomes/worker.js', { type: 'module' }) });
+    // It adds itself to the scene (whose renders also update it); it belongs in `root`, hidden
+    // until a page is outdoors, or it would draw over the start screen while the water is made.
+    root.add(terrain.object);
     await afterFrame();
     // The sea and rivers update only while some lie within sight (see `update`). The sea
     // reflects the sky's light (`environment`), not whatever the scene's is at the moment,
@@ -72,8 +75,7 @@ export function createLand(scene, { camera, renderer, sun, environment }) {
     ocean = await Ocean.create({ world, camera, renderer, sun, environment, foam: FOAM });
     await afterFrame();
     rivers = await Rivers.create({ world, camera, renderer, sun, maxDistance: VIEW });
-    terrain.object.removeFromParent();
-    root.add(terrain.object, ocean.object, rivers.object);
+    root.add(ocean.object, rivers.object);
     if (state.spot) moveTo(state.spot);
   })();
 

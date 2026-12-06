@@ -42,7 +42,7 @@ A new page's scene fills in over several frames rather than all at once, so the 
 
 Before a story has any pages, the stage shows a start screen (`client/scene/intro.js`). An open storybook (Quaternius, CC0, listed in `UI_MODELS` so Jev is never asked about it) floats and sways while sparkles rise from its pages, in front of an animated night sky drawn by a shader: drifting clouds, aurora ribbons, twinkling stars and a glow behind the book. Typing the first page eases the camera down into the book's pages (and back out if the box is cleared); clearing the box on an empty story brings the start screen back.
 
-Two covers hide the build lag. While the land is made and the shaders compile on first load, only the text box shows, centred on a blank screen, typing out its placeholder ("Once upon a time…", `client/scene/opening.js`); once both are done it slides down to its place and the start screen fades in. When the first scene arrives, a blank page (`#veil`) covers the screen, the book is gone at once, the cast loads behind it and the camera cuts to its framing; the page lifts once frames run smoothly again (`VEIL` in app.js). The land and plants then fill in round the scene.
+The page opens straight onto the start screen, ready to type in. Meanwhile the land is made and the shaders compile in the background (`ready` in `client/scene/stage.js`). When the first scene arrives, a blank page (`#veil`) covers the screen and the book is gone at once. Once the stage is ready, the cast loads behind the page and the camera cuts to its framing; the page lifts once frames run smoothly again (`VEIL` in app.js). The land and plants then fill in round the scene.
 
 ## Debug panel, model gallery and drawing styles
 
