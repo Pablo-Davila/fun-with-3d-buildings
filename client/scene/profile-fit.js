@@ -26,6 +26,167 @@ function fingerTip(model, rig, side) {
   if(along.lengthSq()>1e-6)at.add(along);
   return at;
 }
+// Turns a bone so the joint at `tip` points toward `aim`.
+function swing(bone, tip, aim) {
+  const origin=bone.getWorldPosition(new THREE.Vector3());
+  const from=tip.clone().sub(origin),to=aim.clone().sub(origin);
+  if(from.lengthSq()<1e-8||to.lengthSq()<1e-8)return;
+  const delta=new THREE.Quaternion().setFromUnitVectors(from.normalize(),to.normalize());
+  const parentQ=bone.parent.getWorldQuaternion(new THREE.Quaternion());
+  bone.quaternion.premultiply(parentQ.clone().invert().multiply(delta).multiply(parentQ));
+  bone.updateWorldMatrix(true,true);
+}
+// Two-bone arm: the hand goes to `target` and the elbow bends toward `pole`.
+function bendArm(upper, lower, hand, target, pole) {
+  const shoulder=upper.getWorldPosition(new THREE.Vector3());
+  const elbow=lower.getWorldPosition(new THREE.Vector3());
+  const wrist=hand.getWorldPosition(new THREE.Vector3());
+  const a=shoulder.distanceTo(elbow),b=elbow.distanceTo(wrist);
+  if(a<1e-4||b<1e-4)return;
+  const to=target.clone().sub(shoulder);
+  const dist=THREE.MathUtils.clamp(to.length(),Math.abs(a-b)+1e-4,(a+b)*.999);
+  const dir=to.normalize();
+  const bend=pole.clone().sub(shoulder);
+  bend.addScaledVector(dir,-bend.dot(dir));
+  if(bend.lengthSq()<1e-8)bend.crossVectors(dir,UP);
+  bend.normalize();
+  const cosA=THREE.MathUtils.clamp((a*a+dist*dist-b*b)/(2*a*dist),-1,1);
+  const elbowAt=shoulder.clone().addScaledVector(dir,a*cosA).addScaledVector(bend,a*Math.sqrt(Math.max(0,1-cosA*cosA)));
+  const wristAt=shoulder.clone().addScaledVector(dir,dist);
+  swing(upper,elbow,elbowAt);
+  swing(lower,hand.getWorldPosition(new THREE.Vector3()),wristAt);
+}
+// How far `model` sticks toward `toward` at the chest, the waist and the toes.
+// The chest bone sits inside the body, so the front surface is what counts, and the
+// toes can stick out past it. The part that reaches farthest is the one returned.
+function frontReach(model, rigName, toward) {
+  const names=RIGS[rigName];
+  if(!names)return 0;
+  const node=key=>names[key]?model.getObjectByName(names[key]):null;
+  const place=key=>node(key)?.getWorldPosition(new THREE.Vector3());
+  const chest=place('upperChest'),hips=place('hips');
+  const toes=[place('leftToes')??place('leftFoot'),place('rightToes')??place('rightFoot')].filter(Boolean);
+  const origin=chest??hips??toes[0];
+  if(!origin)return 0;
+  const side=new THREE.Vector3().crossVectors(UP,toward).normalize();
+  const band={chest:-Infinity,waist:-Infinity,toes:-Infinity};
+  const v=new THREE.Vector3();
+  model.traverse(mesh=>{
+    if(!mesh.isSkinnedMesh)return;
+    const pos=mesh.geometry.attributes.position;
+    for(let i=0;i<pos.count;i+=2){
+      v.fromBufferAttribute(pos,i);
+      mesh.applyBoneTransform(i,v);
+      v.applyMatrix4(mesh.matrixWorld);
+      if(!Number.isFinite(v.y))continue;
+      const d=toward.dot(v),lat=Math.abs(v.clone().sub(origin).dot(side));
+      if(chest&&Math.abs(v.y-chest.y)<.1&&lat<.18)band.chest=Math.max(band.chest,d);
+      if(hips&&Math.abs(v.y-hips.y)<.1&&lat<.2)band.waist=Math.max(band.waist,d);
+      if(v.y<.1&&lat<.3)band.toes=Math.max(band.toes,d);
+    }
+  });
+  const dot=p=>p?toward.dot(p):-Infinity;
+  if(band.chest===-Infinity)band.chest=dot(chest);
+  if(band.waist===-Infinity)band.waist=dot(hips);
+  if(band.toes===-Infinity)band.toes=Math.max(...toes.map(dot),-Infinity);
+  return Math.max(band.chest,band.waist,band.toes);
+}
+// Turns `from` toward `toward` by `radians`, and no farther than `toward` itself.
+function turn(from, toward, radians) {
+  const dir=toward.clone();
+  if(dir.lengthSq()<1e-8)return from.clone();
+  dir.normalize();
+  const axis=new THREE.Vector3().crossVectors(from,dir);
+  if(axis.lengthSq()<1e-8)return from.clone();
+  const max=Math.acos(THREE.MathUtils.clamp(from.dot(dir),-1,1));
+  return from.clone().applyAxisAngle(axis.normalize(),Math.min(radians,max)).normalize();
+}
+// Arms hang, the shoulder turns about 30°, the elbow bends about 30°, then the forearm folds inward.
+// Solved from the standing pose, so it fits any humanoid.
+function embrace(model, rig, other, phase) {
+  const names=RIGS[rig];
+  if(!names)return;
+  const node=key=>names[key]?model.getObjectByName(names[key]):null;
+  const hips=node('hips');
+  const keys=['leftUpperArm','leftLowerArm','rightUpperArm','rightLowerArm'];
+  const bones=keys.map(node);
+  if(!hips||bones.some(bone=>!bone))return;
+  const hip=hips.getWorldPosition(new THREE.Vector3());
+  const forward=other.clone().sub(hip);forward.y=0;
+  if(forward.lengthSq()<1e-6)return;
+  forward.normalize();
+  const left=new THREE.Vector3().crossVectors(UP,forward).normalize();
+  // The idle clip drives these bones. Once it holds one frame, the mixer stops
+  // writing them, and a solve on top of the previous pose snaps the arm up.
+  // Put them back to the pose from before any of this, every time.
+  for(const key of ['spine','neck','leftShoulder','rightShoulder',...keys]){
+    const bone=node(key);
+    if(!bone)continue;
+    if(!bone.userData.hugRest)bone.userData.hugRest=bone.quaternion.clone();
+    bone.quaternion.copy(bone.userData.hugRest);
+  }
+  model.updateMatrixWorld(true);
+  const rest=bones.map(bone=>bone.quaternion.clone());
+  const restore=()=>{bones.forEach((bone,i)=>bone.quaternion.copy(rest[i]));model.updateMatrixWorld(true);};
+  const DEG=Math.PI/180;
+  const solve=mode=>{
+    restore();
+    for(const side of ['left','right']){
+      const sign=side==='left'?1:-1;
+      const upper=node(side+'UpperArm'),lower=node(side+'LowerArm'),hand=node(side+'Hand');
+      if(!hand)continue;
+      const shoulder=upper.getWorldPosition(new THREE.Vector3());
+      const elbowNow=lower.getWorldPosition(new THREE.Vector3());
+      const wristNow=hand.getWorldPosition(new THREE.Vector3());
+      const a=shoulder.distanceTo(elbowNow),b=elbowNow.distanceTo(wristNow);
+      // World directions, so the idle clip's own arm pose cannot hold the arm down or
+      // leave a second solve to snap it up once the clip stops changing.
+      const downDir=new THREE.Vector3(0,-1,0);
+      const restDir=turn(downDir,left.clone().multiplyScalar(sign),12*DEG);
+      const upperDir=turn(restDir,forward,30*DEG);
+      if(mode==='down'){
+        bendArm(upper,lower,hand,shoulder.clone().addScaledVector(restDir,(a+b)*.98),shoulder.clone().addScaledVector(left,sign));
+        continue;
+      }
+      const elbowAt=shoulder.clone().addScaledVector(upperDir,a);
+      let forearmDir=upperDir;
+      if(mode!=='lift')forearmDir=turn(upperDir,forward,30*DEG);
+      if(mode==='fold'){
+        // Across the body, toward the other figure, without dropping the hand.
+        const inward=forward.clone().addScaledVector(left,-.9*sign).normalize();
+        forearmDir=turn(forearmDir,inward,45*DEG);
+      }
+      const handAt=elbowAt.clone().addScaledVector(forearmDir,b);
+      if(mode==='fold'){
+        const their=other.clone();their.y=handAt.y;
+        const away=handAt.clone().sub(their);away.y=0;
+        if(away.length()<.2){
+          const y=handAt.y;
+          handAt.copy(their).addScaledVector(away.lengthSq()>1e-8?away.normalize():forward.clone().negate(),.2);
+          handAt.y=y;
+          const reach=handAt.clone().sub(elbowAt);
+          if(reach.length()>b*.98)handAt.copy(elbowAt).addScaledVector(reach.normalize(),b*.98);
+        }
+      }
+      bendArm(upper,lower,hand,handAt,elbowAt);
+    }
+  };
+  solve('down');
+  const lowered=bones.map(bone=>bone.quaternion.clone());
+  solve('lift');
+  const lifted=bones.map(bone=>bone.quaternion.clone());
+  solve('bend');
+  const bent=bones.map(bone=>bone.quaternion.clone());
+  solve('fold');
+  const folded=bones.map(bone=>bone.quaternion.clone());
+  restore();
+  const p=Math.min(1,Math.max(0,phase));
+  const step=p<1/3?[lowered,lifted,p/(1/3)]:p<2/3?[lifted,bent,(p-1/3)/(1/3)]:[bent,folded,Math.min(1,(p-2/3)/(1/3))];
+  bones.forEach((bone,i)=>bone.quaternion.copy(step[0][i]).slerp(step[1][i],step[2]));
+  model.updateMatrixWorld(true);
+  // The waist folds forward. The legs stay, and the chest tips toward the other figure.
+  leanIn(node('spine'),forward,20*DEG*p);
+}
 // Interact reaches with the left hand. Swapping the two sides makes the other hand do it,
 // which is the hand across from the giver when the two face each other.
 function mirrorReach(clip, rig) {
@@ -70,6 +231,20 @@ export function inferSeat(target,top=.98,floor=.2) {
   return {point:best.point.divideScalar(best.area),area:best.area,left:best.left,right:best.right};
 }
 
+// Tips the spine so the chest leans toward `forward` by `radians`. The legs stay put.
+// The upright rotation is kept, because a later pose does not always put the spine back.
+function leanIn(spine, forward, radians) {
+  if(!spine)return;
+  if(!spine.userData.waistRest)spine.userData.waistRest=spine.quaternion.clone();
+  spine.quaternion.copy(spine.userData.waistRest);
+  spine.updateWorldMatrix(true,false);
+  if(radians<=0){spine.updateWorldMatrix(false,true);return;}
+  const axis=new THREE.Vector3().crossVectors(UP,forward);
+  if(axis.lengthSq()<1e-8)return;
+  const world=spine.getWorldQuaternion(new THREE.Quaternion());
+  world.premultiply(new THREE.Quaternion().setFromAxisAngle(axis.normalize(),radians));
+  setWorldQuaternion(spine,world);
+}
 // Turns a bone so its world rotation becomes `world`, keeping its parent as is.
 function setWorldQuaternion(bone,world) {
   bone.quaternion.copy(bone.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(world));
@@ -454,12 +629,46 @@ export function fitProfile(rig,method) {
   }
   if(c.profile==='hug'){
     const base=rig.pose;
-    const face=()=>{
-      const here=rig.target.position,there=rig.actor.pivot.position;
-      rig.target.rotation.y=Math.atan2(there.x-here.x,there.z-here.z);
+    const otherPerson=rig.prop.def.actions==='humanoid'&&RIGS[rig.prop.def.rig]?rig.prop.instances[0]:null;
+    const span=1.6,hold=3;
+    rig.duration=span+hold;
+    const look=(who,at)=>{who.rotation.y=Math.atan2(at.x-who.position.x,at.z-who.position.z);};
+    // Measured once, while they are still standing apart. The chest bone is inside
+    // the body, so each gap is between the front edges. Whichever of the chest, the
+    // waist and the toes sticks out farthest is the edge that keeps the small gap.
+    let actorPlace=null,targetPlace=null;
+    if(otherPerson){
+      base(0);
+      const actorP=rig.actor.pivot,targetP=rig.target;
+      const actorHome=actorP.position.clone(),targetHome=targetP.position.clone();
+      const delta=new THREE.Vector3();
+      actorP.position.copy(actorHome);targetP.position.copy(targetHome);
+      look(actorP,targetP.position);look(targetP,actorP.position);
+      rig.root.updateMatrixWorld(true);
+      const facing=targetHome.clone().sub(actorHome);facing.y=0;
+      if(facing.lengthSq()>1e-6){
+        const u=facing.normalize();
+        const actorEdge=frontReach(rig.actor.model,rig.person.def.rig,u);
+        const targetEdge=-frontReach(otherPerson.model,rig.prop.def.rig,u.clone().negate());
+        const gap=targetEdge-actorEdge;
+        const want=.1;
+        delta.copy(u).multiplyScalar(gap-want);
+      }
+      actorPlace=actorHome.clone().addScaledVector(delta,.5);
+      targetPlace=targetHome.clone().addScaledVector(delta,-.5);
+    }
+    rig.pose=time=>{
+      base(time);
+      const u=Math.min(1,Math.max(0,time)/span);
+      const actorP=rig.actor.pivot,targetP=rig.target;
+      if(otherPerson&&actorPlace){
+        actorP.position.copy(actorPlace);targetP.position.copy(targetPlace);
+      }
+      look(actorP,targetP.position);look(targetP,actorP.position);
+      rig.root.updateMatrixWorld(true);
+      embrace(rig.actor.model,rig.person.def.rig,targetP.getWorldPosition(new THREE.Vector3()),u);
+      if(otherPerson)embrace(otherPerson.model,rig.prop.def.rig,actorP.getWorldPosition(new THREE.Vector3()),u);
     };
-    rig.pose=time=>{base(time);face();};
-    face();
   }
   rig.pose(phase*rig.duration);return rig.result;
 }

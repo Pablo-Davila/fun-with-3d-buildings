@@ -41,7 +41,7 @@ export const WORK_FIXTURES = [
   { text: 'A farmer kicks a wooden crate toward a wooden chair.', present: ['farmer', 'crate', 'wooden_chair'], actor: 'farmer', action: 'kick', target: 'crate', destination: 'wooden_chair', camera: 'right' },
   { text: 'A farmer waters a snake plant.', present: ['farmer', 'snake_plant'], actor: 'farmer', action: 'water', target: 'snake_plant' },
   { text: 'A farmer gives an apple to a witch.', present: ['farmer', 'apple', 'witch'], actor: 'farmer', action: 'give', target: 'apple', destination: 'witch' },
-  { text: 'A farmer hugs a witch.', present: ['farmer', 'witch'], actor: 'farmer', action: 'hug', target: 'witch' },
+  { text: 'A farmer hugs a woman.', present: ['farmer', 'casual_woman'], actor: 'farmer', action: 'hug', target: 'casual_woman' },
   { text: 'A farmer opens a wooden crate.', present: ['farmer', 'crate'], actor: 'farmer', action: 'open', target: 'crate' },
   { text: 'A farmer punches a witch.', present: ['farmer', 'witch'], actor: 'farmer', action: 'punch', target: 'witch' },
 ];

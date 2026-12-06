@@ -173,7 +173,7 @@ test('give, hug and open work on a person and on something that is not one', asy
   const boxed = await prepareWork(compileWorkPlan(scene('farmer', 'apple', 'crate'), {
     ...answers('give', 'apple'), 'farmer.work_destination': choice('crate'),
   }).intent, get);
-  const hugged = await play('hug', 'witch');
+  const hugged = await play('hug', 'casual_woman');
   const held = await play('hug', 'crate');
   const opened = await play('open', 'crate');
   const other = await play('open', 'dining_table');
@@ -236,12 +236,70 @@ test('give, hug and open work on a person and on something that is not one', asy
     for (const rig of [hugged, held]) {
       assert.equal(rig.result.status, 'pass');
       assert.equal(rig.actor.pivot.position.y, 0);
+      const arm = () => {
+        const shoulder = rig.bone('rightUpperArm').getWorldPosition(new THREE.Vector3());
+        const elbow = rig.bone('rightLowerArm').getWorldPosition(new THREE.Vector3());
+        const hand = rig.bone('rightHand').getWorldPosition(new THREE.Vector3());
+        const hip = rig.bone('hips').getWorldPosition(new THREE.Vector3());
+        const upper = elbow.clone().sub(shoulder);
+        const forearm = hand.clone().sub(elbow);
+        const bend = THREE.MathUtils.radToDeg(Math.acos(THREE.MathUtils.clamp(upper.clone().normalize().dot(forearm.normalize()), -1, 1)));
+        return { shoulder, upper, bend, hand, hip };
+      };
+      const motion = rig.duration - 3;
+      const leanOf = () => {
+        const names = RIGS[rig.person.def.rig];
+        const hip = rig.actor.model.getObjectByName(names.hips).getWorldPosition(new THREE.Vector3());
+        const chest = rig.actor.model.getObjectByName(names.upperChest).getWorldPosition(new THREE.Vector3());
+        const dir = chest.sub(hip);
+        const to = rig.target.position.clone().sub(rig.actor.pivot.position);
+        to.y = 0;
+        return THREE.MathUtils.radToDeg(Math.atan2(dir.dot(to.normalize()), dir.y));
+      };
+      rig.pose(0);
+      const hung = arm();
+      const stood = leanOf();
+      rig.pose(motion / 3);
+      const lifted = arm();
+      const shoulderTurn = THREE.MathUtils.radToDeg(hung.upper.angleTo(lifted.upper));
+      assert.ok(shoulderTurn > 20 && shoulderTurn < 42, `the arm turns about 30° (${shoulderTurn.toFixed(0)}°)`);
+      assert.ok(lifted.bend < 15, `the elbow stays straight while the arm turns (${lifted.bend.toFixed(0)}°)`);
+      rig.pose(motion * 2 / 3);
+      const bent = arm();
+      assert.ok(bent.bend > 18 && bent.bend < 45, `the elbow bends about 30° (${bent.bend.toFixed(0)}°)`);
+      rig.pose(motion);
+      const folded = arm();
+      const leaned = leanOf();
+      const side = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), rig.target.position.clone().sub(rig.actor.pivot.position).setY(0).normalize());
+      const inward = armPose => armPose.hand.clone().sub(armPose.shoulder).dot(side);
+      assert.ok(folded.bend > bent.bend + 8, `the forearms fold inward (${folded.bend.toFixed(0)}°)`);
+      assert.ok(inward(folded) > inward(bent) + .04, 'the hands come inward');
+      assert.ok(folded.hand.y > folded.hip.y, 'the hands stay up');
+      assert.ok(leaned - stood > 14 && leaned - stood < 28, `they lean in about 20° (${(leaned - stood).toFixed(0)}°)`);
       rig.pose(rig.duration * .5);
       const yaw = rig.target.rotation.y;
-      const forward = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
+      const facing = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
       const toward = rig.actor.pivot.position.clone().sub(rig.target.position);
       toward.y = 0;
-      assert.ok(forward.dot(toward.normalize()) > .8);
+      assert.ok(facing.dot(toward.normalize()) > .8);
+      rig.pose(rig.duration - .05);
+      const stayed = arm();
+      assert.ok(Math.abs(stayed.bend - folded.bend) < 2, 'the arms stay folded before the replay');
+      assert.ok(stayed.hand.y > stayed.hip.y, 'the hands stay up');
+      assert.ok(Math.abs(leanOf() - leaned) < 4, 'they stay leaned in');
+      if (RIGS[rig.prop.def.rig]?.hips && RIGS[rig.person.def.rig]?.upperChest) {
+        rig.pose(0);
+        const point = (model, rigName, key) => model.getObjectByName(RIGS[rigName][key]).getWorldPosition(new THREE.Vector3());
+        const flat = (a, b) => a.clone().setY(0).distanceTo(b.clone().setY(0));
+        const chest = flat(point(rig.actor.model, rig.person.def.rig, 'upperChest'), point(rig.prop.instances[0].model, rig.prop.def.rig, 'upperChest'));
+        const toeKey = RIGS[rig.person.def.rig].leftToes ? 'leftToes' : 'leftFoot';
+        const theirToe = RIGS[rig.prop.def.rig].leftToes ? 'leftToes' : 'leftFoot';
+        const toes = flat(point(rig.actor.model, rig.person.def.rig, toeKey), point(rig.prop.instances[0].model, rig.prop.def.rig, theirToe));
+        const feet = rig.actor.pivot.position.distanceTo(rig.target.position);
+        rig.pose(rig.duration);
+        assert.ok(Math.abs(rig.actor.pivot.position.distanceTo(rig.target.position) - feet) < .02, 'they stay where they are standing');
+        assert.ok(toes < chest, `the toes stick out past the chest (${toes.toFixed(2)} vs ${chest.toFixed(2)})`);
+      }
     }
     for (const rig of [opened, other]) {
       assert.equal(rig.result.status, 'pass');
