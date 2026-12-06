@@ -131,6 +131,18 @@ test('distance, height and direction change where the same action sends the obje
     assert.ok(slide.length() > nearMoved * 2, `far ${slide.length()} near ${nearMoved}`);
     assert.ok(Math.abs(slide.x) > Math.abs(slide.z), 'a leftward kick does not go forward');
   } finally { near.dispose(); far.dispose(); }
+  const levelKick = await prepareWork(kick({}).intent, get);
+  const highKick = await prepareWork(kick({ 'farmer.work_height': choice('high') }).intent, get);
+  try {
+    levelKick.pose(0);
+    const ground = levelKick.target.position.y;
+    const crest = rig => { rig.pose(rig.duration * .37); return rig.target.position.y; };
+    const levelRise = crest(levelKick);
+    assert.ok(levelRise > ground + .2, 'a normal kick rises');
+    assert.ok(crest(highKick) > levelRise + .4, 'a high kick rises further');
+    levelKick.pose(levelKick.duration);
+    assert.ok(Math.abs(levelKick.target.position.y - ground) < .05, 'the kick comes back down');
+  } finally { levelKick.dispose(); highKick.dispose(); }
   const fly = async height => prepareWork(compileWorkPlan(scene('farmer', 'apple'), {
     ...answers('throw', 'apple'), ...(height ? { 'farmer.work_height': choice(height) } : {}),
   }).intent, get);
@@ -202,6 +214,26 @@ test('give, hug and open work on a person and on something that is not one', asy
   } finally {
     for (const rig of [given, boxed, hugged, held, opened, other]) rig.dispose();
   }
+});
+
+test('a person who is kicked or punched recoils; a crate does not', async () => {
+  for (const action of ['kick', 'punch']) {
+    const rig = await prepareWork(compileWorkPlan(scene('farmer', 'witch'), answers(action, 'witch')).intent, get);
+    try {
+      assert.equal(rig.result.status, 'pass', `${action} ${rig.result.reason ?? ''}`);
+      const hit = rig.prop.instances[0].actions.hit;
+      assert.ok(hit, action);
+      rig.pose(0);
+      assert.equal(hit.getEffectiveWeight(), 0);
+      rig.pose(rig.duration * .5);
+      assert.ok(hit.getEffectiveWeight() > .5);
+      assert.ok(hit.time > 0);
+    } finally { rig.dispose(); }
+  }
+  const crate = await play('kick', 'crate');
+  try {
+    assert.equal(crate.prop.instances[0].actions.hit, undefined);
+  } finally { crate.dispose(); }
 });
 
 test('a kick of another loose prop meets it the same way', async () => {
