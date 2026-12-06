@@ -2,7 +2,8 @@
  * Stories are saved in this browser's localStorage, newest first:
  * { id, created, updated, pages: [{ text, plan }] }. Each page keeps the plan
  * it was drawn with, so revisiting it needs no new Jev request. Stories can be
- * exported to a JSON storybook file and imported back (below).
+ * exported to a JSON storybook file and imported back (below). An export keeps each page's text
+ * only; the scenes stay in this browser.
  */
 const KEY = 'jev-and-3d.stories';
 
@@ -34,16 +35,30 @@ export const newStoryId = () => Date.now().toString(36) + Math.random().toString
 
 /*
  * Export and import. A storybook file is JSON:
- * { format: 'jev-and-3d.storybook', version: 1, exported, stories: [story] }.
- * Pages keep their plans, so an imported story opens without new Jev requests
- * (older plans are upgraded when shown, as saved ones are).
+ * { format: 'jev-and-3d.storybook', version: 1, exported, stories: [{ id, created, updated, pages: [{ text }] }] }.
+ * The file keeps the prompts (each page's text) and leaves out the scenes Jev decided
+ * (plan, work, and any moments). Opening an imported page that has no scene asks Jev to draw it.
+ * An older file that still includes scenes is read as before, and those scenes are
+ * upgraded when shown, as saved ones are.
  */
 export const FORMAT = 'jev-and-3d.storybook';
 export const VERSION = 1;
 export const MAX_IMPORT_BYTES = 20 * 1024 * 1024;
 
+// The storybook file is the prompts. Scene decisions stay in this browser.
+function promptsOnly(stories) {
+  return stories.map(story => ({
+    id: story.id,
+    created: story.created,
+    updated: story.updated,
+    pages: (story.pages ?? []).map(page => ({ text: page.text })),
+  }));
+}
+
 export function storybookFile(stories, now = Date.now()) {
-  return JSON.stringify({ format: FORMAT, version: VERSION, exported: new Date(now).toISOString(), stories }, null, 2);
+  return JSON.stringify({
+    format: FORMAT, version: VERSION, exported: new Date(now).toISOString(), stories: promptsOnly(stories),
+  }, null, 2);
 }
 
 // A file name for one story (from its first page) or for several.
@@ -103,11 +118,12 @@ export function parseStorybook(text) {
   return { stories, skipped };
 }
 
-const sameContent = (a, b) => JSON.stringify(a.pages) === JSON.stringify(b.pages);
+// The same story is the same prompts, whether or not a copy still carries its scenes.
+const sameContent = (a, b) => a.pages.length === b.pages.length && a.pages.every((page, i) => page.text === b.pages[i].text);
 
 /*
  * Merges imported stories into the saved ones. A story already saved with the
- * same pages is left alone; one whose id is taken by a different story gets a
+ * same page texts is left alone; one whose id is taken by a different story gets a
  * new id, so importing never overwrites a story. Returns { added, unchanged }
  * or null when the browser refuses to store them.
  */

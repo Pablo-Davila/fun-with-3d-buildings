@@ -4,12 +4,23 @@ import { storybookFile, storybookFileName, parseStorybook, mergeStories, FORMAT 
 
 const story = (id, ...texts) => ({ id, created: 1, updated: 2, pages: texts.map(text => ({ text, plan: { setting: 'forest' } })) });
 
-test('an exported storybook reads back to the same stories', () => {
+test('an exported storybook keeps the prompts and leaves out scene decisions', () => {
   const stories = [story('a1', 'Once upon a time.', 'The end.'), story('b2', 'A fox runs.')];
+  stories[0].pages[0].work = { status: 'ready', key: 'give' };
+  stories[0].pages[0].beats = [{ text: 'Once upon a time.', plan: { setting: 'forest' }, work: null }];
   const file = storybookFile(stories, 0);
-  assert.equal(JSON.parse(file).format, FORMAT);
+  const data = JSON.parse(file);
+  assert.equal(data.format, FORMAT);
+  assert.deepEqual(data.stories[0].pages, [{ text: 'Once upon a time.' }, { text: 'The end.' }]);
+  assert.equal(file.includes('forest'), false);
+  assert.equal(file.includes('"work"'), false);
   const { stories: read, skipped } = parseStorybook(file);
-  assert.deepEqual(read, stories);
+  assert.deepEqual(read[0].pages, [
+    { text: 'Once upon a time.', plan: null },
+    { text: 'The end.', plan: null },
+  ]);
+  assert.deepEqual(read[1].pages, [{ text: 'A fox runs.', plan: null }]);
+  assert.equal(read[0].id, 'a1');
   assert.deepEqual(skipped, []);
 });
 
@@ -47,6 +58,9 @@ test('importing never overwrites a story and skips ones already saved', () => {
   assert.equal(stories.length, 3);
   assert.equal(new Set(stories.map(s => s.id)).size, 3);
   assert.ok(stories.some(s => s.id === 'a' && s.pages[0].text === 'Mine.'));
+  const again = mergeStories(saved, parseStorybook(storybookFile(saved)).stories);
+  assert.equal(again.unchanged, 1);
+  assert.equal(again.added.length, 0);
 });
 
 test('file names come from the first page of a single story', () => {

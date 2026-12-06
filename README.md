@@ -14,7 +14,7 @@ Three.js eases the scene toward the answers. It works like [jev-face](https://gi
 - Earlier pages stay as context, so a later page can say "she" or "the dog" without repeating details. The scene shows only the page being written.
 - The arrows above the box, or a click on any earlier page, show that page's scene again.
 - Left-drag the scene to move the camera across it; right-drag orbits the camera round the point it is looking at. Scroll zooms. Click the scene, then fly the camera with the arrow keys or WASD; Space or E rises, Shift or Q sinks. The view stays until another page is shown.
-- Every story is saved with its pages and scenes. **Stories** (top left) lists them, opens an earlier one and starts a new one. They are kept only in this browser's local storage: they don't sync to other browsers, and clearing the site's data deletes them. To keep or move them, **Export all** (or a story's download button) saves a storybook `.json` file, and **Import** adds the stories in such a file back without overwriting any.
+- Every story is saved with its pages and scenes. **Stories** (top left) lists them, opens an earlier one and starts a new one. They are kept only in this browser's local storage: they don't sync to other browsers, and clearing the site's data deletes them. To keep or move the writing, **Export all** (or a story's download button) saves a storybook `.json` file of the page texts. **Import** adds those stories back without overwriting any; opening one asks Jev to draw each page again.
 
 **Other buttons (top right)**
 - The bug opens the debug panel: Jev's answers with their probabilities, who is on stage, latency, token counts and the raw response.
