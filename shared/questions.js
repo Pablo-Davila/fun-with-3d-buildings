@@ -242,8 +242,8 @@ export function workQuestions(subject, cast = subjects.map(s => s.id)) {
   q[id + '.work_distance'] = score(`How far does the action send or carry the object? Normal unless the text says it barely moves, goes a short way, goes far, or crosses the scene. A gentle action stays closer; a hard one sends it farther.`, [
     'Barely moves, stays by the hand or foot', 'A short way', 'A normal distance', 'Far', 'Across the scene',
   ]);
-  q[id + '.work_height'] = choice(`How high does the action send the object? Level unless the text says it stays low or goes up high.`, {
-    level: 'Level, along the ground or a normal arc', low: 'Low, skimming the ground', high: 'High into the air',
+  q[id + '.work_height'] = choice(`How high does the object rise on its way? A normal rise unless the text says it stays low or goes up high. Added to a kick, a push, a throw, or a give.`, {
+    level: 'A normal rise', low: 'Low, skimming its path', high: 'High into the air',
   });
   q[id + '.work_bearing'] = choice(`Which way does the object go when no place is named? Forward unless the text says left, right, or back.`, {
     forward: 'Forward, the way the action faces', left: 'To the left', right: 'To the right', back: 'Back the other way',
@@ -260,7 +260,7 @@ export function placementQuestions(subject, cast = []) {
   if (!others.length) return {};
   return {
     [id + '.on']: choice(`What is ${name} on or in? The ground, unless they are on something or riding in it. A place an object is only carried to is not this.`, { ground: 'The ground or floor, or nothing (it flies, swims or hangs)', ...Object.fromEntries(others.map(([c, label]) => [c, 'On top of ' + label])) }),
-    [id + '.by']: choice(`Which model is ${name} right beside? None unless the text puts them together or they belong together (a chair at a desk).`, { none: 'None', ...Object.fromEntries(others) }),
+    [id + '.by']: choice(`Which model is ${name} right beside? None unless the text puts them together, they move together, or they belong together (a chair at a desk).`, { none: 'None', ...Object.fromEntries(others) }),
     [id + '.by_side']: choice(`On which side of that model is ${name}?`, BESIDE),
     [id + '.faces']: choice(`Which model does ${name} face or turn toward? None unless the text or the action says so.`, { none: 'None', ...Object.fromEntries(others) }),
   };

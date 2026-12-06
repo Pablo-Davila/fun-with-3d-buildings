@@ -170,6 +170,26 @@ test('a person in a car stands on the roof',async()=>{
   for(const s of subjects.values())s.dispose();
 });
 
+test('two travellers put together keep their places while one moves',()=>{
+  const pick=value=>({choice:value,probabilities:{[value]:1}});
+  const world=setup(interpret({
+    'fox.present':{noul:1},'horse.present':{noul:1},
+    'fox.travel':{noul:1},'horse.travel':{noul:1},'fox.motion':pick('AnimalArmature|Gallop'),
+    'horse.by':pick('fox'),'horse.by_side':pick('left'),
+  }));
+  try{
+    const fox=world.subjects.get('fox'),horse=world.subjects.get('horse');
+    assert.equal(horse.plan.by.along,true);
+    assert.ok(horse.aboard);
+    const gap=()=>{rideAlong(world.subjects);return pos(horse).distanceTo(pos(fox));};
+    world.tick(30);
+    const first=gap(),start=pos(fox);
+    world.tick(180);
+    assert.ok(Math.abs(gap()-first)<.05);
+    assert.ok(pos(fox).distanceTo(start)>.2);
+  }finally{world.dispose();}
+});
+
 test('a rider stays on a holder after the holder moves',()=>{
   const boatRoot=new THREE.Group(),boatPivot=new THREE.Group(),manRoot=new THREE.Group(),manPivot=new THREE.Group();
   boatRoot.add(boatPivot);manRoot.add(manPivot);

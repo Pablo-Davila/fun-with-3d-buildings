@@ -233,6 +233,16 @@ test('someone on a travelling thing stays with it instead of walking alongside',
     'casual_man.travel': noul(1), 'casual_man.by': pick('sailboat'), 'casual_man.by_side': pick('front'),
   });
   assert.equal(walking.subjects.find(s => s.id === 'casual_man').by, undefined, 'a walker is not glued beside the boat');
+  const together = interpret({
+    'casual_man.present': noul(1), 'casual_woman.present': noul(1),
+    'casual_man.travel': noul(1), 'casual_woman.travel': noul(1),
+    'casual_woman.by': pick('casual_man'), 'casual_woman.by_side': pick('left'),
+  });
+  const woman = together.subjects.find(s => s.id === 'casual_woman');
+  const man = together.subjects.find(s => s.id === 'casual_man');
+  assert.deepEqual(woman.by, { target: 'casual_man', side: 'left', along: true, toward: false });
+  assert.equal(woman.travel, 0, 'she shares his path');
+  assert.ok(man.travel > .5);
 });
 
 test('every outdoor place is a threejs-biomes biome', async () => {

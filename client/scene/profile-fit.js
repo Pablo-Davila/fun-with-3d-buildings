@@ -256,7 +256,8 @@ export function fitProfile(rig,method) {
   rig.result={status:met||loose?'pass':'fail',reason:legPose?null:chained?'leg_pose':'leg_rig',gapM:maxGap,groundErrorM:groundError,attachmentDriftM:c.profile==='grasp'&&allowed?drift:null,cycleDepthM:null,eventPhase:phase,scope:'Contact/attachment and ground proxies only. No full-interaction score.'};
   const reach=Number.isFinite(c.reach)&&c.reach>0?c.reach:1;
   const ordinary=c.profile==='kick'?2.6:c.profile==='push'?2:2.5;
-  const arc=(c.profile==='throw'?c.height==='low'?.25:c.height==='high'?2.2:.8:c.height==='high'?.9:0)*Math.max(.55,Math.sqrt(reach));
+  // One rise, in metres, for every action that sends an object. It leaves the path and comes back down.
+  const rise=({low:.12,level:.55,high:1.8}[c.height]??.55)*Math.max(.55,Math.sqrt(reach));
   let aim=null;
   const heading=from=>{
     if(aim){
@@ -281,7 +282,7 @@ export function fitProfile(rig,method) {
       // Travel while the leg or the hands are out, not after the body has stood back up.
       const u=Math.min(1,Math.max(0,(time/rig.duration-.12)/.5));
       rig.target.position.addScaledVector(heading(home),span(full)*u);
-      if(arc)rig.target.position.y=home.y+Math.sin(u*Math.PI)*arc;
+      rig.target.position.y=home.y+Math.sin(u*Math.PI)*rise;
     };
   }
   if(c.profile==='throw'){
@@ -305,7 +306,7 @@ export function fitProfile(rig,method) {
       const full=aim?Math.hypot(aim.x-from.x,aim.z-from.z):undefined;
       const u=Math.min(1,(time-release)/.6);
       rig.target.position.copy(from).addScaledVector(heading(from),span(full)*u);
-      rig.target.position.y=from.y+Math.sin(u*Math.PI)*arc;rig.held=u<1;
+      rig.target.position.y=from.y+Math.sin(u*Math.PI)*rise;rig.held=u<1;
     };
   }
   if(c.profile==='give'){
@@ -343,9 +344,11 @@ export function fitProfile(rig,method) {
       const bone=receiverHand();
       const spot=bone?bone.getWorldPosition(V()):rig.receiver?.instances[0]?.pivot.getWorldPosition(V());
       if(spot){
-        rig.target.position.lerpVectors(from,rig.target.parent.worldToLocal(spot),u);rig.held=u<1;return;
+        rig.target.position.lerpVectors(from,rig.target.parent.worldToLocal(spot),u);
+        rig.target.position.y+=Math.sin(u*Math.PI)*rise;rig.held=u<1;return;
       }
-      rig.target.position.copy(from).addScaledVector(heading(from),.8*u);rig.held=u<1;
+      rig.target.position.copy(from).addScaledVector(heading(from),.8*u);
+      rig.target.position.y+=Math.sin(u*Math.PI)*rise;rig.held=u<1;
     };
   }
   if(c.profile==='open'){

@@ -100,6 +100,8 @@ export function layoutSubjects(subjects, order, stage, {room = 16, anchors = new
       const distance = (along ? theirs.depth : theirs.width) / 2 + .1 + before + extent(subject) / 2;
       subject.home.set(other.home.x + Math.sin(yaw + turn) * distance, other.home.y, other.home.z + Math.cos(yaw + turn) * distance);
       subject.heading = subject.plan.by.toward === false ? yaw : yaw + turn + Math.PI; // or facing the way it does
+      // In the holder's frame, so someone running with them keeps this side as they move.
+      if (subject.plan.by.along) subject.aboard = { x: Math.sin(turn) * distance, y: 0, z: Math.cos(turn) * distance };
     }
   };
   for (const subject of present) relate(subject);
@@ -121,12 +123,13 @@ const angleBetween = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to -
 // Someone on or in another subject keeps that spot while it sails, drives or walks.
 // The offset is in the holder's frame (see layoutSubjects). Holders are moved first.
 export function rideAlong(subjects) {
-  const riding = [...subjects.values()].filter(s => s?.aboard && s.plan?.on && !s.leaving);
-  const depth = s => { let n = 0, id = s.plan.on; while (id && n < 8) { n++; id = subjects.get(id)?.plan?.on; } return n; };
+  const withId = s => s.plan?.on || (s.plan?.by?.along ? s.plan.by.target : null);
+  const riding = [...subjects.values()].filter(s => s?.aboard && withId(s) && !s.leaving);
+  const depth = s => { let n = 0, id = withId(s); while (id && n < 8) { n++; id = withId(subjects.get(id) ?? {}); } return n; };
   riding.sort((a, b) => depth(a) - depth(b));
   const local = new THREE.Vector3(), world = new THREE.Quaternion(), parent = new THREE.Quaternion();
   for (const subject of riding) {
-    const holder = subjects.get(subject.plan.on), seat = holder?.instances?.[0]?.pivot;
+    const holder = subjects.get(withId(subject)), seat = holder?.instances?.[0]?.pivot;
     if (!holder || holder.leaving || !seat) continue;
     local.set(subject.aboard.x, subject.aboard.y, subject.aboard.z);
     seat.updateWorldMatrix(true, false);

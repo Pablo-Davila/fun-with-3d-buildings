@@ -159,9 +159,13 @@ function place(plans, answers) {
     if (def.travel === 'circle' || def.place === 'air') continue;
     const on = sure(plan.id + '.on', others);
     if (on) links.set(plan.id, { ...on, kind: 'on' });
-    else if (plan.travel <= .5) {
+    else {
       const by = sure(plan.id + '.by', others);
-      if (by) links.set(plan.id, { ...by, kind: 'by', side: likeliest(answers[plan.id + '.by_side'], ['front', 'back', 'left', 'right']) });
+      const company = by && plans.find(p => p.id === by.target);
+      // Two travellers the text puts together share one path. A walker stays
+      // free of something that is standing still.
+      const along = Boolean(by && plan.travel > .5 && company?.travel > .5);
+      if (by && (plan.travel <= .5 || along)) links.set(plan.id, { ...by, kind: 'by', side: likeliest(answers[plan.id + '.by_side'], ['front', 'back', 'left', 'right']), along });
     }
   }
   for (;;) {
@@ -189,7 +193,10 @@ function place(plans, answers) {
   for (const plan of plans) {
     const link = links.get(plan.id);
     if (link?.kind === 'on') { plan.on = link.target; plan.travel = 0; }
-    if (link?.kind === 'by') plan.by = { target: link.target, side: link.side };
+    if (link?.kind === 'by') {
+      plan.by = link.along ? { target: link.target, side: link.side, along: true, toward: false } : { target: link.target, side: link.side };
+      if (link.along) plan.travel = 0;
+    }
   }
 }
 
