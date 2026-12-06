@@ -33,13 +33,19 @@ test('a validated typed plan executes a real pickup once and preserves the held 
   agent.clear();
 });
 
-test('a missed ground pickup starts with the apple in the hand',async()=>{
+test('a ground pickup the kneel falls short of still plays, the apple rising into the hand',async()=>{
   let mounted;const agent=createStoryAgent({prepare:intent=>prepareWork(intent,get),mount:rig=>{mounted=rig;}});
   await agent.apply(plan('ground'),agent.invalidate());
-  assert.equal(agent.state.phase,'acting');assert.equal(mounted.held,true);
-  assert.equal(mounted.actor.actions.pick_up.getEffectiveWeight(),0);
-  const hand=mounted.bone('rightHand').getWorldPosition(new THREE.Vector3());
-  assert.ok(mounted.target.getWorldPosition(new THREE.Vector3()).distanceTo(hand)<.2);
+  assert.equal(agent.state.phase,'acting');assert.equal(mounted.held,false);
+  assert.equal(mounted.actor.actions.pick_up.getEffectiveWeight(),1);
+  const wrist=()=>mounted.bone('rightHand').getWorldPosition(new THREE.Vector3());
+  const apple=()=>mounted.target.getWorldPosition(new THREE.Vector3());
+  const start={hand:wrist(),apple:apple()};
+  for(let n=0;n<25&&!mounted.held;n++)agent.tick(.1);
+  assert.equal(mounted.held,true,'the apple reaches the hand');
+  assert.ok(wrist().distanceTo(start.hand)>.1,'the body moves');
+  assert.ok(apple().y>start.apple.y+.1,'the apple is lifted');
+  assert.ok(apple().distanceTo(wrist())<.2);
   agent.clear();
 });
 
@@ -57,4 +63,16 @@ test('the replacement crate is within reach of the farmer and mounts the pickup 
   let mounts=0;const agent=createStoryAgent({prepare,mount:()=>{mounts++;}});
   await agent.apply(plan('crate'),agent.invalidate());
   assert.equal(agent.state.phase,'acting');assert.equal(mounts,1);assert.ok(agent.state.result.gapM<=.03);
+});
+
+test('a sit eases down from standing into the seat before its seated loop',async()=>{
+  let mounted;const agent=createStoryAgent({prepare:intent=>prepareWork(intent,get),mount:rig=>{mounted=rig;}});
+  const typed={'mannequin.work':choice('sit'),'mannequin.work_target':choice('wooden_chair')};
+  await agent.apply(compileWorkPlan({subjects:['mannequin','wooden_chair'].map(entity)},typed),agent.invalidate());
+  assert.equal(agent.state.phase,'acting');assert.ok(mounted.lead>0);
+  const hips=()=>mounted.rigs?mounted.rigs[0].hips():mounted.hips();
+  const start=hips().y;
+  for(let t=0;t<mounted.lead+.2;t+=.1)agent.tick(.1);
+  assert.ok(start-hips().y>.15,'the hips come down into the seat');
+  agent.clear();
 });

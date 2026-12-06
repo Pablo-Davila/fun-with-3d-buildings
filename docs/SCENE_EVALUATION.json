@@ -1137,7 +1137,7 @@
     },
     {
       "id": "ground-pickup",
-      "title": "Ground fruit starts in the hand when the kneel cannot reach",
+      "title": "Ground fruit rises to the hand when the kneel falls short",
       "objects": [
         {
           "id": "person",
@@ -1188,7 +1188,7 @@
         }
       ],
       "mode": "scene",
-      "note": "The kneel cannot reach an apple on the ground, so the pickup starts with the apple already in the hand."
+      "note": "The kneel falls short of an apple on the ground, so the apple rises the rest of the way into the hand as it reaches down."
     },
     {
       "id": "mannequin-pickup",
@@ -4307,7 +4307,7 @@
     },
     {
       "id": "ground-pickup",
-      "title": "Ground fruit starts in the hand when the kneel cannot reach",
+      "title": "Ground fruit rises to the hand when the kneel falls short",
       "mode": "scene",
       "status": "pass",
       "semantic": "unmeasured",
@@ -4367,7 +4367,7 @@
               },
               "fruit": {
                 "rendered": true,
-                "scale": 1
+                "scale": 0.9999998881049442
               }
             },
             "holding": {
@@ -4382,7 +4382,7 @@
               "attachmentDriftM": null,
               "cycleDepthM": null,
               "eventPhase": 0.5166666666666667,
-              "scope": "The kneel could not reach the object, so it starts in the hand."
+              "scope": "The kneel falls short of the object, so it rises to the hand as the hand reaches down."
             },
             "pace": 0.33333277702330966,
             "replayedFall": false
@@ -5223,7 +5223,7 @@
           "planner": "blocked",
           "resolvedPlan": {
             "status": "blocked",
-            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry, kick, water, push, throw."
+            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry, kick, punch, water, push, throw, give, hug, open."
           },
           "execution": "unsupported",
           "missing": [
@@ -5262,7 +5262,7 @@
           "planner": "blocked",
           "resolvedPlan": {
             "status": "blocked",
-            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry, kick, water, push, throw."
+            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry, kick, punch, water, push, throw, give, hug, open."
           },
           "execution": "unsupported",
           "missing": [
@@ -5314,7 +5314,7 @@
           "planner": "blocked",
           "resolvedPlan": {
             "status": "blocked",
-            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry, kick, water, push, throw."
+            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry, kick, punch, water, push, throw, give, hug, open."
           },
           "execution": "unsupported",
           "missing": [
@@ -5342,7 +5342,7 @@
           "planner": "blocked",
           "resolvedPlan": {
             "status": "blocked",
-            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry, kick, water, push, throw."
+            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry, kick, punch, water, push, throw, give, hug, open."
           },
           "execution": "unsupported",
           "missing": [
@@ -5372,7 +5372,7 @@
           "planner": "blocked",
           "resolvedPlan": {
             "status": "blocked",
-            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry, kick, water, push, throw."
+            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry, kick, punch, water, push, throw, give, hug, open."
           },
           "execution": "unsupported",
           "missing": [
@@ -5498,7 +5498,7 @@
           "planner": "blocked",
           "resolvedPlan": {
             "status": "blocked",
-            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry, kick, water, push, throw."
+            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry, kick, punch, water, push, throw, give, hug, open."
           },
           "execution": "unsupported",
           "missing": [
@@ -5547,7 +5547,7 @@
           "planner": "blocked",
           "resolvedPlan": {
             "status": "blocked",
-            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry, kick, water, push, throw."
+            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry, kick, punch, water, push, throw, give, hug, open."
           },
           "execution": "unsupported",
           "missing": [
@@ -5667,7 +5667,7 @@
           "planner": "blocked",
           "resolvedPlan": {
             "status": "blocked",
-            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry, kick, water, push, throw."
+            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry, kick, punch, water, push, throw, give, hug, open."
           },
           "execution": "unsupported",
           "missing": [
@@ -5984,7 +5984,7 @@
           "planner": "blocked",
           "resolvedPlan": {
             "status": "blocked",
-            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry, kick, water, push, throw."
+            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry, kick, punch, water, push, throw, give, hug, open."
           },
           "execution": "unsupported",
           "missing": [
@@ -6013,7 +6013,7 @@
           "planner": "blocked",
           "resolvedPlan": {
             "status": "blocked",
-            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry, kick, water, push, throw."
+            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry, kick, punch, water, push, throw, give, hug, open."
           },
           "execution": "unsupported",
           "missing": [
@@ -6052,7 +6052,7 @@
           "planner": "blocked",
           "resolvedPlan": {
             "status": "blocked",
-            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry, kick, water, push, throw."
+            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry, kick, punch, water, push, throw, give, hug, open."
           },
           "execution": "unsupported",
           "missing": [
