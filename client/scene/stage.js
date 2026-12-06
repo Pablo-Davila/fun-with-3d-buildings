@@ -675,7 +675,7 @@ export async function createStage(canvas) {
     const outdoors = place.update(dt, {
       setting: shown ? byId.get(p.setting) ?? null : null, build: p?.build ?? null,
       ground: { snow: p?.ground.snow ?? 0, puddles: p?.ground.puddles ?? 0, current: p?.ground.current ?? 0 },
-      wind: now.wind * gust, seaWind: p?.wind ?? .1, key: moonlight.moon.light.intensity > key.intensity ? moonlight.moon.light : key, skyLight, foam: now.foam, side: goal.side, extent: stage.extent, lanes: stage.lanes, view: goal.spot, sweep: goal.sweep,
+      wind: now.wind * gust, seaWind: p?.wind ?? .1, key: moonlight.moon.light.intensity > key.intensity ? moonlight.moon.light : key, skyLight, foam: now.foam, side: goal.side, extent: stage.extent, top: stageBox.max.y, lanes: stage.lanes, view: goal.spot, sweep: goal.sweep,
     });
     // Outdoors the sky fills the background, its sun where the key light comes from; it re-bakes
     // only when its sun or haze has moved; it also lights the models softly.
