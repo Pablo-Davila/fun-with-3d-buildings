@@ -114,6 +114,10 @@
   <p id="editing" hidden><span id="editing-label"></span><button id="edit-cancel" type="button">Cancel</button></p>
   <p id="missing" hidden>Something on this page isn't in the model library yet</p>
   <form id="field">
+    <button id="play" type="button" aria-label="Pause" aria-pressed="true" title="Pause: stay on this scene">
+      <svg class="pause-icon" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>
+      <svg class="play-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>
+    </button>
     <textarea id="input" rows="2" maxlength="1500" placeholder="Once upon a time… write the first page" autocomplete="off" spellcheck="false" disabled></textarea>
     <div id="status"><i class="dot"></i><span id="status-text">loading…</span></div>
     <button id="send" type="submit" aria-label="Add this page and start the next one" disabled>
