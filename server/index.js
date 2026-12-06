@@ -19,7 +19,7 @@ const pages = { '/': 'client/scene/index.html', '/credits': 'assets/CREDITS.md' 
 const folders = { '/client/': 'client/', '/shared/': 'shared/', '/assets/': 'assets/', ...VENDOR };
 const types = {
   html: 'text/html', js: 'text/javascript', mjs: 'text/javascript', css: 'text/css', wasm: 'application/wasm', md: 'text/plain; charset=utf-8',
-  jpg: 'image/jpeg', png: 'image/png', glb: 'model/gltf-binary', vrm: 'model/gltf-binary',
+  jpg: 'image/jpeg', png: 'image/png', bin: 'application/octet-stream', glb: 'model/gltf-binary', vrm: 'model/gltf-binary',
 };
 function resolve(pathname) {
   if (pages[pathname]) return join(root, pages[pathname]);

@@ -11,4 +11,4 @@ A children's storybook, page by page: typing a page → TypeSafe Jev answers typ
 - Saved stories store each page's plan (the output of `interpret()`), so a change to the plan's shape must keep older saved plans loadable.
 - Every request costs Jev credit (about 26k input tokens, plus up to ~1.5k of story context; ~$0.001). Keep question text short and put shared guidance in `STATE_TASK`.
 - The key lives only in the gitignored `.env`, read by the Node server; never put it in client code or committed files.
-- Commands: `npm start` (port 4173, `PORT=…` to change; restarts itself when a server or shared file changes), `npm test`, `npm run assets`, `npm run docs`, `npm run probe -- "text"` (add `--story "page 1" "page 2"` to draw pages in sequence).
+- Commands: `npm start` (port 4173, `PORT=…` to change; restarts itself when a server or shared file changes), `npm test`, `npm run assets`, `npm run atlases` (after updating threejs-trees), `npm run docs`, `npm run probe -- "text"` (add `--story "page 1" "page 2"` to draw pages in sequence).

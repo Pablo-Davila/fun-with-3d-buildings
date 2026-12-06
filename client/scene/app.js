@@ -34,6 +34,8 @@ const status = document.querySelector('#status');
 // Noted when Jev is this sure the page names something no model can show.
 const missing = document.querySelector('#missing'), UNLISTED = .75;
 const examples = document.querySelector('#examples');
+const playButton = document.querySelector('#play');
+let autoplay = true;   // the play/pause button (see play below)
 const strip = document.querySelector('#story');
 const editBar = document.querySelector('#editing');
 const library = document.querySelector('#library');
@@ -269,6 +271,12 @@ async function drawScene(next, started, revision) {
   show(plan);
   if (body) panel.render(body, plan, performance.now() - started);
   await showWork(work, revision);
+  // A page drawn as one scene is held like a moment, then (while playing) the next page follows.
+  if (page?.plan === plan && next.index === shownIndex() && !playback) {
+    const run = playback = { index: next.index, at: 0, timer: null, waiting: false, until: performance.now() + holdMs(next.text), ended: true };
+    holdThenAdvance(run, holdMs(next.text));
+    renderPlay();
+  }
   prefetch ??= stage.prefetch(subjects);
   const ms = Math.round(performance.now() - started);
   if (work.status === 'blocked' || workAgent.state.phase === 'blocked') setStatus('error', work.reason || workAgent.state.message);
@@ -303,7 +311,7 @@ async function drawMoments(next) {
       run.beats.push({ text, plan, work: work.status === 'ready' ? work : null });
       if (next.index !== shownIndex()) continue;
       panel.render(body, plan, performance.now() - started);
-      if (playback?.index !== next.index) play(next.index);
+      if (playback?.index !== next.index || playback.ended) play(next.index);
       else if (playback.waiting) step(playback);
     }
   } catch (error) {
@@ -331,26 +339,72 @@ function momentsOf(index) {
 }
 
 /*
- * A page shown plays its moments in turn, each held long enough to watch, and stays on the
- * last; a moment still being drawn is waited for. The stage eases from one to the next.
+ * A page shown plays its moments in turn, each held long enough to watch; a moment still being
+ * drawn is waited for. The stage eases from one to the next. While playing (the play/pause
+ * button), the last moment's hold is followed by the next page; paused, the scene on stage keeps
+ * playing but nothing moves on to the next moment or page. Typing pauses; picking a page plays.
  */
-let playback = null;   // { index, at, timer, waiting }
+let playback = null;   // { index, at, timer, waiting, until, ended }: until, when the moment's hold ends
 function stopPlayback() {
   if (crossing) clearStill();
   if (!playback) return false;
   clearTimeout(playback.timer);
+  const ended = playback.ended;
   playback = null;
-  return true;
+  renderPlay();
+  return !ended;
 }
 function play(index) {
   stopPlayback();
-  step(playback = { index, at: 0, timer: null, waiting: false });
+  step(playback = { index, at: 0, timer: null, waiting: false, until: 0, ended: false });
+}
+// Whether the stage has a scene to move on to: a later moment of the page shown, or the next page.
+// A draft (or an edit that changed the page's text) is on stage instead of a page: nothing follows it.
+function hasNext() {
+  const index = shownIndex(), count = pages().length;
+  if (index >= count || (editing !== null && draft() && draft() !== pages()[editing].text)) return false;
+  if (index + 1 < count) return true;
+  return playback?.index === index && playback.at + 1 < momentsOf(index).total;
+}
+function renderPlay() {
+  const next = hasNext(), playing = autoplay && next;
+  playButton.disabled = !next;
+  playButton.classList.toggle('paused', !playing);
+  playButton.setAttribute('aria-pressed', playing);
+  playButton.setAttribute('aria-label', playing ? 'Pause' : 'Play');
+  playButton.title = !next ? 'Nothing to play next' : playing ? 'Pause: stay on this scene' : 'Play: go on to the next scene';
+}
+function setAutoplay(on) {
+  if (autoplay === on) return;
+  autoplay = on;
+  const run = playback;
+  if (run && !on) {
+    clearTimeout(run.timer);
+    run.timer = null;
+    // A later moment waited for (still being drawn) is not shown: the one on stage stays.
+    if (run.waiting && run.at > 0) { run.at--; run.waiting = false; }
+  }
+  if (run && on && !run.waiting && run.until && crossing !== run) holdThenAdvance(run, run.until - performance.now());
+  renderPlay();
+}
+// Once the moment on stage has been held, the next moment, else the next page (while playing).
+function holdThenAdvance(run, ms) {
+  clearTimeout(run.timer);
+  run.timer = null;
+  if (!autoplay || playback !== run) return;
+  run.timer = setTimeout(() => {
+    run.timer = null;
+    if (playback !== run || !autoplay) return;
+    if (run.at + 1 < momentsOf(run.index).total) { run.at++; step(run); }
+    else if (run.index + 1 < pages().length && hasNext()) goTo(run.index + 1);
+  }, Math.max(0, ms));
 }
 function step(run) {
   if (playback !== run) return;
   const { beats, total } = momentsOf(run.index);
   const beat = beats[run.at];
   run.waiting = !beat?.plan;
+  renderPlay();
   if (run.waiting) return;
   // A page's first moment comes in as any page does; each later one dissolves in from a still (crossFade).
   if (run.at > 0) return void crossFade(run, beat);
@@ -362,8 +416,11 @@ function step(run) {
 function playing(run, beat, total) {
   const count = pages().length, last = run.index === count - 1;
   setStatus('done', `page ${run.index + 1} of ${count}` + (total > 1 ? ` · scene ${run.at + 1} of ${total}` : '') + (run.index === editing ? ' · editing' : last && !draft() ? ' · write what happens next' : ''));
-  if (run.at + 1 < total) run.timer = setTimeout(() => { run.at++; step(run); }, holdMs(beat.text));
-  else playback = null;
+  // The last moment stays on stage; the run is kept (ended) so that playing can go on to the next page.
+  run.ended = run.at + 1 >= total;
+  run.until = performance.now() + holdMs(beat.text);
+  holdThenAdvance(run, run.until - performance.now());
+  renderPlay();
 }
 
 /*
@@ -447,7 +504,7 @@ function renderStrip() {
     const item = document.createElement('li');
     const button = Object.assign(document.createElement('button'), { type: 'button', textContent: page.text });
     button.title = (i === editing ? 'Editing page ' : 'Edit page ') + (i + 1);
-    button.addEventListener('click', () => editPage(i));
+    button.addEventListener('click', () => { setAutoplay(true); editPage(i); });
     if (i === shown) { item.className = 'shown'; item.setAttribute('aria-current', 'page'); }
     if (i === editing) item.classList.add('editing');
     item.append(button);
@@ -465,6 +522,7 @@ function renderStrip() {
   editBar.hidden = editing === null;
   editBar.querySelector('#editing-label').textContent = `Editing page ${editing + 1} · Enter saves it and draws it again`;
   send.setAttribute('aria-label', editing === null ? 'Add this page and start the next one' : `Save page ${editing + 1} and draw it again`);
+  renderPlay();
 }
 
 // Pager: moves the stage to page `index`; past the last page it returns to the draft.
@@ -707,13 +765,16 @@ function setLibrary(open) {
   document.querySelector('#library-toggle').setAttribute('aria-expanded', open);
 }
 
-input.addEventListener('input', onInput);
+// Typing pauses: the scene on stage keeps playing, but the stage doesn't move on to the next one.
+input.addEventListener('input', () => { setAutoplay(false); onInput(); });
 input.addEventListener('keydown', event => {
   if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); addPage(); }
 });
 document.querySelector('#field').addEventListener('submit', event => { event.preventDefault(); addPage(); input.focus(); });
-document.querySelector('#prev').addEventListener('click', () => goTo(shownIndex() - 1));
-document.querySelector('#next').addEventListener('click', () => goTo(shownIndex() + 1));
+// Picking a page plays it (and the pages after it); the button toggles that.
+document.querySelector('#prev').addEventListener('click', () => { setAutoplay(true); goTo(shownIndex() - 1); });
+document.querySelector('#next').addEventListener('click', () => { setAutoplay(true); goTo(shownIndex() + 1); });
+playButton.addEventListener('click', () => setAutoplay(!autoplay));
 document.querySelector('#redraw').addEventListener('click', redrawPage);
 for (const button of document.querySelectorAll('.new-story')) button.addEventListener('click', () => openStory(null));
 document.querySelector('#library-toggle').addEventListener('click', () => setLibrary(library.classList.contains('hidden')));

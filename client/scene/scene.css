@@ -44,10 +44,18 @@ a:hover { color: var(--ink); }
 #composer { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); width: min(720px, calc(100vw - 40px));
   transition: left .25s ease, bottom .9s cubic-bezier(.65, 0, .35, 1); z-index: 2; }
 body.panel-open #composer { left: calc((100vw - min(360px, 42vw)) / 2); width: min(720px, calc(100vw - min(360px, 42vw) - 40px)); }
-#field { position: relative; }
+#field { position: relative; display: flex; align-items: flex-end; gap: 8px; }
+/* Play / pause (app.js): left of the box; muted, showing pause, when there is no next scene to go to. */
+#play { flex: none; width: 36px; height: 36px; margin-bottom: 10px; padding: 9px; border: 1px solid #ffffff2a; border-radius: 50%;
+  background: #101317d9; backdrop-filter: blur(10px); color: var(--ink); cursor: pointer; }
+#play:hover:not(:disabled) { border-color: #ffffff77; }
+#play:disabled { color: var(--muted); opacity: .5; cursor: default; }
+#play svg { display: block; width: 100%; height: 100%; }
+#play .play-icon, #play.paused .pause-icon { display: none; }
+#play.paused .play-icon { display: block; }
 #missing { width: fit-content; margin: 0 0 6px 6px; padding: 3px 9px; border-radius: 999px; background: #101317b3; color: var(--muted); font-size: 11px; }
 #missing[hidden] { display: none; }
-#input { display: block; width: 100%; resize: none; border: 1px solid #ffffff2a; border-radius: 14px; padding: 14px 56px 30px 16px; color: var(--ink);
+#input { display: block; flex: 1; min-width: 0; resize: none; border: 1px solid #ffffff2a; border-radius: 14px; padding: 14px 56px 30px 16px; color: var(--ink);
   background: #101317d9; backdrop-filter: blur(10px); font-family: inherit; font-size: 16px; line-height: 1.4; outline: none; }
 #input:focus { border-color: #ffffff55; }
 /* Editing an earlier page (app.js): a note above the box with a way back to the next page. */
