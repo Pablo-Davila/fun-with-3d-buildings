@@ -130,7 +130,7 @@ let generation = 0;   // bumped when another story opens, so late answers about 
 // The previous plan feeds hysteresis (who stays on stage, which setting holds) and keeps the place's background models.
 let previous = remember(EMPTY_PLAN);
 // The queue holds at most one request per page index: the latest draft, or an added page still waiting to be drawn.
-let inFlight = false, queue = [], requested = null, drawn = null, debounce, prefetch, startScreen = false, veiling = null;
+let inFlight = false, running = null, queue = [], requested = null, drawn = null, debounce, prefetch, startScreen = false, veiling = null;
 
 const pages = () => story.pages;
 const draft = () => input.value.trim();
@@ -189,24 +189,28 @@ async function evaluate(next) {
   requested = next;
   if (inFlight) { queue = [...queue.filter(j => j.index !== next.index), next]; return; }
   inFlight = true;
+  running = next;
   const started = performance.now();
   const revision = workAgent.invalidate();
+  // A redrawn page continues from the page before it, as when it was first drawn; others from the scene on stage.
+  const before = next.previous ?? previous;
   if (next.index === shownIndex()) setStatus('pending', 'Jev is deciding…');
+  renderStrip();
   try {
     const canned = !configured && fixtureFor(next.text);
     let plan, work, body = null;
     if (canned) {
-      plan = interpret(canned.answers, previous);
+      plan = interpret(canned.answers, before);
       work = compileWorkPlan(plan, canned.answers);
     } else {
       const response = await fetch('/api/scene', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(storySceneBody(next, previous)),
+        body: JSON.stringify(storySceneBody(next, before)),
       });
       body = await response.json();
       if (!response.ok) throw new Error(body.error ?? response.statusText);
       if (next.generation !== generation) return;
-      plan = interpret(body.answers, previous);
+      plan = interpret(body.answers, before);
       work = compileWorkPlan(plan, body.answers);
     }
     if (next.generation !== generation) return;
@@ -228,11 +232,13 @@ async function evaluate(next) {
     pendingIntent = null;
     if (workAgent.state.phase !== 'idle') workAgent.clear();
     // The box may already be back on a sentence that can play, for example the period was put back.
-    if (!sameJob(job(draft()), next)) { drawDraft(); return; }
+    if (next.index === pages().length && !sameJob(job(draft()), next)) { drawDraft(); return; }
     panel.fail(String(error.message));
     setStatus('error', error.message);
   } finally {
     inFlight = false;
+    running = null;
+    renderStrip();
     queue = queue.filter(j => j.generation === generation);
     if (queue.length) evaluate(queue.shift());
   }
@@ -254,6 +260,17 @@ function showPage(index) {
   }
 }
 
+// Asks Jev again for the page on stage and replaces its saved plan (to see a change to the
+// questions or the scene notes on a saved story).
+function redrawPage() {
+  const index = shownIndex(), page = pages()[index];
+  if (!page || redrawing(index)) return;
+  const before = index ? pages()[index - 1].plan : null;
+  evaluate({ ...job(page.text, index), previous: remember(before ? upgradePlan(before) : EMPTY_PLAN) });
+  renderStrip();
+}
+const redrawing = index => running?.index === index || queue.some(j => j.index === index);
+
 function renderStrip() {
   const count = pages().length, shown = shownIndex();
   strip.hidden = !count;
@@ -271,6 +288,7 @@ function renderStrip() {
   strip.querySelector('#page-label').textContent = shown >= count ? `Draft · page ${count + 1}` : `Page ${shown + 1} of ${count}`;
   strip.querySelector('#prev').disabled = shown <= 0;
   strip.querySelector('#next').disabled = shown >= count - (draft() ? 0 : 1);
+  strip.querySelector('#redraw').disabled = shown >= count || redrawing(shown);
   input.placeholder = count ? `Page ${count + 1}: what happens next?` : 'Once upon a time… write the first page';
 }
 
@@ -444,6 +462,7 @@ input.addEventListener('keydown', event => {
 document.querySelector('#field').addEventListener('submit', event => { event.preventDefault(); addPage(); input.focus(); });
 document.querySelector('#prev').addEventListener('click', () => goTo(shownIndex() - 1));
 document.querySelector('#next').addEventListener('click', () => goTo(shownIndex() + 1));
+document.querySelector('#redraw').addEventListener('click', redrawPage);
 for (const button of document.querySelectorAll('.new-story')) button.addEventListener('click', () => openStory(null));
 document.querySelector('#library-toggle').addEventListener('click', () => setLibrary(library.classList.contains('hidden')));
 document.querySelector('#library-close').addEventListener('click', () => setLibrary(false));
