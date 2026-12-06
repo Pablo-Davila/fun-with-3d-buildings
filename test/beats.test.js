@@ -9,12 +9,12 @@ const noul = value => ({ type: 'noul', noul: value });
 const score = value => ({ type: 'score', score: value });
 const choice = probabilities => ({ type: 'choice', choice: Object.keys(probabilities)[0], probabilities });
 
-const PAGE = 'The wolf reached the little cottage and knocked on the door. When Grandmother asked who was there, he answered in a sweet little voice, and then he rushed inside. Poor Grandmother hid in the wardrobe.';
+const PAGE = 'The wolf knocked on the door of the little cottage. When Grandmother asked who was there, he answered in a sweet little voice, and then he rushed inside. Poor Grandmother hid in the wardrobe.';
 
 test('a page splits into sentences and clauses, keeping every word', () => {
   const parts = pageParts(PAGE);
   assert.deepEqual(parts, [
-    'The wolf reached the little cottage and knocked on the door.',
+    'The wolf knocked on the door of the little cottage.',
     'When Grandmother asked who was there,',
     'he answered in a sweet little voice,',
     'and then he rushed inside.',
@@ -55,7 +55,7 @@ test('the count, raised to the likely starts, comes first; the likeliest starts 
   const doubted = { ...answers(0), 'beats.starts.4': noul(.45), 'beats.starts.5': noul(.4) };
   assert.deepEqual(planBeats(parts, doubted), [PAGE]);
   assert.deepEqual(planBeats(parts, { ...doubted, 'beats.count': score(1) }), [
-    'The wolf reached the little cottage and knocked on the door. When Grandmother asked who was there, he answered in a sweet little voice.',
+    'The wolf knocked on the door of the little cottage. When Grandmother asked who was there, he answered in a sweet little voice.',
     'and then he rushed inside. Poor Grandmother hid in the wardrobe.',
   ]);
   assert.equal(planBeats(parts, answers(2)).length, 3);
@@ -103,7 +103,7 @@ test('a moment is drawn with the page up to its end as context; later moments as
   assert.ok(!('scene.place.same' in asked[0]), 'the first moment of the first page has nothing to stay in');
   states.length = asked.length = 0;
   await decideScene({ page: PAGE, moment: 'When Grandmother asked who was there, he answered in a sweet little voice.' }, 'key', jev);
-  assert.equal(states[0].page, 'The wolf reached the little cottage and knocked on the door. When Grandmother asked who was there, he answered in a sweet little voice.');
+  assert.equal(states[0].page, 'The wolf knocked on the door of the little cottage. When Grandmother asked who was there, he answered in a sweet little voice.');
   states.length = asked.length = 0;
   await decideScene({ page: PAGE, moment: 'and then he rushed inside.', follows: true }, 'key', jev);
   assert.match(asked[0]['scene.place.same'].instructions, /moment before it/);
@@ -127,4 +127,14 @@ test('a page without moments is one; storybook files keep moments that can be sh
   const broken = parseStorybook(JSON.stringify([{ pages: [{ text: 'A. B.', plan, beats: [{ text: 'A.' }, { text: 'B.', plan }] }] }])).stories[0];
   assert.ok(!('beats' in broken.pages[0]));
   assert.ok(holdMs('short') >= 4000 && holdMs('x'.repeat(5000)) <= 9000);
+});
+
+test('a page typed in lower case still splits, and two joined actions are separate parts', () => {
+  assert.deepEqual(pageParts('anna gives the apple to elsa who is sitting by a campfire in the snowy mountains. elsa throws the apple and kicks anna.'), [
+    'anna gives the apple to elsa who is sitting by a campfire in the snowy mountains.',
+    'elsa throws the apple',
+    'and kicks anna.',
+  ]);
+  assert.deepEqual(pageParts('Her mother baked a basket full of cakes and bread.'), ['Her mother baked a basket full of cakes and bread.']);
+  assert.deepEqual(pageParts('"Run!" she cried.'), ['"Run!" she cried.']);
 });

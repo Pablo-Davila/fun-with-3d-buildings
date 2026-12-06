@@ -13,13 +13,30 @@
 export const MAX_BEATS = 4;
 export const MAX_PARTS = 12;
 
-const SENTENCE = /(?<=[.!?…]["'”’)\]]*)\s+(?=[^\s\p{Ll}])/u;
+// A sentence ends at . ! ? or …; after a closing quote only when the next word is capitalised, so
+// '"Run!" she cried.' stays one sentence while a page typed in lower case still splits.
+const SENTENCE = /(?<=[.!?…])\s+(?=\S)|(?<=[.!?…]["'”’)\]]+)\s+(?=[^\s\p{Ll}])/u;
+// Two actions joined by "and" or "then" ("she throws the apple and kicks him") may be two moments,
+// so the joint is a part boundary too when both sides are long enough to tell something (joinShort).
+const JOINT = /\s+(?=(?:and|then)\s)/iu;
 const CLAUSE = /(?<=[,;:])\s+/u;
 
 // A clause too short to show anything alone ("Luckily,", "A little while later,") joins the next one in its sentence,
 // so that it is never asked about, or drawn, as a moment of its own.
 export const SHORT_CLAUSE = 5;
 const words = text => text.trim().split(/\s+/u).filter(Boolean).length;
+// Splits a clause at "and"/"then" only where both sides keep at least SHORT_JOINT words besides the
+// joining word ("kicks anna" splits off; "cakes and bread" stays whole).
+export const SHORT_JOINT = 2;
+function splitJoints(clause) {
+  const pieces = clause.split(JOINT);
+  const out = [];
+  for (const piece of pieces) {
+    if (out.length && (words(out.at(-1)) < SHORT_JOINT || words(piece) - 1 < SHORT_JOINT)) out[out.length - 1] += ' ' + piece;
+    else out.push(piece);
+  }
+  return out;
+}
 function joinShort(clauses) {
   const joined = [];
   let carry = '';
@@ -33,7 +50,7 @@ function joinShort(clauses) {
 
 // The page's parts, in order; joined with single spaces they give back the page's words.
 export function pageParts(page) {
-  const parts = String(page ?? '').trim().split(SENTENCE).flatMap(sentence => joinShort(sentence.split(CLAUSE)))
+  const parts = String(page ?? '').trim().split(SENTENCE).flatMap(sentence => joinShort(sentence.split(CLAUSE)).flatMap(splitJoints))
     .map(part => part.trim()).filter(Boolean);
   if (parts.length <= MAX_PARTS) return parts;
   return [...parts.slice(0, MAX_PARTS - 1), parts.slice(MAX_PARTS - 1).join(' ')];
