@@ -11,6 +11,7 @@ Three.js eases the scene toward the answers. It works like [jev-face](https://gi
 **Writing a story**
 - Each visit opens on a new story: an open storybook floating in a night sky. When you start typing, the camera zooms into its pages, and the first scene appears from inside the book.
 - Type a page and the scene follows as you type. Press Enter (or the send button) to add it to the story and start the next page; Shift+Enter makes a new line.
+- A page that tells several things happening one after another is drawn as a short sequence of scenes once it is added: Jev decides how many and where each starts, and the page plays them in turn (clicking the page replays it).
 - Earlier pages stay as context, so a later page can say "she" or "the dog" without repeating details. The scene shows only the page being written.
 - The arrows above the box, or a click on any earlier page, show that page's scene again.
 - Drag the scene to look around: the picture moves with the cursor, and dragging down shows the sky. Scroll zooms; right-drag pans. Click the scene, then fly the camera with the arrow keys or WASD; Space or E rises, Shift or Q sinks. The view stays until another page is shown.

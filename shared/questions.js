@@ -21,6 +21,7 @@ const score = (instructions, criteria) => ({ type: 'score', instructions, criter
 // Sent once per request as part of the state, so guidance shared by many questions is not repeated in each.
 export const STATE_TASK = 'A live 3D scene illustrates one page of a children\'s storybook while it is typed, using only a catalog of 3D models. ' +
   '"page" is the page being drawn; "story" holds the earlier pages, as context only. Questions about "the text" or "the final scene" mean this page\'s scene. ' +
+  'When "moment" is given, the page is drawn as several scenes and this scene shows only that moment: read "the page" and "the text" below and in the questions as the moment, with the rest of the page as context like the earlier pages. ' +
   'Use the earlier pages to resolve what the page refers to (who "she" or "the dog" is, their colors) and keep the place, time and weather unless the page changes them. ' +
   'A character from earlier pages is in this scene only if the page includes or implies it. Later words can revise, replace or remove earlier ones. ' +
   'Something introduced as new ("a flamingo" after "a bird") is a separate one; it is the same only when the text refers back to it ("the bird", "it", a name) or says so. ' +
@@ -160,7 +161,7 @@ export function mainQuestion(ids) {
  */
 // Asked when the story has earlier pages: whether this page stays where the last one was. If
 // so the place is kept as built (see chooseSetting in interpret.js) rather than chosen afresh.
-export const samePlaceQuestion = () => ({ 'scene.place.same': noul('Does this page take place in the same place as the previous page?') });
+export const samePlaceQuestion = (moment = false) => ({ 'scene.place.same': noul(moment ? 'Does this moment take place in the same place as the moment before it?' : 'Does this page take place in the same place as the previous page?') });
 
 export function placeQuestions(setting) {
   const place = byId.get(setting);

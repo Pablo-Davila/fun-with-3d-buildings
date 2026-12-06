@@ -9,6 +9,8 @@ const details = (ids, options) => Object.assign({}, ...ids.map(id => detailQuest
  * page: the text of the page being drawn. story: the earlier pages, oldest
  * first, sent to Jev as context. active: subject ids on stage in the browser.
  * setting: the place shown in the browser (null for none).
+ * moment (optional): the part of the page this scene shows, when the page is drawn as several
+ * moments (shared/beats.js); follows: true for every moment after the page's first.
  * 1. The scene questions, whether the page is about anything of each catalog category, the
  *    model questions of the categories already on stage, and the details of the subjects on
  *    stage (and which of them is the main one): steady typing costs this one round trip.
@@ -22,13 +24,14 @@ export async function decideScene(input = {}, key, request = fetch, legacyReques
     input = { page: input, active: key, work: legacyOptions.work === true };
     key = request; request = legacyRequest;
   }
-  const { page = input?.draft, story = [], active = [], setting = null, built = true, work = false } = input ?? {};
+  const { page = input?.draft, story = [], active = [], setting = null, built = true, work = false, moment = null, follows = false } = input ?? {};
   if (typeof page !== 'string' || !page.trim() || page.length > PAGE_CHARS) return [400, { error: `Enter 1–${PAGE_CHARS.toLocaleString('en')} characters.` }];
+  if (moment != null && (typeof moment !== 'string' || !moment.trim() || moment.length > page.length)) return [400, { error: 'Invalid moment.' }];
   if (!Array.isArray(story) || !story.every(p => typeof p === 'string' && p.length <= PAGE_CHARS)) return [400, { error: 'Invalid story pages.' }];
   if (!key) return [503, { error: 'Add TYPESAFE_API_KEY to .env to enable live scenes.' }];
   const onStage = (Array.isArray(active) ? active : []).filter(id => subjects.some(s => s.id === id));
   const context = storyContext(story.map(p => p.trim()).filter(Boolean));
-  const state = { task: STATE_TASK, ...(context && { story: context }), page };
+  const state = { task: STATE_TASK, ...(context && { story: context }), page, ...(moment && { moment }) };
   const calls = [];
   const ask = async questions => {
     const result = await askJev(state, questions, key, request);
@@ -36,7 +39,7 @@ export async function decideScene(input = {}, key, request = fetch, legacyReques
     return result;
   };
   const shown = [...new Set(onStage.map(id => byId.get(id).category))];
-  const first = await ask({ ...sceneQuestions(), ...(context && samePlaceQuestion()), ...categoryQuestions(), ...castQuestions(shown), ...details(onStage, {work: work === true, cast: onStage}), ...mainQuestion(onStage) });
+  const first = await ask({ ...sceneQuestions(), ...(moment && follows === true ? samePlaceQuestion(true) : context && samePlaceQuestion()), ...categoryQuestions(), ...castQuestions(shown), ...details(onStage, {work: work === true, cast: onStage}), ...mainQuestion(onStage) });
   if (first[0] !== 200) return first;
   const answers = { ...first[1].answers, ...pickUnstated(first[1].answers, new Set(onStage)) };
   const place = chooseSetting(answers, typeof setting === 'string' ? setting : null);

@@ -4,6 +4,7 @@ import { parseEnv } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { join, normalize, sep } from 'node:path';
 import { decideScene } from './scene-decision.js';
+import { decideBeats } from './beat-decision.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 async function typeSafeKey() {
@@ -49,6 +50,11 @@ const server = http.createServer(async (req, res) => {
       const [status, body] = await readJson(req);
       if (status !== 200) return json(status, body);
       return json(...await decideScene(body ?? {}, await typeSafeKey()));
+    }
+    if (pathname === '/api/beats' && req.method === 'POST') {
+      const [status, body] = await readJson(req);
+      if (status !== 200) return json(status, body);
+      return json(...await decideBeats(body ?? {}, await typeSafeKey()));
     }
     const file = req.method === 'GET' && resolve(pathname);
     if (!file) return res.writeHead(404).end();

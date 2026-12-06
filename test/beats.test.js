@@ -1,0 +1,109 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { pageParts, beatQuestions, planBeats, pageBeats, holdMs, MAX_BEATS, MAX_PARTS, BEATS_TASK } from '../shared/beats.js';
+import { decideBeats } from '../server/beat-decision.js';
+import { decideScene } from '../server/scene-decision.js';
+import { parseStorybook, storybookFile } from '../client/scene/stories.js';
+
+const noul = value => ({ type: 'noul', noul: value });
+const score = value => ({ type: 'score', score: value });
+const choice = probabilities => ({ type: 'choice', choice: Object.keys(probabilities)[0], probabilities });
+
+const PAGE = 'The wolf reached the little cottage and knocked on the door. When Grandmother asked who was there, he answered in a sweet little voice, and then he rushed inside. Poor Grandmother hid in the wardrobe.';
+
+test('a page splits into sentences and clauses, keeping every word', () => {
+  const parts = pageParts(PAGE);
+  assert.deepEqual(parts, [
+    'The wolf reached the little cottage and knocked on the door.',
+    'When Grandmother asked who was there,',
+    'he answered in a sweet little voice,',
+    'and then he rushed inside.',
+    'Poor Grandmother hid in the wardrobe.',
+  ]);
+  assert.equal(parts.join(' '), PAGE);
+  assert.deepEqual(pageParts('A fox runs.'), ['A fox runs.']);
+  assert.deepEqual(pageParts('  '), []);
+  assert.deepEqual(pageParts('"Run!" she cried. The fox ran.'), ['"Run!" she cried.', 'The fox ran.']);
+  const long = Array.from({ length: 20 }, (_, i) => `Sentence ${i}.`).join(' ');
+  assert.equal(pageParts(long).length, MAX_PARTS);
+  assert.equal(pageParts(long).join(' '), long);
+});
+
+test('the count comes first; the likeliest starts then split the parts', () => {
+  const parts = pageParts(PAGE);
+  const questions = beatQuestions(parts);
+  assert.deepEqual(Object.keys(questions), ['beats.count', 'beats.starts.2', 'beats.starts.3', 'beats.starts.4', 'beats.starts.5']);
+  assert.equal(questions['beats.count'].criteria.length, MAX_BEATS);
+  const answers = count => ({ 'beats.count': score(count), 'beats.starts.2': noul(.2), 'beats.starts.3': noul(.1), 'beats.starts.4': noul(.9), 'beats.starts.5': noul(.7) });
+  assert.deepEqual(planBeats(parts, answers(0)), [PAGE]);
+  assert.deepEqual(planBeats(parts, answers(1)), [
+    'The wolf reached the little cottage and knocked on the door. When Grandmother asked who was there, he answered in a sweet little voice.',
+    'and then he rushed inside. Poor Grandmother hid in the wardrobe.',
+  ]);
+  assert.equal(planBeats(parts, answers(2)).length, 3);
+  // A start Jev doubts never splits the page, whatever the count.
+  assert.equal(planBeats(parts, answers(3)).length, 3);
+  assert.deepEqual(planBeats(['One part.'], {}), ['One part.']);
+  assert.deepEqual(beatQuestions(['One part.']), {});
+});
+
+test('the beat plan is one small request with only the page\'s parts as state', async () => {
+  const requests = [];
+  const jev = async (url, options) => {
+    const { state, questions } = JSON.parse(options.body);
+    requests.push({ state, questions });
+    return Response.json({ answers: Object.fromEntries(Object.keys(questions).map(key =>
+      [key, key === 'beats.count' ? score(1) : noul(key === 'beats.starts.4' ? .8 : .1)])), usage: { input_tokens: 50 } });
+  };
+  const [status, body] = await decideBeats({ page: PAGE }, 'key', jev);
+  assert.equal(status, 200);
+  assert.equal(body.beats.length, 2);
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].state.task, BEATS_TASK);
+  assert.match(requests[0].state.parts, /^1\. The wolf[\s\S]*\n5\. Poor Grandmother/);
+  assert.ok(!('story' in requests[0].state));
+  // One part: one moment, no request (and no key needed).
+  requests.length = 0;
+  assert.deepEqual((await decideBeats({ page: 'A fox runs.' }, null, jev))[1].beats, ['A fox runs.']);
+  assert.equal(requests.length, 0);
+  assert.equal((await decideBeats({ page: '' }, 'key', jev))[0], 400);
+  assert.equal((await decideBeats({ page: PAGE }, null, jev))[0], 503);
+});
+
+test('a moment is drawn with the whole page as context; later moments ask whether the place holds', async () => {
+  const states = [], asked = [];
+  const jev = async (url, options) => {
+    const { state, questions } = JSON.parse(options.body);
+    states.push(state);
+    asked.push(questions);
+    return Response.json({ answers: Object.fromEntries(Object.entries(questions).map(([key, q]) =>
+      [key, q.type === 'noul' ? noul(.02) : q.type === 'score' ? score(2) : choice({ [Object.keys(q.criteria)[0]]: 1 })])) });
+  };
+  await decideScene({ page: PAGE, moment: 'Poor Grandmother hid in the wardrobe.' }, 'key', jev);
+  assert.equal(states[0].page, PAGE);
+  assert.equal(states[0].moment, 'Poor Grandmother hid in the wardrobe.');
+  assert.ok(!('scene.place.same' in asked[0]), 'the first moment of the first page has nothing to stay in');
+  states.length = asked.length = 0;
+  await decideScene({ page: PAGE, moment: 'and then he rushed inside.', follows: true }, 'key', jev);
+  assert.match(asked[0]['scene.place.same'].instructions, /moment before it/);
+  states.length = 0;
+  await decideScene({ page: 'A fox runs.' }, 'key', jev);
+  assert.ok(!('moment' in states[0]));
+  assert.equal((await decideScene({ page: 'A fox.', moment: 'A much longer moment than the page.' }, 'key', jev))[0], 400);
+});
+
+test('a page without moments is one; storybook files keep moments that can be shown', () => {
+  const plan = { setting: 'grassland' };
+  assert.deepEqual(pageBeats({ text: 'Hi.', plan }), [{ text: 'Hi.', plan, work: null }]);
+  const beats = [{ text: 'A.', plan, work: null }, { text: 'B.', plan: { setting: 'indoors' }, work: null }];
+  assert.equal(pageBeats({ text: 'A. B.', plan: beats[1].plan, beats }), beats);
+  assert.equal(pageBeats({ text: 'A. B.', plan, beats: [beats[0], { text: 'B.', plan: null }] }).length, 1);
+
+  const story = { id: 's', created: 1, updated: 2, pages: [{ text: 'A. B.', plan: beats[1].plan, beats }, { text: 'Old page.', plan }] };
+  const read = parseStorybook(storybookFile([story])).stories[0];
+  assert.deepEqual(read.pages[0].beats, beats);
+  assert.ok(!('beats' in read.pages[1]), 'a page saved before moments stays one scene');
+  const broken = parseStorybook(JSON.stringify([{ pages: [{ text: 'A. B.', plan, beats: [{ text: 'A.' }, { text: 'B.', plan }] }] }])).stories[0];
+  assert.ok(!('beats' in broken.pages[0]));
+  assert.ok(holdMs('short') >= 4000 && holdMs('x'.repeat(5000)) <= 9000);
+});

@@ -2,6 +2,7 @@ import { subjects } from '/shared/catalog/index.js';
 import { interpret, upgradePlan, remember } from '/shared/interpret.js';
 import { recentPages } from '/shared/questions.js';
 import { compileWorkPlan } from '/shared/work-plan.js';
+import { pageBeats, holdMs } from '/shared/beats.js';
 import Stats from 'three/addons/libs/stats.module.js';
 import { createStage } from './stage.js';
 import { createPanel } from './panel.js';
@@ -116,7 +117,7 @@ setPanel(false);
  * starts the next one. Each page keeps the plan it was drawn with, so any page
  * can be shown again, and every story is saved in this browser (stories.js).
  */
-let story = { id: null, created: 0, pages: [] };   // pages: { text, plan }
+let story = { id: null, created: 0, pages: [] };   // pages: { text, plan, work, beats? }
 let viewing = null;   // index of a page picked with the pager, or null to follow the draft / latest page
 let generation = 0;   // bumped when another story opens, so late answers about the old one are dropped
 // The previous plan feeds hysteresis (who stays on stage, which setting holds) and keeps the place's background models.
@@ -126,9 +127,10 @@ let inFlight = false, queue = [], requested = null, drawn = null, debounce, pref
 
 const pages = () => story.pages;
 const draft = () => input.value.trim();
-const job = (text, index = pages().length) =>
-  ({ text, index, story: recentPages(pages().slice(0, index).map(p => p.text)), generation });
-const sameJob = (a, b) => a && b && a.text === b.text && a.index === b.index && a.generation === b.generation;
+// beats: plan the page's moments and draw each one (an added page), rather than one scene (the draft).
+const job = (text, index = pages().length, beats = false) =>
+  ({ text, index, story: recentPages(pages().slice(0, index).map(p => p.text)), generation, ...(beats && { beats }) });
+const sameJob = (a, b) => a && b && a.text === b.text && a.index === b.index && a.generation === b.generation && Boolean(a.beats) === Boolean(b.beats);
 const pageCount = n => n === 1 ? '1 page' : n + ' pages';
 // The page on stage: the one picked, else the draft while there is one, else the latest page.
 const shownIndex = () => viewing ?? (draft() ? pages().length : pages().length - 1);
@@ -176,50 +178,31 @@ function persist() {
   if (!library.classList.contains('hidden')) renderLibrary();
 }
 
+async function postJson(url, data) {
+  const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+  const body = await response.json();
+  if (!response.ok) throw new Error(body.error ?? response.statusText);
+  return body;
+}
+
 async function evaluate(next) {
   requested = next;
   if (inFlight) { queue = [...queue.filter(j => j.index !== next.index), next]; return; }
   inFlight = true;
   const started = performance.now();
-  const revision = workAgent.invalidate();
-  if (next.index === shownIndex()) setStatus('pending', 'Jev is deciding…');
+  // Planning an added page's moments leaves the scene on stage (its draft) playing meanwhile.
+  const planning = next.beats && pages()[next.index]?.plan;
+  const revision = planning ? workAgent.revision : workAgent.invalidate();
+  if (next.index === shownIndex() && !planning) setStatus('pending', 'Jev is deciding…');
   try {
-    const canned = !configured && fixtureFor(next.text);
-    let plan, work, body = null;
-    if (canned) {
-      plan = interpret(canned.answers, previous);
-      work = compileWorkPlan(plan, canned.answers);
-    } else {
-      const response = await fetch('/api/scene', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(storySceneBody(next, previous)),
-      });
-      body = await response.json();
-      if (!response.ok) throw new Error(body.error ?? response.statusText);
-      if (next.generation !== generation) return;
-      plan = interpret(body.answers, previous);
-      work = compileWorkPlan(plan, body.answers);
-    }
-    if (next.generation !== generation) return;
-    const page = pages()[next.index];
-    if (page?.text === next.text) { page.plan = plan; page.work = work.status === 'ready' ? work : null; persist(); }
-    // A draft erased meanwhile must not count as drawn: pasting the same sentence again would skip the action.
-    if (next.index !== shownIndex()) return;
-    drawn = { ...next, plan, work };
-    show(plan);
-    if (body) panel.render(body, plan, performance.now() - started);
-    await showWork(work, revision);
-    prefetch ??= stage.prefetch(subjects);
-    const ms = Math.round(performance.now() - started);
-    if (work.status === 'blocked' || workAgent.state.phase === 'blocked') setStatus('error', work.reason || workAgent.state.message);
-    else if (canned) setStatus('done', 'offline fit · no API key');
-    else setStatus('done', page && !draft() ? `page ${next.index + 1} drawn in ${ms} ms · write what happens next` : `responded ${ms} ms`);
+    if (next.beats && configured && await drawMoments(next)) return;
+    await drawScene(next, started, revision);
   } catch (error) {
     if (next.generation !== generation || next.index !== shownIndex()) return;
     pendingIntent = null;
     if (workAgent.state.phase !== 'idle') workAgent.clear();
     // The box may already be back on a sentence that can play, for example the period was put back.
-    if (!sameJob(job(draft()), next)) { drawDraft(); return; }
+    if (!next.beats && !sameJob(job(draft()), next)) { drawDraft(); return; }
     panel.fail(String(error.message));
     setStatus('error', error.message);
   } finally {
@@ -229,17 +212,128 @@ async function evaluate(next) {
   }
 }
 
+// One scene for the text: the draft as it is typed, or a page that needs a single scene.
+async function drawScene(next, started, revision) {
+  const canned = !configured && fixtureFor(next.text);
+  let plan, work, body = null;
+  if (canned) {
+    plan = interpret(canned.answers, previous);
+    work = compileWorkPlan(plan, canned.answers);
+  } else {
+    body = await postJson('/api/scene', storySceneBody(next, previous));
+    if (next.generation !== generation) return;
+    plan = interpret(body.answers, previous);
+    work = compileWorkPlan(plan, body.answers);
+  }
+  if (next.generation !== generation) return;
+  const page = pages()[next.index];
+  // A page already drawn as moments keeps them (its plan is their last).
+  if (page?.text === next.text && !page.beats) { page.plan = plan; page.work = work.status === 'ready' ? work : null; persist(); }
+  // A draft erased meanwhile must not count as drawn: pasting the same sentence again would skip the action.
+  if (next.index !== shownIndex()) return;
+  drawn = { ...next, plan, work };
+  stopPlayback();
+  show(plan);
+  if (body) panel.render(body, plan, performance.now() - started);
+  await showWork(work, revision);
+  prefetch ??= stage.prefetch(subjects);
+  const ms = Math.round(performance.now() - started);
+  if (work.status === 'blocked' || workAgent.state.phase === 'blocked') setStatus('error', work.reason || workAgent.state.message);
+  else if (canned) setStatus('done', 'offline fit · no API key');
+  else setStatus('done', page && !draft() ? `page ${next.index + 1} drawn in ${ms} ms · write what happens next` : `responded ${ms} ms`);
+}
+
+/*
+ * An added page is drawn as the moments it tells (shared/beats.js), without asking the
+ * reader: Jev plans them from the whole page, then each moment is drawn in turn, carrying the
+ * cast and place over from the one before, and the page plays them as they arrive.
+ * Returns false when the page needs one scene that it doesn't have yet (drawScene draws it).
+ */
+let building = null;   // { index, text, generation, total, beats }: the moments of a page being drawn
+async function drawMoments(next) {
+  const pageNow = () => { const page = pages()[next.index]; return page?.text === next.text ? page : null; };
+  let texts;
+  try { texts = (await postJson('/api/beats', { page: next.text })).beats; }
+  catch { texts = null; }
+  if (next.generation !== generation) return true;
+  if (!Array.isArray(texts) || texts.length < 2) return Boolean(pageNow()?.plan);
+  const before = pages()[next.index - 1]?.plan;
+  let carried = remember(before ? upgradePlan(before) : EMPTY_PLAN);
+  const run = building = { index: next.index, text: next.text, generation: next.generation, total: texts.length, beats: [] };
+  try {
+    for (const [i, text] of texts.entries()) {
+      const started = performance.now();
+      const body = await postJson('/api/scene', { ...storySceneBody(next, carried), moment: text, follows: i > 0 });
+      if (next.generation !== generation) return true;
+      const plan = interpret(body.answers, carried);
+      const work = compileWorkPlan(plan, body.answers);
+      carried = remember(plan);
+      run.beats.push({ text, plan, work: work.status === 'ready' ? work : null });
+      if (next.index !== shownIndex()) continue;
+      panel.render(body, plan, performance.now() - started);
+      if (playback?.index !== next.index) play(next.index);
+      else if (playback.waiting) step(playback);
+    }
+  } catch (error) {
+    // A page with a scene keeps it; one without shows why it could not be drawn.
+    if (!pageNow()?.plan) throw error;
+    if (next.index === shownIndex()) setStatus('error', error.message);
+    return true;
+  } finally { if (building === run) building = null; }
+  const page = pageNow();
+  if (page) {
+    const last = run.beats.at(-1);
+    Object.assign(page, { beats: run.beats, plan: last.plan, work: last.work });
+    persist();
+  }
+  return true;
+}
+
+// The moments of page `index` that can be shown, and how many it will have.
+function momentsOf(index) {
+  const page = pages()[index];
+  if (building?.index === index && building.generation === generation && building.text === page?.text && building.beats.length)
+    return { beats: building.beats, total: building.total };
+  const beats = pageBeats(page);
+  return { beats, total: beats.length };
+}
+
+/*
+ * A page shown plays its moments in turn, each held long enough to watch, and stays on the
+ * last; a moment still being drawn is waited for. The stage eases from one to the next.
+ */
+let playback = null;   // { index, at, timer, waiting }
+function stopPlayback() {
+  if (!playback) return false;
+  clearTimeout(playback.timer);
+  playback = null;
+  return true;
+}
+function play(index) {
+  stopPlayback();
+  step(playback = { index, at: 0, timer: null, waiting: false });
+}
+function step(run) {
+  if (playback !== run) return;
+  const { beats, total } = momentsOf(run.index);
+  const beat = beats[run.at];
+  run.waiting = !beat?.plan;
+  if (run.waiting) return;
+  show(beat.plan);
+  showWork(beat.work, workAgent.revision);
+  const count = pages().length, last = run.index === count - 1;
+  setStatus('done', `page ${run.index + 1} of ${count}` + (total > 1 ? ` · scene ${run.at + 1} of ${total}` : '') + (last && !draft() ? ' · write what happens next' : ''));
+  if (run.at + 1 < total) run.timer = setTimeout(() => { run.at++; step(run); }, holdMs(beat.text));
+  else playback = null;
+}
+
 // Shows a page that was already added; one drawn before (or saved) needs no request.
 function showPage(index) {
   const page = pages()[index];
   if (!page) return;
-  if (page.plan) {
-    show(page.plan);
-    showWork(page.work, workAgent.revision);
-    const last = index === pages().length - 1;
-    setStatus('done', `page ${index + 1} of ${pages().length}` + (last && !draft() ? ' · write what happens next' : ''));
-  } else {
-    const redraw = job(page.text, index);
+  if (page.plan) play(index);
+  else {
+    const redraw = job(page.text, index, true);
     if (!sameJob(requested, redraw)) evaluate(redraw);
     setStatus('pending', 'Jev is deciding…');
   }
@@ -270,6 +364,7 @@ function goTo(index) {
   const count = pages().length;
   if (index < 0 || index > count || (index === count && !draft())) return;
   clearTimeout(debounce);
+  stopPlayback();
   viewing = index < count && !(index === count - 1 && !draft()) ? index : null;
   if (index < count) showPage(index);
   else drawDraft();
@@ -296,12 +391,13 @@ function drawDraft() {
 
 function onInput() {
   clearTimeout(debounce);
+  const played = stopPlayback();
   const text = draft();
   send.disabled = !text;
   examples.hidden = Boolean(text) || pages().length > 0;
   stage.zoomIntro(Boolean(text));
-  // Typing returns the stage to the draft, continuing from the latest page.
-  if (viewing !== null) {
+  // Typing returns the stage to the draft, continuing from the latest page (from its last moment).
+  if (viewing !== null || (played && text)) {
     viewing = null;
     const latest = pages().at(-1)?.plan;
     if (latest) previous = remember(upgradePlan(latest));
@@ -331,7 +427,9 @@ function addPage() {
   if (!text || input.disabled) return;
   clearTimeout(debounce);
   const current = job(text);
-  if (!sameJob(requested, current)) evaluate(current);
+  // The whole page is known now, so its moments are planned and drawn (the draft's scene shows meanwhile).
+  const moments = job(text, current.index, true);
+  if (!sameJob(requested, moments)) evaluate(moments);
   const drawnNow = sameJob(drawn, current) ? drawn : null;
   pages().push({ text, plan: drawnNow?.plan ?? null, work: drawnNow?.work?.status === 'ready' ? drawnNow.work : null });
   persist();
@@ -342,6 +440,7 @@ function addPage() {
 // Opens a saved story at its latest page, or a blank one.
 function openStory(saved, keepLibrary = false) {
   generation++;
+  stopPlayback();
   queue = [];
   requested = drawn = null;
   viewing = null;

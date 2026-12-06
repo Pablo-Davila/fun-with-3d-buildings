@@ -20,13 +20,25 @@ page being typed + earlier pages (context)
 answers ──► plan (targets) ──► three.js eases toward them
 ```
 
+An added page first gets a beat plan (one small request), then this update runs once per moment (see [Pages that tell several moments](#pages-that-tell-several-moments)).
+
 Request 1 asks about 60 questions (about 5k input tokens) on a new page, growing to 100–190 (12–27k) as categories with many models come on stage. Requests 2 and 3, when needed, add 5–60 questions each (1–15k tokens, about 70–150 ms). Earlier pages add up to about 1,500 tokens. Guidance shared by all questions sits once in the request's state (`STATE_TASK`) rather than in each question. `npm run probe -- "text"` prints the plan for any text; `npm run probe -- --story "page 1" "page 2"` draws pages in sequence.
 
 ## Story pages
 
 A story is a list of pages. The request state holds the page being drawn (`page`) and the earlier pages (`story`, the most recent ones that fit in `STORY_CHARS`, 6,000 characters). `STATE_TASK` tells Jev to draw only the page, using the earlier pages to resolve who "she" or "the dog" is and to keep the place, time and weather unless the page changes them. A character from earlier pages appears only if the page includes or implies it. Each page is cast afresh, so a generic character ("a girl") can be drawn with a different model on a later page.
 
-Enter adds the draft as a page. Each page keeps the plan it was drawn with, so the pager shows earlier scenes without asking Jev again. Stories are saved in the browser's localStorage (`client/scene/stories.js`) as `{ id, created, updated, pages: [{ text, plan }] }`. Each visit starts on a new story; saved ones open from **Stories**, which can also export stories to a JSON storybook file (`{ format: 'jev-and-3d.storybook', version: 1, exported, stories }`) and import one back: imported files are validated page by page, stories already saved are skipped and a taken id gets a new one, so nothing is overwritten. Because saved pages hold plans, a change to the shape `interpret()` returns must keep older saved plans loadable.
+Enter adds the draft as a page. Each page keeps the plan it was drawn with, so the pager shows earlier scenes without asking Jev again. Stories are saved in the browser's localStorage (`client/scene/stories.js`) as `{ id, created, updated, pages: [{ text, plan, work, beats }] }`.
+
+### Pages that tell several moments
+
+A page often tells a sequence of actions that one scene can't show ("the wolf knocked on the door, rushed inside, and Grandmother hid in the wardrobe"). While a page is typed, the draft is drawn as one scene, as before. Once it is added (Enter), the whole page is known, and it is drawn as the moments ("beats") it tells, without asking the reader (`shared/beats.js`, `server/beat-decision.js`, `POST /api/beats`):
+
+1. **Beat plan.** The page is cut into numbered parts (sentences and their comma-separated clauses) only so that Jev can say where a moment starts. One small request (`BEATS_TASK` plus the parts, usually 3–10 questions) asks how many moments the page needs (`beats.count`, one to four), then whether each part starts a new moment (`beats.starts.<n>`). The count is decided first; the likeliest starts (at least 0.3) then split the parts. A page of one part needs no request, and a page Jev keeps as one moment keeps the scene its draft was drawn with.
+2. **Each moment** is drawn by the usual request plan, with the whole page as `page` and the moment as `moment` in the state (`STATE_TASK` tells Jev to draw only the moment, with the rest of the page as context). Each moment carries the cast and place over from the one before (hysteresis, as while typing), and every moment after the first asks `scene.place.same` about the moment before it.
+3. **Playing.** A page shown plays its moments in turn, each held 4–9 s by the length of its text, and stays on the last; the stage eases from one moment's targets to the next, and moments still being drawn are waited for. Clicking the page replays it. The status line shows "scene 2 of 3".
+
+A page drawn as moments saves them as `beats: [{ text, plan, work }]`, and its `plan` and `work` are the last moment's, so the next page continues from where the page ends (and a version of the app without moments shows the page's final scene). A page without `beats` (every page saved before moments existed) is one scene. Storybook files keep `beats` (import checks each moment has a plan, else the page is one scene), so the format's version is unchanged. Each visit starts on a new story; saved ones open from **Stories**, which can also export stories to a JSON storybook file (`{ format: 'jev-and-3d.storybook', version: 1, exported, stories }`) and import one back: imported files are validated page by page, stories already saved are skipped and a taken id gets a new one, so nothing is overwritten. Because saved pages hold plans, a change to the shape `interpret()` returns must keep older saved plans loadable.
 
 Requests run one at a time. While one is in flight, the queue keeps the latest draft plus any added page still waiting for its scene, so a page added mid-request is always drawn. Answers that arrive for a page no longer on stage are stored with that page but not shown, and answers from a story that has since been closed are dropped.
 

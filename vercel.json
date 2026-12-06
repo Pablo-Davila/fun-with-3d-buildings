@@ -5,7 +5,8 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "functions": {
-    "api/scene.js": { "maxDuration": 60 }
+    "api/scene.js": { "maxDuration": 60 },
+    "api/beats.js": { "maxDuration": 30 }
   },
   "rewrites": [
     { "source": "/credits", "destination": "/assets/CREDITS.md" }
