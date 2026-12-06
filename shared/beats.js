@@ -45,8 +45,10 @@ export const BEATS_TASK = 'A children\'s storybook page is illustrated as a shor
   'A new moment starts where one scene can no longer show what happens: the place changes, time passes, or an action follows another that could not be seen at the same time (someone arrives or leaves, falls, hides, an object changes hands). ' +
   'Parts that describe, explain or speak about what is already shown belong to the same moment. Use as few moments as tell the page clearly.';
 
-// A part Jev doubts starts a moment (below this chance) never splits the page, whatever the count.
+// A part Jev doubts starts a moment (below this chance) never splits the page, whatever the count;
+// a part Jev thinks likely starts one (at least BEAT_SURE) always does, even when the count says fewer.
 export const BEAT_START = .3;
+export const BEAT_SURE = .5;
 
 const BEAT_COUNTS = ['One scene shows the whole page', 'Two moments', 'Three moments', 'Four moments'];
 
@@ -63,15 +65,20 @@ export function beatQuestions(parts) {
 
 export const partsState = parts => parts.map((part, i) => `${i + 1}. ${part}`).join('\n');
 
-// The moments' texts. The count is decided first; the most likely starts then split the parts.
+// The moments' texts. The count, raised to the starts Jev thinks likely, is decided first;
+// the most likely starts then split the parts.
 export function planBeats(parts, answers = {}) {
   if (parts.length < 2) return [parts.join(' ')].filter(Boolean);
   const score = answers['beats.count']?.score;
-  const count = Math.max(1, Math.min(MAX_BEATS, parts.length, 1 + Math.round(Number.isFinite(score) ? score : 0)));
-  const starts = parts.slice(1).map((_, i) => ({ at: i + 1, chance: answers['beats.starts.' + (i + 2)]?.noul ?? 0 }))
-    .filter(start => start.chance >= BEAT_START)
+  const starts = parts.slice(1).map((_, i) => ({ at: i + 1, chance: answers['beats.starts.' + (i + 2)]?.noul ?? 0 }));
+  const sure = starts.filter(start => start.chance >= BEAT_SURE).length;
+  const count = Math.max(1, Math.min(MAX_BEATS, parts.length, Math.max(1 + sure, 1 + Math.round(Number.isFinite(score) ? score : 0))));
+  return split(parts, starts.filter(start => start.chance >= BEAT_START)
     .sort((a, b) => b.chance - a.chance || a.at - b.at)
-    .slice(0, count - 1).map(start => start.at).sort((a, b) => a - b);
+    .slice(0, count - 1).map(start => start.at).sort((a, b) => a - b));
+}
+
+function split(parts, starts) {
   const bounds = [0, ...starts, parts.length];
   return bounds.slice(1).map((end, i) => parts.slice(bounds[i], end).join(' ').replace(/[,;:]$/u, '.'));
 }

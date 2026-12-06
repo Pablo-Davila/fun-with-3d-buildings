@@ -161,7 +161,7 @@ export function mainQuestion(ids) {
  */
 // Asked when the story has earlier pages: whether this page stays where the last one was. If
 // so the place is kept as built (see chooseSetting in interpret.js) rather than chosen afresh.
-export const samePlaceQuestion = (moment = false) => ({ 'scene.place.same': noul(moment ? 'Does this moment take place in the same place as the moment before it?' : 'Does this page take place in the same place as the previous page?') });
+export const samePlaceQuestion = (moment = false) => ({ 'scene.place.same': noul(moment ? 'Does this moment take place in the same place as the moment before it (going inside or outside is a new place)?' : 'Does this page take place in the same place as the previous page?') });
 
 export function placeQuestions(setting) {
   const place = byId.get(setting);

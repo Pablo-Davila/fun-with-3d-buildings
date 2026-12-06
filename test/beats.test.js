@@ -44,14 +44,17 @@ test('a moment reads the page up to its own end', () => {
   assert.equal(pageUntil(page, 'Something else.'), page);
 });
 
-test('the count comes first; the likeliest starts then split the parts', () => {
+test('the count, raised to the likely starts, comes first; the likeliest starts then split the parts', () => {
   const parts = pageParts(PAGE);
   const questions = beatQuestions(parts);
   assert.deepEqual(Object.keys(questions), ['beats.count', 'beats.starts.2', 'beats.starts.3', 'beats.starts.4', 'beats.starts.5']);
   assert.equal(questions['beats.count'].criteria.length, MAX_BEATS);
   const answers = count => ({ 'beats.count': score(count), 'beats.starts.2': noul(.2), 'beats.starts.3': noul(.1), 'beats.starts.4': noul(.9), 'beats.starts.5': noul(.7) });
-  assert.deepEqual(planBeats(parts, answers(0)), [PAGE]);
-  assert.deepEqual(planBeats(parts, answers(1)), [
+  // Starts Jev thinks likely split the page even when the count says fewer moments.
+  assert.equal(planBeats(parts, answers(0)).length, 3);
+  const doubted = { ...answers(0), 'beats.starts.4': noul(.45), 'beats.starts.5': noul(.4) };
+  assert.deepEqual(planBeats(parts, doubted), [PAGE]);
+  assert.deepEqual(planBeats(parts, { ...doubted, 'beats.count': score(1) }), [
     'The wolf reached the little cottage and knocked on the door. When Grandmother asked who was there, he answered in a sweet little voice.',
     'and then he rushed inside. Poor Grandmother hid in the wardrobe.',
   ]);
