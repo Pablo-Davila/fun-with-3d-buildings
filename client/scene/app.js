@@ -72,7 +72,7 @@ const workAgent = createStoryAgent({
   prepare: intent => prepareWork(intent, loadFile),
   loop: true,
   mount(rig) {
-    stage.mountWork(rig, { hide: workParticipants(pendingIntent), anchor: pendingIntent?.targetId ?? null });
+    workShown = stage.mountWork(rig, { hide: workParticipants(pendingIntent), anchor: pendingIntent?.targetId ?? null });
   },
   // A sit the seat cannot hold (too narrow for them all, or a failed fit): they stand beside it.
   onState(state) {
@@ -81,7 +81,10 @@ const workAgent = createStoryAgent({
       stage.standAside([intent.actorId, ...(intent.companions ?? []).map(c => c.actorId)], intent.targetId);
   },
 });
-stage.setWorkTick(dt => workAgent.tick(dt));
+// workShown: resolves once the mounted interaction is compiled and on stage. actionHeld: the
+// interaction waits at its first pose (behind the fog between moments) rather than playing unseen.
+let workShown = Promise.resolve(), actionHeld = false;
+stage.setWorkTick(dt => { if (!actionHeld) workAgent.tick(dt); });
 let configured = false;
 
 function showWork(work, revision) {
@@ -333,6 +336,7 @@ function momentsOf(index) {
  */
 let playback = null;   // { index, at, timer, waiting }
 function stopPlayback() {
+  if (misting) clearMist();
   if (!playback) return false;
   clearTimeout(playback.timer);
   playback = null;
@@ -348,12 +352,64 @@ function step(run) {
   const beat = beats[run.at];
   run.waiting = !beat?.plan;
   if (run.waiting) return;
+  // A page's first moment comes in as any page does; each later one behind the fog (crossMist).
+  if (run.at > 0) return void crossMist(run, beat);
   show(beat.plan);
   showWork(beat.work, workAgent.revision);
+  playing(run, beat, total);
+}
+// The status line, and the moment's hold before the next one starts.
+function playing(run, beat, total) {
   const count = pages().length, last = run.index === count - 1;
   setStatus('done', `page ${run.index + 1} of ${count}` + (total > 1 ? ` · scene ${run.at + 1} of ${total}` : '') + (run.index === editing ? ' · editing' : last && !draft() ? ' · write what happens next' : ''));
   if (run.at + 1 < total) run.timer = setTimeout(() => { run.at++; step(run); }, holdMs(beat.text));
   else playback = null;
+}
+
+/*
+ * From one moment to the next: everything stops where it is and fog rolls over the picture
+ * (#mist); behind it the next moment is built (its cast loaded and placed, light and weather set,
+ * its interaction fitted and compiled, the camera cut to it) until frames run smoothly; then the
+ * fog clears, and only then do the moment's actions play, so none of them is missed.
+ */
+const mist = document.querySelector('#mist');
+const MIST = { in: 450, out: 700, most: 8000 };   // milliseconds: fog rolling in, clearing, and the longest wait behind it
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+let misting = null;   // the run whose moment change is behind the fog
+async function crossMist(run, beat) {
+  misting = run;
+  const live = () => playback === run && misting === run;
+  stage.setPaused(true);
+  actionHeld = true;
+  mist.classList.add('shown');
+  try {
+    await wait(MIST.in);
+    if (!live()) return;
+    stage.setHidden(true);
+    stage.setPaused(false);
+    const framed = stage.cutToCast();
+    show(beat.plan);
+    await Promise.race([
+      (async () => { await showWork(beat.work, workAgent.revision); await workShown; await framed; await framesSettle(); })(),
+      wait(MIST.most),
+    ]);
+    if (!live()) return;
+    stage.setHidden(false);
+    mist.classList.remove('shown');
+    await wait(MIST.out);
+    if (!live()) return;
+    actionHeld = false;
+    const { total } = momentsOf(run.index);
+    playing(run, beat, total);
+  } finally { if (misting === run) clearMist(); }
+}
+// Lifts the fog and lets everything move again (also when the reader leaves the page meanwhile).
+function clearMist() {
+  misting = null;
+  stage.setPaused(false);
+  stage.setHidden(false);
+  actionHeld = false;
+  mist.classList.remove('shown');
 }
 
 // Shows a page that was already added; one drawn before (or saved) needs no request.
