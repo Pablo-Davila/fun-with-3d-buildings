@@ -78,10 +78,12 @@ body.panel-open #composer { left: calc((100vw - min(360px, 42vw)) / 2); width: m
 /* The blank page the first scene comes in behind (app.js). */
 #veil { position: fixed; inset: 0; z-index: 1; background: #f4ecdc; opacity: 0; pointer-events: none; transition: opacity .6s ease; }
 body.veiled #veil { opacity: 1; transition: opacity .25s ease-in; }
-/* Fog between a page's moments (app.js crossMist): it rolls in, the next moment is built behind it, and it clears. */
-#mist { position: fixed; inset: 0; z-index: 1; pointer-events: none; opacity: 0; transition: opacity .7s ease-out;
-  background: radial-gradient(ellipse at 50% 55%, #eef0f0f2 0%, #e4e8eafa 55%, #d9dee2 100%); backdrop-filter: blur(18px); }
-#mist.shown { opacity: 1; transition: opacity .45s ease-in; }
+/* Between a page's moments (app.js crossFade): a still of the last picture softens while the next one is built, then dissolves into it. */
+#still { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; opacity: 0; visibility: hidden; }
+#still.shown { opacity: 1; visibility: visible; filter: blur(3px) saturate(.85) brightness(.96); transform: scale(1.015);
+  transition: filter 1.6s ease-out, transform 6s ease-out; }
+#still.dissolving { opacity: 0; visibility: visible; filter: blur(8px) saturate(.85) brightness(.96); transform: scale(1.04);
+  transition: opacity 1.1s ease-in-out, filter 1.1s ease-in, transform 1.1s ease-out; }
 
 /* Story so far: the pages above the box, with a pager to show earlier scenes. */
 #story[hidden] { display: none; }
