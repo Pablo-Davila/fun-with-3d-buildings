@@ -382,6 +382,15 @@ export async function createStage(canvas) {
   // Each walks out along its heading and back one lane over to its left, turning round
   // at the ends (subject.js), so its ground is centred one turn's radius to the left.
   const travels = s => s.def.travel === 'line' && !s.interaction && s.plan.travel > .1;
+  // The traveller that moves a subject: itself, or what it rides on or runs alongside (layout.js rideAlong).
+  function carrierOf(s) {
+    for (let at = s, depth = 0; at && !at.leaving && depth < 8; depth++) {
+      if (travels(at)) return at;
+      const id = at.plan.on ?? (at.plan.by?.along ? at.plan.by.target : null);
+      at = id ? subjects.get(id) : null;
+    }
+    return null;
+  }
   function laneOf(s) {
     const radius = trackRadius(s.footprint), dx = Math.sin(s.heading), dz = Math.cos(s.heading);
     return {
@@ -476,8 +485,9 @@ export async function createStage(canvas) {
     // The plants keep off the ground between the shot and the cast, and along a traveller's lane as the shot keeps up with it.
     const away = main ? mainBox.getCenter(new THREE.Vector3()).sub(main.home).setY(0) : new THREE.Vector3();
     goal.spot.copy(goal.position).sub(away);
-    const lane = main && travels(main) && laneOf(main);
-    goal.sweep = lane ? { ...lane, x: lane.x - main.home.x, z: lane.z - main.home.z } : null;
+    // A rider (on a horse, in a boat) goes where what carries it goes: the shot sweeps that one's lane.
+    const carrier = main && carrierOf(main), lane = carrier && laneOf(carrier);
+    goal.sweep = lane ? { ...lane, x: lane.x - carrier.home.x, z: lane.z - carrier.home.z } : null;
 
     // Over the shoulder: from just behind a second character, looking at the main one.
     const shoulder = cam.side.over_shoulder ?? 0;
