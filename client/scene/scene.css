@@ -78,6 +78,10 @@ body.panel-open #composer { left: calc((100vw - min(360px, 42vw)) / 2); width: m
 /* The blank page the first scene comes in behind (app.js). */
 #veil { position: fixed; inset: 0; z-index: 1; background: #f4ecdc; opacity: 0; pointer-events: none; transition: opacity .6s ease; }
 body.veiled #veil { opacity: 1; transition: opacity .25s ease-in; }
+/* Fog between a page's moments (app.js crossMist): it rolls in, the next moment is built behind it, and it clears. */
+#mist { position: fixed; inset: 0; z-index: 1; pointer-events: none; opacity: 0; transition: opacity .7s ease-out;
+  background: radial-gradient(ellipse at 50% 55%, #eef0f0f2 0%, #e4e8eafa 55%, #d9dee2 100%); backdrop-filter: blur(18px); }
+#mist.shown { opacity: 1; transition: opacity .45s ease-in; }
 
 /* Story so far: the pages above the box, with a pager to show earlier scenes. */
 #story[hidden] { display: none; }
