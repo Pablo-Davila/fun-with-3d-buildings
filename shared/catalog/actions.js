@@ -119,7 +119,7 @@ export const HUMANOID_ACTIONS = {
   fight: a('ual2', 'Melee_Combo', 'brawling, throwing a combo of punches'),
   spell: a('ual1', 'Spell_Simple_Shoot', 'casting a magic spell'),
   throw: a('ual2', 'OverhandThrow', 'throwing something'),
-  give: a('ual2', 'OverhandThrow', 'handing something to someone'),
+  give: a('ual1', 'Interact', 'handing something to someone'),
   hug: a('ual1', 'Idle_Loop', 'holding someone close'),
   open: a('ual1', 'Push_Loop', 'opening or closing something'),
   push: a('ual1', 'Push_Loop', 'pushing something heavy'),

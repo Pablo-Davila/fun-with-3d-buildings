@@ -89,7 +89,11 @@ test('a raised pickup still plays the kneel, and a table is still too large to h
   const held = await prepareWork(table.intent, get);
   try {
     assert.equal(held.result.status, 'pass');
+    assert.equal(held.held, false);
+    held.pose(held.eventPhase * held.duration);
     assert.equal(held.held, true);
+    held.pose(0);
+    assert.equal(held.held, false);
   } finally { held.dispose(); }
 });
 
@@ -178,10 +182,45 @@ test('give, hug and open work on a person and on something that is not one', asy
     given.pose(given.duration * .05);
     assert.equal(given.held, true);
     const start = given.target.getWorldPosition(new THREE.Vector3());
+    const left = given.bone('leftHand').getWorldPosition(new THREE.Vector3());
+    const right = given.bone('rightHand').getWorldPosition(new THREE.Vector3());
+    assert.ok(start.distanceTo(left) < .25, 'the apple starts in the reaching hand');
+    assert.ok(start.distanceTo(left) < start.distanceTo(right));
+    const fingertip = given.bone('leftMiddleDistal');
+    if (fingertip) assert.ok(start.distanceTo(fingertip.getWorldPosition(new THREE.Vector3())) < start.distanceTo(left), 'the apple sits at the fingertips');
+    const apart = given.actor.pivot.position.distanceTo(given.receiver.instances[0].pivot.position);
+    const towardGiver = () => {
+      const who = given.receiver.instances[0], rigName = given.receiver.def.rig;
+      const hip = who.model.getObjectByName(RIGS[rigName].hips).getWorldPosition(new THREE.Vector3());
+      const hand = who.model.getObjectByName(RIGS[rigName].rightHand).getWorldPosition(new THREE.Vector3());
+      const toward = given.actor.pivot.getWorldPosition(new THREE.Vector3()).sub(who.pivot.getWorldPosition(new THREE.Vector3()));
+      toward.y = 0;
+      return hand.sub(hip).dot(toward.normalize());
+    };
+    given.pose(0);
+    const idleReach = towardGiver();
+    given.pose(given.handoff);
+    assert.ok(towardGiver() > idleReach + .15, 'the receiver sticks a hand out');
+    const offered = given.receiver.instances[0].model.getObjectByName(RIGS[given.receiver.def.rig].rightHand).getWorldPosition(new THREE.Vector3()).y;
+    const leaving = given.target.getWorldPosition(new THREE.Vector3()).y;
+    given.pose(given.duration);
+    const landed = given.target.getWorldPosition(new THREE.Vector3()).y;
+    given.pose((given.handoff + given.duration) / 2);
+    const mid = given.target.getWorldPosition(new THREE.Vector3()).y;
+    assert.ok(mid < Math.max(leaving, landed) + .05, 'the apple drops into the hand instead of rising');
+    const closed = given.actor.pivot.position.distanceTo(given.receiver.instances[0].pivot.position);
+    assert.ok(apart > closed + .4, 'the giver walks up to arm\'s length');
     given.pose(given.duration);
     const bone = given.receiver.instances[0].model.getObjectByName(RIGS[given.receiver.def.rig].rightHand);
     const end = given.target.getWorldPosition(new THREE.Vector3());
-    assert.ok(end.distanceTo(bone.getWorldPosition(new THREE.Vector3())) < .35);
+    const wrist = bone.getWorldPosition(new THREE.Vector3());
+    assert.ok(end.distanceTo(wrist) < .35);
+    assert.ok(wrist.y < offered - .12, 'the receiver lowers the hand');
+    assert.ok(end.distanceTo(wrist) < end.distanceTo(given.bone('leftHand').getWorldPosition(new THREE.Vector3())), 'the apple stays with the receiver');
+    const receiverNames = RIGS[given.receiver.def.rig];
+    const receiverFinger = ['rightMiddleDistal', 'rightMiddleIntermediate', 'rightMiddleProximal']
+      .map(key => given.receiver.instances[0].model.getObjectByName(receiverNames[key])).find(Boolean);
+    assert.ok(end.distanceTo(receiverFinger.getWorldPosition(new THREE.Vector3())) < .1, 'the apple sits on the receiver\'s fingertips');
     assert.ok(end.distanceTo(start) > .25);
     assert.equal(given.actor.pivot.position.y, 0);
     given.placeDestination(2.4, -1);

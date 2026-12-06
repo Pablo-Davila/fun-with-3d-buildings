@@ -33,23 +33,36 @@ test('a validated typed plan executes a real pickup once and preserves the held 
   agent.clear();
 });
 
-test('a missed ground pickup starts with the apple in the hand',async()=>{
-  let mounted;const agent=createStoryAgent({prepare:intent=>prepareWork(intent,get),mount:rig=>{mounted=rig;}});
+test('a missed ground pickup plays the kneel again, and the apple returns to the hand',async()=>{
+  let mounted;const agent=createStoryAgent({prepare:intent=>prepareWork(intent,get),mount:rig=>{mounted=rig;},loop:true});
   await agent.apply(plan('ground'),agent.invalidate());
-  assert.equal(agent.state.phase,'acting');assert.equal(mounted.held,true);
-  assert.equal(mounted.actor.actions.pick_up.getEffectiveWeight(),0);
+  assert.equal(agent.state.phase,'acting');assert.equal(mounted.held,false);
+  assert.ok(mounted.actor.actions.pick_up.getEffectiveWeight()>.5);
+  const resting=mounted.target.getWorldPosition(new THREE.Vector3());
+  const standing=mounted.bone('rightHand').getWorldPosition(new THREE.Vector3()).y;
+  mounted.pose(mounted.eventPhase*mounted.duration);
   const hand=mounted.bone('rightHand').getWorldPosition(new THREE.Vector3());
+  assert.equal(mounted.held,true);
   assert.ok(mounted.target.getWorldPosition(new THREE.Vector3()).distanceTo(hand)<.2);
+  mounted.pose(0);
+  for(let n=0;n<20;n++)agent.tick(.1);
+  assert.equal(agent.state.phase,'acting');assert.equal(mounted.held,false);
+  assert.ok(mounted.target.getWorldPosition(new THREE.Vector3()).distanceTo(resting)<.05);
+  for(let n=0;n<8;n++)agent.tick(.1);
+  const again=mounted.held||mounted.bone('rightHand').getWorldPosition(new THREE.Vector3()).y<standing-.25;
+  assert.equal(again,true);
   agent.clear();
 });
 
-test('a raised pickup the kneel cannot reach starts in the hand',async()=>{
+test('a raised pickup the kneel cannot reach still ends in the hand',async()=>{
   let mounted;
   const agent=createStoryAgent({prepare:intent=>prepareWork(intent,get),mount:rig=>{mounted=rig;}});
   const subjects=['mannequin','apple','crate'].map(entity);
   const typed={'mannequin.work':choice('pick_up'),'mannequin.work_target':choice('apple'),'mannequin.work_support':choice('crate')};
   await agent.apply(compileWorkPlan({subjects},typed),agent.invalidate());
-  assert.equal(agent.state.phase,'acting');assert.equal(mounted.held,true);
+  assert.equal(agent.state.phase,'acting');assert.equal(mounted.held,false);
+  for(let n=0;n<25;n++)agent.tick(.1);
+  assert.equal(agent.state.phase,'completed');assert.equal(mounted.held,true);
   agent.clear();
 });
 

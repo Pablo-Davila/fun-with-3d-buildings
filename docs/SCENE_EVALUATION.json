@@ -1188,7 +1188,7 @@
         }
       ],
       "mode": "scene",
-      "note": "The kneel cannot reach an apple on the ground, so the pickup starts with the apple already in the hand."
+      "note": "The kneel cannot reach an apple on the ground. The pickup still plays, and the apple meets the hand as the hand comes down."
     },
     {
       "id": "mannequin-pickup",

@@ -7,6 +7,42 @@ import { createContactRig,placeContactRig,contactMetrics } from './contact-fit.j
 import { placementPasses } from '../../shared/contact-cases.js';
 
 const V=()=>new THREE.Vector3(),UP=new THREE.Vector3(0,1,0);
+// The end of the middle finger: one bone-length past the last joint this hand has.
+// A hand whose fingers stop early (the witch has three, numbered from 1) still ends on that last joint.
+function fingerTip(model, rig, side) {
+  const names=RIGS[rig];
+  if(!names)return null;
+  const node=key=>names[key]?model.getObjectByName(names[key]):null;
+  const hand=node(side+'Hand');
+  const joints=['Proximal','Intermediate','Distal'];
+  const chain=(['Middle','Index'].map(finger=>joints.map(joint=>node(side+finger+joint)).filter(Boolean)).find(bones=>bones.length))??[];
+  const tip=chain.at(-1);
+  if(!tip)return hand?.getWorldPosition(new THREE.Vector3())??null;
+  const at=tip.getWorldPosition(new THREE.Vector3());
+  const before=chain.at(-2)??hand;
+  if(!before||before===tip)return at;
+  const from=before.getWorldPosition(new THREE.Vector3());
+  const along=at.clone().sub(from);
+  if(along.lengthSq()>1e-6)at.add(along);
+  return at;
+}
+// Interact reaches with the left hand. Swapping the two sides makes the other hand do it,
+// which is the hand across from the giver when the two face each other.
+function mirrorReach(clip, rig) {
+  const names=RIGS[rig],swap={};
+  for(const [canonical,name] of Object.entries(names)){
+    if(canonical.startsWith('left'))swap[name]=names['right'+canonical.slice(4)];
+    if(canonical.startsWith('right'))swap[name]=names['left'+canonical.slice(5)];
+  }
+  const tracks=clip.tracks.map(track=>{
+    const dot=track.name.indexOf('.'),name=track.name.slice(0,dot),property=track.name.slice(dot+1);
+    const other=swap[name];
+    if(!other||property!=='quaternion')return track.clone();
+    return new THREE.QuaternionKeyframeTrack(other+'.quaternion',track.times.slice(),track.values.slice());
+  });
+  const mirrored=new THREE.AnimationClip('give',clip.duration,tracks);
+  return mirrored;
+}
 // The broadest upward patch between 20% and 98% of the seat's height (a chair's
 // back top is excluded); a seat with nothing above it (stool, ottoman) is sat on
 // its top, so when nothing lies below the top that is searched too.
@@ -89,6 +125,16 @@ export function createProfileRig(assets,c) {
   if(!idleClip)throw Error('The idle clip is missing for '+c.profile+'.');
   const idle=retarget(idleClip,describeRig(idleFile,idleSource.rig,idleSource.rest),describeRig(assets.actor,def.rig,def.rest));
   idle.name='idle';
+  // A give walks up before the handoff. The walk clip lives in the same library as Interact.
+  const approach=[];
+  if(c.profile==='give'){
+    const walkSpec=HUMANOID_ACTIONS.walk,walkSource=assets.animations.animations.find(a=>a.name===walkSpec.clip);
+    if(walkSource){
+      const walk=retarget(walkSource,describeRig(assets.animations,source.rig,source.rest),describeRig(assets.actor,def.rig,def.rest));
+      walk.name='walk';
+      approach.push(walk);
+    }
+  }
   const targetDef=byId.get(c.targetId);
   const personTarget=targetDef.actions==='humanoid'&&CONTACT_RIGS.includes(targetDef.rig);
   let borrowed=[];
@@ -99,14 +145,19 @@ export function createProfileRig(assets,c) {
     hit.name='hit';
     borrowed=[hit];
   }
-  const person=new Subject(def,assets.actor,[clip,idle]),prop=new Subject(targetDef,assets.target,borrowed);
+  const person=new Subject(def,assets.actor,[clip,idle,...approach]),prop=new Subject(targetDef,assets.target,borrowed);
   person.addInstance();prop.addInstance();
   const actor=person.instances[0],target=prop.instances[0].pivot,root=new THREE.Group();
   actor.actions[profile.action].setEffectiveWeight(1);root.add(person.root,prop.root);
   let pedestal;
   if(c.pedestal){pedestal=new Subject(byId.get(c.pedestal),assets.pedestal);pedestal.addInstance();root.add(pedestal.root);}
   const bone=k=>actor.model.getObjectByName(RIGS[def.rig][k]);
-  const palm=()=>bone('rightHand').getWorldPosition(V()).lerp((bone('rightMiddleProximal')??bone('rightHand')).getWorldPosition(V()),profile.palmBlend??.5);
+  // Interact reaches with the left hand. The other reaches use the right.
+  const offer=c.profile==='give'?'left':'right';
+  const palm=()=>{
+    if(c.profile==='give'){const tip=fingerTip(actor.model,def.rig,'left');if(tip)return tip;}
+    return bone(offer+'Hand').getWorldPosition(V()).lerp((bone(offer+'MiddleProximal')??bone(offer+'Hand')).getWorldPosition(V()),profile.palmBlend??.5);
+  };
   const foot=()=>bone('rightFoot').getWorldPosition(V());
   const hips=()=>bone('hips').getWorldPosition(V()).addScaledVector(UP,-person.size.y*(c.actorScale??1)*(profile.pelvisOffsetRatio??.06));
   // Seated feet reach the floor whatever the seat height: the clip is made for one
@@ -327,45 +378,74 @@ export function fitProfile(rig,method) {
     };
   }
   if(c.profile==='give'){
-    const hand=rig.bone('rightHand'),release=Math.min(Math.max(phase*rig.duration,.2),rig.duration*.55);
-    const heldLocal=()=>{
-      rig.rawPose(release);rig.root.updateMatrixWorld(true);
-      rig.target.position.copy(rig.target.parent.worldToLocal(hand.getWorldPosition(V())));
-      rig.target.quaternion.identity();rig.root.updateMatrixWorld(true);
-      return hand.matrixWorld.clone().invert().multiply(rig.target.matrixWorld);
-    };
-    const grip=heldLocal();
+    const hand=rig.bone('leftHand'),clipDuration=rig.duration;
+    const release=Math.min(Math.max(phase*clipDuration,.2),clipDuration*.85);
+    const actorPivot=rig.actor.pivot,giveAction=rig.actor.actions.give,walkAction=rig.actor.actions.walk;
+    const meet=actorPivot.position.clone(),facing=new THREE.Vector3(0,0,1).applyAxisAngle(UP,actorPivot.rotation.y);
+    rig.rawPose(release);rig.root.updateMatrixWorld(true);
+    const reached=(fingerTip(rig.actor.model,rig.person.def.rig,'left')??hand.getWorldPosition(V())).sub(actorPivot.getWorldPosition(V()));reached.y=0;
+    const arm=THREE.MathUtils.clamp(reached.dot(facing),.45,1.2);
+    // The extended hand stops short of the receiver, at the hand across from it.
+    const gap=arm+.3;
+    const scale=c.actorScale??1,stride=1.8*Math.max(scale,.5);
+    const walkTime=walkAction?stride/Math.max(.4,HUMANOID_ACTIONS.walk.speed*scale):0;
+    rig.approach=walkTime;rig.handoff=walkTime+release;rig.duration=walkTime+clipDuration;
     let releaseFrom=null;
-    const receiverHand=()=>{
+    const holdAt=()=>fingerTip(rig.actor.model,rig.person.def.rig,'left')??hand.getWorldPosition(V());
+    const receiveAt=()=>{
       const who=rig.receiver;if(!who)return null;
+      const tip=fingerTip(who.instances[0].model,who.def.rig,'right');
+      if(tip)return tip;
       const name=RIGS[who.def.rig]?.rightHand;
-      return name?who.instances[0].model.getObjectByName(name):null;
+      const bone=name?who.instances[0].model.getObjectByName(name):null;
+      return bone?bone.getWorldPosition(V()):who.instances[0].pivot.getWorldPosition(V());
     };
-    const placeReceiver=()=>{
-      const pivot=rig.receiver?.instances[0]?.pivot;if(!pivot)return;
-      const actor=rig.actor.pivot.position;
-      const spot=aim??{x:actor.x,z:actor.z+1.1};
-      pivot.position.set(spot.x,0,spot.z);
-      pivot.rotation.y=Math.atan2(actor.x-spot.x,actor.z-spot.z);
+    const poseClip=time=>{
+      if(walkAction)walkAction.setEffectiveWeight(time<walkTime?1:0);
+      giveAction?.setEffectiveWeight(time<walkTime?0:1);
+      rig.actor.actions.idle?.setEffectiveWeight(0);
+      const shown=time<walkTime?time:Math.min(Math.max(time-walkTime,0),clipDuration-1e-4);
+      rig.actor.mixer.setTime(shown);
+      const other=rig.receiver?.instances[0],reach=other?.actions.give;
+      if(reach){
+        const arriving=time>=walkTime;
+        reach.setEffectiveWeight(arriving?1:0);
+        other.actions.idle?.setEffectiveWeight(arriving?0:1);
+        // The reach goes out and comes back down. Play it through so the hand lowers after the object arrives.
+        const out=arriving?Math.min(Math.max(time-walkTime,0),clipDuration-1e-4):0;
+        other.mixer.setTime(out);
+      }
+      rig.root.updateMatrixWorld(true);
     };
     rig.pose=time=>{
-      placeReceiver();
-      rig.rawPose(Math.min(Math.max(time,0),rig.duration-1e-4));
-      rig.root.updateMatrixWorld(true);
-      if(time<=release){
-        const local=rig.target.parent.matrixWorld.clone().invert().multiply(hand.matrixWorld).multiply(grip);
-        local.decompose(rig.target.position,rig.target.quaternion,rig.target.scale);
+      const dest=aim?new THREE.Vector3(aim.x,0,aim.z):meet.clone().addScaledVector(facing,gap);
+      const line=dest.clone().sub(meet);line.y=0;
+      if(line.lengthSq()<1e-6)line.copy(facing);else line.normalize();
+      const stop=dest.clone().addScaledVector(line,-gap),start=stop.clone().addScaledVector(line,-stride);
+      const walked=walkTime<=0?1:Math.min(1,Math.max(0,time)/walkTime);
+      actorPivot.position.copy(start).lerp(stop,walked);
+      actorPivot.rotation.y=Math.atan2(line.x,line.z);
+      const who=rig.receiver?.instances[0]?.pivot;
+      if(who){who.position.set(dest.x,0,dest.z);who.rotation.y=Math.atan2(stop.x-dest.x,stop.z-dest.z);}
+      poseClip(time);
+      const handed=time>=walkTime+release;
+      if(!handed){
+        const at=holdAt();
+        rig.target.position.copy(rig.target.parent.worldToLocal(at));
+        rig.target.quaternion.identity();
         releaseFrom=rig.target.position.clone();rig.held=true;return;
       }
-      const from=releaseFrom??rig.target.position,u=Math.min(1,(time-release)/Math.max(rig.duration-release,1e-3));
-      const bone=receiverHand();
-      const spot=bone?bone.getWorldPosition(V()):rig.receiver?.instances[0]?.pivot.getWorldPosition(V());
+      const from=releaseFrom??rig.target.position,u=Math.min(1,(time-(walkTime+release))/.28);
+      const spot=receiveAt();
+      // A short pass onto the open hand, then the object stays on those fingertips as the hand lowers.
       if(spot){
-        rig.target.position.lerpVectors(from,rig.target.parent.worldToLocal(spot),u);
-        rig.target.position.y+=Math.sin(u*Math.PI)*rise;rig.held=u<1;return;
+        const there=rig.target.parent.worldToLocal(spot);
+        rig.target.position.lerpVectors(from,there,u);
+        if(u<1)rig.target.position.y-=Math.sin(u*Math.PI)*.08;
+        rig.held=u<1;return;
       }
-      rig.target.position.copy(from).addScaledVector(heading(from),.8*u);
-      rig.target.position.y+=Math.sin(u*Math.PI)*rise;rig.held=u<1;
+      rig.target.position.copy(from).addScaledVector(heading(from),.35*u);
+      rig.target.position.y-=Math.sin(u*Math.PI)*.12;rig.held=u<1;
     };
   }
   if(c.profile==='open'){
@@ -388,8 +468,27 @@ export function fitProfile(rig,method) {
 export function createGiveRig(assets,intent){
   const rig=createProfileRig(assets,{...intent,profile:'give'});
   if(assets.receiver&&intent.destination){
-    const receiver=new Subject(byId.get(intent.destination),assets.receiver);
+    const def=byId.get(intent.destination);
+    const borrowed=[];
+    const idleClip=assets.animations?.animations.find(a=>a.name===HUMANOID_ACTIONS.idle.clip);
+    const reachClip=assets.animations?.animations.find(a=>a.name===HUMANOID_ACTIONS.give.clip);
+    if(def.actions==='humanoid'&&def.rig&&idleClip){
+      const source=HUMANOID_SOURCES[HUMANOID_ACTIONS.idle.from];
+      const described=describeRig(assets.animations,source.rig,source.rest),target=describeRig(assets.receiver,def.rig,def.rest);
+      const idle=retarget(idleClip,described,target);
+      idle.name='idle';
+      borrowed.push(idle);
+      if(reachClip){
+        const reach=mirrorReach(retarget(reachClip,described,target),def.rig);
+        reach.name='give';
+        borrowed.push(reach);
+      }
+    }
+    const receiver=new Subject(def,assets.receiver,borrowed);
     receiver.addInstance();
+    const standing=receiver.instances[0];
+    standing.actions.idle?.setEffectiveWeight(1);
+    standing.mixer.setTime(0);
     rig.root.add(receiver.root);
     receiver.instances[0].pivot.position.set(0,0,1.1);
     receiver.instances[0].pivot.rotation.y=Math.PI;

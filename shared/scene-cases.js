@@ -82,7 +82,7 @@ export const SCENE_CASES = [
   ]),
   scenario('ground-pickup','Ground fruit starts in the hand when the kneel cannot reach',[person(),fruit()],[
     beat('grasp','A farmer picks up an apple from the ground.',[pickup(null)],{},[phase('completed'),holding()]),
-  ],{note:'The kneel cannot reach an apple on the ground, so the pickup starts with the apple already in the hand.'}),
+  ],{note:'The kneel cannot reach an apple on the ground. The pickup still plays, and the apple meets the hand as the hand comes down.'}),
   scenario('mannequin-pickup','Real Mixamo pickup and persistent ownership',[person('mannequin'),fruit(),crate()],[
     beat('grasp','A mannequin picks up an apple from a wooden crate.',[pickup()],{},[holding(),phase('completed')]),
   ]),
