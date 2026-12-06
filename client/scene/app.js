@@ -17,12 +17,6 @@ const DEBOUNCE_MS = 500;
 // cover the screen, then, once the scene is built and framed, the least and most it stays while
 // frames settle.
 const VEIL = { in: 250, least: 350, most: 3000 };
-const EXAMPLES = [
-  'A girl and her dog walked along the beach at sunset',
-  'On a sunny farm, a brown horse ate grass while the farmer chopped down a tree',
-  'A pirate ship sailed across the stormy sea',
-  'One rainy night, a lonely robot sat under a street lamp',
-];
 const EMPTY_PLAN = interpret({});
 
 const input = document.querySelector('#input');
@@ -460,12 +454,6 @@ addEventListener('pointerdown', event => {
 // The composer changes size as it grows, and moves (the opening, the panel) by a CSS transition.
 new ResizeObserver(updateInsets).observe(document.querySelector('#composer'));
 document.querySelector('#composer').addEventListener('transitionend', updateInsets);
-
-for (const example of EXAMPLES) {
-  const button = Object.assign(document.createElement('button'), { type: 'button', textContent: example });
-  button.addEventListener('click', () => { input.value = example; onInput(); input.focus(); });
-  examples.append(button);
-}
 
 stage.apply(EMPTY_PLAN);
 // The opening (opening.js) types the bar's first words while the stage prepares; then the bar

@@ -1,20 +1,19 @@
 import * as THREE from 'three/webgpu';
 import { gaussianBlur } from 'three/addons/tsl/display/GaussianBlurNode.js';
-import { Fn, uv, vec2, vec3, vec4, add, max, mix, select, luminance, smoothstep, uniform, screenSize, screenCoordinate, convertToTexture, getViewPosition, hash, mx_noise_float } from 'three/tsl';
+import { Fn, uv, vec2, vec3, vec4, add, max, mix, select, luminance, smoothstep, uniform, screenSize, screenCoordinate, convertToTexture, getViewPosition, hash } from 'three/tsl';
 
 /*
  * Pencil drawing: the picture redrawn on paper, shaded in graphite by its brightness, with
- * wobbly pencil strokes along its edges and scribbles across surfaces. A TSL port of
+ * pencil strokes along its edges and scribbles across surfaces. A TSL port of
  * Maya Nedeljković Batić's pencil-lines (github.com/mayacoda/pencil-lines, MIT License,
- * Copyright (c) 2022 Maya Nedeljkovich Batić), with its noise textures replaced by three.js's
- * noise functions.
+ * Copyright (c) 2022 Maya Nedeljkovich Batić), with its noise texture replaced by three.js's
+ * hash, and without its wobble, so strokes sit on the edges they follow.
  *
  * It works on the picture as shown (tone-mapped, sRGB). Edges are found in the picture's
  * brightness, softened first so that specks merge, and drawn only along the middle of each
  * edge (where the change is steepest), so a soft edge (a cloud's) gives one thin stroke as a
- * sharp one does; and (Sobel) in the way surfaces face (`surface`.w, unsigned). Both are read
- * through a slow wobble, so strokes stray from the edges they follow, and the facing is scaled
- * by a noise that changes every pixel, which breaks its edges into scribbles. Where one surface
+ * sharp one does; and (Sobel) in the way surfaces face (`surface`.w, unsigned), scaled by a
+ * noise that changes every pixel, which breaks its edges into scribbles. Where one surface
  * passes in front of another (an outline, a wave's crest over the water behind it), the depth
  * jumps: strokes are drawn there too, found in how near each point is (1 / distance, which
  * changes evenly across any flat surface, so only the jumps and folds stand out).
@@ -24,9 +23,7 @@ const shownColour = hex => vec3(...new THREE.Color().setHex(hex, THREE.LinearSRG
 const PAPER = shownColour(0xf4efe4);      // the brightest parts of the picture
 const GRAPHITE = shownColour(0x5b5a60);   // the darkest
 const LINE = shownColour(0x29101a);       // strokes (a dark plum)
-const STRAY = [.0125, .01];               // how far strokes stray from edges, in screen widths: picture, facing
-const WOBBLE = 3;                         // wobble patches across the screen
-const GRAIN = 10;                         // scribble strength on the facing
+const GRAIN = 4.5;                        // scribble strength on the facing
 const WEIGHT = .3;                        // share of the facing in its edges
 // Brightness edges are found at two scales: the main shapes in the picture softened a lot, and
 // sharp small things (rain, thin parts) in it softened a little, but only where they stand out
@@ -34,7 +31,7 @@ const WEIGHT = .3;                        // share of the facing in its edges
 // Screen pixels it is softened by, and the change in brightness per CSS pixel where strokes start and are full.
 const SHAPES = { blur: 3, edge: [.006, .02] };
 const DETAILS = { blur: 1, edge: [.05, .1] };
-const WIDTH = 1 / 3;                      // CSS pixels between the edge finder's samples (strokes are about twice as thick)
+const WIDTH = 7 / 24;                     // CSS pixels between the edge finder's samples (strokes are about twice as thick)
 const FAR_FOLDS = [100, 300];             // metres from the camera over which depth strokes fade out
 const DEPTH = [.03, .1];                  // change in nearness across a stroke's width, as a share of it: where depth strokes start and are full
 // The 3×3 neighbourhood with its Sobel weights across (x) and down (y).
@@ -48,16 +45,15 @@ export function pencilDrawing(shown, { surface, depth, camera, stride }) {
   const inverseProjection = uniform(new THREE.Matrix4()).onRenderUpdate(() => camera.projectionMatrixInverse);
   return Fn(() => {
     const step = vec2(stride.mul(WIDTH)).div(screenSize);
-    const wobble = mx_noise_float(uv().mul(WOBBLE));
     const pixel = screenCoordinate.floor();
     const grain = hash(pixel.x.add(pixel.y.mul(65536))).mul(2).sub(1).mul(GRAIN);
-    const at = (texture, stray, x, y) => texture.sample(uv().add(wobble.mul(stray)).add(vec2(x, y).mul(step)));
-    const value = (x, y) => at(surface, STRAY[1], x, y).w.abs().mul(WEIGHT).mul(grain);
+    const at = (x, y) => uv().add(vec2(x, y).mul(step));
+    const value = (x, y) => surface.sample(at(x, y)).w.abs().mul(WEIGHT).mul(grain);
     const taps = KERNEL.map(k => ({ ...k, value: value(k.x, k.y).toVar() }));
     const gx = add(...taps.map(t => t.value.mul(t.across))), gy = add(...taps.map(t => t.value.mul(t.down)));
     // A softened picture's change in brightness per CSS pixel; a stroke where it is steepest
     // along its own direction.
-    const here = uv().add(wobble.mul(STRAY[0]));
+    const here = uv();
     const edges = (soft, edge) => {
       const bright = p => luminance(soft.sample(p).rgb);
       const slope = p => vec2(bright(p.add(vec2(step.x, 0))).sub(bright(p.sub(vec2(step.x, 0)))),
@@ -71,8 +67,8 @@ export function pencilDrawing(shown, { surface, depth, camera, stride }) {
     // How near each point is; across a flat surface it changes evenly, so the difference from
     // its neighbours' average is 0 there, and only depth's jumps and folds remain.
     const near = (x, y) => {
-      const at = uv().add(wobble.mul(STRAY[1])).add(vec2(x, y).mul(step));
-      return getViewPosition(at, depth.sample(at).r, inverseProjection).z.negate().reciprocal();
+      const p = at(x, y);
+      return getViewPosition(p, depth.sample(p).r, inverseProjection).z.negate().reciprocal();
     };
     // Far off they fade: toward the horizon every wave hides the trough behind it, and so many
     // jumps a few pixels apart would fill the water in.
