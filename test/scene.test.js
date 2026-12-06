@@ -245,6 +245,30 @@ test('someone on a travelling thing stays with it instead of walking alongside',
   assert.ok(man.travel > .5);
 });
 
+test('a rider sits or stands from what they are on', () => {
+  const pick = (value, p = 1) => ({ type: 'choice', choice: value, probabilities: { [value]: p } });
+  const riding = interpret({
+    'farmer.present': noul(1), 'horse.present': noul(1),
+    'farmer.on': pick('horse'), 'farmer.posture': pick('sit'), 'farmer.motion': pick('walk'),
+  });
+  const rider = riding.subjects.find(s => s.id === 'farmer');
+  assert.equal(rider.on, 'horse');
+  assert.equal(rider.clips.sit, 1);
+  assert.equal(rider.clips.walk, 0);
+  const sailing = interpret({
+    'farmer.present': noul(1), 'sailboat.present': noul(1),
+    'farmer.on': pick('sailboat'), 'farmer.posture': pick('stand'), 'farmer.motion': pick('walk'),
+  });
+  const sailor = sailing.subjects.find(s => s.id === 'farmer');
+  assert.equal(sailor.clips.idle, 1);
+  assert.equal(sailor.clips.walk, 0);
+  const unspoken = interpret({
+    'farmer.present': noul(1), 'horse.present': noul(1),
+    'farmer.on': pick('horse'), 'farmer.motion': pick('walk'),
+  });
+  assert.equal(unspoken.subjects.find(s => s.id === 'farmer').clips.walk, 1);
+});
+
 test('every outdoor place is a threejs-biomes biome', async () => {
   const { BIOMES } = await import('threejs-biomes');
   const ids = new Set(Object.values(BIOMES).map(b => b.id));

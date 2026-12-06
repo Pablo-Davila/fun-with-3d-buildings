@@ -179,7 +179,7 @@ function place(plans, answers) {
   }
   // work_support is where a moved object starts. The general resting answer often
   // names where a carry ends ("on the table"), which would stage the person there.
-  const moved = new Set(['pick_up', 'carry', 'kick', 'push', 'throw', 'water', 'give']);
+  const moved = new Set(['pick_up', 'carry', 'kick', 'punch', 'push', 'throw', 'water', 'give']);
   for (const actor of plans) {
     if (!moved.has(answers[actor.id + '.work']?.choice)) continue;
     const target = plans.find(p => p.id === answers[actor.id + '.work_target']?.choice);
@@ -192,7 +192,16 @@ function place(plans, answers) {
   }
   for (const plan of plans) {
     const link = links.get(plan.id);
-    if (link?.kind === 'on') { plan.on = link.target; plan.travel = 0; }
+    if (link?.kind === 'on') {
+      plan.on = link.target;
+      plan.travel = 0;
+      // Jev chooses the posture from what is being ridden. No answer leaves the motion clip alone.
+      const posture = answers[plan.id + '.posture']?.choice;
+      const clip = posture === 'sit' ? 'sit' : posture === 'stand' ? 'idle' : null;
+      if (clip && plan.clips && Object.hasOwn(plan.clips, clip)) {
+        for (const name of Object.keys(plan.clips)) plan.clips[name] = name === clip ? 1 : 0;
+      }
+    }
     if (link?.kind === 'by') {
       plan.by = link.along ? { target: link.target, side: link.side, along: true, toward: false } : { target: link.target, side: link.side };
       if (link.along) plan.travel = 0;

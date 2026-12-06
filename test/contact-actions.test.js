@@ -216,6 +216,26 @@ test('give, hug and open work on a person and on something that is not one', asy
   }
 });
 
+test('a person who is kicked or punched recoils; a crate does not', async () => {
+  for (const action of ['kick', 'punch']) {
+    const rig = await prepareWork(compileWorkPlan(scene('farmer', 'witch'), answers(action, 'witch')).intent, get);
+    try {
+      assert.equal(rig.result.status, 'pass', `${action} ${rig.result.reason ?? ''}`);
+      const hit = rig.prop.instances[0].actions.hit;
+      assert.ok(hit, action);
+      rig.pose(0);
+      assert.equal(hit.getEffectiveWeight(), 0);
+      rig.pose(rig.duration * .5);
+      assert.ok(hit.getEffectiveWeight() > .5);
+      assert.ok(hit.time > 0);
+    } finally { rig.dispose(); }
+  }
+  const crate = await play('kick', 'crate');
+  try {
+    assert.equal(crate.prop.instances[0].actions.hit, undefined);
+  } finally { crate.dispose(); }
+});
+
 test('a kick of another loose prop meets it the same way', async () => {
   const rig = await play('kick', 'cabinet');
   try {

@@ -43,6 +43,7 @@ export const WORK_FIXTURES = [
   { text: 'A farmer gives an apple to a witch.', present: ['farmer', 'apple', 'witch'], actor: 'farmer', action: 'give', target: 'apple', destination: 'witch' },
   { text: 'A farmer hugs a witch.', present: ['farmer', 'witch'], actor: 'farmer', action: 'hug', target: 'witch' },
   { text: 'A farmer opens a wooden crate.', present: ['farmer', 'crate'], actor: 'farmer', action: 'open', target: 'crate' },
+  { text: 'A farmer punches a witch.', present: ['farmer', 'witch'], actor: 'farmer', action: 'punch', target: 'witch' },
 ];
 
 export function fixtureFor(text) {

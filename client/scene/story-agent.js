@@ -49,7 +49,7 @@ export function createStoryAgent({prepare,mount=()=>{},onState=()=>{},loop=false
       if(loop){current.elapsed=0;current.rig.pose(0);return;}
       const finished={
         carry:current.rig.destination?'The prop is on the destination and the hand has let go.':'The object stays in the hand.',
-        kick:'The foot meets the object and it slides away.',water:'The hand is aimed at the object.',
+        kick:'The foot meets the object and it slides away.',punch:'The fist meets them and a person recoils.',water:'The hand is aimed at the object.',
         push:'The object slides with the push.',throw:'The object leaves the hand.',
         give:'The object reaches whoever it was given to.',hug:'The two hold each other.',open:'The hand has met the thing.',
       };

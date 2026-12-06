@@ -226,12 +226,12 @@ export function workQuestions(subject, cast = subjects.map(s => s.id)) {
   const id = subject.id, name = 'the ' + subject.label, q = {};
   if (!(subject.actions === 'humanoid' && CONTACT_RIGS.includes(subject.rig))) return q;
   q[id + '.work'] = choice(`Which current object interaction does ${name} perform? Later words override earlier ones. Use none for absent, negated or cancelled instructions; unsupported for a different object interaction.`, {
-    none: 'No current object interaction', chop: 'Chop a tree with an axe', pick_up: 'Pick up an object and keep holding it', sit: 'Sit on a seat', carry: 'Carry an object to a place the text names, or keep holding it', kick: 'Kick an object', water: 'Water a plant or aim the hand at an object', push: 'Push an object', throw: 'Throw an object', give: 'Give an object to someone or something', hug: 'Hug someone or hold them close', open: 'Open or close something', unsupported: 'Another object interaction',
+    none: 'No current object interaction', chop: 'Chop a tree with an axe', pick_up: 'Pick up an object and keep holding it', sit: 'Sit on a seat', carry: 'Carry an object to a place the text names, or keep holding it', kick: 'Kick an object', punch: 'Punch someone or something', water: 'Water a plant or aim the hand at an object', push: 'Push an object', throw: 'Throw an object', give: 'Give an object to someone or something', hug: 'Hug someone or hold them close', open: 'Open or close something', unsupported: 'Another object interaction',
   });
   const others = cast.filter(c => c !== id && byId.has(c));
   const named = Object.fromEntries(others.map(c => [c, byId.get(c).label]));
   const surfaces = Object.fromEntries(others.map(c => [c, 'On the ' + byId.get(c).label]));
-  q[id + '.work_target'] = choice(`Which model does ${name} act on: the seat, the plant, the person being hugged, or the loose object in the hand, being kicked, pushed, thrown, given, or opened? Never the surface that object rests on or is carried to.`,
+  q[id + '.work_target'] = choice(`Which model does ${name} act on: the seat, the plant, the person being hugged, kicked, or punched, or the loose object in the hand, being kicked, pushed, thrown, given, or opened? Never the surface that object rests on or is carried to.`,
     {none:'No target',...named});
   q[id + '.work_support'] = choice(`What is that object resting on before it is moved? Ground unless the text says it is already on a surface. A place it is carried to is not this.`, {
     ground:'On the ground, or no surface named',...surfaces,unsupported:'On a surface that is not one of these models',
@@ -276,6 +276,9 @@ export function detailQuestions(subject, {work = false, cast} = {}) {
   q[id + '.facing'] = choice(`Which way is ${name} facing or heading?`, FACINGS);
   if (clipNames(subject).length > 1) q[id + '.motion'] = choice(`What is ${name} doing?`,
     Object.fromEntries(Object.entries(subject.clips).map(([clip, spec]) => [clip, spec.describe])));
+  if (subject.clips?.sit && subject.clips?.idle) q[id + '.posture'] = choice(`If ${name} is on or in something, are they sitting or standing? Sitting when that thing is ridden or sat on, such as a horse or a seat. Standing when it is a deck or a floor, such as a boat. Standing unless the text says they sit.`, {
+    stand: 'Standing on it', sit: 'Sitting on it',
+  });
   if (moves(subject)) q[id + '.pace'] = score(`How fast or energetically does ${name} move?`, PACES);
   if (subject.travel === 'line') q[id + '.travel'] = noul(`Is ${name} moving through the scene from place to place (walking, running, swimming, driving along), rather than staying in one spot?`);
   if (subject.travel === 'line' && Object.values(subject.clips ?? {}).some(c => c.speed > 0)) {

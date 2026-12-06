@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { byId,HUMANOID_ACTIONS,HUMANOID_SOURCES } from '../../shared/catalog/index.js';
+import { byId,CONTACT_RIGS,HUMANOID_ACTIONS,HUMANOID_SOURCES } from '../../shared/catalog/index.js';
 import { INTERACTION_PROFILES } from '../../shared/interaction-profiles.js';
 import { Subject } from './subject.js';
 import { describeRig,retarget,RIGS } from './retarget.js';
@@ -89,7 +89,17 @@ export function createProfileRig(assets,c) {
   if(!idleClip)throw Error('The idle clip is missing for '+c.profile+'.');
   const idle=retarget(idleClip,describeRig(idleFile,idleSource.rig,idleSource.rest),describeRig(assets.actor,def.rig,def.rest));
   idle.name='idle';
-  const person=new Subject(def,assets.actor,[clip,idle]),prop=new Subject(byId.get(c.targetId),assets.target);
+  const targetDef=byId.get(c.targetId);
+  const personTarget=targetDef.actions==='humanoid'&&CONTACT_RIGS.includes(targetDef.rig);
+  let borrowed=[];
+  if((c.profile==='kick'||c.profile==='punch')&&personTarget){
+    const spec=HUMANOID_ACTIONS.hit,animSource=HUMANOID_SOURCES[spec.from];
+    const sourceClip=assets.animations.animations.find(a=>a.name===spec.clip);
+    const hit=retarget(sourceClip,describeRig(assets.animations,animSource.rig,animSource.rest),describeRig(assets.target,targetDef.rig,targetDef.rest));
+    hit.name='hit';
+    borrowed=[hit];
+  }
+  const person=new Subject(def,assets.actor,[clip,idle]),prop=new Subject(targetDef,assets.target,borrowed);
   person.addInstance();prop.addInstance();
   const actor=person.instances[0],target=prop.instances[0].pivot,root=new THREE.Group();
   actor.actions[profile.action].setEffectiveWeight(1);root.add(person.root,prop.root);
@@ -115,7 +125,9 @@ export function createProfileRig(assets,c) {
     actor.mixer.setTime(Math.max(0,Math.min(clip.duration-1e-6,time)));root.updateMatrixWorld(true);
     if(c.profile==='support'&&profile.footSupport==='ground'){reachGround(bone,footTarget);root.updateMatrixWorld(true);}
   };
-  const rig={root,actor,target,person,prop,pedestal,scenario:c,profile,duration:clip.duration,rawPose,palm,foot,hips,bone,pose:rawPose,footTarget,once:['kick','water','push','throw','give'].includes(c.profile)};
+  const recoil=prop.instances[0].actions.hit;
+  if(recoil){recoil.setLoop(THREE.LoopOnce,1);recoil.clampWhenFinished=true;recoil.setEffectiveWeight(0);}
+  const rig={root,actor,target,person,prop,pedestal,scenario:c,profile,duration:clip.duration,rawPose,palm,foot,hips,bone,pose:rawPose,footTarget,recoil,once:['kick','water','push','throw','give','punch'].includes(c.profile)};
   rig.effector=()=>c.profile==='kick'?foot():c.profile==='support'?hips():palm();
   rig.dispose=()=>{person.dispose();prop.dispose();pedestal?.dispose();};
   return rig;
@@ -165,7 +177,7 @@ export function fitProfile(rig,method) {
     }
     if(!best)throw Error('No descending reach phase found.');
     phase=best.phase;
-  }else if(c.profile==='kick'||c.profile==='water'||c.profile==='push'||c.profile==='throw'||c.profile==='hug'||c.profile==='open'||c.profile==='give'){
+  }else if(c.profile==='kick'||c.profile==='water'||c.profile==='push'||c.profile==='throw'||c.profile==='hug'||c.profile==='open'||c.profile==='give'||c.profile==='punch'){
     // The limb is aimed at the object, and the body stays on the ground.
     // A kick or a push then slides the object. A throw releases it. A short plant is still aimed at.
     const sample=()=>c.profile==='kick'?rig.foot():rig.palm();
@@ -252,10 +264,10 @@ export function fitProfile(rig,method) {
   const chained=c.profile!=='support'||['left','right'].every(s=>rig.bone(s+'Foot')?.parent===rig.bone(s+'LowerLeg')&&rig.bone(s+'LowerLeg')?.parent===rig.bone(s+'UpperLeg'));
   const legPose=c.profile!=='support'||chained&&thighForward>=(rig.profile.thighForwardMin??-1)&&thighDown<=(rig.profile.thighDownMax??1);
   const met=maxGap<=rig.profile.gapLimit&&groundError<=rig.profile.groundLimit&&drift<=.03&&legPose;
-  const loose=['kick','water','push','throw','give','hug','open'].includes(c.profile);
+  const loose=['kick','water','push','throw','give','hug','open','punch'].includes(c.profile);
   rig.result={status:met||loose?'pass':'fail',reason:legPose?null:chained?'leg_pose':'leg_rig',gapM:maxGap,groundErrorM:groundError,attachmentDriftM:c.profile==='grasp'&&allowed?drift:null,cycleDepthM:null,eventPhase:phase,scope:'Contact/attachment and ground proxies only. No full-interaction score.'};
   const reach=Number.isFinite(c.reach)&&c.reach>0?c.reach:1;
-  const ordinary=c.profile==='kick'?2.6:c.profile==='push'?2:2.5;
+  const ordinary=c.profile==='kick'?2.6:c.profile==='push'?2:c.profile==='punch'?.8:2.5;
   // One rise, in metres, for every action that sends an object. It leaves the path and comes back down.
   const rise=({low:.12,level:.55,high:1.8}[c.height]??.55)*Math.max(.55,Math.sqrt(reach));
   let aim=null;
@@ -272,15 +284,20 @@ export function fitProfile(rig,method) {
   // A named place sets the direction. Far goes to it; a short action only starts that way.
   const span=full=>!Number.isFinite(full)?ordinary*reach:reach>=2?full*.92:reach>=.9?full*.75:Math.min(full*.75,ordinary*reach);
   rig.placeDestination=(x,z)=>{aim={x,z};};
-  if(c.profile==='kick'||c.profile==='push'){
+  if(c.profile==='kick'||c.profile==='push'||c.profile==='punch'){
     const base=rig.pose,home=rig.target.position.clone(),shove=maxGap<=Math.max(rig.profile.gapLimit,.45);
     rig.pose=time=>{
       base(time);
       rig.target.position.copy(home);
+      const u=Math.min(1,Math.max(0,(time/rig.duration-.12)/.5));
+      if(rig.recoil){
+        rig.recoil.setEffectiveWeight(u>0?1:0);
+        rig.recoil.play();
+        rig.prop.instances[0].mixer.setTime(Math.min(u*rig.recoil.getClip().duration,rig.recoil.getClip().duration-1e-4));
+      }
       if(!shove)return;
       const full=aim?Math.hypot(aim.x-home.x,aim.z-home.z):undefined;
       // Travel while the leg or the hands are out, not after the body has stood back up.
-      const u=Math.min(1,Math.max(0,(time/rig.duration-.12)/.5));
       rig.target.position.addScaledVector(heading(home),span(full)*u);
       rig.target.position.y=home.y+Math.sin(u*Math.PI)*rise;
     };
