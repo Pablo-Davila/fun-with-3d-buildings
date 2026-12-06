@@ -150,7 +150,7 @@ export function sceneQuestions() {
 // The main subject, chosen among the cast (catalog ids) when there is more than one.
 export function mainQuestion(ids) {
   if (ids.length < 2) return {};
-  return { 'scene.camera.main': choice('Each option is a model standing in for someone or something in the text. Which one is the story about at this moment, the character the camera should feature?', Object.fromEntries(ids.map(id => [id, 'the ' + byId.get(id).label]))) };
+  return { 'scene.camera.main': choice('Each option is a model standing in for someone or something in the text. Which one is the story about at this moment, the character the camera should feature?', Object.fromEntries(ids.map(id => [id, 'the ' + labelOf(id)]))) };
 }
 
 /*
@@ -184,6 +184,51 @@ export function placeQuestions(setting) {
 export const CATEGORY_IDS = Object.keys(CATEGORIES);
 export const membersOf = category => subjects.filter(s => s.category === category);
 const HOW_MANY = ['One', 'Two', 'Three', 'Four', 'Five or more'];
+
+/*
+ * Who each character model plays. With two characters on stage ("anna" a girl, "elsa" a woman),
+ * "the girl" alone could be either, so every question would be answered for both. Jev names each
+ * character model by a word of the text (characterQuestions), and while questions are built
+ * with those roles (withRoles) a model is called by its role too: "the girl (anna)".
+ */
+let roles = {};
+export const labelOf = (id, label = byId.get(id)?.label ?? id) => label + (roles[id] ? ` (${roles[id]})` : '');
+export function withRoles(given, build) {
+  const before = roles;
+  roles = given && typeof given === 'object' ? given : {};
+  try { return build(); } finally { roles = before; }
+}
+// Models that play a character: people and animals.
+export const isCharacter = id => /^(people|animals)\//.test(byId.get(id)?.category ?? '');
+
+// The words of the text a character could be named by, the page's first: lower case, at most MAX_NAME_WORDS.
+export const MAX_NAME_WORDS = 80;
+const NOT_NAMES = new Set('the and then that this with from into onto over under who whom whose which what when where while was were are is has had have his her hers him she they them their its for but not all one two very too also out off away back down just only who'.split(' '));
+export function nameWords(texts) {
+  const words = new Set();
+  for (const text of texts) for (const word of String(text ?? '').toLowerCase().match(/\p{L}[\p{L}'’-]*/gu) ?? [])
+    if (word.length > 2 && word.length <= 30 && !NOT_NAMES.has(word) && words.size < MAX_NAME_WORDS) words.add(word.replace(/['’]s$/u, ''));
+  return [...words];
+}
+// Each model's role from its answer: the likeliest pairs first, one word per model and one model
+// per word, so of two models Jev both thinks most likely "anna", the likelier is anna and the other takes its next choice.
+export const ROLE_CHANCE = .1;
+export function assignRoles(ids, answers, taken = {}) {
+  const pairs = ids.flatMap(id => Object.entries(answers[id + '.character']?.probabilities ??
+    (answers[id + '.character']?.choice ? { [answers[id + '.character'].choice]: 1 } : {})).map(([word, chance]) => ({ id, word, chance })))
+    .filter(pair => pair.word !== 'none' && pair.chance >= ROLE_CHANCE).sort((a, b) => b.chance - a.chance);
+  const roles = {}, used = new Set(Object.values(taken));
+  for (const { id, word } of pairs) if (!roles[id] && !used.has(word)) { roles[id] = word; used.add(word); }
+  return roles;
+}
+// before: the roles from the moment or page before, which a model keeps unless the text changes who it is.
+export function characterQuestions(ids, words, before = {}) {
+  const all = [...new Set([...Object.values(before).filter(word => typeof word === 'string'), ...words])];
+  if (!all.length) return {};
+  const options = { none: 'No one the text names', ...Object.fromEntries(all.map(word => [word, word])) };
+  return Object.fromEntries(ids.map(id => [id + '.character', choice(`The ${byId.get(id).label} model plays one of the characters. Which word of the text names the character it plays in this scene (a name, or a noun such as "farmer"; for one called only "she" or "he" here, the name the earlier pages give)? Each character is played by only one model.` +
+    (before[id] ? ` Just before, it played "${before[id]}": the same unless that character has left and the model now plays someone else.` : ''), options)]));
+}
 
 // A kind the text may leave unstated (UNSTATED) is asked about apart: "is anyone whose gender
 // the text doesn't give on the page?", and its kinds' own questions leave that one out.
@@ -224,14 +269,14 @@ export const moves = subject => Boolean(subject.clips || subject.travel || subje
 // The object interaction questions. cast: the ids drawn on this page, so the target
 // is chosen among them (default: the whole catalog, for the debug panel).
 export function workQuestions(subject, cast = subjects.map(s => s.id)) {
-  const id = subject.id, name = 'the ' + subject.label, q = {};
+  const id = subject.id, name = 'the ' + labelOf(id, subject.label), q = {};
   if (!(subject.actions === 'humanoid' && CONTACT_RIGS.includes(subject.rig))) return q;
-  q[id + '.work'] = choice(`Which current object interaction does ${name} perform? Later words override earlier ones. Use none for absent, negated or cancelled instructions; unsupported for a different object interaction.`, {
+  q[id + '.work'] = choice(`Which current object interaction does ${name} perform? Later words override earlier ones. Use none for absent, negated or cancelled instructions, for being given something or acted on by someone else, and for what was done before this moment; unsupported for a different object interaction.`, {
     none: 'No current object interaction', chop: 'Chop a tree with an axe', pick_up: 'Pick up an object and keep holding it', sit: 'Sit on a seat', carry: 'Carry an object to a place the text names, or keep holding it', kick: 'Kick an object', punch: 'Punch someone or something', water: 'Water a plant or aim the hand at an object', push: 'Push an object', throw: 'Throw an object', give: 'Give an object to someone or something', hug: 'Hug someone or hold them close', open: 'Open or close something', unsupported: 'Another object interaction',
   });
   const others = cast.filter(c => c !== id && byId.has(c));
-  const named = Object.fromEntries(others.map(c => [c, byId.get(c).label]));
-  const surfaces = Object.fromEntries(others.map(c => [c, 'On the ' + byId.get(c).label]));
+  const named = Object.fromEntries(others.map(c => [c, labelOf(c)]));
+  const surfaces = Object.fromEntries(others.map(c => [c, 'On the ' + labelOf(c)]));
   q[id + '.work_target'] = choice(`Which model does ${name} act on: the seat, the plant, the person being hugged, kicked, or punched, or the loose object in the hand, being kicked, pushed, thrown, given, or opened? Never the surface that object rests on or is carried to.`,
     {none:'No target',...named});
   q[id + '.work_support'] = choice(`What is that object resting on before it is moved? Ground unless the text says it is already on a surface. A place it is carried to is not this.`, {
@@ -256,8 +301,8 @@ export function workQuestions(subject, cast = subjects.map(s => s.id)) {
 // on top of one, right beside one, turned toward one. Asked only when there is another.
 export const BESIDE = { front: 'At its front: the side it faces or is used from', back: 'At its back', left: 'At its left side', right: 'At its right side' };
 export function placementQuestions(subject, cast = []) {
-  const id = subject.id, name = 'the ' + subject.label;
-  const others = cast.filter(c => c !== id && byId.has(c)).map(c => [c, 'the ' + byId.get(c).label]);
+  const id = subject.id, name = 'the ' + labelOf(id, subject.label);
+  const others = cast.filter(c => c !== id && byId.has(c)).map(c => [c, 'the ' + labelOf(c)]);
   if (!others.length) return {};
   return {
     [id + '.on']: choice(`What is ${name} on or in? The ground, unless they are on something or riding in it. A place an object is only carried to is not this.`, { ground: 'The ground or floor, or nothing (it flies, swims or hangs)', ...Object.fromEntries(others.map(([c, label]) => [c, 'On top of ' + label])) }),
@@ -268,9 +313,9 @@ export function placementQuestions(subject, cast = []) {
 }
 
 export function detailQuestions(subject, {work = false, cast} = {}) {
-  const id = subject.id, name = 'the ' + subject.label, q = {};
+  const id = subject.id, name = 'the ' + labelOf(id, subject.label), q = {};
   Object.assign(q, assetStateQuestions(subject, {work}));
-  if (!subject.single) q[id + '.count'] = choice(`How many of ${subject.label} does the scene show? One unless the text says otherwise.`, COUNTS);
+  if (!subject.single) q[id + '.count'] = choice(`How many of ${roles[id] ? name : subject.label} does the scene show? One unless the text says otherwise.`, COUNTS);
   q[id + '.side'] = choice(`Where is ${name} placed horizontally in the picture?`, SIDES);
   q[id + '.depth'] = choice(`How near or far is ${name}?`, DEPTHS);
   q[id + '.size'] = score(`How big is ${name} compared with its normal real-world size?`, SIZES);

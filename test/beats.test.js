@@ -138,3 +138,22 @@ test('a page typed in lower case still splits, and two joined actions are separa
   assert.deepEqual(pageParts('Her mother baked a basket full of cakes and bread.'), ['Her mother baked a basket full of cakes and bread.']);
   assert.deepEqual(pageParts('"Run!" she cried.'), ['"Run!" she cried.']);
 });
+
+test('two characters of one kind are told apart by the words that name them', async () => {
+  const { assignRoles, nameWords, characterQuestions, withRoles, workQuestions } = await import('../shared/questions.js');
+  const { byId } = await import('../shared/catalog/index.js');
+  const pick = probabilities => ({ type: 'choice', choice: Object.keys(probabilities)[0], probabilities });
+  // Both are most likely "anna": the likelier one is anna, the other takes its next choice.
+  assert.deepEqual(assignRoles(['girl', 'casual_woman'], {
+    'girl.character': pick({ anna: .75, elsa: .23 }), 'casual_woman.character': pick({ anna: .54, elsa: .35, none: .11 }),
+  }), { girl: 'anna', casual_woman: 'elsa' });
+  assert.deepEqual(nameWords(['anna gives the apple to Elsa.', 'The wolf\'s plan']), ['anna', 'gives', 'apple', 'elsa', 'wolf', 'plan']);
+  const asked = characterQuestions(['girl'], ['anna'], { girl: 'elsa' });
+  assert.deepEqual(Object.keys(asked['girl.character'].criteria), ['none', 'elsa', 'anna']);
+  assert.match(asked['girl.character'].instructions, /Just before, it played "elsa"/);
+  // While roles are given, a model is called by its role too.
+  const work = withRoles({ girl: 'anna', casual_woman: 'elsa' }, () => workQuestions(byId.get('girl'), ['girl', 'casual_woman', 'apple']));
+  assert.match(work['girl.work'].instructions, /the girl \(anna\)/);
+  assert.equal(work['girl.work_target'].criteria.casual_woman, byId.get('casual_woman').label + ' (elsa)');
+  assert.doesNotMatch(workQuestions(byId.get('girl'), ['girl'])['girl.work'].instructions, /\(anna\)/);
+});

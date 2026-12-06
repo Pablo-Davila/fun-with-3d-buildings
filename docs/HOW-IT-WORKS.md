@@ -95,6 +95,8 @@ Who is on stage, per category (numbers in `THRESHOLDS` in `shared/interpret.js`)
 
 People are split by gender: men, women, and other figures (robot, mannequin). Someone the text gives no gender ("a friend", "the doctor") has their own yes/no (`cast.people.unstated`), and the men's and women's questions leave them out; if yes, the server picks man or woman at random (`cast.people.as`, keeping the kind of anyone already on stage) and that kind's best model is shown, unless one of that kind is cast already. Roles a model shows ("a farmer", "an astronaut") are not counted as unstated. Which kinds this applies to is data (`UNSTATED` in `shared/catalog/index.js`).
 
+**Who plays whom.** When two or more characters of one kind (people, or animals) are cast, "the girl" in a question could be any of them ("anna gives the apple to elsa": both a girl and a woman would be asked, and both answer for both). So one small request asks, for each character model, which word of the text names the character it plays (`<id>.character`, options: words of the page and recent pages, plus the role it had just before); the likeliest pairs are matched one word per model (`assignRoles`). From then on every question calls the model by its role too ("the girl (anna)", `withRoles`), and the roles are carried to the next moment or page (`plan.roles`, sent back as `roles`). They are asked afresh each time, with the role it had before as a hint; one on stage whose role changes is asked its questions again.
+
 Subjects already on stage need less to stay (0.35), and a general word keeps the model already shown, so nothing flickers or swaps while you type. Something the catalog lacks ("a camel") selects nothing, and a note above the text box says so.
 
 ## Questions → mappings

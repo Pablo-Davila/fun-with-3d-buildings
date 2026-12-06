@@ -60,6 +60,7 @@ export const BEATS_TASK = 'A children\'s storybook page is illustrated as a shor
   'Each moment is one place at one time, where the characters can move and act; a sequence of moments tells the page like the panels of a comic. ' +
   '"parts" is the page split into numbered parts, in order; each moment is one or more consecutive parts. ' +
   'A new moment starts where one scene can no longer show what happens: the place changes, time passes, or an action follows another that could not be seen at the same time (someone arrives or leaves, falls, hides, an object changes hands). ' +
+  'In one moment each character does one action, so a character\'s next action starts a new moment, even in the same sentence ("picks up a ball and runs off": two moments). ' +
   'Parts that describe, explain or speak about what is already shown belong to the same moment. Use as few moments as tell the page clearly.';
 
 // A part Jev doubts starts a moment (below this chance) never splits the page, whatever the count;
