@@ -125,7 +125,10 @@ export function createPlace(scene, { camera, sun: light, environment, renderer, 
   let land = null;
   const groundOf = (x, z) => land ? land.groundAt(x, z) : 0;
   // The cleared ground: how far the cast reaches, and every shot ({ view }), traveller's lane
-  // ({ lane }) and followed lane ({ view, sweep }) cleared since the land last changed.
+  // ({ lane }) and followed lane ({ view, sweep }) cleared since the land or the page last changed.
+  // Within a page it only grows, so cutting back to a shot doesn't place the plants again; each
+  // page starts afresh (its scene is built out of sight), so a long story in one place doesn't
+  // wear its plants away.
   const plantState = { extent: 0, clearings: [] };
   // No further than the land is drawn. Tiles are generated within threejs-scatter's per-frame
   // build budget, but a tile is never split: smaller tiles than its default (64 m) keep each
@@ -175,7 +178,7 @@ export function createPlace(scene, { camera, sun: light, environment, renderer, 
   };
   const density = (name, x, z) => cleared(x, z, clearing(name)) ? 0 : land.plantsAt(x, z);
   const status = { baking: 0 };  // plant sets being made (their impostors bake meanwhile)
-  let layers = [], grownFor = null, plantedFor = -1, bakes = Promise.resolve();
+  let layers = [], grownFor = null, plantedFor = -1, plantedPage = null, bakes = Promise.resolve();
   // The leaf atlases drawn ahead (leaf-atlases.js), fetched while the start screen shows.
   const leaves = loadLeafLibrary().catch(error => { console.warn('Leaf atlases not loaded', error); return null; });
   // Compiles the plants' shaders before they show: a scatter that is never drawn makes
@@ -247,10 +250,10 @@ export function createPlace(scene, { camera, sun: light, environment, renderer, 
      * camera side's azimuth (a new place puts its water opposite it). extent: how far the
      * cast reaches; lanes: the lines travellers walk (stage.js), kept clear of plants too;
      * view: where the shot stands, before it moves (local x, z); sweep: the lane a following shot moves
-     * along (as stage.js lanes, its middle relative to the followed subject), or null. Returns whether a place
-     * is drawn.
+     * along (as stage.js lanes, its middle relative to the followed subject), or null. page:
+     * changes when another page is shown. Returns whether a place is drawn.
      */
-    update(dt, { setting, build, ground, wind, seaWind, key, skyLight, foam, side, extent, lanes, view, sweep }) {
+    update(dt, { setting, build, ground, wind, seaWind, key, skyLight, foam, side, extent, lanes, view, sweep, page }) {
       const outdoors = Boolean(setting?.biome);
       root.visible = outdoors;
       land?.update(dt, { visible: outdoors, snow: state.snow, current: ground.current, wind: seaWind, light: key, skyLight, foam });
@@ -266,19 +269,20 @@ export function createPlace(scene, { camera, sun: light, environment, renderer, 
       }, side, seaWind);
       // The biome's plants, on its open land only (a city street has its own street trees; open
       // water has no land in sight): grown again for a new biome, placed again only when the
-      // land changes or the cleared ground must grow (see VIEW_SLACK).
+      // land or page changes or the cleared ground must grow (see VIEW_SLACK).
       const planted = !setting.city && setting.land !== false;
       scatter.object.visible = planted;
       if (planted) {
         if (land.biome && land.biome !== grownFor) grow(land.biome);
         const reach = Math.ceil(extent);
-        if (land.version !== plantedFor) Object.assign(plantState, { extent: 0, clearings: [] });
+        if (land.version !== plantedFor || page !== plantedPage) Object.assign(plantState, { extent: 0, clearings: [] });
         const wanted = [{ view: { x: view.x, z: view.z } }, ...lanes.map(lane => ({ lane })), ...sweep ? [{ view: { x: view.x, z: view.z }, sweep }] : []];
         const added = wanted.filter(c => !covered(c));
         if (added.length || reach > plantState.extent) {
           plantState.extent = Math.max(plantState.extent, reach);
           plantState.clearings.push(...added);
           plantedFor = land.version;
+          plantedPage = page;
           scatter.regenerate();
         }
         scatter.update();

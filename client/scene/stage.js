@@ -130,6 +130,7 @@ export async function createStage(canvas) {
   // A view the reader moves with the mouse (position, aim and lens) stays until a different page is shown.
   // Until the reader asks for the automatic camera back (`followCamera`).
   let shown = null, held = null, onHold = () => {};
+  let pagesShown = 0;   // counts each page shown in turn (its moments are one), so the place knows a new one
   const hold = next => { if (!held !== !next) onHold(!!next); held = next; };
   orbit.addEventListener('start', () => hold(shown ?? {}));
   // The start screen's camera is its own: it can't be orbited, zoomed, panned or flown (below).
@@ -337,6 +338,7 @@ export async function createStage(canvas) {
     anchors = samePage ? continuingParticipants(subjects, next) : new Set();
     plan = next;
     shown = page;
+    if (!samePage) pagesShown++;
     aside = null;
     if (held && (held.story !== page?.story || held.index !== page?.index)) hold(null);
     // The likeliest sky (the answer's other options are doubt, not a mix: half sunset, half
@@ -682,7 +684,7 @@ export async function createStage(canvas) {
     const outdoors = place.update(dt, {
       setting: shown ? byId.get(p.setting) ?? null : null, build: p?.build ?? null,
       ground: { snow: p?.ground.snow ?? 0, puddles: p?.ground.puddles ?? 0, current: p?.ground.current ?? 0 },
-      wind: now.wind * gust, seaWind: p?.wind ?? .1, key: moonlight.moon.light.intensity > key.intensity ? moonlight.moon.light : key, skyLight, foam: now.foam, side: goal.side, extent: stage.extent, lanes: stage.lanes, view: goal.spot, sweep: goal.sweep,
+      wind: now.wind * gust, seaWind: p?.wind ?? .1, key: moonlight.moon.light.intensity > key.intensity ? moonlight.moon.light : key, skyLight, foam: now.foam, side: goal.side, extent: stage.extent, lanes: stage.lanes, view: goal.spot, sweep: goal.sweep, page: pagesShown,
     });
     // With a place drawn, the sky shows its sun (where the key light comes from), moon, clouds,
     // stars and fog; it re-bakes only when its sun or haze has moved.
