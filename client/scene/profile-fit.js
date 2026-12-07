@@ -187,22 +187,58 @@ function embrace(model, rig, other, phase) {
   // The waist folds forward. The legs stay, and the chest tips toward the other figure.
   leanIn(node('spine'),forward,20*DEG*p);
 }
-// Interact reaches with the left hand. Swapping the two sides makes the other hand do it,
-// which is the hand across from the giver when the two face each other.
-function mirrorReach(clip, rig) {
-  const names=RIGS[rig],swap={};
+// Interact reaches with the left hand; the receiver makes the same reach with the right,
+// the hand across from the giver when the two face each other. Swapping the
+// sides' tracks is not enough: each bone's turn away from the rest pose is reflected
+// across the body (x → -x) before its other-side twin takes it, so the spine and hips
+// lean and twist the mirrored way too. `scene` is the receiver's model at rest, which
+// must be symmetric; each frame is rebuilt from the root down.
+function mirrorReach(clip, rig, scene) {
+  const names=RIGS[rig],twin=new Map();
   for(const [canonical,name] of Object.entries(names)){
-    if(canonical.startsWith('left'))swap[name]=names['right'+canonical.slice(4)];
-    if(canonical.startsWith('right'))swap[name]=names['left'+canonical.slice(5)];
+    if(canonical.startsWith('left'))twin.set(name,names['right'+canonical.slice(4)]);
+    if(canonical.startsWith('right'))twin.set(name,names['left'+canonical.slice(5)]);
   }
-  const tracks=clip.tracks.map(track=>{
-    const dot=track.name.indexOf('.'),name=track.name.slice(0,dot),property=track.name.slice(dot+1);
-    const other=swap[name];
-    if(!other||property!=='quaternion')return track.clone();
-    return new THREE.QuaternionKeyframeTrack(other+'.quaternion',track.times.slice(),track.values.slice());
-  });
-  const mirrored=new THREE.AnimationClip('give',clip.duration,tracks);
-  return mirrored;
+  scene.updateMatrixWorld(true);
+  const nodes=[];scene.traverse(node=>{if(node!==scene)nodes.push(node);});
+  const byName=new Map(nodes.map(node=>[node.name,node]));
+  const other=node=>byName.get(twin.get(node.name)??node.name.replace(/Left|Right/,side=>side==='Left'?'Right':'Left'))??node;
+  const Q=()=>new THREE.Quaternion();
+  const world=(local,into)=>{for(const node of nodes)into.set(node,(node.parent===scene?Q():into.get(node.parent).clone()).multiply(local.get(node)));return into;};
+  const restLocal=new Map(nodes.map(node=>[node,node.quaternion.clone()])),rest=world(restLocal,new Map());
+  const turns=new Map(),moves=new Map();
+  for(const track of clip.tracks){
+    const dot=track.name.indexOf('.'),node=byName.get(track.name.slice(0,dot)),property=track.name.slice(dot+1);
+    if(node&&property==='quaternion')turns.set(node,track.createInterpolant());
+    else if(node&&property==='position')moves.set(node,track);
+  }
+  const times=[...new Set(clip.tracks.flatMap(track=>[...track.times]))].sort((a,b)=>a-b);
+  const turned=[...turns.keys()].map(other),values=new Map(turned.map(node=>[node,[]]));
+  for(const t of times){
+    const local=new Map(nodes.map(node=>[node,turns.has(node)?Q().fromArray(turns.get(node).evaluate(t)):restLocal.get(node)]));
+    const posed=world(local,new Map()),mirrored=new Map();
+    for(const node of nodes){
+      const from=other(node),turn=posed.get(from).clone().multiply(rest.get(from).clone().invert());
+      turn.y=-turn.y;turn.z=-turn.z;
+      mirrored.set(node,turn.multiply(rest.get(node)));
+    }
+    for(const node of turned){
+      const q=(node.parent===scene?Q():mirrored.get(node.parent).clone().invert()).multiply(mirrored.get(node)),list=values.get(node);
+      if(list.length&&q.dot(Q().fromArray(list,list.length-4))<0)q.set(-q.x,-q.y,-q.z,-q.w);
+      list.push(q.x,q.y,q.z,q.w);
+    }
+  }
+  const tracks=turned.map(node=>new THREE.QuaternionKeyframeTrack(node.name+'.quaternion',times,values.get(node)));
+  // Moves (the hips) are reflected across the body in the model's space.
+  for(const [node,track] of moves){
+    const parent=node.parent.matrixWorld,back=parent.clone().invert(),out=[];
+    for(let i=0;i<track.values.length;i+=3){
+      const p=V().fromArray(track.values,i).applyMatrix4(parent);p.x=-p.x;
+      out.push(...p.applyMatrix4(back).toArray());
+    }
+    tracks.push(new THREE.VectorKeyframeTrack(other(node).name+'.position',track.times.slice(),out));
+  }
+  return new THREE.AnimationClip('give',clip.duration,tracks);
 }
 // The broadest upward patch between 20% and 98% of the seat's height (a chair's
 // back top is excluded); a seat with nothing above it (stool, ottoman) is sat on
@@ -688,7 +724,7 @@ export function createGiveRig(assets,intent){
       idle.name='idle';
       borrowed.push(idle);
       if(reachClip){
-        const reach=mirrorReach(retarget(reachClip,described,target),def.rig);
+        const reach=mirrorReach(retarget(reachClip,described,target),def.rig,assets.receiver.scene);
         reach.name='give';
         borrowed.push(reach);
       }
