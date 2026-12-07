@@ -8,6 +8,7 @@ import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
 import { byId, fileOf, HUMANOID_SOURCES } from '../../shared/catalog/index.js';
 import { sure } from '../../shared/interpret.js';
 import { addSway, addSwim, addFlames, PALETTE, SUBJECT_LIGHT_COLORS } from './effects.js';
+import {restoreRider,poseRider} from './riding.js';
 import { describeRig, describeSubject, describeVrm, retarget } from './retarget.js';
 
 const damp = (current, target, lambda, dt) => THREE.MathUtils.damp(current, target, lambda, dt);
@@ -300,6 +301,8 @@ export class Subject {
   }
 
   setPlan(plan) {
+    for(const instance of this.instances)for(const [name,action] of Object.entries(instance.actions))
+      if(this.def.clips[name]?.recover&&(plan.clips?.[name]??0)>.5&&(this.plan?.clips?.[name]??0)<=.5)action.reset().play();
     this.plan = plan;
     // Light colour: the light answer's colours blended by probability.
     this.lightColor = new THREE.Color(0, 0, 0);
@@ -501,10 +504,15 @@ export class Subject {
       }
 
       for (const [name, action] of Object.entries(instance.actions)) action.setEffectiveWeight(s.clips[name] ?? 0);
+      for(const [name,action] of Object.entries(instance.actions))if(def.clips[name]?.recover&&action.time>=action.getClip().duration){
+        action.setEffectiveWeight(0);instance.actions.idle?.setEffectiveWeight(1);
+      }
       for (const [name, action] of Object.entries(instance.gestures)) action.setEffectiveWeight(s.gestures[name] ?? 0);
       instance.mixer.timeScale = s.pace;
       if (instance.toggle) instance.toggle.time = s.toggle * instance.toggle.openTime;
+      restoreRider(instance);
       instance.mixer.update(dt);
+      if(this.plan.on)poseRider(instance,def,this.ridingPose);
 
       instance.spinAngle = (instance.spinAngle ?? 0) + dt * s.spin * s.pace * (def.spin?.rps ?? 0) * Math.PI * 2;
       for (const { node, base } of instance.spinners) node.quaternion.copy(base).multiply(new THREE.Quaternion().setFromAxisAngle(AXES[def.spin.axis], instance.spinAngle));

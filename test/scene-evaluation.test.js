@@ -85,6 +85,10 @@ test('real asset sequence run exposes continuity gaps and separates safe rejecti
   assert.equal(find('negated-action').beats[0].actual.objects.person.pose,'standing');
   assert.equal(find('ground-pickup').beats[0].execution,'pass');assert.equal(find('ground-pickup').beats[0].goalAchieved,true);
   assert.equal(find('ground-pickup').beats[0].actual.holding.target,'apple');
+  // The latest reach fallback plays the pickup before attaching the raised object.
+  for(const id of ['mannequin-pickup','small-pickup']){
+    assert.equal(find(id).beats[0].execution,'pass');assert.equal(find(id).beats[0].actual.holding.target,'apple');
+  }
   assert.equal(find('fallen-form-change').beats[1].execution,'fail');assert.equal(find('fallen-form-change').beats[1].actual.replayedFall,true);
   assert.equal(find('remove-tree').beats[1].execution,'fail');assert.ok(find('remove-tree').beats[1].actual.objects.tree);
   const saved=JSON.parse(await readFile(new URL('../docs/SCENE_EVALUATION.json',import.meta.url),'utf8'));

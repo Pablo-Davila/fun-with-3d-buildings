@@ -88,11 +88,8 @@ test('a raised pickup still plays the kneel, and a table is still too large to h
   assert.equal(table.status, 'ready');
   const held = await prepareWork(table.intent, get);
   try {
-    assert.equal(held.result.status, 'pass');
-    assert.equal(held.held, false);
-    held.pose(held.eventPhase * held.duration);
-    assert.equal(held.held, true);
-    held.pose(0);
+    assert.equal(held.result.status, 'declined');
+    assert.equal(held.result.reason, 'object_too_large');
     assert.equal(held.held, false);
   } finally { held.dispose(); }
 });
@@ -140,7 +137,7 @@ test('distance, height and direction change where the same action sends the obje
   try {
     levelKick.pose(0);
     const ground = levelKick.target.position.y;
-    const crest = rig => { rig.pose(rig.duration * .37); return rig.target.position.y; };
+    const crest = rig => { rig.pose(rig.duration * (rig.eventPhase + .25)); return rig.target.position.y; };
     const levelRise = crest(levelKick);
     assert.ok(levelRise > ground + .2, 'a normal kick rises');
     assert.ok(crest(highKick) > levelRise + .4, 'a high kick rises further');

@@ -1,3 +1,4 @@
+import {passengerSeat,movePassenger,dismountPassengers} from './riding.js';
 import * as THREE from 'three';
 import {inferSeat} from './profile-fit.js';
 import {RIGS} from './retarget.js';
@@ -59,7 +60,7 @@ export function layoutSubjects(subjects, order, stage, {room = 16, anchors = new
       x += prints[i].width + gap;
       if (!subject.interaction && !anchors.has(subject.def.id)) subject.home.set(THREE.MathUtils.lerp(auto, side.value * half * 1.15, side.weight), 0, -back + depth.value * Math.max(1.5, half * .6) * depth.weight);
       const rest = .35 * Math.sign(-subject.home.x || 1);
-      subject.heading = subject.def.travel === 'line' && subject.plan.travel > .5
+      if(!anchors.has(subject.def.id))subject.heading = subject.def.travel === 'line' && subject.plan.travel > .5
         ? (facing.weight > .3 ? facing.yaw : Math.PI / 2)
         : rest + angleBetween(rest, facing.yaw) * facing.weight;
     }
@@ -79,7 +80,7 @@ export function layoutSubjects(subjects, order, stage, {room = 16, anchors = new
     const other = holder(subject);
     if (other && depth < present.length) relate(other, depth + 1);
     done.add(subject);
-    if (!other || anchors.has(subject.def.id) || subject.interaction) return;
+    if (!other || !subject.plan.on&&(anchors.has(subject.def.id)||subject.interaction)) return;
     const yaw = other.heading, mine = subject.footprint, theirs = other.footprint;
     if (subject.plan.on) {
       // On top: on the holder's broadest upward surface (a desk's top, a sofa's cushions).
@@ -90,8 +91,12 @@ export function layoutSubjects(subjects, order, stage, {room = 16, anchors = new
       const top = surfaceOf(other), scale = other.plan.scale;
       const { x, z } = shareSurface(top, scale, group.map(s => s.footprint))[group.indexOf(subject)];
       // Kept in the holder's own frame, so a boat or a horse carries them as it moves.
-      subject.aboard = { x, y: top.y * scale, z };
-      subject.home.set(other.home.x + Math.cos(yaw) * x + Math.sin(yaw) * z, other.home.y + other.elevation + top.y * scale, other.home.z - Math.sin(yaw) * x + Math.cos(yaw) * z);
+      if(subject.plan.passenger&&other.def.passengers&&!subject.passenger&&subject.instances[0])subject.passenger={id:other.def.id,elapsed:0,from:subject.instances[0].pivot.getWorldPosition(new THREE.Vector3())};
+      subject.passengerSlot=group.indexOf(subject);
+      subject.aboard = (subject.plan.passenger&&passengerSeat(subject,other,group.indexOf(subject)))||{ x, y: top.y * scale, z };
+      subject.ridingPose=subject.plan.passenger?other.def.passengers?.pose:undefined;
+      const at=subject.plan.passenger&&other.def.passengers?subject.aboard:{x,y:top.y*scale,z};
+      subject.home.set(other.home.x+Math.cos(yaw)*at.x+Math.sin(yaw)*at.z,other.home.y+other.elevation+at.y,other.home.z-Math.sin(yaw)*at.x+Math.cos(yaw)*at.z);
       subject.heading = yaw;
     } else {
       // Beside: off the holder's front, back, left or right, by both half-extents, turned
@@ -111,7 +116,7 @@ export function layoutSubjects(subjects, order, stage, {room = 16, anchors = new
   // Turned toward the subject Jev says it faces.
   for (const subject of present) {
     const other = subject.plan.faces && subjects.get(subject.plan.faces);
-    if (!other || other === subject || other.leaving || subject.interaction || (subject.def.travel === 'line' && subject.plan.travel > .5)) continue;
+    if (!other || other === subject || other.leaving || anchors.has(subject.def.id) || subject.interaction || (subject.def.travel === 'line' && subject.plan.travel > .5)) continue;
     const dx = other.home.x - subject.home.x, dz = other.home.z - subject.home.z;
     if (Math.hypot(dx, dz) > 1e-3) subject.heading = Math.atan2(dx, dz);
   }
@@ -125,7 +130,8 @@ const angleBetween = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to -
 
 // Someone on or in another subject keeps that spot while it sails, drives or walks.
 // The offset is in the holder's frame (see layoutSubjects). Holders are moved first.
-export function rideAlong(subjects) {
+export function rideAlong(subjects,dt=1/60) {
+  dismountPassengers(subjects,dt);
   const withId = s => s.plan?.on || (s.plan?.by?.along ? s.plan.by.target : null);
   const riding = [...subjects.values()].filter(s => s?.aboard && withId(s) && !s.leaving);
   const depth = s => { let n = 0, id = withId(s); while (id && n < 8) { n++; id = withId(subjects.get(id) ?? {}); } return n; };
@@ -134,10 +140,12 @@ export function rideAlong(subjects) {
   for (const subject of riding) {
     const holder = subjects.get(withId(subject)), seat = holder?.instances?.[0]?.pivot;
     if (!holder || holder.leaving || !seat) continue;
+    if(subject.plan.passenger&&holder.def?.passengers?.pose==='straddle')subject.aboard=passengerSeat(subject,holder,subject.passengerSlot??0);
     local.set(subject.aboard.x, subject.aboard.y, subject.aboard.z);
     seat.updateWorldMatrix(true, false);
     seat.localToWorld(local);
     seat.getWorldQuaternion(world);
+    if(subject.plan.passenger&&subject.plan.on&&holder.def?.passengers){movePassenger(subject,local,world,dt);continue;}
     const sitting = subject.state?.clips?.sit ?? 0, hipsName = RIGS[subject.def?.rig]?.hips;
     for (const instance of subject.instances) {
       const pivot = instance.pivot;

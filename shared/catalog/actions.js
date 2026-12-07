@@ -132,7 +132,7 @@ export const HUMANOID_ACTIONS = {
   fish: a('ual2', 'Fish_Cast_Idle_Loop', 'fishing with a rod'),
   drive: a('ual1', 'Driving_Loop', 'sitting and steering, driving'),
   lantern: a('ual2', 'Idle_Lantern_Loop', 'holding up a lantern'),
-  hit: a('ual1', 'Hit_Chest', 'getting hit, recoiling'),
+  hit: a('ual1', 'Hit_Chest', 'getting hit, recoiling', { once: true, recover: true }),
   roll: a('ual1', 'Roll', 'rolling on the ground'),
   death: a('ual1', 'Death01', 'collapsing, dying', { once: true }),
 };

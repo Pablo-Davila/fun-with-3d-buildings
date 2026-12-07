@@ -80,9 +80,9 @@ export const SCENE_CASES = [
     beat('grasp','A farmer picks up an apple from a wooden crate.',[pickup()],{},[phase('completed'),holding(),rendered('person','fruit','crate')]),
     beat('hold','The farmer has picked up the apple from the wooden crate and keeps holding it.',[pickup()],{},[holding(),loads(1)]),
   ]),
-  scenario('ground-pickup','Ground fruit rises to the hand when the kneel falls short',[person(),fruit()],[
+  scenario('ground-pickup','Ground fruit is reached by deepening the kneel',[person(),fruit()],[
     beat('grasp','A farmer picks up an apple from the ground.',[pickup(null)],{},[phase('completed'),holding()]),
-  ],{note:'The kneel falls short of an apple on the ground, so the apple rises the rest of the way into the hand as it reaches down.'}),
+  ],{note:'The kneel is deepened with planted feet; the apple stays on the ground until hand contact.'}),
   scenario('mannequin-pickup','Real Mixamo pickup and persistent ownership',[person('mannequin'),fruit(),crate()],[
     beat('grasp','A mannequin picks up an apple from a wooden crate.',[pickup()],{},[holding(),phase('completed')]),
   ]),

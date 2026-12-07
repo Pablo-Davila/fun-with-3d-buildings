@@ -1,9 +1,36 @@
 import * as THREE from 'three';
 import {byId,HUMANOID_ACTIONS,HUMANOID_SOURCES} from '../../shared/catalog/index.js';
 import {profileFiles} from '../../shared/interaction-profiles.js';
-import {createGiveRig,createProfileRig,fitProfile} from './profile-fit.js';
+import {createGiveRig,createProfileRig,fitProfile,reachGround} from './profile-fit.js';
 import {createCarryRig} from './carry-fit.js';
 import {createTreeFall,treeStateFiles,createTreeStateRig} from './tree-state.js';
+import {describeRig,describeSubject,retarget} from './retarget.js';
+
+function addKickReaction(rig,assets){
+  if(!assets.reactionAnimations)return;
+  const def=byId.get(rig.scenario.targetId),source=HUMANOID_SOURCES[HUMANOID_ACTIONS.hit.from];
+  const clips=['idle','hit'].map(name=>{
+    const spec=HUMANOID_ACTIONS[name],clip=retarget(assets.reactionAnimations.animations.find(c=>c.name===spec.clip),
+      describeRig(assets.reactionAnimations,source.rig,source.rest),describeSubject(assets.target,def));
+    clip.name=name;return clip;
+  });
+  const instance=rig.prop.instances[0],actions=Object.fromEntries(clips.map(clip=>[clip.name,instance.mixer.clipAction(clip).play()]));
+  const pose=rig.pose,event=rig.eventPhase*rig.duration,hitDuration=clips.find(c=>c.name==='hit').duration;
+  const home=rig.target.position.clone();
+  rig.duration=Math.max(rig.duration,event+hitDuration);
+  rig.eventPhase=event/rig.duration;
+  rig.pose=time=>{
+    pose(time);
+    const shove=rig.target.position.clone().sub(home);
+    if(shove.length()>.45)rig.target.position.copy(home).add(shove.setLength(.45));
+    rig.target.rotation.y=Math.PI;
+    const elapsed=time-event,reacting=elapsed>=0&&elapsed<hitDuration;
+    for(const [name,action] of Object.entries(actions))action.reset().setEffectiveWeight(name===(reacting?'hit':'idle')?1:0).play();
+    instance.mixer.setTime(reacting?elapsed:0);rig.root.updateMatrixWorld(true);
+    rig.reaction.active=reacting;
+  };
+  rig.reaction={event,duration:hitDuration};rig.pose(0);
+}
 
 // Shared by the browser and offline evaluator: one actual execution adapter.
 // Loaders differ (browser textures versus offline geometry), not the controller.
@@ -42,6 +69,34 @@ function feetOnFurniture(rig){
     const foot=rig.bone(name).getWorldPosition(new THREE.Vector3());
     return foot.x>box.min.x+.08&&foot.x<box.max.x-.08&&foot.z>box.min.z+.08&&foot.z<box.max.z-.08;
   });
+}
+
+// Deepen an otherwise valid kneel to the prop's height, keeping the feet planted.
+// The ordinary fit still decides contact/attachment; a failed fit stays a failure.
+function deepenPickup(rig){
+  const event=rig.eventPhase*rig.duration;
+  rig.rawPose(event);
+  const drop=rig.palm().y-rig.contactPoint.y;
+  if(!(drop>0&&drop<rig.person.size.y*(rig.scenario.actorScale??1)*.35))return;
+  const sole=Math.min(...['leftFoot','rightFoot'].map(k=>rig.bone(k).getWorldPosition(new THREE.Vector3()).y));
+  const raw=rig.rawPose;
+  let restore=[];
+  rig.rawPose=time=>{
+    // A mixer need not rewrite unchanged tracks when sampling the same time twice.
+    for(const [bone,position,rotation] of restore){bone.position.copy(position);bone.quaternion.copy(rotation);}
+    raw(time);
+    restore=['hips','leftUpperLeg','leftLowerLeg','leftFoot','rightUpperLeg','rightLowerLeg','rightFoot'].map(k=>{
+      const bone=rig.bone(k);return [bone,bone.position.clone(),bone.quaternion.clone()];
+    });
+    const weight=THREE.MathUtils.smoothstep(time,0,event)*(1-THREE.MathUtils.smoothstep(time,event,rig.duration));
+    const hips=rig.bone('hips'),point=hips.getWorldPosition(new THREE.Vector3());
+    point.y-=drop*weight;hips.position.copy(hips.parent.worldToLocal(point));
+    rig.root.updateMatrixWorld(true);
+    reachGround(rig.bone,foot=>foot.clone().setY(sole));
+    rig.root.updateMatrixWorld(true);
+  };
+  fitProfile(rig,'fit');
+  rig.pose(0);
 }
 
 // A kneel that misses, an object larger than the hand, or a stance that would put the
@@ -133,12 +188,16 @@ export async function prepareWork(intent,load){
   const rig=createProfileRig(assets,intent);
   try{
     fitProfile(rig,'fit');
+    if(intent.profile==='grasp'&&rig.result?.status==='fail')deepenPickup(rig);
+    if(intent.profile==='grasp'&&rig.result?.status==='pass'&&feetOnFurniture(rig))
+      rig.result={...rig.result,status:'fail',reason:'feet_on_furniture'};
     const short=rig.result?.status==='fail'&&!rig.pedestal;
-    const missed=rig.result?.status==='fail'||rig.result?.reason==='object_too_large'||rig.result?.status==='pass'&&feetOnFurniture(rig);
+    const missed=rig.result?.status==='fail'||rig.result?.status==='pass'&&feetOnFurniture(rig);
     if(intent.profile==='grasp'&&short)reachMissedPickup(rig);
-    else if(intent.profile==='grasp'&&missed)holdMissedPickup(rig);
+    else if(intent.profile==='grasp'&&missed&&rig.result?.status!=='declined')holdMissedPickup(rig);
     if(intent.profile==='support'&&rig.result?.status==='pass')sitDown(rig);
     if(intent.profile==='strike')rig.fall=createTreeFall(rig.target,{actorPosition:rig.actor.pivot.getWorldPosition(new THREE.Vector3())});
+    if(intent.profile==='kick')addKickReaction(rig,assets);
     return rig;
   }catch(error){rig.dispose();throw error;}
 }

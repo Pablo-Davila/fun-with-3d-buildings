@@ -45,7 +45,7 @@ test('Jev pipeline carries relations, including newly arriving targets', async (
       const answers = Object.fromEntries(Object.entries(questions).map(([key, q]) => {
         if (q.type === 'noul') return [key, { type: q.type, noul: ['fox.present', 'horse.present', 'cast.animals/mammals.any'].includes(key) ? .99 : 0 }];
         if (q.type === 'score') return [key, { type: q.type, score: 2 }];
-        const value = key === 'fox.interaction' ? 'follow' : key === 'fox.target' ? 'horse' : Object.keys(q.criteria)[0];
+        const value = key === 'fox.interaction' ? 'follow' : key === 'fox.target' ? (q.criteria.horse?'horse':'none') : Object.keys(q.criteria)[0];
         assert.ok(Object.hasOwn(q.criteria, value));
         return [key, choice(value)];
       }));
@@ -56,6 +56,7 @@ test('Jev pipeline carries relations, including newly arriving targets', async (
     // The mammals' models, then who each of the two animals plays, then the arrivals' details;
     // details ride along in the first request once on stage (the roles, answered none here, are asked again).
     assert.equal(calls.length, [4, 3, 2][active.length]);
+    if(active.length===1){assert.ok(!calls[0]['fox.target'].criteria.horse);assert.ok(calls.at(-1)['fox.target'].criteria.horse);}
     assert.ok(calls.some(questions => 'fox.character' in questions && 'horse.character' in questions));
     assert.deepEqual(interpret(body.answers).subjects.find(s => s.id === 'fox').interaction, { kind: 'follow', target: 'horse' });
   }
@@ -242,4 +243,18 @@ test('ordinary movement is unchanged when there is no interaction', () => {
   for (let i = 0; i < 120; i++) for (const s of b.values()) s.update(1 / 60, i / 60, stage);
   assert.ok(pos(a.get('fox')).distanceTo(pos(b.get('fox'))) < 1e-9);
   dispose(a); dispose(b);
+});
+
+test('an approach follows the visible fitted target rather than its hidden catalog copy',()=>{
+ const map=actors(),fox=map.get('fox'),horse=map.get('horse');
+ const visible={x:3,z:0};
+ const fittedStage={...stage,positionOf:id=>id==='horse'?visible:undefined};
+ for(let i=0;i<1600;i++){
+  // A hidden copy still has an obsolete free-travel animation.
+  pos(horse).set(50+i*.02,0,50);
+  updateInteractions(map,1/60,fittedStage);fox.update(1/60,i/60,stage);
+ }
+ assert.equal(fox.interaction.arrived,true);
+ assert.ok(Math.abs(Math.hypot(pos(fox).x-visible.x,pos(fox).z-visible.z)-safe(map))<.04);
+ dispose(map);
 });

@@ -383,13 +383,21 @@ export function createProfileRig(assets,c) {
     const side=new THREE.Vector3().crossVectors(UP,forward),lateral=foot.clone().sub(centre).dot(side),s=target.scale.y;
     return centre.addScaledVector(forward,footrest.reach*s).addScaledVector(side,lateral).setY(ground+footrest.height*s+sole());
   };
+  let beforeIK=[];
   const rawPose=time=>{
+    // Constant animation tracks can skip rewriting a bone. Undo the preceding
+    // IK solve before sampling, otherwise repeated samples bend an already bent leg.
+    for(const [joint,rotation] of beforeIK)joint.quaternion.copy(rotation);
     actor.mixer.setTime(Math.max(0,Math.min(clip.duration-1e-6,time)));root.updateMatrixWorld(true);
-    if(c.profile==='support'&&profile.footSupport==='ground'){reachGround(bone,footTarget);root.updateMatrixWorld(true);}
+    if(c.profile==='support'&&profile.footSupport==='ground'){
+      beforeIK=['leftUpperLeg','leftLowerLeg','leftFoot','rightUpperLeg','rightLowerLeg','rightFoot']
+        .map(name=>bone(name)).filter(Boolean).map(joint=>[joint,joint.quaternion.clone()]);
+      reachGround(bone,footTarget);root.updateMatrixWorld(true);
+    }
   };
   const recoil=prop.instances[0].actions.hit;
   if(recoil){recoil.setLoop(THREE.LoopOnce,1);recoil.clampWhenFinished=true;recoil.setEffectiveWeight(0);}
-  const rig={root,actor,target,person,prop,pedestal,scenario:c,profile,duration:clip.duration,rawPose,palm,foot,hips,bone,pose:rawPose,footTarget,recoil,once:['kick','water','push','throw','give','punch'].includes(c.profile)};
+  const rig={root,actor,target,person,prop,pedestal,scenario:c,profile,duration:clip.duration,rawPose,palm,foot,hips,bone,pose:rawPose,footTarget,recoil,once:['kick','water','push','throw','give','punch','hug'].includes(c.profile)};
   rig.effector=()=>c.profile==='kick'?foot():c.profile==='support'?hips():palm();
   rig.dispose=()=>{person.dispose();prop.dispose();pedestal?.dispose();};
   return rig;
@@ -547,11 +555,11 @@ export function fitProfile(rig,method) {
   const span=full=>!Number.isFinite(full)?ordinary*reach:reach>=2?full*.92:reach>=.9?full*.75:Math.min(full*.75,ordinary*reach);
   rig.placeDestination=(x,z)=>{aim={x,z};};
   if(c.profile==='kick'||c.profile==='push'||c.profile==='punch'){
-    const base=rig.pose,home=rig.target.position.clone(),shove=maxGap<=Math.max(rig.profile.gapLimit,.45);
+    const base=rig.pose,home=rig.target.position.clone(),shove=maxGap<=Math.max(rig.profile.gapLimit,.45),clipDuration=rig.duration;
     rig.pose=time=>{
       base(time);
       rig.target.position.copy(home);
-      const u=Math.min(1,Math.max(0,(time/rig.duration-.12)/.5));
+      const u=Math.min(1,Math.max(0,(time/clipDuration-(c.profile==='kick'?phase:.12))/(c.profile==='kick'?Math.min(.5,1-phase):.5)));
       if(rig.recoil){
         rig.recoil.setEffectiveWeight(u>0?1:0);
         rig.recoil.play();
@@ -585,7 +593,7 @@ export function fitProfile(rig,method) {
       const full=aim?Math.hypot(aim.x-from.x,aim.z-from.z):undefined;
       const u=Math.min(1,(time-release)/.6);
       rig.target.position.copy(from).addScaledVector(heading(from),span(full)*u);
-      rig.target.position.y=from.y+Math.sin(u*Math.PI)*rise;rig.held=u<1;
+      rig.target.position.y=THREE.MathUtils.lerp(from.y,initial.p.y,u)+Math.sin(u*Math.PI)*rise;rig.held=u<1;
     };
   }
   if(c.profile==='give'){
@@ -599,9 +607,17 @@ export function fitProfile(rig,method) {
     // The extended hand stops short of the receiver, at the hand across from it.
     const gap=arm+.3;
     const scale=c.actorScale??1,stride=1.8*Math.max(scale,.5);
-    const walkTime=walkAction?stride/Math.max(.4,(rig.person.def.clips?.walk?.speed??HUMANOID_ACTIONS.walk.speed)*scale):0;
+    let walkTime=walkAction?stride/Math.max(.4,(rig.person.def.clips?.walk?.speed??HUMANOID_ACTIONS.walk.speed)*scale):0;
     rig.approach=walkTime;rig.handoff=walkTime+release;rig.duration=walkTime+clipDuration;
-    let releaseFrom=null;
+    let releaseFrom=null,achievedStart=null;
+    rig.placeActor=(x,z)=>{
+      achievedStart=new THREE.Vector3(x,0,z);
+      const dest=aim?new THREE.Vector3(aim.x,0,aim.z):meet.clone().addScaledVector(facing,gap);
+      const line=dest.clone().sub(achievedStart).normalize();
+      const stop=dest.clone().addScaledVector(line,-gap);
+      walkTime=walkAction?achievedStart.distanceTo(stop)/Math.max(.4,(rig.person.def.clips?.walk?.speed??HUMANOID_ACTIONS.walk.speed)*scale):0;
+      rig.approach=walkTime;rig.handoff=walkTime+release;rig.duration=walkTime+clipDuration;
+    };
     const holdAt=()=>fingerTip(rig.actor.model,rig.person.def.rig,'left')??hand.getWorldPosition(V());
     const receiveAt=()=>{
       const who=rig.receiver;if(!who)return null;
@@ -632,7 +648,7 @@ export function fitProfile(rig,method) {
       const dest=aim?new THREE.Vector3(aim.x,0,aim.z):meet.clone().addScaledVector(facing,gap);
       const line=dest.clone().sub(meet);line.y=0;
       if(line.lengthSq()<1e-6)line.copy(facing);else line.normalize();
-      const stop=dest.clone().addScaledVector(line,-gap),start=stop.clone().addScaledVector(line,-stride);
+      const stop=dest.clone().addScaledVector(line,-gap),start=achievedStart??stop.clone().addScaledVector(line,-stride);
       const walked=walkTime<=0?1:Math.min(1,Math.max(0,time)/walkTime);
       actorPivot.position.copy(start).lerp(stop,walked);
       actorPivot.rotation.y=Math.atan2(line.x,line.z);

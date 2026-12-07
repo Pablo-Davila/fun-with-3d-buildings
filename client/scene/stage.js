@@ -3,7 +3,12 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { byId } from '/shared/catalog/index.js';
 import { sure } from '/shared/interpret.js';
 import { Subject, setupLoader, trackRadius } from './subject.js';
+import {avoidFreeTravel} from './navigation.js';
 import {updateInteractions} from './interaction.js';
+import {placeParticipant,placeObject,releaseTool} from './sentence-loop.js';
+import {createPropAttachments} from './prop-attachments.js';
+import {RIGS} from './retarget.js';
+import {placeWorkRig,copyBonePose,pairView} from './work-placement.js';
 import {continuingParticipants, layoutSubjects, rideAlong} from './layout.js';
 import { WIND_DIRECTION, windSpeed, GUST, LIGHT_PRESETS, SUN_LUX, SHOT_PRESETS, SHOT_FLOOR, LENS_FOV, blendPresets, motionUniforms } from './effects.js';
 import { createPost } from './post.js';
@@ -109,7 +114,10 @@ const SLOW_FRAME = 1 / 45, FAST_FRAME = 1 / 58, RESOLUTION_STEP = .25, RESOLUTIO
 export async function createStage(canvas) {
   // three.js's WebGPU renderer (WebGL 2 where the browser has no WebGPU).
   const renderer = new THREE.WebGPURenderer({ canvas, antialias: true });
-  await renderer.init();
+  let startup;
+  try {
+    await Promise.race([renderer.init(),new Promise((_,reject)=>{startup=setTimeout(()=>reject(Error('The browser could not start the 3D renderer. Check hardware acceleration and WebGL support, then reload.')),15000);})]);
+  } finally { clearTimeout(startup); }
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.shadowMap.enabled = true;
@@ -258,17 +266,36 @@ export async function createStage(canvas) {
   let plan = null, order = [], anchors = new Set();
   // A fitted interaction rig replaces the catalog copies of its participants.
   let workRoot = null, workAnchor = null, workRig = null, workTick = () => {};
+  let holding = {}, actorOffset = null, placedWork=false;
   // paused: nothing moves (dt 0); hidden: the scene is covered, so changes take effect at once.
   let paused = false, hidden = false;
   let zoomed = null;   // resolves once the start screen's camera is down in the book's page (zoomIntro)
   let introPage = null;   // the start screen's close view of its page (intro.closeView), as last framed
   const snapshots = [];
   const workHidden = new Set();
+  const liveNode = id => {
+    if(workHidden.has(id)){
+      if(id===workRig?.scenario.actorId)return workRig.actor?.pivot;
+      if(id===workRig?.scenario.targetId)return workRig.target;
+      if(id===workRig?.scenario.destination)return workRig.receiver?.instances[0]?.pivot??workRig.destination;
+    }
+    return subjects.get(id)?.instances[0]?.pivot;
+  };
+  const attachments = createPropAttachments({itemNode:liveNode,
+    visibleItem:id=>workHidden.has(id)?null:subjects.get(id)?.instances[0]?.pivot,
+    handNode:id=>{
+      const subject=subjects.get(id);
+      const instance=workHidden.has(id)&&id===workRig?.scenario.actorId?workRig.actor:
+        workHidden.has(id)&&id===workRig?.scenario.destination&&workRig.receiver?workRig.receiver.instances[0]:subject?.instances[0];
+      const name=RIGS[subject?.def.rig]?.rightHand;
+      return name?instance?.model.getObjectByName(name):instance?.pivot;
+    },
+  });
   function syncWork() {
     for (const [id, subject] of subjects) if (subject?.root) subject.root.visible = !workHidden.has(id);
     const anchor = workAnchor && subjects.get(workAnchor);
     // The rig stands in for its anchor (the seat sat on), so it goes and turns where that would.
-    if (workRoot && anchor?.home) {
+    if (workRoot && anchor?.home && !placedWork) {
       // Standing fits keep their feet on the ground. The rig already raises an object
       // onto a pedestal; adding that height again lifts the person onto the table.
       // Sitting uses the seat's own height, including a seat that itself rests on something.
@@ -276,6 +303,7 @@ export async function createStage(canvas) {
       const y = (anchor.root?.position.y ?? 0) + (seated ? anchor.state.y : 0);
       workRoot.position.set(anchor.state.x, y, anchor.state.z);
       workRoot.rotation.y = anchor.state.yaw;
+      if(actorOffset)workRoot.position.sub(actorOffset.clone().applyAxisAngle(new THREE.Vector3(0,1,0),workRoot.rotation.y));
       const place = workRig?.scenario?.destination && subjects.get(workRig.scenario.destination);
       if (place?.home && workRig.placeDestination) {
         workRoot.updateMatrixWorld(true);
@@ -330,15 +358,22 @@ export async function createStage(canvas) {
   }
 
   // `page` identifies what is shown ({ story, index }); the reader's view holds while it stays the same.
-  function apply(next, page = null) {
+  let fixedAzimuth=null;
+  function apply(next, page = null, {preserveLayout=false,preserveCamera=preserveLayout} = {}) {
+    // Preserve the viewing angle, while the normal camera can still track action.
+    if(!preserveCamera)fixedAzimuth=null;
     // A saved page may name models the catalog no longer has; they are left out.
     next = { ...next, subjects: next.subjects.filter(s => byId.has(s.id)) };
     const samePage = shown?.story === page?.story && shown?.index === page?.index;
     if (!samePage) for (const subject of subjects.values()) if (subject) subject.interaction = null;
-    anchors = samePage ? continuingParticipants(subjects, next) : new Set();
+    anchors = preserveLayout ? new Set(subjects.keys()) : samePage ? continuingParticipants(subjects, next) : new Set();
+    // Afloat travel is an explicit placement change, not an unrelated reflow.
+    for(const p of next.subjects){const old=subjects.get(p.id);
+      if(old?.def.bob&&p.afloat>.5&&((old.plan.afloat??1)<=.5||old.onWater===false&&p.travel>.5))anchors.delete(p.id);
+    }
     plan = next;
     shown = page;
-    if (!samePage) pagesShown++;
+    if(!samePage&&!preserveLayout)pagesShown++;
     aside = null;
     if (held && (held.story !== page?.story || held.index !== page?.index)) hold(null);
     // The likeliest sky (the answer's other options are doubt, not a mix: half sunset, half
@@ -358,6 +393,12 @@ export async function createStage(canvas) {
       else if (subject) {
         subject.leaving = false;
         subject.setPlan(subjectPlan);
+        if(!preserveLayout){
+          subject.navigation=null;
+          // A scene cut places this cast afresh; it is not an in-world dismount
+          // from a carrier left behind in another scene or a discarded draft.
+          if(!subjectPlan.on){subject.passenger=null;subject.alighting=null;subject.mounted=false;}
+        }
         if (subject.def.forms && subjectPlan.form !== subject.form) addSubject(subjectPlan);
       }
     }
@@ -452,6 +493,7 @@ export async function createStage(canvas) {
     for (const s of cast) { const box = boundsOf(s); if (box) castBox.union(box); }
     if (castBox.isEmpty()) castBox.set(new THREE.Vector3(-1.5, 0, -1), new THREE.Vector3(1.5, 1.8, 1));
     const mainBox = (main && boundsOf(main)) ?? castBox.clone();
+    if(workRig?.scenario.profile==='hug')for(const id of [workRig.scenario.actorId,workRig.scenario.targetId]){const s=subjects.get(id),box=s&&boundsOf(s);if(box)mainBox.union(box);}
 
     // A move plays only as far as Jev is sure of it; otherwise the camera holds still.
     const t = time - moveStarted, ease = THREE.MathUtils.smoothstep(t, 0, 12);
@@ -459,7 +501,15 @@ export async function createStage(canvas) {
     // Side: the likeliest side answer, round the way the main subject faces (left and right are
     // opposite, so a mean of the answers would cancel them out), then orbit and pan turn it over time.
     const [side] = Object.entries(cam.side).reduce((a, b) => (b[1] > a[1] ? b : a), ['front', 0]);
-    goal.side = (main?.heading ?? 0) + CAMERA_AZIMUTH[side];
+    const fitted=main&&workHidden.has(main.def.id)?liveNode(main.def.id):null;
+    const facing=fitted?.getWorldDirection(new THREE.Vector3());
+    const requestedSide=(facing?Math.atan2(facing.x,facing.z):main?.heading??0) + CAMERA_AZIMUTH[side];
+    if(main&&fixedAzimuth==null)fixedAzimuth=requestedSide;
+    goal.side = fixedAzimuth??requestedSide;
+    if(workRig?.scenario.profile==='hug'){
+      const a=workRig.actor.pivot.getWorldPosition(new THREE.Vector3()),b=workRig.target.getWorldPosition(new THREE.Vector3());
+      goal.side=fixedAzimuth=pairView(goal.side,a,b);
+    }
     const azimuth = goal.side + (m.orbit ?? 0) * ORBIT_ARC * ease + (m.pan ?? 0) * .4 * Math.sin(t * .2);
     const reach = 1 + (m.push_in ?? 0) * (THREE.MathUtils.lerp(1.2, .7, ease) - 1) + (m.pull_back ?? 0) * (THREE.MathUtils.lerp(.75, 1.35, ease) - 1);
 
@@ -641,6 +691,7 @@ export async function createStage(canvas) {
     motionUniforms.uTime.value = time;
     motionUniforms.uWind.value = .08 + now.wind * 1.4 * gust;
 
+    stage.navigationIgnore=new Set([...workHidden,...Object.keys(holding)]);
     updateInteractions(subjects, dt, stage);
     workTick(dt);
     syncWork();
@@ -741,14 +792,19 @@ export async function createStage(canvas) {
       sources.push(...subject.sources());
       if (subject.gone) { subject.dispose(); subjects.delete(id); layout(); }
     }
-    rideAlong(subjects);
+    avoidFreeTravel(subjects,dt,stage.navigationIgnore);
+    rideAlong(subjects,dt);
+    attachments.set(holding);
+    attachments.sync();
     // Anything standing between the camera and the main subject turns see-through
     // (except the shoulder an over-the-shoulder shot looks past), and anything the
     // camera is inside disappears.
     if (goal.main?.instances.length) {
       // Rays to the middle and near the top of each of its first few copies.
       const points = goal.main.instances.slice(0, 3).flatMap(instance => {
-        const own = goal.main.instanceBox(instance), middle = own.getCenter(new THREE.Vector3());
+        const own = workHidden.has(goal.main.def.id)?boundsOf(goal.main):goal.main.instanceBox(instance);
+        if(!own)return [];
+        const middle = own.getCenter(new THREE.Vector3());
         return own.isEmpty() ? [] : [middle, middle.clone().setY(own.max.y * .9)];
       });
       const rays = points.map(point => [new THREE.Ray(camera.position, point.clone().sub(camera.position).normalize()), camera.position.distanceTo(point), point]);
@@ -846,13 +902,32 @@ export async function createStage(canvas) {
     // The rig shows once its shaders are compiled, so its first frame doesn't stall; until
     // then the models it stands in for stay in view.
     mountWork(rig, { hide = [], anchor = null } = {}) {
+      if(workRig){
+        placeParticipant(subjects.get(workRig.scenario.actorId),workRig.actor?.pivot);
+        const target=subjects.get(workRig.scenario.targetId);
+        if(target?.def.actions==='humanoid')placeParticipant(target,workRig.target);
+        else placeObject(target,workRig.target);
+        if(workRig.receiver)placeParticipant(subjects.get(workRig.scenario.destination),workRig.receiver.instances[0]?.pivot);
+      }
       if (workRoot) workRoot.removeFromParent();
+      const actor=rig&&subjects.get(rig.scenario.actorId)?.instances[0]?.pivot;
+      const target=rig&&subjects.get(rig.scenario.targetId)?.instances[0]?.pivot;
+      const destination=rig&&subjects.get(rig.scenario.destination)?.instances[0]?.pivot;
       const root = workRoot = rig?.root ?? null;
       workRig = rig ?? null;
       workAnchor = anchor;
+      placedWork=false;
+      actorOffset=rig&&anchor===rig.scenario.actorId?rig.actor.pivot.position.clone().setY(0):null;
       workHidden.clear();
       syncWork();
       if (!root) return Promise.resolve();
+      if(rig.actor?.pivot&&actor&&target){
+        placeWorkRig(rig,{actor,target,destination,held:anchor===rig.scenario.actorId});placedWork=true;
+        if(rig.receiver&&destination){
+          copyBonePose(destination.children[0],rig.receiver.instances[0].model);
+          rig.receiver.instances[0].pivot.scale.copy(destination.scale);
+        }
+      }
       const show = () => {
         if (workRoot !== root) return;
         root.visible = true;
@@ -889,6 +964,24 @@ export async function createStage(canvas) {
       return new Promise(resolve => { const before = cut.now; cut.now = () => { before?.(); resolve(); }; });
     },
     setWorkTick(fn) { workTick = fn; },
+    reveal(id){for(const i of subjects.get(id)?.instances??[]){i.grow=0;i.pivot.scale.setScalar(0);}},
+    positionOf(id){return liveNode(id)?.getWorldPosition(new THREE.Vector3());},
+    participantState(id) {
+      const s=subjects.get(id),shown=liveNode(id);
+      const node=shown||s?.instances[0]?.pivot,direction=node?.getWorldDirection(new THREE.Vector3());
+      return s?{onWater:s.onWater,onSea:s.onSea,avoiding:Boolean(s.navigation?.active||s.interaction?.route?.path?.length),carrier:s.passenger?.id??null,mounted:Boolean(s.mounted&&s.plan.on),alighting:Boolean(s.alighting),count:s.instances.length,position:node?.getWorldPosition(new THREE.Vector3()).toArray(),yaw:direction?Math.atan2(direction.x,direction.z):null,interaction:s.interaction}:null;
+    },
+    cameraState(){return {position:camera.position.toArray(),target:orbit.target.toArray(),fov:camera.fov};},
+    get workVisible(){return !workRoot||workRoot.visible;},
+    setHolding(next){holding={...next};attachments.set(holding);attachments.sync();},
+    releaseTool(id){
+      const subject=subjects.get(id);
+      if(!subject)throw Error('The released object is not in the scene.');
+      if(workRig?.grip&&id==='axe')releaseTool(workRig,subject);
+      else {const node=liveNode(id)??subject.instances[0]?.pivot;placeParticipant(subject,node);if(workRig?.scenario.targetId===id)workRig.target.visible=false;}
+      delete holding[id];attachments.set(holding);
+      workHidden.delete(id);subject.root.visible=true;anchors.add(id);
+    },
     // Shows or hides the start screen (the floating book and its sky). It fades and eases in, or
     // with `instantly` (as the page loads) shows in full at once, the camera cut to its framing.
     setIntro(on, instantly = false) {
@@ -907,7 +1000,7 @@ export async function createStage(canvas) {
       offsetView();
     },
     // Gives the camera back to the scene's own framing after the reader moved it; it eases back.
-    followCamera: () => hold(null),
+    followCamera: () => {fixedAzimuth=null;hold(null);},
     // Shows the picture in a drawing style ('none' or 'pencil').
     setStyle(name) { style = name; },
     // Called with true when the reader takes the camera, false when the automatic camera returns.

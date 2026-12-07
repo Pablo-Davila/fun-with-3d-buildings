@@ -69,3 +69,9 @@ test('file names come from the first page of a single story', () => {
   assert.equal(storybookFileName([story('a', 'The Little Red Fox ran!')], 0), 'the-little-red-fox-ran-1970-01-01.json');
   assert.equal(storybookFileName([story('a', 'x'), story('b', 'y')], 0), 'storybook-1970-01-01.json');
 });
+
+test('an explicit scene break survives export/import without including rendered plans',()=>{
+ const original=story('cut','Another scene.');original.pages[0].sceneBreak=true;
+ const saved=storybookFile([original]),page=parseStorybook(saved).stories[0].pages[0];
+ assert.equal(page.sceneBreak,true);assert.equal(page.plan,null);assert.ok(!saved.includes('setting'));
+});

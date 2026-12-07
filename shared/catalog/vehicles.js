@@ -34,7 +34,8 @@ export default {
     car('tractor', 'tractor', 'farm tractor', 3.8, .55),
   ],
   'vehicles/boats': [
-    boat('sailboat', ships('BoatWSail'), 'small sailboat', 6, 3),
+    {...boat('sailboat', ships('BoatWSail'), 'small sailboat', 6, 3),
+      passengers:{pose:'stand',seats:[[.5,.257,-1.55],[-.5,.257,-1.55]]}},
     { ...boat('sailing_ship', downloaded('stylized_pirate_ship.glb', 'https://skfb.ly/o6Nu8', '"Stylized Pirate Ship" by Maksim Batyrev, CC BY 4.0'),
       'old wooden sailing ship (pirate ship)', 22, 4, 'stylized wooden'), drop: ['WaterPlane'], yaw: Math.PI / 2, cutout: true, twoSided: ['Mat_StylShip_SailsRope', 'Mat_StylShip_Elements'] },
     boat('viking_ship', ships('Viking_boat'), 'viking longship', 16, 4),

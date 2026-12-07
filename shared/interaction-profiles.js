@@ -67,6 +67,7 @@ export function profileFiles(c,byId,actions,sources) {
   const source=sources[actions[INTERACTION_PROFILES[c.profile].action].from];
   const form=c.form??(target.forms?.summer?'summer':Object.keys(target.forms??{})[0]);
   return {actor:actor.file,target:target.forms?target.forms[form].file:target.file,animations:source.file,
+    ...(c.profile==='kick'&&target.actions==='humanoid'?{reactionAnimations:sources[actions.hit.from].file}:{}),
     ...(c.profile==='strike'?{axe:byId.get('axe').file,idleAnimations:sources[actions.idle.from].file}:{}),
     ...(c.profile==='water'||c.profile==='throw'?{idleAnimations:sources[actions.idle.from].file}:{}),
     ...(c.profile==='give'&&c.destination?{receiver:byId.get(c.destination).file}:{}),

@@ -1,0 +1,318 @@
+{
+  "scope": "Language decisions and actual asset adapters; scene-only movement, framing, physics and visual quality are not certified.",
+  "reports": [
+    {
+      "variant": "original",
+      "at": "2026-12-07T00:01:29.882Z",
+      "results": [
+        {
+          "page": 1,
+          "checks": {
+            "sitAdapter": true,
+            "pickupAdapter": true,
+            "standingPrerequisite": false,
+            "heldApple": true
+          },
+          "blockingErrors": [],
+          "variantChangesIntent": false,
+          "visual": "unverified",
+          "notes": [
+            "Repeated pose samples now restore the pre-IK leg pose; princess seating passes real chair/bench/sofa checks. Opening camera obstruction remains a visual issue.",
+            "Pickup uses the upstream stylized reach fallback: the apple rises the remaining distance to the hand, rather than exact hand-to-ground contact."
+          ]
+        },
+        {
+          "page": 2,
+          "checks": {
+            "handoffAdapter": false,
+            "throwAdapter": false,
+            "kickAdapter": true,
+            "singleKnownOwner": false
+          },
+          "blockingErrors": [
+            {
+              "sentence": "Anna, the girl, gives the apple to Elsa, who is sitting by the campfire in the snowy mountains.",
+              "error": "girl must pick up apple before give."
+            },
+            {
+              "sentence": "Elsa throws the apple.",
+              "error": "ice_queen must pick up apple before throw."
+            }
+          ],
+          "variantChangesIntent": false,
+          "visual": "unverified",
+          "notes": []
+        },
+        {
+          "page": 3,
+          "checks": {
+            "beachOrCoast": true,
+            "approachBoat": false,
+            "movingBoat": true,
+            "night": true,
+            "storm": true
+          },
+          "blockingErrors": [],
+          "variantChangesIntent": false,
+          "visual": "unverified",
+          "notes": [
+            "Boarding is now explicit in the short script and uses a calibrated standing deck slot. Original wording did not request boarding."
+          ]
+        },
+        {
+          "page": 4,
+          "checks": {
+            "spellAnimation": false,
+            "snowmanAfterSpell": true,
+            "heavySnow": true
+          },
+          "blockingErrors": [
+            {
+              "sentence": "Elsa, the ice_queen, casts a magic spell.",
+              "error": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry, kick, punch, water, push, throw, give, hug, open."
+            }
+          ],
+          "variantChangesIntent": false,
+          "visual": "unverified",
+          "notes": [
+            "The spell uses an existing animation and the snowman is introduced on a later beat; there is no simulated snow construction."
+          ]
+        },
+        {
+          "page": 5,
+          "checks": {
+            "choppingAdapter": true,
+            "horse": true,
+            "twoRiderMountAndRide": false
+          },
+          "blockingErrors": [
+            {
+              "sentence": "Anna, the girl, mounts the horse.",
+              "error": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry, kick, punch, water, push, throw, give, hug, open."
+            },
+            {
+              "sentence": "Anna, the girl, rides the horse into the forest.",
+              "error": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry, kick, punch, water, push, throw, give, hug, open."
+            }
+          ],
+          "variantChangesIntent": false,
+          "visual": "unverified",
+          "notes": [
+            "A new character vignette cuts away from the snowman scene even in the same biome. Catalog-object avoidance is a ground-plane detour, not rigid-body physics."
+          ]
+        },
+        {
+          "page": 6,
+          "checks": {
+            "hugAdapter": true,
+            "beach": true,
+            "sunset": true,
+            "petals": false,
+            "fireflies": false
+          },
+          "blockingErrors": [],
+          "variantChangesIntent": false,
+          "visual": "unverified",
+          "notes": [
+            "Explicit dismount is needed in the tested short wording; the expander sometimes omits this prerequisite when given only a hug."
+          ]
+        }
+      ]
+    },
+    {
+      "variant": "candidate",
+      "at": "2026-12-07T00:13:15.709Z",
+      "results": [
+        {
+          "page": 1,
+          "checks": {
+            "sitAdapter": false,
+            "pickupAdapter": true,
+            "standingPrerequisite": false,
+            "heldApple": true
+          },
+          "blockingErrors": [],
+          "variantChangesIntent": true,
+          "visual": "unverified",
+          "notes": [
+            "Repeated pose samples now restore the pre-IK leg pose; princess seating passes real chair/bench/sofa checks. Opening camera obstruction remains a visual issue.",
+            "Pickup uses the upstream stylized reach fallback: the apple rises the remaining distance to the hand, rather than exact hand-to-ground contact."
+          ]
+        },
+        {
+          "page": 2,
+          "checks": {
+            "handoffAdapter": true,
+            "throwAdapter": true,
+            "kickAdapter": true,
+            "singleKnownOwner": true
+          },
+          "blockingErrors": [],
+          "variantChangesIntent": false,
+          "visual": "unverified",
+          "notes": []
+        },
+        {
+          "page": 3,
+          "checks": {
+            "beachOrCoast": true,
+            "approachBoat": true,
+            "movingBoat": true,
+            "night": true,
+            "storm": true
+          },
+          "blockingErrors": [],
+          "variantChangesIntent": false,
+          "visual": "unverified",
+          "notes": [
+            "Boarding is now explicit in the short script and uses a calibrated standing deck slot. Original wording did not request boarding."
+          ]
+        },
+        {
+          "page": 4,
+          "checks": {
+            "spellAnimation": true,
+            "snowmanAfterSpell": true,
+            "heavySnow": true
+          },
+          "blockingErrors": [],
+          "variantChangesIntent": false,
+          "visual": "unverified",
+          "notes": [
+            "The spell uses an existing animation and the snowman is introduced on a later beat; there is no simulated snow construction."
+          ]
+        },
+        {
+          "page": 5,
+          "checks": {
+            "choppingAdapter": true,
+            "horse": true,
+            "twoRiderMountAndRide": false
+          },
+          "blockingErrors": [],
+          "variantChangesIntent": true,
+          "visual": "unverified",
+          "notes": [
+            "A new character vignette cuts away from the snowman scene even in the same biome. Catalog-object avoidance is a ground-plane detour, not rigid-body physics."
+          ]
+        },
+        {
+          "page": 6,
+          "checks": {
+            "hugAdapter": true,
+            "beach": true,
+            "sunset": true,
+            "petals": true,
+            "fireflies": true
+          },
+          "blockingErrors": [],
+          "variantChangesIntent": false,
+          "visual": "unverified",
+          "notes": [
+            "Explicit dismount is needed in the tested short wording; the expander sometimes omits this prerequisite when given only a hug."
+          ]
+        }
+      ]
+    },
+    {
+      "variant": "short",
+      "at": "2026-12-07T04:17:47.480Z",
+      "results": [
+        {
+          "page": 1,
+          "checks": {
+            "sitAdapter": true,
+            "pickupAdapter": true,
+            "standingPrerequisite": true,
+            "heldApple": true
+          },
+          "blockingErrors": [],
+          "variantChangesIntent": false,
+          "visual": "unverified",
+          "notes": [
+            "Repeated pose samples now restore the pre-IK leg pose; princess seating passes real chair/bench/sofa checks. Opening camera obstruction remains a visual issue.",
+            "Pickup uses the upstream stylized reach fallback: the apple rises the remaining distance to the hand, rather than exact hand-to-ground contact."
+          ]
+        },
+        {
+          "page": 2,
+          "checks": {
+            "handoffAdapter": true,
+            "throwAdapter": true,
+            "kickAdapter": true,
+            "singleKnownOwner": true
+          },
+          "blockingErrors": [],
+          "variantChangesIntent": false,
+          "visual": "unverified",
+          "notes": []
+        },
+        {
+          "page": 3,
+          "checks": {
+            "beachOrCoast": false,
+            "approachBoat": true,
+            "movingBoat": true,
+            "night": true,
+            "storm": true
+          },
+          "blockingErrors": [],
+          "variantChangesIntent": false,
+          "visual": "unverified",
+          "notes": [
+            "Boarding is now explicit in the short script and uses a calibrated standing deck slot. Original wording did not request boarding."
+          ]
+        },
+        {
+          "page": 4,
+          "checks": {
+            "spellAnimation": true,
+            "snowmanAfterSpell": true,
+            "heavySnow": true
+          },
+          "blockingErrors": [
+            {
+              "sentence": "A snowman appears in the forest.",
+              "error": "Conjuring requires one identifiable catalog object."
+            }
+          ],
+          "variantChangesIntent": false,
+          "visual": "unverified",
+          "notes": [
+            "The spell uses an existing animation and the snowman is introduced on a later beat; there is no simulated snow construction."
+          ]
+        },
+        {
+          "page": 5,
+          "checks": {
+            "choppingAdapter": false,
+            "horse": true,
+            "twoRiderMountAndRide": true
+          },
+          "blockingErrors": [],
+          "variantChangesIntent": false,
+          "visual": "unverified",
+          "notes": [
+            "A new character vignette cuts away from the snowman scene even in the same biome. Catalog-object avoidance is a ground-plane detour, not rigid-body physics."
+          ]
+        },
+        {
+          "page": 6,
+          "checks": {
+            "hugAdapter": true,
+            "beach": true,
+            "sunset": true,
+            "petals": true,
+            "fireflies": true
+          },
+          "blockingErrors": [],
+          "variantChangesIntent": false,
+          "visual": "unverified",
+          "notes": [
+            "Explicit dismount is needed in the tested short wording; the expander sometimes omits this prerequisite when given only a hug."
+          ]
+        }
+      ]
+    }
+  ]
+}

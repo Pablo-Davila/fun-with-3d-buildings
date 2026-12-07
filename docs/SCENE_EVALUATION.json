@@ -1137,7 +1137,7 @@
     },
     {
       "id": "ground-pickup",
-      "title": "Ground fruit rises to the hand when the kneel falls short",
+      "title": "Ground fruit is reached by deepening the kneel",
       "objects": [
         {
           "id": "person",
@@ -1188,7 +1188,7 @@
         }
       ],
       "mode": "scene",
-      "note": "The kneel falls short of an apple on the ground, so the apple rises the rest of the way into the hand as it reaches down."
+      "note": "The kneel is deepened with planted feet; the apple stays on the ground until hand contact."
     },
     {
       "id": "mannequin-pickup",
@@ -2893,8 +2893,8 @@
             "holding": null,
             "geometry": {
               "status": "pass",
-              "gapM": 9.006673595595123e-16,
-              "cycleDepthM": 0,
+              "gapM": 1.1457372517703787e-15,
+              "cycleDepthM": 3.3306690738754696e-15,
               "groundErrorM": null,
               "attachmentDriftM": null,
               "eventPhase": 0.275,
@@ -2961,7 +2961,7 @@
               },
               "tree": {
                 "rendered": true,
-                "scale": 1,
+                "scale": 0.9999999999999999,
                 "form": "summer",
                 "posture": "fallen"
               },
@@ -2972,8 +2972,8 @@
             "holding": null,
             "geometry": {
               "status": "pass",
-              "gapM": 9.006673595595123e-16,
-              "cycleDepthM": 0,
+              "gapM": 1.1457372517703787e-15,
+              "cycleDepthM": 3.3306690738754696e-15,
               "groundErrorM": null,
               "attachmentDriftM": null,
               "eventPhase": 0.275,
@@ -3034,7 +3034,7 @@
               },
               "tree": {
                 "rendered": true,
-                "scale": 1,
+                "scale": 0.9999999999999999,
                 "form": "summer",
                 "posture": "fallen"
               },
@@ -3045,8 +3045,8 @@
             "holding": null,
             "geometry": {
               "status": "pass",
-              "gapM": 9.006673595595123e-16,
-              "cycleDepthM": 0,
+              "gapM": 1.1457372517703787e-15,
+              "cycleDepthM": 3.3306690738754696e-15,
               "groundErrorM": null,
               "attachmentDriftM": null,
               "eventPhase": 0.275,
@@ -3391,7 +3391,7 @@
             "holding": null,
             "geometry": {
               "status": "pass",
-              "gapM": 3.433175098891678e-16,
+              "gapM": 2.3714374201337736e-16,
               "cycleDepthM": 0,
               "groundErrorM": null,
               "attachmentDriftM": null,
@@ -3466,7 +3466,7 @@
             "holding": null,
             "geometry": {
               "status": "pass",
-              "gapM": 3.433175098891678e-16,
+              "gapM": 2.3714374201337736e-16,
               "cycleDepthM": 0,
               "groundErrorM": null,
               "attachmentDriftM": null,
@@ -3697,8 +3697,8 @@
             "holding": null,
             "geometry": {
               "status": "pass",
-              "gapM": 9.006673595595123e-16,
-              "cycleDepthM": 0,
+              "gapM": 1.1457372517703787e-15,
+              "cycleDepthM": 3.3306690738754696e-15,
               "groundErrorM": null,
               "attachmentDriftM": null,
               "eventPhase": 0.275,
@@ -3779,8 +3779,8 @@
             "holding": null,
             "geometry": {
               "status": "pass",
-              "gapM": 9.006673595595123e-16,
-              "cycleDepthM": 0,
+              "gapM": 1.1457372517703787e-15,
+              "cycleDepthM": 3.3306690738754696e-15,
               "groundErrorM": null,
               "attachmentDriftM": null,
               "eventPhase": 0.275,
@@ -3859,8 +3859,8 @@
             "holding": null,
             "geometry": {
               "status": "pass",
-              "gapM": 9.006673595595123e-16,
-              "cycleDepthM": 0,
+              "gapM": 1.1457372517703787e-15,
+              "cycleDepthM": 3.3306690738754696e-15,
               "groundErrorM": null,
               "attachmentDriftM": null,
               "eventPhase": 0.275,
@@ -3946,8 +3946,8 @@
             "holding": null,
             "geometry": {
               "status": "pass",
-              "gapM": 9.006673595595123e-16,
-              "cycleDepthM": 0,
+              "gapM": 1.1457372517703787e-15,
+              "cycleDepthM": 3.3306690738754696e-15,
               "groundErrorM": null,
               "attachmentDriftM": null,
               "eventPhase": 0.275,
@@ -4028,8 +4028,8 @@
             "holding": null,
             "geometry": {
               "status": "pass",
-              "gapM": 9.006673595595123e-16,
-              "cycleDepthM": 0,
+              "gapM": 1.1457372517703787e-15,
+              "cycleDepthM": 3.3306690738754696e-15,
               "groundErrorM": null,
               "attachmentDriftM": null,
               "eventPhase": 0.275,
@@ -4090,7 +4090,7 @@
               },
               "tree": {
                 "rendered": true,
-                "scale": 1,
+                "scale": 0.9999999999999999,
                 "form": "summer",
                 "posture": "fallen"
               },
@@ -4101,8 +4101,8 @@
             "holding": null,
             "geometry": {
               "status": "pass",
-              "gapM": 9.006673595595123e-16,
-              "cycleDepthM": 0,
+              "gapM": 1.1457372517703787e-15,
+              "cycleDepthM": 3.3306690738754696e-15,
               "groundErrorM": null,
               "attachmentDriftM": null,
               "eventPhase": 0.275,
@@ -4194,7 +4194,7 @@
               },
               "fruit": {
                 "rendered": true,
-                "scale": 0.9999998936955266
+                "scale": 0.9999998995928793
               },
               "crate": {
                 "rendered": true
@@ -4207,9 +4207,9 @@
             "geometry": {
               "status": "pass",
               "reason": null,
-              "gapM": 0.0029040933235906508,
-              "groundErrorM": 0.05688116507848516,
-              "attachmentDriftM": 3.113695637850019e-14,
+              "gapM": 0.0029040443785434134,
+              "groundErrorM": 0.05688129059986434,
+              "attachmentDriftM": 3.733784185985892e-14,
               "cycleDepthM": null,
               "eventPhase": 0.21666666666666667,
               "scope": "Contact/attachment and ground proxies only. No full-interaction score."
@@ -4276,7 +4276,7 @@
               },
               "fruit": {
                 "rendered": true,
-                "scale": 0.9999998936955266
+                "scale": 0.9999998995928793
               },
               "crate": {
                 "rendered": true
@@ -4289,9 +4289,9 @@
             "geometry": {
               "status": "pass",
               "reason": null,
-              "gapM": 0.0029040933235906508,
-              "groundErrorM": 0.05688116507848516,
-              "attachmentDriftM": 3.113695637850019e-14,
+              "gapM": 0.0029040443785434134,
+              "groundErrorM": 0.05688129059986434,
+              "attachmentDriftM": 3.733784185985892e-14,
               "cycleDepthM": null,
               "eventPhase": 0.21666666666666667,
               "scope": "Contact/attachment and ground proxies only. No full-interaction score."
@@ -4307,7 +4307,7 @@
     },
     {
       "id": "ground-pickup",
-      "title": "Ground fruit rises to the hand when the kneel falls short",
+      "title": "Ground fruit is reached by deepening the kneel",
       "mode": "scene",
       "status": "pass",
       "semantic": "unmeasured",
@@ -4367,7 +4367,7 @@
               },
               "fruit": {
                 "rendered": true,
-                "scale": 0.9999998881049442
+                "scale": 0.9999998856338862
               }
             },
             "holding": {
@@ -4377,12 +4377,12 @@
             "geometry": {
               "status": "pass",
               "reason": null,
-              "gapM": 0.2951265220635355,
-              "groundErrorM": 0.05688116507848516,
-              "attachmentDriftM": null,
+              "gapM": 2.2858890350070845e-16,
+              "groundErrorM": 0.023852119599237123,
+              "attachmentDriftM": 3.284038252441222e-14,
               "cycleDepthM": null,
               "eventPhase": 0.5166666666666667,
-              "scope": "The kneel falls short of the object, so it rises to the hand as the hand reaches down."
+              "scope": "Contact/attachment and ground proxies only. No full-interaction score."
             },
             "pace": 0.33333277702330966,
             "replayedFall": false
@@ -4456,7 +4456,7 @@
               },
               "fruit": {
                 "rendered": true,
-                "scale": 1
+                "scale": 0.9999999824930376
               },
               "crate": {
                 "rendered": true
@@ -4474,7 +4474,7 @@
               "attachmentDriftM": null,
               "cycleDepthM": null,
               "eventPhase": 0.2,
-              "scope": "The kneel could not reach the object, so it starts in the hand."
+              "scope": "The kneel could not reach the object, so it meets the hand as the hand comes down, and the pickup plays again."
             },
             "pace": 0.33333277702330966,
             "replayedFall": false
@@ -4550,7 +4550,7 @@
               },
               "fruit": {
                 "rendered": true,
-                "scale": 1
+                "scale": 0.9999998922958689
               },
               "crate": {
                 "rendered": true
@@ -4563,12 +4563,12 @@
             "geometry": {
               "status": "pass",
               "reason": null,
-              "gapM": 0.1672988749425236,
-              "groundErrorM": 0.042660873808863825,
+              "gapM": 0.16729885822299384,
+              "groundErrorM": 0.04266096794989829,
               "attachmentDriftM": null,
               "cycleDepthM": null,
               "eventPhase": 0.2,
-              "scope": "The kneel could not reach the object, so it starts in the hand."
+              "scope": "The kneel could not reach the object, so it meets the hand as the hand comes down, and the pickup plays again."
             },
             "pace": 0.33333277702330966,
             "replayedFall": false
@@ -4659,7 +4659,7 @@
               "status": "pass",
               "reason": null,
               "gapM": 1.241267385630732e-16,
-              "groundErrorM": 5.819927872963149e-13,
+              "groundErrorM": 8.719914575128218e-8,
               "attachmentDriftM": null,
               "cycleDepthM": null,
               "eventPhase": 0,
@@ -4754,7 +4754,7 @@
               "status": "pass",
               "reason": null,
               "gapM": 1.2412670766236366e-16,
-              "groundErrorM": 1.0750172735329855e-7,
+              "groundErrorM": 3.297040908623039e-7,
               "attachmentDriftM": null,
               "cycleDepthM": null,
               "eventPhase": 0,
@@ -5190,7 +5190,7 @@
               },
               "fruit": {
                 "rendered": true,
-                "scale": 0.9999998936955266
+                "scale": 0.9999998995928793
               },
               "crate": {
                 "rendered": true
@@ -5203,9 +5203,9 @@
             "geometry": {
               "status": "pass",
               "reason": null,
-              "gapM": 0.0029040933235906508,
-              "groundErrorM": 0.05688116507848516,
-              "attachmentDriftM": 3.113695637850019e-14,
+              "gapM": 0.0029040443785434134,
+              "groundErrorM": 0.05688129059986434,
+              "attachmentDriftM": 3.733784185985892e-14,
               "cycleDepthM": null,
               "eventPhase": 0.21666666666666667,
               "scope": "Contact/attachment and ground proxies only. No full-interaction score."
@@ -5465,7 +5465,7 @@
               },
               "fruit": {
                 "rendered": true,
-                "scale": 0.9999998936955266
+                "scale": 0.9999998995928793
               },
               "crate": {
                 "rendered": true
@@ -5478,9 +5478,9 @@
             "geometry": {
               "status": "pass",
               "reason": null,
-              "gapM": 0.0029040933235906508,
-              "groundErrorM": 0.05688116507848516,
-              "attachmentDriftM": 3.113695637850019e-14,
+              "gapM": 0.0029040443785434134,
+              "groundErrorM": 0.05688129059986434,
+              "attachmentDriftM": 3.733784185985892e-14,
               "cycleDepthM": null,
               "eventPhase": 0.21666666666666667,
               "scope": "Contact/attachment and ground proxies only. No full-interaction score."
@@ -5648,7 +5648,7 @@
               "status": "pass",
               "reason": null,
               "gapM": 1.241267385630732e-16,
-              "groundErrorM": 5.819927872963149e-13,
+              "groundErrorM": 8.719914575128218e-8,
               "attachmentDriftM": null,
               "cycleDepthM": null,
               "eventPhase": 0,
@@ -5900,8 +5900,8 @@
             "holding": null,
             "geometry": {
               "status": "pass",
-              "gapM": 9.006673595595123e-16,
-              "cycleDepthM": 0,
+              "gapM": 1.1457372517703787e-15,
+              "cycleDepthM": 3.3306690738754696e-15,
               "groundErrorM": null,
               "attachmentDriftM": null,
               "eventPhase": 0.275,
@@ -5954,8 +5954,8 @@
             "holding": null,
             "geometry": {
               "status": "pass",
-              "gapM": 9.006673595595123e-16,
-              "cycleDepthM": 0,
+              "gapM": 1.1457372517703787e-15,
+              "cycleDepthM": 3.3306690738754696e-15,
               "groundErrorM": null,
               "attachmentDriftM": null,
               "eventPhase": 0.275,
