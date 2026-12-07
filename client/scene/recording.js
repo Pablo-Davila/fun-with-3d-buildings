@@ -1,7 +1,12 @@
 // Records the rendered story and readable captions, not the reader's desktop.
 export function setupRecording(stage,button,caption,onError){
  let recorder,timer,stream,output,source,chunks=[],running=false;
- const label=on=>{button.textContent=on?'Stop recording':'Record';button.setAttribute('aria-pressed',String(on));};
+ const text=button.querySelector('.label');let started=0,clock;
+ const label=on=>{
+  button.setAttribute('aria-pressed',String(on));clearInterval(clock);
+  const show=()=>{const s=Math.floor((performance.now()-started)/1000);text.textContent=on?`Stop · ${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`:'Record';};
+  if(on){started=performance.now();clock=setInterval(show,500);}show();
+ };
  async function frame(){
   if(!running)return;
   try{

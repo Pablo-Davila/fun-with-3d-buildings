@@ -72,6 +72,18 @@ export function layoutSubjects(subjects, order, stage, {room = 16, anchors = new
     if (!anchors.has(subject.def.id) && !subject.plan.interaction && !subject.interaction && subject.def.travel === 'line' && subject.plan.travel > .5 && Math.abs(Math.sin(subject.heading)) > .7)
       subject.home.z = Math.max(subject.home.z, front + subject.footprint.depth / 2 + .5);
   }
+  // Something new in a scene already laid out keeps clear of what stays put: it moves aside to the
+  // nearest free ground (offsets 0, -.25, .25, -.5 … metres across the picture).
+  const staying = present.filter(s => anchors.has(s.def.id));
+  const clearOf = (s, x, z) => staying.every(o => o === s ||
+    Math.abs(x - o.home.x) >= (s.footprint.width + o.footprint.width) / 2 + .3 || Math.abs(z - o.home.z) >= (s.footprint.depth + o.footprint.depth) / 2 + .3);
+  for (const subject of row) {
+    if (anchors.has(subject.def.id) || subject.interaction || !staying.length) continue;
+    const { x, z } = subject.home;
+    const dx = Array.from({ length: 121 }, (_, i) => (i % 2 ? -1 : 1) * Math.ceil(i / 2) * .25).find(d => clearOf(subject, x + d, z));
+    subject.home.x = x + (dx ?? 0);
+    staying.push(subject);
+  }
   // Then those placed relative to another, holders first.
   for (const subject of present) delete subject.aboard;
   const done = new Set(row), sharing = new Map();

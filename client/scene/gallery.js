@@ -117,7 +117,11 @@ export function createGallery(root) {
       chip.addEventListener('click', () => { filter = name; applyFilter(); });
       filters.append(chip);
     }
-    const byCategory = Map.groupBy(subjects, def => def.category);
+    // Catalog order, except that women come before men.
+    const byCategory = [...Map.groupBy(subjects, def => def.category)];
+    const women = byCategory.findIndex(([category]) => category === 'people/women');
+    const men = byCategory.findIndex(([category]) => category === 'people/men');
+    if (women > men && men >= 0) byCategory.splice(men, 0, ...byCategory.splice(women, 1));
     for (const [category, defs] of byCategory) {
       const section = el('section');
       section.dataset.category = category;

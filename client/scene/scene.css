@@ -4,17 +4,16 @@
 body { margin: 0; height: 100vh; overflow: hidden; }
 #stage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 header { position: fixed; top: 10px; left: 12px; display: flex; gap: 14px; align-items: center; text-shadow: 0 1px 3px #0008; z-index: 2; }
-#library-toggle { display: flex; gap: 6px; align-items: center; height: 34px; padding: 0 12px 0 9px; border: 0; border-radius: 8px;
-  background: #0006; color: var(--ink); font: inherit; cursor: pointer; }
+#library-toggle { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 8px;
+  background: #0006; color: var(--ink); cursor: pointer; }
 #library-toggle svg { width: 18px; height: 18px; }
 #library-toggle:hover, #panel-toggle:hover, #gallery-toggle:hover, #camera-follow:hover { background: #000a; }
 header b { font-size: 15px; letter-spacing: .02em; }
-header nav, header a { color: var(--muted); }
 a:hover { color: var(--ink); }
 
 #panel-toggle { position: fixed; top: 10px; right: 12px; z-index: 3; width: 34px; height: 34px; border: 0; border-radius: 8px;
   background: #0006; color: var(--ink); cursor: pointer; padding: 7px; }
-#panel { position: fixed; top: 0; right: 0; bottom: 0; width: min(360px, 42vw); overflow-y: auto; padding: 136px 16px 24px;
+#panel { position: fixed; top: 0; right: 0; bottom: 0; width: min(360px, 42vw); overflow-y: auto; padding: 178px 16px 24px;
   background: #15181ccc; backdrop-filter: blur(8px); font: 11px/1.3 ui-monospace, "SF Mono", Menlo, monospace; z-index: 2;
   transition: transform .25s ease; }
 #panel.hidden { transform: translateX(100%); }
@@ -67,6 +66,15 @@ body.panel-open #composer { left: calc((100vw - min(360px, 42vw)) / 2); width: m
 #status.pending .dot { background: #d9a22b; animation: pulse 1s infinite; }
 #status.done .dot { background: #4fae6e; }
 #status.error .dot { background: #f06a6a; }
+#status-steps { position: relative; pointer-events: auto; }
+#status-steps summary { cursor: pointer; list-style: none; user-select: none; }
+#status-steps summary::-webkit-details-marker { display: none; }
+#status-steps summary::before { content: '· '; }
+#status-steps summary::after { content: ' ▸'; display: inline-block; transition: transform .15s; }
+#status-steps[open] summary::after { transform: rotate(-90deg); }
+#status-steps summary:hover { color: var(--ink); }
+#status-steps ol { position: absolute; right: 0; bottom: calc(100% + 8px); width: max-content; max-width: min(420px, 70vw); margin: 0; padding: 8px 12px; list-style: none;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--paper); color: var(--ink); font-size: 12px; line-height: 1.45; box-shadow: 0 6px 20px #0002; }
 @keyframes pulse { 50% { opacity: .3; } }
 #examples[hidden], #examples:empty { display: none; }
 #examples { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; transition: opacity .2s ease; }
@@ -97,8 +105,8 @@ body.panel-open #composer { left: calc((100vw - min(360px, 42vw)) / 2); width: m
    runs on round the bar's edge into a ring (#ring) while the line draws in after it, "Once upon a
    time…" types where the line was, and the bar takes its paper and border and moves down to its
    place as the rest fades in. */
-#stage, header, #panel-toggle, #gallery-toggle, #style-toggle, #camera-follow, #story, #status, #send, #mic, #examples { transition: opacity .9s ease .3s; }
-body.opening :is(#stage, header, #panel-toggle, #gallery-toggle, #style-toggle, #camera-follow, #story, #status, #send, #mic, #examples) { opacity: 0; pointer-events: none; transition: none; }
+#stage, header, #panel-toggle, #gallery-toggle, #record-demo, #camera-follow, #story, #status, #send, #mic, #examples { transition: opacity .9s ease .3s; }
+body.opening :is(#stage, header, #panel-toggle, #gallery-toggle, #record-demo, #camera-follow, #story, #status, #send, #mic, #examples) { opacity: 0; pointer-events: none; transition: none; }
 body.opening #composer { bottom: calc(50% - 40px); }
 body.opening #input { background-color: transparent; border-color: transparent; box-shadow: none; backdrop-filter: none; padding-top: 32px; padding-bottom: 12px; }
 #ring { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; opacity: 0; transition: opacity .6s ease; }
@@ -134,14 +142,18 @@ body.veiled #veil { opacity: 1; transition: opacity .25s ease-in; }
 #play svg { display: block; width: 100%; height: 100%; }
 #play .play-icon, #play.paused .pause-icon { display: none; }
 #play.paused .play-icon { display: block; }
-#redraw { margin-left: 4px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--ink); padding: 3px 10px; font: inherit; font-size: 12px; cursor: pointer; }
-#redraw:hover:not(:disabled) { border-color: var(--line-strong); }
-#redraw:disabled { color: #2b242033; border-color: #2b242012; cursor: default; }
+/* Edit, New scene and Redraw: pills. New scene is a checkbox (hidden) inside its pill, lit while on. */
+.pill { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--ink); padding: 3px 10px; font: inherit; font-size: 12px; white-space: nowrap; cursor: pointer; }
+.pill:hover:not(:disabled) { border-color: var(--line-strong); }
+.pill:disabled { color: #2b242033; border-color: #2b242012; cursor: default; }
+#scene-break { position: absolute; opacity: 0; width: 0; height: 0; }
+#scene-break-label:has(:checked) { color: var(--accent); background: #7cc4ff15; border-color: var(--accent); }
+#scene-break-label:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
 .new-story { margin-left: auto; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--ink); padding: 3px 10px; font: inherit; font-size: 12px; cursor: pointer; }
 .new-story:hover { border-color: #ffffff66; }
-#pages { display: flex; gap: 10px; height: 112px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory;
+#pages { display: flex; gap: 10px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory;
   margin: 0; padding: 8px; list-style: none; counter-reset: page; scrollbar-width: thin; overscroll-behavior-x: contain; }
-#pages li { flex: 0 0 min(320px, 76vw); min-width: 0; counter-increment: page; scroll-snap-align: center; }
+#pages li { flex: 0 0 100%; min-width: 0; counter-increment: page; scroll-snap-align: center; }
 #pages button { display: flex; flex-direction: column; gap: 5px; width: 100%; height: 100%; padding: 10px 12px;
   border: 1px solid var(--line); border-radius: 9px; background: #2b242005; color: var(--muted); font: inherit;
   font-size: 13px; line-height: 1.4; text-align: left; cursor: pointer; }
@@ -152,9 +164,7 @@ body.veiled #veil { opacity: 1; transition: opacity .25s ease-in; }
 #pages li.shown button { color: var(--ink); background: #7cc4ff15; border-color: var(--accent); }
 #pages li.shown button::before { color: var(--accent); }
 #pages li.editing button::before { content: 'Editing page ' counter(page); }
-#edit-page { border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--ink); padding: 3px 10px; font: inherit; font-size: 12px; cursor: pointer; }
-#edit-page:disabled { opacity: .35; cursor: default; }
-@media (max-width: 540px) { #story-head { flex-wrap: wrap; } #story-head #page-label { min-width: 0; } #pages { height: 108px; } }
+@media (max-width: 540px) { #story-head { flex-wrap: wrap; } #story-head #page-label { min-width: 0; } }
 @media (prefers-reduced-motion: reduce) { #pages { scroll-behavior: auto; } }
 
 /* Saved stories drawer. */
@@ -201,23 +211,24 @@ body.veiled #veil { opacity: 1; transition: opacity .25s ease-in; }
 #library-note { margin: -6px 2px 14px; padding: 8px 10px; border-radius: 8px; background: #7cc4ff14; color: var(--ink); font-size: 12.5px; line-height: 1.45; }
 #library-note.error { background: #f06a6a1f; }
 #library-note[hidden] { display: none; }
+#library-links { display: flex; gap: 16px; margin: 24px 4px 0; padding-top: 14px; border-top: 1px solid #ffffff10; font-size: 12px; }
+#library-links a { color: var(--muted); text-decoration: none; }
+#library-links a:hover { color: var(--ink); }
 
 /* Model gallery: a dialog over the scene, cards on the left and a live preview on the right. */
 #gallery-toggle { position: fixed; top: 52px; right: 12px; z-index: 3; width: 34px; height: 34px; border: 0; border-radius: 8px;
   background: #0006; color: var(--ink); cursor: pointer; padding: 7px; }
 #gallery-toggle svg { display: block; width: 100%; height: 100%; }
-#style-toggle { position: fixed; top: 94px; right: 12px; z-index: 3; width: 34px; height: 34px; border: 0; border-radius: 8px;
-  background: #0006; color: var(--ink); cursor: pointer; padding: 7px; }
-#style-toggle svg { display: block; width: 100%; height: 100%; }
-#style-toggle:hover { background: #000a; }
-#style-toggle.styled { background: var(--ink); color: var(--bg); }
-/* The drawing styles, beside the button that opens them. */
-#styles { position: fixed; inset: 94px 54px auto auto; margin: 0; padding: 4px; border: 1px solid #ffffff1f; border-radius: 10px;
-  background: #15181cf2; color: var(--ink); box-shadow: 0 8px 30px #0008; }
-#styles button { display: block; width: 100%; padding: 7px 26px 7px 12px; border: 0; border-radius: 6px; background: none; color: inherit;
-  font: inherit; text-align: left; cursor: pointer; }
-#styles button:hover { background: #ffffff14; }
-#styles button[aria-checked="true"]::after { content: '✓'; float: right; margin-right: -16px; color: var(--accent); }
+/* Record: a red dot under the gallery button; it opens out to say Record on hover, and shows the time while recording. */
+#record-demo { position: fixed; top: 94px; right: 12px; z-index: 3; display: flex; align-items: center; height: 34px; min-width: 34px; padding: 0 12px;
+  border: 0; border-radius: 8px; background: #0006; color: var(--ink); font: inherit; font-size: 12.5px; font-variant-numeric: tabular-nums; cursor: pointer; }
+#record-demo:hover { background: #000a; }
+#record-demo .label { max-width: 0; overflow: hidden; white-space: nowrap; opacity: 0; transition: max-width .2s ease, opacity .15s, margin .2s; }
+#record-demo:is(:hover, :focus-visible, [aria-pressed="true"]) .label { max-width: 110px; margin-right: 8px; opacity: 1; }
+#record-demo .dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: #ff4d4d; box-shadow: 0 0 0 2px #ff4d4d33; }
+#record-demo[aria-pressed="true"] { background: #ff4d4d33; }
+#record-demo[aria-pressed="true"] .dot { animation: recording 1.2s ease-in-out infinite; }
+@keyframes recording { 50% { opacity: .35; box-shadow: 0 0 0 5px #ff4d4d00; } }
 /* Shown only while the reader holds the camera; gives it back to the automatic framing. */
 #camera-follow { position: fixed; top: 136px; right: 12px; z-index: 3; width: 34px; height: 34px; border: 0; border-radius: 8px;
   background: #0006; color: var(--ink); cursor: pointer; padding: 7px; }
@@ -278,9 +289,5 @@ body.veiled #veil { opacity: 1; transition: opacity .25s ease-in; }
   #gallery-body { position: relative; }
 }
 
-#record-demo { border: 1px solid var(--line); border-radius: 999px; padding: 5px 10px; font: inherit; font-size: 12px; color: var(--ink); background: var(--paper, #f4ecdc); cursor: pointer; }
-#record-demo[aria-pressed="true"] { color: #a12626; border-color: currentColor; }
 
-#scene-break-label { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; white-space: nowrap; cursor: pointer; }
-#scene-break { accent-color: var(--accent); }
 #story-head { flex-wrap: wrap; }

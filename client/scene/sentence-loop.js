@@ -20,6 +20,10 @@ export async function waitForStep(check,signal,{frame=()=>new Promise(requestAni
   while(true){signal.throwIfAborted();if(check())return;if(performance.now()-start>timeout)throw Error('The scene did not finish this step.');await frame();}
 }
 
+// The camera is decided again (the step's own shot and side, its angle measured afresh) when a step
+// asks for another camera or brings someone or something new into the scene, so its shot frames everyone.
+export const rerunsCamera=(old,next,answers)=>(answers['sequence.camera']?.noul??0)>=.5||next.subjects.some(p=>!old?.subjects.some(o=>o.id===p.id));
+
 // Jev explicitly decides changes; unrelated participants and scenery keep their plans.
 export function continueScene(old,next,answers,{holding={},aliases={}}={}){
   if(!old)return next;
@@ -46,7 +50,7 @@ export function continueScene(old,next,answers,{holding={},aliases={}}={}){
   for(const [name,value] of Object.entries(old.particles??{}))
     if(answers['sequence.particles.'+name]&&(answers['sequence.particles.'+name].noul??0)<.5)particles[name]=value;
   return {...environment,lighting,particles,
-    camera:(answers['sequence.camera']?.noul??0)>=.5?next.camera:old.camera,subjects,unlisted:next.unlisted};
+    camera:rerunsCamera(old,next,answers)?next.camera:old.camera,subjects,unlisted:next.unlisted};
 }
 
 // A stale inferred tree outcome must not preempt the current actor's action.

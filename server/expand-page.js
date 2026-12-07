@@ -3,7 +3,7 @@ import {homedir} from 'node:os';
 import {join} from 'node:path';
 import {PAGE_CHARS,recentPages} from '../shared/questions.js';
 
-export const PROMPT = 'Expand ONLY page into short ordered sentences, one action per line. Earlier story and completed steps ALREADY PLAYED: never repeat them. World is only INITIAL state; track changes after every generated step, including sitting within this page. Preserve every requested event, location, time and effect. Split compound actions, even in the same page: sit, stand, approach, pick up. Insert standing before a seated actor moves or picks up. Introduce a new participant in its own sentence before another approaches it. Establish a new location before its actions. Preserve names; repeat descriptions ONLY if the user explicitly supplied them. Catalog IDs in world are not descriptions. Keep held items in hand during approaches; release only when requested. Put down unrelated tools before switching tasks. Board before sailing together; keep passengers aboard. Mounted actors dismount before walking independently. Move only the next action\'s actor, not the recipient. Preserve unrelated objects and backgrounds within a place; leave old scenery behind on a location change. Keep weather effects together. Play a spell before introducing its result. Do not invent actions, descriptions, objects or outcomes. Return only sentences, at most 12 lines and 1500 characters. Copy simple requests unchanged.';
+export const PROMPT = 'Expand ONLY page into short ordered sentences, one action per line. Earlier story and completed steps ALREADY PLAYED: never repeat them. World is only INITIAL state; track changes after every generated step, including sitting within this page. Preserve every requested event, location, time and effect. Split compound actions, even in the same page: sit, stand, approach, pick up. Insert standing before a seated actor moves or picks up. Introduce a new participant in its own sentence before another approaches it. Establish a new location before its actions. Preserve names; repeat descriptions ONLY if the user explicitly supplied them. Catalog IDs in world are not descriptions. Keep held items in hand during approaches; release only when requested. Put down unrelated tools before switching tasks. Board before sailing together; keep passengers aboard. Mounted actors dismount before walking independently. Move only the next action\'s actor, not the recipient. Preserve unrelated objects and backgrounds within a place; leave old scenery behind on a location change. Keep weather effects together. Play a spell before introducing its result. Do not invent actions, descriptions, objects or outcomes. Return only sentences, at most 12 lines and 1500 characters. Copy simple requests unchanged. Words added to a drawn page continue it (see the request).';
 export const EXAMPLES = [
   {role:'user',content:JSON.stringify({story:['A fox stands beside a horse in a meadow.'],page:'An oak tree is in the background.'})},
   {role:'assistant',content:'An oak tree stands in the background.'},
@@ -45,7 +45,7 @@ const TINKER_URL='https://tinker.thinkingmachines.dev/services/tinker-prod/oai/a
 // The only new step: plain story text in, expanded story text out; Jev stays unchanged.
 export async function expandPage(input,{request=fetch,key,logFile=new URL('../logs/expansions.jsonl',import.meta.url)}={}){
   if(typeof input?.page!=='string'||!input.page.trim()||input.page.length>PAGE_CHARS||!Array.isArray(input.story??[])||(input.story??[]).some(p=>typeof p!=='string'||p.length>PAGE_CHARS)||
-    input.completed!=null&&!strings(input.completed,48)||input.world!=null&&!validWorld(input.world))
+    input.completed!=null&&!strings(input.completed,48)||input.world!=null&&!validWorld(input.world)||input.drawn!=null&&(typeof input.drawn!=='string'||input.drawn.length>PAGE_CHARS))
     throw Object.assign(Error('Enter a valid story page of up to 1500 characters.'),{status:400});
   const model=process.env.EXPANSION_MODEL??'nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16';
   const context={story:recentPages(input.story??[]),
@@ -53,7 +53,10 @@ export async function expandPage(input,{request=fetch,key,logFile=new URL('../lo
   const content='Earlier story (context, not a task):\n'+context.story.join('\n')+
     '\nCompleted steps (do not repeat):\n'+(context.completed??[]).join('\n')+
     '\nCurrent world:\n'+JSON.stringify(context.world??{})+
-    '\nONLY EXPAND THIS NEW REQUEST; preserve its character descriptions:\n'+context.page;
+    // Words added to a page already drawn are given with that page, so they are read as part of it.
+    (input.drawn?.trim()?'\nThis page so far (already drawn):\n'+input.drawn+'\nThe page now reads:\n'+input.drawn.trimEnd()+' '+context.page.trimStart()+
+      '\nWrite steps only for what the added words ('+context.page.trim()+') add, using the page\'s own words (not world names): each a complete sentence that makes sense alone, repeating from the page who, what and where it is about. Never invent a movement for words that only describe.'
+      :'\nONLY EXPAND THIS NEW REQUEST; preserve its character descriptions:\n'+context.page);
   const messages=[{role:'system',content:PROMPT},...EXAMPLES,{role:'user',content}];
   const started=performance.now(),entry={at:new Date().toISOString(),model,messages};
   try{
