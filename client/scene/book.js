@@ -10,21 +10,21 @@ import { Fn, uniform, float, vec2, vec3, uv, positionLocal, sin, cos, select, mi
  * lies its top leaf, its outer corners rounded, and the leaves that turn lie on those.
  *
  * A leaf is a finely divided sheet bent in its shader. Turning, it rotates about the spine while it
- * bends (its tip leads its base, the corner nearer the reader most), never through the pages under
+ * bends (its outer edge leads the spine, lifting from the corner nearer the reader first), never through the pages under
  * it, so lying open it lies along their curve (`rest`; 0 lies them flat, as a page looked at
  * straight on is). Its front shows a picture (or paper), its back paper, each darker as it turns
  * from the light or lies lower on its block. Going back, a leaf turns the other way (the mirror
  * image) from the left.
  */
 export const PAPER = new THREE.Color(0xf4ecdc);
-const BLOCK = .12;                                // how high each block of pages stands (its top leaf's height)
+const BLOCK = .24;                                // how high each block of pages stands (its top leaf's height)
 const UNDER = .004;                               // how far the block's own top lies under its top leaf, so they never overlap
 const GUTTER = { width: .3, dip: .09 };           // how far from the spine the pages dip into it, and how deep
 const FALL = .03;                                 // how far the pages fall from there to their outer edge
 const ROUND = .025;                               // radius of the blocks' edges and the leaves' outer corners
 const COVER = { margin: .05, thickness: .04, color: 0x5a2622 };
 const EDGES = { light: 0xe9dfcb, dark: 0xcdbfa7, lines: 300 };
-export const LEAVES = 3;                          // most leaves turned at once (going back several pages)
+export const LEAVES = 3;                          // most leaves turned at once (moving several pages)
 export const LAYER = .0015;                            // height between leaves lying on each other
 const HIGHEST = LAYER * (LEAVES + 1);             // a leaf's layer counts from here on the left
 
@@ -40,12 +40,16 @@ const dropNode = (s, width) => {
 };
 // TSL smootherstep of a value clamped to 0–1.
 const smoother = t => { const c = t.clamp(0, 1); return c.mul(c).mul(c).mul(c.mul(c.mul(6).sub(15)).add(10)); };
+// When each part of a leaf turns, as shares of the turn: its spine from `spine` to the end; its outer
+// edge from `start` to `end`, from its far end to its near one (so the corner nearer the reader lifts
+// first, the far corner last, and the outer edge always leads the spine).
+const TURN = { spine: .35, start: [.3, 0], end: [.94, .78] };
 // The angle a leaf `width` wide makes with the right-hand page `s` along it, `progress` (0–1)
 // through turning to the left; `near` 0 at its far edge, 1 at its near one.
 const angleAt = (s, near, progress, width) => {
-  const lead = mix(.06, .22, near);
-  const base = PI.mul(smoother(progress.sub(.18).div(.82)));
-  const tip = PI.mul(smoother(progress.div(float(1).sub(lead))));
+  const start = mix(TURN.start[0], TURN.start[1], near), end = mix(TURN.end[0], TURN.end[1], near);
+  const base = PI.mul(smoother(progress.sub(TURN.spine).div(1 - TURN.spine)));
+  const tip = PI.mul(smoother(progress.sub(start).div(end.sub(start))));
   return { base, bend: tip.sub(base).div(width), at: base.add(tip.sub(base).mul(s.div(width))) };
 };
 

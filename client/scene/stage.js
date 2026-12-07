@@ -13,7 +13,7 @@ import { createRain } from './rain.js';
 import { createClouds } from './clouds.js';
 import { createPlace } from './place.js';
 import { createIntro, INTRO_VIEW } from './intro.js';
-import { createPageTurn, TALLER } from './turn.js';
+import { createPageTurn } from './turn.js';
 
 const damp = THREE.MathUtils.damp;
 // The backdrop behind a page with no place drawn (none decided yet, or Jev's `none`): blank paper.
@@ -405,12 +405,10 @@ export async function createStage(canvas) {
    * right/bottom: pixels covered by the readings panel and the composer.
    */
   const view = { width: 1, height: 1, right: 0, bottom: 0 };
-  // `taller` (1 or more): the view goes on above and below the picture, as much taller, its middle the picture.
-  function offsetView(taller = 1) {
+  function offsetView() {
     camera.aspect = view.width / Math.max(1, view.height);
-    const more = (taller - 1) * view.height;
     // The start screen's book centres in the whole space above the composer.
-    camera.setViewOffset(view.width, view.height, view.right / 2, view.bottom * (intro.active ? 1 : CLEAR_OF_COMPOSER) / 2 - more / 2, view.width, view.height + more);
+    camera.setViewOffset(view.width, view.height, view.right / 2, view.bottom * (intro.active ? 1 : CLEAR_OF_COMPOSER) / 2, view.width, view.height);
     camera.updateProjectionMatrix();
   }
   // spot: where the shot stands with its main subject back where it stands (so a shot that keeps
@@ -813,21 +811,13 @@ export async function createStage(canvas) {
     moonlight.ambient.light.visible = true;
     if (turning) pageTurn.render(view, style);
     else post.render({ bloom: now.glow * 1.5, style });
-    // The picture can be copied only in the task that drew it. A page's picture is drawn again for
-    // it, TALLER, into a canvas as much taller, and then the picture is drawn back as it was.
-    for (const { target, page, resolve } of snapshots.splice(0)) {
-      const redraw = taller => {
-        renderer.setSize(view.width, view.height * taller, false);
-        offsetView(taller);
-        post.render({ bloom: now.glow * 1.5, style });
-      };
-      if (page) redraw(TALLER);
+    // The picture can be copied only in the task that drew it.
+    for (const { target, resolve } of snapshots.splice(0)) {
       try {
         target.width = canvas.width; target.height = canvas.height;
         target.getContext('2d').drawImage(canvas, 0, 0);
         resolve(true);
       } catch { resolve(false); }
-      if (page) redraw(1);
     }
   }
 
@@ -869,10 +859,9 @@ export async function createStage(canvas) {
     setPaused(on) { paused = on; },
     setHidden(on) { hidden = on; },
     // Copies the next frame drawn into a 2D canvas (sized to it); resolves true once copied, false
-    // if the browser would not copy it. `page`: the picture for a page of the book (turn.js): the
-    // view made TALLER, its middle the frame.
-    snapshot(target, { page = false } = {}) {
-      return new Promise(resolve => snapshots.push({ target, page, resolve }));
+    // if the browser would not copy it.
+    snapshot(target) {
+      return new Promise(resolve => snapshots.push({ target, resolve }));
     },
     // Turns pages in the storybook (turn.js play: { shown, arriving, back, leaves, onShown }),
     // drawn in place of the picture from the next frame on, until closeBook; resolves once on the
@@ -901,12 +890,6 @@ export async function createStage(canvas) {
     zoomIntro() {
       intro.setZoom(true);
       return new Promise(resolve => { zoomed = resolve; });
-    },
-    // Ends the start screen at once and cuts to the scene's framing once its cast has loaded
-    // (or CAST_WAIT has passed); resolves then.
-    leaveIntro() {
-      intro.setActive(false);
-      return new Promise(resolve => { cut.now = resolve; });
     },
     // Pixels covered on the right (panel) and bottom (composer); the view centres on the rest (clear of CLEAR_OF_COMPOSER of the composer).
     setInsets(right, bottom) {

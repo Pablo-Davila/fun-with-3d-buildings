@@ -95,7 +95,7 @@ body.opening #ring { opacity: 1; transition: none; }
 #ring .track { stroke: #2b24201f; }
 #ring .ink { stroke: var(--ink); stroke-dasharray: 0 100000; }
 
-/* The blank page the first scene comes in behind (app.js). */
+/* Blank paper: a page with no scene yet (pager.js). */
 #veil { position: fixed; inset: 0; z-index: 1; background: var(--paper); opacity: 0; pointer-events: none; transition: opacity .6s ease; }
 body.veiled #veil { opacity: 1; transition: opacity .25s ease-in; }
 /* Between a page's moments (app.js crossFade): a still of the last picture softens while the next one is built, then dissolves into it. */
@@ -105,7 +105,7 @@ body.veiled #veil { opacity: 1; transition: opacity .25s ease-in; }
 #still.dissolving { opacity: 0; visibility: visible; filter: blur(8px) saturate(.85) brightness(.96); transform: scale(1.04);
   transition: opacity 1.1s ease-in-out, filter 1.1s ease-in, transform 1.1s ease-out; }
 
-/* A page turning (app.js turnPage): a still of the picture shown covers the stage while the next page is built behind it. */
+/* A page turning (pager.js): a still of the picture shown covers the stage while the next page is built behind it. */
 #turn { position: fixed; inset: 0; z-index: 1; pointer-events: none; }
 #turn canvas { display: block; width: 100%; height: 100%; object-fit: cover; }
 

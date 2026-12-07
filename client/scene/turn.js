@@ -7,13 +7,12 @@ import { createPost } from './post.js';
  * Turning a page: the storybook (book.js) lying open in front of the start screen's night sky
  * (night.js), drawn in place of the stage's picture (stage.js turnBook) through effects of its own
  * (post.js) in the stage's drawing style, which leaves the pages' pictures as they are (drawn in it
- * already); without tone mapping, so pictures and paper keep their colours. A page's picture is the stage's view made TALLER than the
- * screen (stage.js snapshot), its middle what the screen showed, and the page has its proportions:
- * looking straight down on a page from as near as its width fills the view (pageView), the view
- * shows exactly the screen's picture, and the turn starts and ends there without a seam. The camera
+ * already); without tone mapping, so pictures and paper keep their colours. A page's picture is the
+ * screen's picture as it was (stage.js snapshot), and the page has the screen's proportions:
+ * looking straight down on a page from as near as it fills the view (pageView), the view shows
+ * exactly the screen's picture, and the turn starts and ends there without a seam. The camera
  * eases back to see the whole book, the page turns and the camera moves down into the next one.
  */
-export const TALLER = 1.3;
 const FOV = 35;
 const EXPOSURE = .87;   // the night sky's, as the start screen shows it (tone-mapped by the stage there)
 const BOOK_VIEW = { elevation: 55, fill: .62 };   // degrees above the book; share of the view it fills
@@ -34,18 +33,20 @@ export function createPageTurn(renderer) {
   const post = createPost(renderer, scene, camera, { toneMapping: THREE.NoToneMapping });
 
   const tan = Math.tan(THREE.MathUtils.degToRad(FOV) / 2);
-  // Straight down on the right-hand page (lying flat, `height` above its block), from as near as its
-  // width fills the view: the page is 1 deep, and the view shows the middle 1 / TALLER of it.
+  // Straight down on the right-hand page (lying flat, `height` above its block), from as near as it
+  // fills the view: it is 1 deep and has the view's proportions.
   const pageView = height => {
     const target = book.pageCentre(height);
-    return { position: target.clone().add(new THREE.Vector3(0, 1 / (2 * tan * TALLER), 0)), target, page: true };
+    return { position: target.clone().add(new THREE.Vector3(0, 1 / (2 * tan), 0)), target, page: true };
   };
-  const pageAspect = view => view.width / (view.height * TALLER);
+  const pageAspect = view => view.width / view.height;
   // The whole book, centred in the part of the view the panel and composer leave uncovered (the view offset, below).
   const bookView = view => {
     const width = Math.max(1, view.width - view.right), height = Math.max(1, view.height - view.bottom);
     const elevation = THREE.MathUtils.degToRad(BOOK_VIEW.elevation), { width: across, depth } = book.spread;
-    const distance = Math.max(across / (BOOK_VIEW.fill * 2 * tan * width / height), depth * Math.sin(elevation) / (BOOK_VIEW.fill * 2 * tan));
+    // At `distance` the view is 2·tan·distance high over view.height pixels; the book fills `fill` of the uncovered part across and down.
+    const perPixel = 2 * tan / view.height;
+    const distance = Math.max(across / (BOOK_VIEW.fill * perPixel * width), depth * Math.sin(elevation) / (BOOK_VIEW.fill * perPixel * height));
     const target = new THREE.Vector3(0, book.top, 0);
     return { position: target.clone().add(new THREE.Vector3(0, Math.sin(elevation), Math.cos(elevation)).multiplyScalar(distance)), target, page: false };
   };
@@ -96,21 +97,22 @@ export function createPageTurn(renderer) {
     },
     /*
      * Turns from the page showing `shown` (a page's picture: a canvas, or null for a blank page) to
-     * the one showing `arriving` (likewise): forward one leaf, or `back` over `leaves` of them. The camera starts
-     * on the first page; `onShown` is called once that has been drawn (whatever covered the stage
-     * can go). Resolves on the arriving page, filling the view.
+     * the one showing `arriving` (likewise), over `leaves` of them (at most LEAVES; those between are
+     * blank), forward or `back`. The camera starts on the first page; `onShown` is called once that
+     * has been drawn (whatever covered the stage can go). Resolves on the arriving page, filling the view.
      */
     async play({ shown, arriving, back, leaves: count, view, onShown }) {
-      count = back ? Math.min(LEAVES, Math.max(1, count)) : 1;
+      count = Math.min(LEAVES, Math.max(1, count));
       book.setAspect(pageAspect(view));
       book.rest.value = 0;
       const turning = book.leaves.slice(0, count);
       for (const leaf of book.leaves) leaf.group.visible = turning.includes(leaf);
       book.pages.right.print(back ? shown : arriving);
-      // Going back, the first leaf to turn lies on top on the left and lands lowest on the right.
+      // The first leaf to turn lies on top and lands lowest on the other side. Forward, it shows the
+      // page shown and the page under the last is the arriving one; back, the last shows the arriving page.
       turning.forEach((leaf, i) => {
-        leaf.lay({ back, layer: LAYER * (back ? count - i : 1) });
-        leaf.print(back ? (i === count - 1 ? arriving : null) : shown);
+        leaf.lay({ back, layer: LAYER * (count - i) });
+        leaf.print(back ? (i === count - 1 ? arriving : null) : (i === 0 ? shown : null));
       });
       const first = back ? book.pages.right : turning[0];
       Object.assign(views, { from: pageView(first.height()), to: bookView(view), along: 0 });
