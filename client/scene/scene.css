@@ -79,14 +79,26 @@ body.panel-open #composer { left: calc((100vw - min(360px, 42vw)) / 2); width: m
   background: var(--ink); color: #fbf7ee; cursor: pointer; }
 #send:disabled { background: #2b242014; color: var(--muted); cursor: default; }
 #send svg { display: block; width: 100%; height: 100%; }
+/* The mic (voice.js), left of send; the status moves over to make room. */
+#mic { position: absolute; right: 52px; bottom: 10px; width: 36px; height: 36px; padding: 8px; border: 1px solid var(--line); border-radius: 50%;
+  background: transparent; color: var(--ink); cursor: pointer; }
+#mic[hidden] { display: none; }
+#mic:hover:not(:disabled) { border-color: var(--line-strong); }
+#mic:disabled { color: var(--muted); cursor: default; }
+#mic svg { display: block; width: 100%; height: 100%; }
+#mic[data-state="listening"] { background: #d9483b; border-color: #d9483b; color: #fbf7ee; animation: listening 1.4s ease-in-out infinite; }
+#mic[data-state="transcribing"] { border-color: var(--accent); color: var(--accent); animation: pulse 1s infinite; }
+@keyframes listening { 50% { box-shadow: 0 0 0 6px #d9483b33; } }
+#field:has(#mic:not([hidden])) #status { right: 98px; }
+#field:has(#mic:not([hidden])) #input { padding-right: 100px; }
 
 /* The opening (app.js endOpening): on blank paper, the text bar alone in the middle of the screen,
    without its fill or border. A line across its middle fills as everything loads; then the stroke
    runs on round the bar's edge into a ring (#ring) while the line draws in after it, "Once upon a
    time…" types where the line was, and the bar takes its paper and border and moves down to its
    place as the rest fades in. */
-#stage, header, #panel-toggle, #gallery-toggle, #style-toggle, #camera-follow, #story, #status, #send, #examples { transition: opacity .9s ease .3s; }
-body.opening :is(#stage, header, #panel-toggle, #gallery-toggle, #style-toggle, #camera-follow, #story, #status, #send, #examples) { opacity: 0; pointer-events: none; transition: none; }
+#stage, header, #panel-toggle, #gallery-toggle, #style-toggle, #camera-follow, #story, #status, #send, #mic, #examples { transition: opacity .9s ease .3s; }
+body.opening :is(#stage, header, #panel-toggle, #gallery-toggle, #style-toggle, #camera-follow, #story, #status, #send, #mic, #examples) { opacity: 0; pointer-events: none; transition: none; }
 body.opening #composer { bottom: calc(50% - 40px); }
 body.opening #input { background-color: transparent; border-color: transparent; box-shadow: none; backdrop-filter: none; padding-top: 32px; padding-bottom: 12px; }
 #ring { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; opacity: 0; transition: opacity .6s ease; }

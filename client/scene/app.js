@@ -1,4 +1,5 @@
 import {setupRecording} from './recording.js';
+import { setupVoice } from './voice.js';
 import { modelFiles } from '/shared/catalog/index.js';
 import { interpret, upgradePlan, remember } from '/shared/interpret.js';
 import {applyTransport,isTransport} from '/shared/transport.js';
@@ -26,6 +27,8 @@ const EMPTY_PLAN = interpret({});
 const input = document.querySelector('#input');
 const send = document.querySelector('#send');
 const status = document.querySelector('#status');
+// Speaking a page fills the box as typing does (voice.js); the server's key, if any, makes the transcript.
+const voice = setupVoice({ button: document.querySelector('#mic'), input, onError: text => setStatus('error', text) });
 // Noted when Jev is this sure the page names something no model can show.
 const missing = document.querySelector('#missing'), UNLISTED = .75;
 // Without an API key, the interaction examples (offline fits) are offered under the empty bar; they
@@ -666,6 +669,7 @@ function toNextPage() {
 function addPage() {
   const text = draft();
   if (!text || input.disabled) return;
+  voice.cancel();
   if (editing !== null) return savePage(text);
   clearTimeout(debounce);
   const drafted = job(text);
@@ -887,9 +891,11 @@ onInput();
 endOpening();
 // Without an API key, the interaction examples run offline; they are offered as buttons.
 try {
-  configured = Boolean((await (await fetch('/api/status')).json()).configured);
+  const serverStatus = await (await fetch('/api/status')).json();
+  configured = Boolean(serverStatus.configured);
+  voice.configure(serverStatus.voice);
   if (!configured) {
     if (!draft()) setStatus('', 'no API key: the interaction examples run offline');
     for (const fixture of WORK_FIXTURES) addExample(fixture.text);
   }
-} catch { setStatus('error', 'server unavailable, reload to reconnect'); }
+} catch { voice.configure(false); setStatus('error', 'server unavailable, reload to reconnect'); }
