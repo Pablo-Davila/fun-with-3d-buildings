@@ -255,16 +255,16 @@ export function inferSeat(target,top=.98,floor=.2) {
       if(area<1e-10||normal.normalize().y<.8)continue;
       const p=a.clone().add(b).add(c).divideScalar(3);
       if(p.y<bounds.min.y+height*floor||p.y>bounds.min.y+height*top)continue;
-      const key=Math.round((p.y-bounds.min.y)/.02),bin=bins.get(key)??{area:0,point:V(),left:Infinity,right:-Infinity};
+      const key=Math.round((p.y-bounds.min.y)/.02),bin=bins.get(key)??{area:0,point:V(),left:Infinity,right:-Infinity,back:Infinity,front:-Infinity};
       bin.area+=area;bin.point.addScaledVector(p,area);bins.set(key,bin);
-      // Its extent across the seat (the seat's own x), so several can share it.
-      for(const corner of [a,b,c]){const x=corner.clone().applyMatrix4(toLocal).x;bin.left=Math.min(bin.left,x);bin.right=Math.max(bin.right,x);}
+      // Its extent across the seat (the seat's own x) and along it (z, back to front), so several can share it.
+      for(const corner of [a,b,c]){const {x,z}=corner.clone().applyMatrix4(toLocal);bin.left=Math.min(bin.left,x);bin.right=Math.max(bin.right,x);bin.back=Math.min(bin.back,z);bin.front=Math.max(bin.front,z);}
     }
   });
   const best=[...bins.values()].sort((a,b)=>b.area-a.area)[0];
   if((!best||best.area<.005)&&top<1)return inferSeat(target,1.01);
   if(!best||best.area<.005)throw Error('No broad upward seat patch found.');
-  return {point:best.point.divideScalar(best.area),area:best.area,left:best.left,right:best.right};
+  return {point:best.point.divideScalar(best.area),area:best.area,left:best.left,right:best.right,back:best.back,front:best.front};
 }
 
 // Tips the spine so the chest leans toward `forward` by `radians`. The legs stay put.
