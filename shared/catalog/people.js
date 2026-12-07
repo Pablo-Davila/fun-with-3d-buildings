@@ -73,7 +73,11 @@ export default {
     woman('noblewoman', 'modular_women/Medieval.glb', 'medieval woman', 'medieval woman in a long dress'),
     // One Sketchfab body for two sisters. Its single texture holds skin, hair and dress, so
     // each is repainted by color: the dark brown hair and the grey-beige dress.
-    ruffleDress('ice_queen', 'ice queen', 'snow queen: a young queen with ice magic, platinum blonde hair and an icy blue dress', '#ece3cf', '#9fd3f0'),
+    // Ruby, rigged on Mixamo (her Sketchfab file has no skeleton; bound with the arms a little
+    // down), wearing the materials of the original file.
+    { id: 'ice_queen', source: downloaded('ruby.fbx', 'https://sketchfab.com/3d-models/ruby-character-b931ac3a10ca4ae7a9bb5bf3ac04d93e', '"Ruby character" by dafna290, CC BY 4.0; rigged with Mixamo', { materialsFrom: 'ruby_character.glb' }),
+      rig: 'mixamo', rest: 'A-pose', actions: 'humanoid', stance: .3, stride: .5, size: 1.72, travel: 'line', simplify: .4,
+      label: 'ice queen', describe: 'snow queen: a young queen with ice magic, short wavy blonde hair and a long pale icy gown with lace and puffed sleeves' },
     ruffleDress('princess', 'princess', 'young princess with auburn hair in a dark green dress, such as a snow queen\'s younger sister', '#7a3318', '#2f5a3e'),
     woman('witch', 'modular_women/Witch.glb', 'witch', 'witch, a woman with a pointed hat'),
     woman('scifi_woman', 'modular_women/SciFi.glb', 'sci-fi woman', 'futuristic woman in a sci-fi outfit'),

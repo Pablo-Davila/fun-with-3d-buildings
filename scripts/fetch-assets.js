@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { NodeIO, Logger } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
-import { dedup, prune, resample, textureCompress, meshopt, draco, mergeDocuments, unpartition, weld, simplify } from '@gltf-transform/functions';
+import { dedup, prune, resample, textureCompress, meshopt, draco, mergeDocuments, copyToDocument, unpartition, weld, simplify } from '@gltf-transform/functions';
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
 import { trimSketchfabNames, cropMeshes, paintMaterials, recolorTextures } from './asset-edits.js';
 import draco3d from 'draco3dgltf';
@@ -169,6 +169,25 @@ async function addPart(document, { source, materials, at = [0, 0, 0], scale = 1 
   await document.transform(unpartition());
 }
 
+// Gives an FBX conversion the materials of the model it came from (normal and roughness maps,
+// cut-out hair), matched by name (Mixamo appends "mat"). The FBX's texture coordinates run
+// bottom-up, so they are turned to glTF's top-down to fit those textures.
+function takeMaterials(document, original) {
+  const byName = new Map(original.getRoot().listMaterials().map(m => [m.getName(), m]));
+  const copies = copyToDocument(document, original, [...byName.values()]);
+  for (const mesh of document.getRoot().listMeshes()) for (const primitive of mesh.listPrimitives()) {
+    const old = primitive.getMaterial(), from = byName.get(old?.getName().replace(/mat$/, ''));
+    if (!from) throw new Error(`materialsFrom: no material ${old?.getName()}`);
+    primitive.setMaterial(copies.get(from));
+    for (const uv of primitive.listSemantics().filter(s => s.startsWith('TEXCOORD')).map(s => primitive.getAttribute(s))) {
+      const values = uv.getArray().slice();
+      for (let i = 1; i < values.length; i += 2) values[i] = 1 - values[i];
+      uv.setArray(values);
+    }
+    old.dispose();
+  }
+}
+
 // A source with `merge` files gets their models added to its own scene.
 async function readSource(source, cutout) {
   if (source.polyhaven) return readPolyHaven(source, cutout);
@@ -176,6 +195,13 @@ async function readSource(source, cutout) {
   if (source.downloaded) {
     const path = new URL('downloads/' + source.downloaded, root);
     if (!await exists(path)) throw new Error(`download ${source.page} and save it as assets/downloads/${source.downloaded}`);
+    // A rigged FBX (from Mixamo) carries its textures inside, or takes the full materials of
+    // the model it was rigged from.
+    if (source.downloaded.endsWith('.fbx')) {
+      const document = await readFbx({ fbx: path.href }, { download: url => readFile(new URL(url)), io });
+      if (source.materialsFrom) takeMaterials(document, await io.readBinary(await readFile(new URL('downloads/' + source.materialsFrom, root))));
+      return document;
+    }
     return io.readBinary(await readFile(path));
   }
   // A .gltf whose buffers and images are listed in `include` (KayKit) is read with them.
