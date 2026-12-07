@@ -66,6 +66,10 @@ export const LIGHT_DIRECTIONS = {
   front: 'From in front: even and clear', side: 'From one side: shape and long shadows',
   back: 'From behind: glowing outlines and silhouettes', top: 'From straight overhead: harsh midday light',
 };
+// Off: Jev is not asked about the camera (shot, side, lens, move, nor whether a step asks for a new
+// one), and the stage ignores any camera answers saved in a plan. It keeps one plain framing of the
+// whole cast from the front of the main subject, held through the page, and moves with what it follows.
+export const CAMERA_DIRECTED = false;
 export const SHOTS = {
   wide: 'Wide shot showing the whole scene with space around it',
   medium: 'Medium shot of the subjects',
@@ -114,6 +118,14 @@ export const FACINGS = { viewer: 'Facing the viewer', left: 'Facing or heading t
 export const SIZES = ['Tiny, toy-sized', 'Smaller than usual', 'Its normal real-world size', 'Bigger than usual', 'Giant, towering over everything'];
 export const PACES = ['Very slow, sluggish', 'Slow and relaxed', 'Normal speed', 'Fast and energetic', 'Very fast, frantic'];
 
+// The camera's own questions, asked only when CAMERA_DIRECTED.
+const cameraQuestions = () => ({
+  'scene.camera.shot': choice('Which shot best tells this moment? Choose the most dramatic one: when something is powerful, huge, fast or dangerous (a storm, a giant, a chase), film it from low. Go wide only when the place itself has much to show (a forest, mountains, a beach, snowy land, a town); in an open, empty place frame the subjects closer.', SHOTS),
+  'scene.camera.side': choice('From which side would a director film this moment?', CAMERA_SIDES),
+  'scene.camera.lens': score('Which lens suits this moment?', ['Very wide angle, distorted', 'Wide angle', 'Normal lens', 'Zoomed in, telephoto', 'Strongly zoomed in, flattened']),
+  'scene.camera.move': choice('How does the camera move? Keep it still unless the moment needs movement.', CAMERA_MOVES),
+});
+
 export function sceneQuestions() {
   return {
     'scene.place.setting': choice('What kind of place is this scene in? When the text does not say, infer it from who is there and what they are doing; only when nothing hints at a place, no place.',
@@ -121,10 +133,7 @@ export function sceneQuestions() {
     'scene.lighting.sky': choice('How light is the sky? When the text does not say, infer the most likely.', SKIES),
     'scene.lighting.direction': choice('Where should the main light come from?', LIGHT_DIRECTIONS),
     'scene.lighting.spotlight': noul('Should a theatre-style spotlight pick out the main subject, with the rest darker? Only for a stage, a show or a dramatic reveal; sunlight, moonlight and lamps are not spotlights.'),
-    'scene.camera.shot': choice('Which shot best tells this moment? Choose the most dramatic one: when something is powerful, huge, fast or dangerous (a storm, a giant, a chase), film it from low. Go wide only when the place itself has much to show (a forest, mountains, a beach, snowy land, a town); in an open, empty place frame the subjects closer.', SHOTS),
-    'scene.camera.side': choice('From which side would a director film this moment?', CAMERA_SIDES),
-    'scene.camera.lens': score('Which lens suits this moment?', ['Very wide angle, distorted', 'Wide angle', 'Normal lens', 'Zoomed in, telephoto', 'Strongly zoomed in, flattened']),
-    'scene.camera.move': choice('How does the camera move? Keep it still unless the moment needs movement.', CAMERA_MOVES),
+    ...CAMERA_DIRECTED && cameraQuestions(),
     'scene.look.glow': score('How much should lights and bright things glow?', ['No glow', 'Subtle', 'Soft glow', 'Strong glow', 'Dreamy, blooming']),
     'scene.fog.density': score('How foggy or hazy is the air? Clear unless the text says or clearly implies fog, mist, haze or smoke.', ['Clear air', 'Slight haze', 'Misty', 'Foggy', 'Dense fog']),
     'scene.fog.ground': noul('Does the text say or clearly imply low mist lying on the ground (a misty morning, a foggy moor)?'),

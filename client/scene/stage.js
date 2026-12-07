@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { byId } from '/shared/catalog/index.js';
+import { CAMERA_DIRECTED } from '/shared/questions.js';
 import { sure } from '/shared/interpret.js';
 import { Subject, setupLoader, trackRadius } from './subject.js';
 import {avoidFreeTravel} from './navigation.js';
@@ -50,6 +51,9 @@ const DRAFT = [.1, .3, 2];  // how deep water a floating model needs: this share
 const draft = height => THREE.MathUtils.clamp(DRAFT[0] * height, DRAFT[1], DRAFT[2]);
 // An orbit turns this far round the scene (radians, about 70°), easing in and out like the push-in.
 const ORBIT_ARC = 1.2;
+// The camera when Jev doesn't direct it (CAMERA_DIRECTED): the whole cast, from the main subject's front, normal lens, still;
+// reach: how much further off than the shot's own distance it stands.
+const PLAIN_CAMERA = { shot: { medium: 1 }, side: { front: 1 }, lens: .5, move: { still: 1 }, reach: 1.2 };
 // The sun's shadows reach at least this far (metres) each way round the stage, so the trees and
 // buildings round it cast them too; SHADOW_MAP pixels across keep them sharp at that size.
 const SHADOW_REACH = 50, SHADOW_MAP = 2048;
@@ -381,9 +385,10 @@ export async function createStage(canvas) {
     const skies = next.lighting.sky, sky = Object.keys(skies).reduce((a, b) => skies[b] > skies[a] ? b : a);
     target.light = blendPresets(LIGHT_PRESETS, { [sky]: 1 });
     // Lens: the score (0–1) steps through the field-of-view table.
-    const lens = next.camera.lens * (LENS_FOV.length - 1), low = Math.floor(lens);
+    const directed = CAMERA_DIRECTED ? next.camera : PLAIN_CAMERA;
+    const lens = directed.lens * (LENS_FOV.length - 1), low = Math.floor(lens);
     target.fov = THREE.MathUtils.lerp(LENS_FOV[low], LENS_FOV[Math.min(low + 1, LENS_FOV.length - 1)], lens - low);
-    const move = Object.entries(next.camera.move).sort((a, b) => b[1] - a[1])[0][0];
+    const move = Object.entries(directed.move).sort((a, b) => b[1] - a[1])[0][0];
     if (move !== target.move) { target.move = move; moveStarted = clock.getElapsed(); }
     castFrom = clock.getElapsed();
     order = next.subjects.map(s => s.id);
@@ -481,7 +486,7 @@ export async function createStage(canvas) {
     return box && !box.isEmpty() && Number.isFinite(box.min.x) ? box : null;
   };
   function frame(time) {
-    const cam = plan?.camera ?? { shot: { medium: 1 }, side: { front: 1 }, move: { still: 1 } };
+    const cam = CAMERA_DIRECTED ? plan?.camera ?? PLAIN_CAMERA : PLAIN_CAMERA;
     const cast = [...subjects.values()].filter(s => s && !s.leaving);
     // The main subject: the one the story is about; presence only breaks ties. The
     // current one stays until another clearly outranks it.
@@ -506,12 +511,12 @@ export async function createStage(canvas) {
     const requestedSide=(facing?Math.atan2(facing.x,facing.z):main?.heading??0) + CAMERA_AZIMUTH[side];
     if(main&&fixedAzimuth==null)fixedAzimuth=requestedSide;
     goal.side = fixedAzimuth??requestedSide;
-    if(workRig?.scenario.profile==='hug'){
+    if(CAMERA_DIRECTED&&workRig?.scenario.profile==='hug'){
       const a=workRig.actor.pivot.getWorldPosition(new THREE.Vector3()),b=workRig.target.getWorldPosition(new THREE.Vector3());
       goal.side=fixedAzimuth=pairView(goal.side,a,b);
     }
     const azimuth = goal.side + (m.orbit ?? 0) * ORBIT_ARC * ease + (m.pan ?? 0) * .4 * Math.sin(t * .2);
-    const reach = 1 + (m.push_in ?? 0) * (THREE.MathUtils.lerp(1.2, .7, ease) - 1) + (m.pull_back ?? 0) * (THREE.MathUtils.lerp(.75, 1.35, ease) - 1);
+    const reach = (cam.reach ?? 1) * (1 + (m.push_in ?? 0) * (THREE.MathUtils.lerp(1.2, .7, ease) - 1) + (m.pull_back ?? 0) * (THREE.MathUtils.lerp(.75, 1.35, ease) - 1));
 
     // How far off a box fills `share` of the visible picture (its height or width, whichever is
     // larger on screen), and the point a shot aims at in it.
