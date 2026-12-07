@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { texture, uv } from 'three/tsl';
-import { Scatter, disposeLayers } from 'threejs-scatter';
-import { createVegetationLayers, setTreeEnvironment, species, rocks } from 'threejs-trees';
+import { Scatter, disposeLayers, fitLodBudget } from 'threejs-scatter';
+import { createVegetationLayers, setTreeEnvironment, species, rocks, triangleCount } from 'threejs-trees';
 import { WIND_DIRECTION } from './effects.js';
 import { createLand, afterFrame, VIEW } from './land.js';
 import { fromView, fromSweep } from './keep-clear.js';
@@ -10,19 +10,23 @@ import { loadLeafLibrary } from './leaf-atlases.js';
 const damp = THREE.MathUtils.damp;
 // Plants: the biome's own scatter table (threejs-biomes) grown by threejs-trees and spread
 // by threejs-scatter round the camera. threejs-trees draws each plant full, then simplified,
-// then as an impostor (a baked picture) with distance, and pulls those distances in until
-// the triangles it expects fit its budget. The plants are grown one species per call, so
-// the biome's species share threejs-trees' default budget (3 million) between them.
+// then as an impostor (a baked picture) with distance; the distances are pulled in until the
+// triangles expected fit TRIANGLE_BUDGET (threejs-trees' default). The small plants (below)
+// are fitted each to an even share of it, as their own calls would; the trees share what
+// those leave, fitted together as each species arrives (see `fit`), so a woodland's few tree
+// species aren't held to the share of the ferns and rocks that need little of theirs.
 const TRIANGLE_BUDGET = 3e6;
 // No dithered band between a plant's levels (threejs-trees' default .12): its dots show as
 // see-through speckles; plants switch level outright instead.
 const CROSSFADE = 0;
 // Where each level ends for a 15 m tree, before the budget scales them (threejs-trees'
 // default [35, 110, 600]); each species scales them by its size. Only the full level casts
-// shadows, so its longer range carries the trees' shadows farther. Plants under the budget
-// (ferns, rocks) keep these ranges, so they stay meshes twice as far as the default; the
-// trees are over it, so the budget alone sets theirs.
-const LOD_DISTANCES = [120, 220, 1200];
+// shadows, so its longer range carries the trees' shadows farther. The simplified level
+// costs about a quarter of a full tree, so it reaches over three times as far: the trees
+// behind the cast stay meshes rather than flat impostors. Plants under the budget (ferns,
+// rocks) keep these ranges, so they stay meshes far beyond the default; the trees are over
+// it, so the budget alone sets theirs.
+const LOD_DISTANCES = [100, 320, 1200];
 // Small plants (shrubs, ferns, rocks: under SMALL_PLANT metres) reach their simplified level and
 // their picture soon, which in a sparse place leaves the few plants near the cast patchy. Their levels
 // reach farther by how sparse the biome's plants are next to a woodland's (DENSE plants per m², counted
@@ -151,6 +155,23 @@ export function createPlace(scene, { camera, sun: light, environment, renderer, 
     built.forEach((layer, i) => { for (let level = 0; level < layer.lods.length + (layer.impostor ? 1 : 0); level++) probe.ensurePool(i, level, 1); });
     try { await compile(probe.object); } finally { probe.dispose(); }
   };
+  // What a layer's levels cost in triangles round the camera, as threejs-trees reckons it
+  // (fitLodBudget): its levels' distances as made, triangles, and plants per m² (a species'
+  // variants share its density).
+  const costOf = (layer, entry, variants, small) => ({
+    small,
+    distances: [...layer.lods.map(lod => lod.distance), ...layer.impostor ? [layer.impostor.distance] : []],
+    triangles: layer.lods.map(lod => triangleCount(lod.geometry)),
+    instancesPerM2: .6 / entry.spacing ** 2 * Math.min(1, entry.probability / variants),
+    impostor: Boolean(layer.impostor),
+  });
+  const trianglesOf = costs => costs.reduce((sum, c) => sum + c.triangles.reduce((s, t, i) => s + c.instancesPerM2 * Math.PI * (c.distances[i] ** 2 - (c.distances[i - 1] ?? 0) ** 2) * t, 0), 0);
+  // The trees' levels end as far as the budget the small plants leave them allows.
+  function fit(all) {
+    const costs = all.map(layer => layer.cost), trees = costs.filter(c => !c.small);
+    const { distances } = fitLodBudget(trees, Math.max(TRIANGLE_BUDGET - trianglesOf(costs.filter(c => c.small)), TRIANGLE_BUDGET / 4));
+    all.filter(layer => !layer.cost.small).forEach((layer, i) => layer.lods.forEach((lod, j) => { lod.distance = distances[i][j]; }));
+  }
   // The plants are made one species at a time between frames, one set at a time (each
   // bakes its impostors through the shared renderer), and the scene keeps drawing
   // meanwhile. A new biome's plants stream in: the old ones go at once, and each species
@@ -171,15 +192,18 @@ export function createPlace(scene, { camera, sun: light, environment, renderer, 
         for (const entry of biome.scatter) {
           await afterFrame();
           if (!current()) break;
+          const small = sizeOf(entry.species) < SMALL_PLANT;
           const made = await inTurn(async renderer => {
-            const made = await createVegetationLayers({ assets, style: 'textured', triangleBudget: TRIANGLE_BUDGET / biome.scatter.length, crossfade: CROSSFADE,
+            const made = await createVegetationLayers({ assets, style: 'textured', triangleBudget: small ? TRIANGLE_BUDGET / biome.scatter.length : Infinity, crossfade: CROSSFADE,
               lodDistances: sizeOf(entry.species) < SMALL_PLANT ? LOD_DISTANCES.map(d => d * widen) : LOD_DISTANCES, species: [{ name: entry.species, spacing: entry.spacing, density: entry.probability }], density, renderer });
             uprightImpostors(renderer, made);
             return made;
           });
           if (current() && made.length) await precompile(made);
           if (!current()) { disposeLayers(made); break; }
-          scatter.set({ layers: layers = [...layers, ...made] });
+          for (const layer of made) layer.cost = costOf(layer, entry, made.length, small);
+          fit(layers = [...layers, ...made]);
+          scatter.set({ layers });
         }
       } finally { status.baking--; release(); }
     });
