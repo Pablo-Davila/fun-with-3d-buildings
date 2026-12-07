@@ -1,3 +1,4 @@
+import {navigationObstacles,routeWaypoint,bodyRadius,approachGoal} from './navigation.js';
 // Targeted ground movement. Read all rendered positions before moving anything,
 // so following does not depend on the order models finished loading.
 const angle = delta => Math.atan2(Math.sin(delta), Math.cos(delta));
@@ -6,7 +7,9 @@ const radius = subject => Math.hypot(subject.footprint.width, subject.footprint.
 
 export function updateInteractions(subjects, dt, stage) {
   const live = new Map([...subjects].filter(([, s]) => s && !s.leaving));
-  const positions = new Map([...live].map(([id, s]) => { const p = position(s); return [id, { x: p.x, z: p.z }]; }));
+  // Contact rigs replace the ordinary catalog copies. Approach the participant
+  // the reader can see, not a hidden copy with an old travel pose.
+  const positions = new Map([...live].map(([id, s]) => { const p = stage.positionOf?.(id) ?? position(s); return [id, { x: p.x, z: p.z }]; }));
   dt = Math.max(0, Math.min(dt, .1));
   for (const [id, subject] of live) {
     const relation = subject.plan.interaction, p = positions.get(id);
@@ -37,6 +40,7 @@ export function updateInteractions(subjects, dt, stage) {
       const stop = safe + (relation.kind === 'follow' ? .5 : 0);
       const remaining = distance - stop;
       const tooClose = distance < safe - .03;
+      const obstacles=navigationObstacles(live,id,relation.target,stage.navigationIgnore);
       let mx = dx, mz = dz, error = remaining;
       if (relation.kind === 'follow') {
         // Follow a point behind the target, rather than staying on whichever
@@ -56,14 +60,24 @@ export function updateInteractions(subjects, dt, stage) {
       if (relation.kind === 'approach' && Math.abs(remaining) <= .03) control.arrived = true;
       control.moving = tooClose || (relation.kind === 'approach' ? !control.arrived && remaining > .03
         : error > (control.moving ? .03 : .18));
-      if (tooClose) { mx = -dx; mz = -dz; error = safe - distance; }
+      if (tooClose) { mx = -dx; mz = -dz; error = safe - distance;
+        if(Math.hypot(mx,mz)<1e-8){mx=Math.sin(yaw)*error;mz=Math.cos(yaw)*error;}
+      }
+      if(relation.kind==='approach'&&control.moving){
+        const goal=approachGoal(p,q,stop,obstacles,bodyRadius(subject));
+        mx=goal.x-p.x;mz=goal.z-p.z;error=Math.hypot(mx,mz);
+      }
+      if(control.moving){
+        const to=routeWaypoint(p,{x:p.x+mx,z:p.z+mz},obstacles,bodyRadius(subject),control.route??={});
+        mx=to.x-p.x;mz=to.z-p.z;
+      }
       const length = Math.hypot(mx, mz);
       const desiredYaw = !control.moving && distance > 1e-6 ? Math.atan2(dx, dz) : length > 1e-6 ? Math.atan2(mx, mz) : yaw;
       yaw += angle(desiredYaw - yaw) * (1 - Math.exp(-8 * dt));
       if (control.moving) {
         const maximum = motion[1].speed * subject.plan.pace * subject.plan.scale;
         speed = maximum * Math.min(1, error / .6) * Math.max(0, Math.cos(angle(desiredYaw - yaw)));
-        const step = Math.min(error, speed * dt);
+        const step = Math.min(error, speed * dt,length);
         x += (length > 1e-6 ? mx / length : Math.sin(yaw)) * step;
         z += (length > 1e-6 ? mz / length : Math.cos(yaw)) * step;
       }

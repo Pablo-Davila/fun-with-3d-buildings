@@ -1,5 +1,9 @@
+import {setupRecording} from './recording.js';
 import { modelFiles } from '/shared/catalog/index.js';
 import { interpret, upgradePlan, remember } from '/shared/interpret.js';
+import {applyTransport,isTransport} from '/shared/transport.js';
+import {playSentences,waitForStep,continueScene,currentStepAnswers,settleReactions,castReady,sceneCut,continuingWork} from './sentence-loop.js';
+import {createSequenceState,createPageProgress,extendsSource,sameStoryRevision} from '/shared/sequence-state.js';
 import { recentPages } from '/shared/questions.js';
 import { compileWorkPlan } from '/shared/work-plan.js';
 import { pageBeats, holdMs } from '/shared/beats.js';
@@ -30,6 +34,7 @@ const examples = document.querySelector('#examples');
 const playButton = document.querySelector('#play');
 let autoplay = true;   // the play/pause button (see play below)
 const strip = document.querySelector('#story');
+const sceneBreakInput=document.querySelector('#scene-break');let stashedSceneBreak=false;
 const editBar = document.querySelector('#editing');
 const library = document.querySelector('#library');
 const panelElement = document.querySelector('#panel');
@@ -62,12 +67,14 @@ styleMenu.addEventListener('click', event => {
   drawIn(option.dataset.style);
   styleMenu.hidePopover();
 });
+const sequenceState = createSequenceState(), pageProgress = createPageProgress();
 let pendingIntent = null;
 const workAgent = createStoryAgent({
   prepare: intent => prepareWork(intent, loadFile),
   loop: true,
   mount(rig) {
-    workShown = stage.mountWork(rig, { hide: workParticipants(pendingIntent), anchor: pendingIntent?.targetId ?? null });
+    const held=pendingIntent&&sequenceState.holding[pendingIntent.targetId]===pendingIntent.actorId;
+    workShown = stage.mountWork(rig, { hide: workParticipants(pendingIntent), anchor: held?pendingIntent.actorId:pendingIntent?.targetId??null });
   },
   // A sit the seat cannot hold (too narrow for them all, or a failed fit): they stand beside it.
   onState(state) {
@@ -79,25 +86,26 @@ const workAgent = createStoryAgent({
 // workShown: resolves once the mounted interaction is compiled and on stage. actionHeld: the
 // interaction waits at its first pose (behind the fog between moments) rather than playing unseen.
 let workShown = Promise.resolve(), actionHeld = false;
-stage.setWorkTick(dt => { if (!actionHeld) workAgent.tick(dt); });
+stage.setWorkTick(dt => {
+  if(!actionHeld&&stage.workVisible&&!document.body.classList.contains('veiled'))workAgent.tick(dt);
+});
 let configured = false;
 
-function showWork(work, revision) {
+function showWork(work, revision, preserve = false) {
   if (revision !== workAgent.revision) return;
   if (work?.status !== 'ready') {
+    if(preserve){workAgent.resume(revision);return;}
     pendingIntent = null;
     if (workAgent.state.phase !== 'idle') workAgent.clear();
     else stage.mountWork(null);
     return;
   }
-  // A new sentence replaces the previous interaction, including one still holding a prop.
-  if (workAgent.state.plan?.key && workAgent.state.plan.key !== work.key) {
-    workAgent.clear();
-    revision = workAgent.revision;
-  }
+  // Prepare first; a failed or stale next action must leave the achieved pose intact.
   pendingIntent = work.intent;
   return workAgent.apply(work, revision);
 }
+
+setupRecording(stage,document.querySelector('#record-demo'),()=>({page:document.querySelector('#page-label').textContent,text:input.value.trim()||pages()[current]?.text||'',status:document.querySelector('#status-text').textContent}),message=>setStatus('error',message));
 
 function setStatus(state, text) {
   status.className = state;
@@ -133,7 +141,8 @@ let current = 0;
 let editing = null, stash = '';
 let generation = 0;   // bumped when another story opens, so late answers about the old one are dropped
 // The queue holds at most one request per page index: the latest draft, or an added page still waiting to be drawn.
-let inFlight = false, running = null, queue = [], requested = null, drawn = null, debounce;
+let inFlight=false,running=null,queue=[],requested=null,drawn=null,debounce,previous=remember(EMPTY_PLAN),liveRun=null,preparingStep=false;
+const shownIndex=()=>current;
 // Every move between the start screen and the book's pages (pager.js).
 const pager = createPager(stage, { story: () => generation });
 
@@ -144,9 +153,9 @@ const draftIndex = () => editing ?? pages().length;
 // The new page's draft, whether it is in the box or put aside during an edit.
 const newDraft = () => editing === null ? draft() : stash.trim();
 // beats: plan the page's moments and draw each one (an added page), rather than one scene (the draft).
-const job = (text, index = draftIndex(), beats = false) =>
-  ({ text, index, story: recentPages(pages().slice(0, index).map(p => p.text)), generation, ...(beats && { beats }) });
-const sameJob = (a, b) => a && b && a.text === b.text && a.index === b.index && a.generation === b.generation && Boolean(a.beats) === Boolean(b.beats);
+const job = (text, index = draftIndex()) =>
+  ({ text,index,newScene:index===editing||index===pages().length?sceneBreakInput.checked:Boolean(pages()[index]?.sceneBreak),story: recentPages(pages().slice(0, index).map(p => p.text)), generation });
+const sameJob = sameStoryRevision;
 const pageCount = n => n === 1 ? '1 page' : n + ' pages';
 // A job already running or waiting its turn.
 const pending = j => sameJob(running, j) || queue.some(q => sameJob(q, j));
@@ -154,10 +163,10 @@ const pending = j => sameJob(running, j) || queue.some(q => sameJob(q, j));
 const before = index => { const plan = pages()[index - 1]?.plan; return remember(plan ? upgradePlan(plan) : EMPTY_PLAN); };
 
 // Puts a scene on the page the reader is on (the book turns to it first if need be); resolves true once it shows.
-function show(saved) {
+function show(saved,preserveLayout=false,preserveCamera=preserveLayout) {
   const plan = upgradePlan(saved), index = current;
   missing.hidden = plan.unlisted < UNLISTED;
-  return pager.show(index, () => stage.apply(plan, { story, index }));
+  return pager.show(index, () => stage.apply(plan, { story, index },{preserveLayout,preserveCamera}));
 }
 
 // The opening (scene.css): a short line in the middle of the text bar fills as everything loads:
@@ -238,134 +247,132 @@ function persist() {
   if (!library.classList.contains('hidden')) renderLibrary();
 }
 
-async function postJson(url, data) {
-  const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
-  const body = await response.json();
-  if (!response.ok) throw new Error(body.error ?? response.statusText);
-  return body;
+const wanted = next => {
+  if(next.generation!==generation)return false;
+  const text=next.index===editing?draft():pages()[next.index]?.text??(next.index===pages().length?draft():null);
+  return text===next.text || liveRun?.next===next&&typeof text==='string'&&extendsSource(next.text,text);
+};
+async function post(url,body,signal){
+  const response=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal});
+  if(response.status===404)throw Error('The running server is out of date. Restart it in Terminal, then reload this page.');
+  let result;
+  try{result=await response.json();}catch{throw Error(`The server returned an empty or invalid response (HTTP ${response.status}).`);}
+  if(!response.ok)throw Error(result.error??response.statusText);return result;
 }
-
 async function evaluate(next) {
-  requested = next;
-  if (inFlight) { queue = [...queue.filter(j => j.index !== next.index), next]; return; }
-  inFlight = true;
-  running = next;
-  const started = performance.now();
-  // Planning an added page's moments leaves the scene on stage (its draft) playing meanwhile, as
-  // does drawing a page that isn't shown (a later page redrawn after an edit).
-  const planning = next.beats && pages()[next.index]?.plan;
-  const revision = planning || next.index !== current ? workAgent.revision : workAgent.invalidate();
-  if (next.index === current && !planning) setStatus('pending', 'Jev is deciding…');
-  renderStrip();
-  try {
-    if (next.beats && configured && await drawMoments(next)) return;
-    await drawScene(next, started, revision);
-  } catch (error) {
-    if (next.generation !== generation || next.index !== current) return;
-    pendingIntent = null;
-    if (workAgent.state.phase !== 'idle') workAgent.clear();
-    // The box may already be back on a sentence that can play, for example the period was put back.
-    if (!next.beats && next.index === pages().length && !sameJob(job(draft()), next)) { drawDraft(); return; }
-    panel.fail(String(error.message));
-    setStatus('error', error.message);
-  } finally {
-    inFlight = false;
-    running = null;
-    renderStrip();
-    queue = queue.filter(j => j.generation === generation);
-    if (queue.length) evaluate(queue.shift());
-  }
-}
-
-// One scene for the text: the draft as it is typed, or a page that needs a single scene.
-async function drawScene(next, started, revision) {
-  const canned = !configured && fixtureFor(next.text);
-  // Every scene continues from the page before it, the draft too: who is cast follows the whole
-  // text, not the half-typed sentence drawn a moment ago, so the draft shows what the page will be.
-  const from = before(next.index);
-  let plan, work, body = null;
-  if (canned) {
-    plan = interpret(canned.answers, from);
-    work = compileWorkPlan(plan, canned.answers);
-  } else {
-    body = await postJson('/api/scene', storySceneBody(next, from));
-    if (next.generation !== generation) return;
-    plan = interpret(body.answers, from);
-    work = compileWorkPlan(plan, body.answers);
-  }
-  if (next.generation !== generation) return;
-  const page = pages()[next.index];
-  // A page already drawn as moments keeps them (its plan is their last), unless it is redrawn as one scene.
-  if (page?.text === next.text && (!page.beats || next.redraw)) { delete page.beats; page.plan = plan; page.work = work.status === 'ready' ? work : null; persist(); }
-  // A draft erased meanwhile must not count as drawn: pasting the same sentence again would skip the action.
-  if (next.index !== current || (!next.beats && next.index === pages().length && !newDraft())) return;
-  drawn = { ...next, plan, work };
-  stopPlayback();
-  show(plan);
-  if (body) panel.render(body, plan, performance.now() - started);
-  await showWork(work, revision);
-  // A page drawn as one scene is held like a moment, then (while playing) the next page follows.
-  if (page?.plan === plan && next.index === current && !playback) {
-    const run = playback = { index: next.index, at: 0, timer: null, waiting: false, until: performance.now() + holdMs(next.text), ended: true };
-    holdThenAdvance(run, holdMs(next.text));
-    renderPlay();
-  }
-  const ms = Math.round(performance.now() - started);
-  if (work.status === 'blocked' || workAgent.state.phase === 'blocked') setStatus('error', work.reason || workAgent.state.message);
-  else if (canned) setStatus('done', 'offline fit · no API key');
-  else setStatus('done', page && !draft() ? `page ${next.index + 1} drawn in ${ms} ms · write what happens next` : `responded ${ms} ms`);
-}
-
-/*
- * An added page is drawn as the moments it tells (shared/beats.js), without asking the
- * reader: Jev plans them from the whole page, then each moment is drawn in turn, carrying the
- * cast and place over from the one before, and the page plays them as they arrive.
- * Returns false when the page needs one scene that it doesn't have yet, or is redrawn (drawScene draws it).
- */
-let building = null;   // { index, text, generation, total, beats }: the moments of a page being drawn
-async function drawMoments(next) {
-  const pageNow = () => { const page = pages()[next.index]; return page?.text === next.text ? page : null; };
-  let texts;
-  try { texts = (await postJson('/api/beats', { page: next.text })).beats; }
-  catch { texts = null; }
-  if (next.generation !== generation) return true;
-  if (!Array.isArray(texts) || texts.length < 2) return !next.redraw && Boolean(pageNow()?.plan);
-  let carried = before(next.index);
-  const run = building = { index: next.index, text: next.text, generation: next.generation, total: texts.length, beats: [] };
-  try {
-    for (const [i, text] of texts.entries()) {
-      const started = performance.now();
-      const body = await postJson('/api/scene', { ...storySceneBody(next, carried), moment: text, follows: i > 0 });
-      if (next.generation !== generation) return true;
-      const plan = interpret(body.answers, carried);
-      const work = compileWorkPlan(plan, body.answers);
-      carried = remember(plan);
-      run.beats.push({ text, plan, work: work.status === 'ready' ? work : null });
-      if (next.index !== current) continue;
-      panel.render(body, plan, performance.now() - started);
-      if (playback?.index !== next.index || playback.ended) play(next.index);
-      else if (playback.waiting) step(playback);
+  if(!wanted(next))return;
+  requested=next;
+  if(inFlight){queue=[...queue.filter(j=>j.index!==next.index),next];return;}
+  inFlight=true;running=next;stopPlayback();
+  const controller=new AbortController(),signal=controller.signal,started=performance.now();
+  liveRun={next,controller};
+  let plan=!next.redraw&&(drawn?.index===next.index||drawn?.index===next.index-1)?drawn.plan:pages()[next.index-1]?.plan??null;
+  if(next.redraw){pageProgress.clear();sequenceState.restore(plan?.worldFacts,plan?.completedSteps??[]);}
+  previous=remember(plan??EMPTY_PLAN);
+  let lastReport;
+  const trace=[],beats=!next.redraw&&sameJob(drawn,next)?[...(drawn.beats??[])]:[];
+  try{
+    if(!sequenceState.completed.length&&plan?.worldFacts)sequenceState.restore(plan.worldFacts,plan.completedSteps??[]);
+    const progress=pageProgress.begin(next.index,next.text,{plan:structuredClone(plan),world:sequenceState.snapshot(plan),completed:sequenceState.completed,sceneBreak:next.newScene});
+    if(progress.restore){plan=structuredClone(progress.restore.plan);sequenceState.restore(progress.restore.world,progress.restore.completed);previous=remember(plan??EMPTY_PLAN);workAgent.clear();pendingIntent=null;stage.setHolding(sequenceState.holding);}
+    if(!progress.page){
+      pageProgress.finish(next.index,next.text);
+      if(drawn){drawn={...drawn,...next};const saved=pages()[next.index];if(saved?.text===next.text){Object.assign(saved,{plan:drawn.plan,work:drawn.work,beats:drawn.beats});persist();}}
+      setStatus('done','Scene unchanged · write what happens next');
+      return;
     }
-  } catch (error) {
-    // A page with a scene keeps it; one without shows why it could not be drawn.
-    if (!pageNow()?.plan) throw error;
-    if (next.index === current) setStatus('error', error.message);
-    return true;
-  } finally { if (building === run) building = null; }
-  const page = pageNow();
-  if (page) {
-    const last = run.beats.at(-1);
-    Object.assign(page, { beats: run.beats, plan: last.plan, work: last.work });
-    persist();
+    setStatus('pending','LLM expanding…');
+    const canned=!configured&&fixtureFor(next.text);
+    const expansion=canned?{input:next.text,output:next.text}:await post('/api/expand',{
+      page:progress.page,story:recentPages([...next.story,...(progress.source?[progress.source]:[])]),
+      completed:sequenceState.completed,world:sequenceState.snapshot(plan),
+    },signal);
+    if(expansion.output)await playSentences(expansion.output,async(sentence,{index,total,completed})=>{
+      setStatus('pending',`Step ${index+1}/${total} · Jev: ${sentence}`);
+      const body=canned?{answers:canned.answers}:await post('/api/scene',{
+        ...storySceneBody({...next,text:sentence,story:recentPages([...next.story,...sequenceState.completed])},previous),sequence:true,sceneBreak:Boolean(next.newScene&&index===0),pageStart:index===0&&!progress.source&&!progress.completed.length,pageRequest:next.text,world:sequenceState.snapshot(plan),
+      },signal);
+      signal.throwIfAborted();
+      const stepAnswers=currentStepAnswers(plan,body.answers);
+      const locationChange=sceneCut(body.answers);
+      plan=continueScene(plan,interpret(body.answers,locationChange?{...previous,setting:null}:previous),body.answers,{holding:sequenceState.holding,aliases:body.aliases});
+      plan.roles=body.roles??plan.roles;previous=remember(plan);
+      let work={...compileWorkPlan(plan,stepAnswers,{holding:sequenceState.holding}),repeat:false};
+      if(work.intent?.profile==='carry'&&!work.intent.destination&&
+        plan.subjects.find(p=>p.id===work.intent.actorId)?.interaction&&
+        sequenceState.holding[work.intent.targetId]===work.intent.actorId)
+        work={status:'none',reason:'The movement controller carries the already-held item.'};
+      plan=applyTransport(plan,work);
+      if(work.status==='blocked'){
+        panel.render({...body,expansion,sequence:[...trace,{sentence,status:'blocked',work}]},plan,performance.now()-started);
+        throw Error(`${sentence} ${work.reason}`);
+      }
+      const holdingBefore={...sequenceState.holding};
+      sequenceState.validate(work);
+      sequenceState.establishHolding(plan,stepAnswers,work);
+      stage.setHolding(sequenceState.holding);
+      if(locationChange||isTransport(work)){workAgent.clear();pendingIntent=null;}
+      const entry={sentence,action:work.intent?.action??'scene',status:'playing',started:performance.now()};trace.push(entry);
+      preparingStep=true;
+      drawn={...next,plan,work,beats};await show(plan,!locationChange,!locationChange&&(body.answers['sequence.camera']?.noul??0)<.5);
+      const report=lastReport={...body,expansion,sequence:trace};panel.render(report,plan,performance.now()-started);
+      // Newly cast objects must exist before the controller can approach or release them.
+      await waitForStep(()=>castReady(plan.subjects,id=>stage.participantState(id)),signal);
+      const retained=continuingWork(work,workAgent.plan,plan,body.answers,locationChange);
+      const version=workAgent.invalidate();
+      if(work.status==='control'){
+        if(workAgent.intent?.actorId===work.intent.actorId)workAgent.stop(work.intent.actorId);
+        if(work.intent.action==='put_down')stage.releaseTool(work.intent.targetId);
+        if(work.intent.action==='create')stage.reveal(work.intent.targetId);
+        if(work.intent.action==='stand')workAgent.clear();
+      }else{
+        await showWork(work,version,work.status==='none'&&Boolean(retained));
+      }
+      if(workAgent.state.phase==='blocked')throw Error(workAgent.state.message);
+      await waitForStep(()=>stage.workVisible,signal);
+      preparingStep=false;
+      await waitForStep(()=>!document.body.classList.contains('veiled'),signal);
+      const visibleAt=performance.now();
+      if(isTransport(work))await waitForStep(()=>work.intent.actors.every(id=>work.intent.action==='dismount'?!stage.participantState(id)?.carrier:stage.participantState(id)?.mounted),signal);
+      setStatus('pending',`Step ${index+1}/${total} · Playing: ${sentence}`);
+      const began=workAgent.progress?.elapsed??0;
+      const approaches=plan.subjects.filter(p=>p.interaction?.kind==='approach'&&(body.answers['sequence.change.'+p.id]?.noul??1)>=.5);
+      if(approaches.length)await waitForStep(()=>approaches.every(p=>stage.participantState(p.id)?.interaction?.arrived),signal);
+      if(work.status==='ready')await waitForStep(()=>workAgent.progress?.completed||workAgent.progress?.elapsed>=began+workAgent.progress?.duration,signal);
+      else await waitForStep(()=>performance.now()-visibleAt>=1000,signal,{frame:()=>new Promise(requestAnimationFrame)});
+      signal.throwIfAborted();
+      sequenceState.complete(work,sentence,plan);
+      plan={...plan,worldFacts:sequenceState.snapshot(plan),completedSteps:sequenceState.completed};
+      const settled=settleReactions(plan);
+      if(settled!==plan){plan=settled;drawn={...drawn,plan};show(plan,true,true);}
+      stage.setHolding(sequenceState.holding);
+      pageProgress.complete(next.index,sentence);
+      entry.status='completed';entry.elapsedMs=Math.round(performance.now()-started);
+      entry.result={fitted:workAgent.intent?{...workAgent.intent,completed:workAgent.progress?.completed}:null,held:workAgent.progress?.held??false,world:sequenceState.snapshot(plan),camera:stage.cameraState(),participants:plan.subjects.map(p=>({id:p.id,...stage.participantState(p.id)}))};
+      beats.push({text:sentence,plan,work:retained,holding:holdingBefore,preserveLayout:!locationChange,preserveCamera:!locationChange&&(body.answers['sequence.camera']?.noul??0)<.5});
+      drawn={...drawn,work:retained??work,beats};
+      const page=pages()[next.index];if(page?.text===next.text){page.plan=plan;page.work=retained;page.beats=[...beats];persist();}
+      panel.render(report,plan,performance.now()-started);
+    },signal);
+    pageProgress.finish(next.index,next.text);
+    drawn={...drawn,...next};
+    setStatus('done',`${trace.length} steps played · ${Math.round(performance.now()-started)} ms`);
+  }catch(error){
+    if(signal.aborted)return;
+    workAgent.cancel();
+    const failed=trace.at(-1);
+    if(failed?.status==='playing'){failed.status='failed';failed.error=error.message;failed.result={world:sequenceState.snapshot(plan),camera:stage.cameraState(),participants:plan.subjects.map(p=>({id:p.id,...stage.participantState(p.id)}))};if(lastReport)panel.render({...lastReport,sequence:trace},plan,performance.now()-started);}
+    if(next.generation===generation&&next.index===shownIndex()){panel.fail(error.message);setStatus('error',error.message);}
+  }finally{
+    preparingStep=false;
+    if(liveRun?.controller===controller)liveRun=null;
+    inFlight=false;running=null;renderStrip();queue=queue.filter(wanted);if(queue.length)void evaluate(queue.shift());
   }
-  return true;
 }
 
 // The moments of page `index` that can be shown, and how many it will have.
 function momentsOf(index) {
   const page = pages()[index];
-  if (building?.index === index && building.generation === generation && building.text === page?.text && building.beats.length)
-    return { beats: building.beats, total: building.total };
   const beats = pageBeats(page);
   return { beats, total: beats.length };
 }
@@ -442,8 +449,11 @@ function step(run) {
   // A page's first moment comes in as any page does; each later one dissolves in from a still (crossFade).
   if (run.at > 0) return void crossFade(run, beat);
   // Its hold starts once it shows (after the page turns to it).
-  show(beat.plan).then(shown => { if (shown && playback === run) playing(run, beat, total); });
-  showWork(beat.work, workAgent.revision);
+  stage.setHolding(beat.holding??{});
+  show(beat.plan,Boolean(beat.preserveLayout),Boolean(beat.preserveCamera)).then(async shown=>{
+    if(!shown||playback!==run)return;await showWork(beat.work,workAgent.revision);await workShown;
+    if(playback===run)playing(run,beat,total);
+  });
 }
 // The status line, and the moment's hold before the next one starts.
 function playing(run, beat, total) {
@@ -481,7 +491,8 @@ async function crossFade(run, beat) {
     stage.setHidden(true);
     stage.setPaused(false);
     const framed = stage.cutToCast();
-    show(beat.plan);
+    stage.setHolding(beat.holding??{});
+    await show(beat.plan,Boolean(beat.preserveLayout),Boolean(beat.preserveCamera));
     await Promise.race([
       (async () => { await showWork(beat.work, workAgent.revision); await workShown; await framed; await framesSettle(); })(),
       wait(DISSOLVE.most),
@@ -530,28 +541,34 @@ function redrawPage() {
 }
 const redrawing = index => running?.index === index || queue.some(j => j.index === index);
 
+let stripSelection='';
 function renderStrip() {
-  const count = pages().length, shown = current;
+  const count = pages().length, shown = shownIndex();
   strip.hidden = !count;
   const list = strip.querySelector('#pages');
+  const scroll=list.scrollLeft;
   list.replaceChildren(...pages().map((page, i) => {
     const item = document.createElement('li');
-    const button = Object.assign(document.createElement('button'), { type: 'button', textContent: page.text });
-    button.title = (i === editing ? 'Editing page ' : 'Edit page ') + (i + 1);
-    button.addEventListener('click', () => { setAutoplay(true); editPage(i); });
+    const button = Object.assign(document.createElement('button'), { type: 'button' });
+    const preview=Object.assign(document.createElement('span'),{className:'page-preview',textContent:page.text});button.append(preview);
+    button.setAttribute('aria-label',`Page ${i+1}: ${page.text}`);
+    button.title = 'View page ' + (i+1);
+    button.addEventListener('click', () => { setAutoplay(false);void goTo(i); });
     if (i === shown) { item.className = 'shown'; item.setAttribute('aria-current', 'page'); }
     if (i === editing) item.classList.add('editing');
     item.append(button);
     return item;
   }));
   const item = list.querySelector('.shown');
-  list.scrollTop = item ? item.offsetTop - (list.clientHeight - item.offsetHeight) / 2 : list.scrollHeight;
+  list.scrollLeft=scroll;
+  const selection=`${count}:${shown}`;
+  if(selection!==stripSelection){stripSelection=selection;(item??list.lastElementChild)?.scrollIntoView({block:'nearest',inline:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});}
   strip.querySelector('#page-label').textContent = shown >= count ? `Draft · page ${count + 1}` : `${editing === null ? 'Page' : 'Editing page'} ${shown + 1} of ${count}`;
   strip.querySelector('#prev').disabled = shown <= 0;
   strip.querySelector('#next').disabled = shown >= count;
+  strip.querySelector('#edit-page').disabled=shown>=count;
   strip.querySelector('#redraw').disabled = shown >= count || redrawing(shown);
-  // During the opening, endOpening types the placeholder out.
-  if (!document.body.classList.contains('opening')) input.placeholder = editing !== null ? `Page ${editing + 1}: rewrite this page`
+  if(!document.body.classList.contains('opening'))input.placeholder = editing !== null ? `Page ${editing + 1}: rewrite this page`
     : count ? `Page ${count + 1}: what happens next?` : input.dataset.placeholder;
   document.querySelector('#composer').classList.toggle('editing', editing !== null);
   editBar.hidden = editing === null;
@@ -565,7 +582,9 @@ function renderStrip() {
 function goTo(index) {
   const count = pages().length;
   if (index < 0 || index > count) return;
-  if (editing !== null) return index < count ? editPage(index) : cancelEdit();
+  if(editing!==null)endEdit();
+  liveRun?.controller.abort();workAgent.clear();
+  pageProgress.clear();sequenceState.clear();stage.setHolding({});
   clearTimeout(debounce);
   stopPlayback();
   current = index;
@@ -577,9 +596,10 @@ function goTo(index) {
 
 function drawDraft() {
   const drafted = job(draft());
+  if(sameJob(liveRun?.next,drafted))return;
   // Same text, but the action was cleared by a failed edit (the period was removed, then put back).
   const replay = sameJob(drawn, drafted) && drawn.work?.status === 'ready' && workAgent.state.phase === 'idle';
-  if (sameJob(drawn, drafted) && !replay) { show(drawn.plan); setStatus('done', 'draft · page ' + (drafted.index + 1)); return; }
+  if (sameJob(drawn, drafted) && !replay) { show(drawn.plan,true,true); setStatus('done', 'draft · page ' + (drafted.index + 1)); return; }
   if (replay) {
     show(drawn.plan);
     setStatus('pending', 'Jev is deciding…');
@@ -601,6 +621,7 @@ function onInput() {
   clearTimeout(debounce);
   stopPlayback();
   const text = draft(), count = pages().length;
+  if(liveRun&&!wanted(liveRun.next)){liveRun.controller.abort();workAgent.cancel();}
   send.disabled = !text;
   examples.hidden = count > 0;
   examples.classList.toggle('faded', Boolean(text));
@@ -625,6 +646,7 @@ function onInput() {
   // An empty story is the start screen. The fitted farmer stays in the scene unless the rig is
   // cleared; forget the draft too, so pasting the same sentence plays it again.
   drawn = null;
+  pageProgress.clear();sequenceState.clear();stage.setHolding({});
   workAgent.clear();
   pendingIntent = null;
   missing.hidden = true;
@@ -649,20 +671,23 @@ function addPage() {
   const drafted = job(text);
   // The whole page is known now, so its moments are planned and drawn (the draft's scene shows meanwhile).
   const moments = job(text, drafted.index, true);
-  if (!sameJob(requested, moments)) evaluate(moments);
   const drawnNow = sameJob(drawn, drafted) ? drawn : null;
-  pages().push({ text, plan: drawnNow?.plan ?? null, work: drawnNow?.work?.status === 'ready' ? drawnNow.work : null });
+  pages().push({text,sceneBreak:drafted.newScene,plan:drawnNow?.plan??null,work:drawnNow?.work?.status==='ready'?drawnNow.work:null,...(drawnNow?.beats?.length?{beats:drawnNow.beats}:{})});
   persist();
-  current = pages().length;
+  if(!sameJob(requested,moments))void evaluate(moments);
+  current = pages().length;sceneBreakInput.checked=false;
   input.value = '';
   onInput();
 }
 
 // Loads page `index` into the box to edit, putting the new page's draft aside.
+sceneBreakInput.addEventListener('change',()=>{clearTimeout(debounce);liveRun?.controller.abort();if(draft())drawDraft();});
+document.querySelector('#edit-page').addEventListener('click',()=>editPage(current));
 function editPage(index) {
   const page = pages()[index];
   if (!page || input.disabled) return;
-  if (editing === null) stash = input.value;
+  if(editing===null){stash=input.value;stashedSceneBreak=sceneBreakInput.checked;}
+  sceneBreakInput.checked=Boolean(page.sceneBreak);
   editing = current = index;
   input.value = page.text;
   onInput();
@@ -674,6 +699,7 @@ function editPage(index) {
 function endEdit() {
   input.value = stash;
   editing = null;
+  sceneBreakInput.checked=stashedSceneBreak;
   stash = '';
 }
 
@@ -696,7 +722,7 @@ function savePage(text) {
   if (text !== page.text) {
     const drafted = job(text, index);
     const drawnNow = sameJob(drawn, drafted) ? drawn : null;
-    pages()[index] = { text, plan: drawnNow?.plan ?? null, work: drawnNow?.work?.status === 'ready' ? drawnNow.work : null };
+    pages()[index]={text,sceneBreak:drafted.newScene,plan:drawnNow?.plan??null,work:drawnNow?.work?.status==='ready'?drawnNow.work:null,...(drawnNow?.beats?.length?{beats:drawnNow.beats}:{})};
     for (const later of pages().slice(index + 1)) { later.plan = later.work = null; delete later.beats; }
     persist();
     for (let i = index; i < pages().length; i++) {
@@ -716,11 +742,15 @@ function savePage(text) {
 // Opens a saved story at its latest page, or a blank one.
 function openStory(saved, keepLibrary = false) {
   generation++;
+  liveRun?.controller.abort();workAgent.clear();pendingIntent=null;
+  pageProgress.clear();sequenceState.clear();stage.setHolding({});
   stopPlayback();
   queue = [];
   requested = drawn = null;
   editing = null;
+  sceneBreakInput.checked=stashedSceneBreak;
   stash = '';
+  sceneBreakInput.checked=false;
   story = saved ? structuredClone(saved) : { id: null, created: 0, pages: [] };
   input.value = '';
   current = Math.max(0, pages().length - 1);

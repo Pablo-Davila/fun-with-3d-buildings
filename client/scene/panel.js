@@ -130,7 +130,9 @@ export function createPanel(root) {
     },
     fail(message) {
       meta('m-failures').textContent = ++counters.failures;
-      meta('raw-json').textContent = message;
+      const raw=meta('raw-json');
+      try{raw.textContent=JSON.stringify({...JSON.parse(raw.textContent),error:message},null,1);}
+      catch{raw.textContent=message;}
     },
     clear() {
       for (const section of Object.values(sections)) section.replaceChildren();

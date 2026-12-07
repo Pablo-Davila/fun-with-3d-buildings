@@ -53,7 +53,7 @@ function promptsOnly(stories) {
     id: story.id,
     created: story.created,
     updated: story.updated,
-    pages: (story.pages ?? []).map(page => ({ text: page.text })),
+    pages: (story.pages ?? []).map(page => ({text:page.text,...(page.sceneBreak?{sceneBreak:true}:{})})),
   }));
 }
 
@@ -84,7 +84,7 @@ function readStory(raw, n) {
     if (!isObject(page) || typeof page.text !== 'string' || !page.text.trim())
       return { error: `page ${i + 1} of ${where} has no text` };
     // Scene decisions in the file, including an older storybook's, are not the story.
-    pages.push({ text: page.text, plan: null });
+    pages.push({text:page.text,plan:null,...(page.sceneBreak===true?{sceneBreak:true}:{})});
   }
   const id = typeof raw.id === 'string' && /^[\w-]{1,64}$/.test(raw.id) ? raw.id : null;
   const created = timestamp(raw.created) ?? Date.now();

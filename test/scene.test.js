@@ -199,6 +199,36 @@ test('long stories keep only their most recent pages as context', () => {
   assert.deepEqual(recentPages(['short']), ['short']);
 });
 
+test('sequence decisions receive achieved ownership, limited to catalog participants',async()=>{
+  const states=[];
+  const request=async(url,options)=>{
+    const {state,questions}=JSON.parse(options.body);states.push(state);
+    return Response.json({answers:Object.fromEntries(Object.entries(questions).map(([key,q])=>
+      [key,q.type==='noul'?noul(.02):q.type==='score'?score(2):choice({[Object.keys(q.criteria)[0]]:1})]))});
+  };
+  const [status]=await decideScene({page:'Anna walks to the campfire.',sequence:true,setting:'city',
+    world:{holding:{apple:'girl',invented:'girl'},seated:{girl:'plain_chair'},supported:{}}},'test',request);
+  assert.equal(status,200);
+  assert.ok(states.length);
+  for(const state of states)assert.deepEqual(state.world,{holding:{apple:'girl'},seated:{girl:'plain_chair'},supported:{},setting:'city',present:[]});
+});
+
+test('an explicit scene cut starts a fresh cast but still asks which old props to leave behind',async()=>{
+ const requests=[];
+ const request=async(url,options)=>{
+  const body=JSON.parse(options.body);requests.push(body);
+  return Response.json({answers:Object.fromEntries(Object.entries(body.questions).map(([key,q])=>
+   [key,q.type==='noul'?noul(key==='snowman.present'?.95:.02):q.type==='score'?score(1):choice({[Object.keys(q.criteria)[0]]:1})]))});
+ };
+ const [status,body]=await decideScene({page:'A farmer chops a tree.',sequence:true,sceneBreak:true,pageStart:true,
+  active:['ice_queen','snowman'],setting:'taiga'},'test',request);
+ assert.equal(status,200);assert.equal(body.answers['sequence.scene'].choice,'cut');
+ assert.deepEqual(requests[0].state.world.present,[]);
+ assert.ok(requests[0].questions['sequence.keep.snowman']);
+ assert.ok(requests[0].questions['sequence.keep.ice_queen']);
+ assert.equal(body.answers['sequence.keep.snowman'].noul,.02);
+});
+
 test('placement: on top of, beside and facing another cast member; circular links are broken', () => {
   const pick = (value, p = 1) => ({ type: 'choice', choice: value, probabilities: { [value]: p } });
   const plan = interpret({

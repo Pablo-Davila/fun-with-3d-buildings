@@ -33,29 +33,28 @@ test('a validated typed plan executes a real pickup once and preserves the held 
   agent.clear();
 });
 
-test('a ground pickup the kneel falls short of still plays, the apple rising into the hand',async()=>{
+test('a ground pickup deepens the kneel and attaches only after contact',async()=>{
   let mounted;const agent=createStoryAgent({prepare:intent=>prepareWork(intent,get),mount:rig=>{mounted=rig;}});
   await agent.apply(plan('ground'),agent.invalidate());
   assert.equal(agent.state.phase,'acting');assert.equal(mounted.held,false);
   assert.equal(mounted.actor.actions.pick_up.getEffectiveWeight(),1);
-  const wrist=()=>mounted.bone('rightHand').getWorldPosition(new THREE.Vector3());
-  const apple=()=>mounted.target.getWorldPosition(new THREE.Vector3());
-  const start={hand:wrist(),apple:apple()};
-  for(let n=0;n<25&&!mounted.held;n++)agent.tick(.1);
-  assert.equal(mounted.held,true,'the apple reaches the hand');
-  assert.ok(wrist().distanceTo(start.hand)>.1,'the body moves');
-  assert.ok(apple().y>start.apple.y+.1,'the apple is lifted');
-  assert.ok(apple().distanceTo(wrist())<.2);
+  for(let n=0;n<25;n++)agent.tick(.1);
+  assert.equal(agent.state.phase,'completed');assert.equal(mounted.held,true);
+  assert.ok(mounted.result.gapM<.03);
   agent.clear();
 });
 
-test('a raised pickup the kneel cannot reach starts in the hand',async()=>{
+test('a missed raised pickup starts on the support and attaches during the reaching clip',async()=>{
   let mounted;
   const agent=createStoryAgent({prepare:intent=>prepareWork(intent,get),mount:rig=>{mounted=rig;}});
   const subjects=['mannequin','apple','crate'].map(entity);
   const typed={'mannequin.work':choice('pick_up'),'mannequin.work_target':choice('apple'),'mannequin.work_support':choice('crate')};
   await agent.apply(compileWorkPlan({subjects},typed),agent.invalidate());
-  assert.equal(agent.state.phase,'acting');assert.equal(mounted.held,true);
+  assert.equal(agent.state.phase,'acting');assert.equal(mounted.held,false);
+  const start=mounted.target.getWorldPosition(new THREE.Vector3());
+  for(let n=0;n<60&&!agent.progress.completed;n++)agent.tick(.1);
+  assert.equal(agent.progress.completed,true);assert.equal(mounted.held,true);
+  assert.ok(mounted.target.getWorldPosition(new THREE.Vector3()).distanceTo(start)>.05);
   agent.clear();
 });
 

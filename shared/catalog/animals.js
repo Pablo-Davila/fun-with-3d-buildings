@@ -69,10 +69,11 @@ export default {
     mammal('wolf', 'Wolf', 'grey wolf', 1.4, canineClips),
     mammal('husky', 'Husky', 'husky dog', 1.1, canineClips),
     mammal('shiba', 'ShibaInu', 'shiba inu dog', .8, canineClips),
-    realistic('horse', {
+    {...realistic('horse', {
       brown: ['Horse_Brown_01', 'dark brown horse'], light_brown: ['Horse_LightBrown_01', 'light brown horse'],
       saddled: ['Horse_Brown_Saddle_01', 'dark brown horse with a saddle and bridle'], saddled_light_brown: ['Horse_LightBrown_Saddle_01', 'light brown horse with a saddle and bridle'],
     }, 'horse', 2.4, 'Horse', quadrupedBones('horse_', HELD_TAIL), grazerClips),
+      passengers:{pose:'straddle',seats:[[0,1.42,.15],[0,1.42,-.48]],motion:'AnimalArmature|Walk'}},
     realistic('deer', 'Deer_Roe_Tabby_01', 'roe deer (doe)', 1.2, 'Deer', quadrupedBones('roe_deer_'), grazerClips),
     mammal('stag', 'Stag', 'stag with antlers', 2, grazerClips),
     realistic('cow', {

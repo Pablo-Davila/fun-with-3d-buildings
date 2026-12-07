@@ -1,0 +1,101 @@
+{
+  "scope": "Six authored pages. Live LLM/Jev semantics and real asset controller checks; offline execution does not certify visual quality.",
+  "pages": [
+    {
+      "page": 1,
+      "text": "Anna sits on a chair in the city and picks up an apple.",
+      "goals": [
+        "sit",
+        "stand",
+        "approach apple",
+        "pick_up"
+      ],
+      "candidate": "Anna, the princess, stands beside a wooden chair in the city. Anna, the princess, walks to an apple on the ground. Anna, the princess, picks up the apple.",
+      "limits": [
+        "Repeated pose samples now restore the pre-IK leg pose; princess seating passes real chair/bench/sofa checks. Opening camera obstruction remains a visual issue.",
+        "Pickup uses the upstream stylized reach fallback: the apple rises the remaining distance to the hand, rather than exact hand-to-ground contact."
+      ],
+      "short": "Anna, a princess, sits on a chair in the city. She stands up, walks to an apple and picks it up."
+    },
+    {
+      "page": 2,
+      "text": "Anna gives the apple to Elsa who is sitting by a campfire in the snowy mountains. Elsa throws the apple and kicks Anna.",
+      "goals": [
+        "new location",
+        "introduce Elsa before approach",
+        "give apple to Elsa",
+        "throw apple",
+        "kick Anna once"
+      ],
+      "candidate": "Anna, the princess, holds the apple beside a campfire in the snowy mountains. Elsa, the ice queen, sits on the ground beside the campfire. Anna, the princess, walks to Elsa, the ice queen while holding the apple. Anna, the princess, gives the apple to Elsa, the ice queen. Elsa, the ice queen, stands up. Elsa, the ice queen, throws the apple. Elsa, the ice queen, walks to Anna, the princess. Elsa, the ice queen, kicks Anna, the princess.",
+      "short": "Elsa, the ice queen, sits beside a campfire in snowy mountains. Anna gives her the apple, and Elsa throws it and kicks Anna."
+    },
+    {
+      "page": 3,
+      "text": "Elsa runs on the beach to a sailboat. The sailboat sails in the stormy night.",
+      "goals": [
+        "beach",
+        "approach sailboat",
+        "Elsa boards and remains on boat",
+        "sailboat travel",
+        "storm",
+        "night"
+      ],
+      "candidate": "Elsa, the ice queen, runs along the beach toward a sailboat near the shore. Night falls and a storm begins. The sailboat sails across the sea.",
+      "limits": [
+        "Boarding is now explicit in the short script and uses a calibrated standing deck slot. Original wording did not request boarding."
+      ],
+      "short": "Elsa runs to a sailboat on the beach and climbs aboard. She sails out to sea through a stormy night."
+    },
+    {
+      "page": 4,
+      "text": "Elsa runs into the forest. A huge snowstorm hits. She casts a magic spell and makes a snowman.",
+      "goals": [
+        "forest",
+        "heavy snow",
+        "spell",
+        "snowman appears after spell"
+      ],
+      "candidate": "Elsa, the ice queen, runs into a snowy forest. A huge snowstorm hits. Elsa, the ice queen, casts a magic spell. A snowman appears in front of Elsa, the ice queen.",
+      "limits": [
+        "The spell uses an existing animation and the snowman is introduced on a later beat; there is no simulated snow construction."
+      ],
+      "short": "Elsa runs into a forest during a huge snowstorm. She casts a spell and makes a snowman."
+    },
+    {
+      "page": 5,
+      "text": "Anna finds a man chopping a tree in the snowy forest. They get on a horse and ride into the forest.",
+      "goals": [
+        "Anna approaches chopping man",
+        "chop tree",
+        "horse",
+        "mount two riders",
+        "ride"
+      ],
+      "candidate": "In the snowy forest, a farmer chops an oak tree. Anna, the princess, walks to the farmer. The farmer stops chopping and puts down his axe. A horse walks beside Anna, the princess, and the farmer into the forest.",
+      "limits": [
+        "A new character vignette cuts away from the snowman scene even in the same biome. Catalog-object avoidance is a ground-plane detour, not rigid-body physics.",
+        "A variant omitted chopping entirely. Revised wording includes chopping, but still omits axe release. Loop completion is not event coverage."
+      ],
+      "short": "A farmer chops an oak tree beside Anna in the snowy forest. They stop, mount a horse, and ride away.",
+      "sceneBreak": true
+    },
+    {
+      "page": 6,
+      "text": "Elsa and Anna hug in the sunset by the beach. There are flower petals and fireflies.",
+      "goals": [
+        "both characters",
+        "beach",
+        "sunset",
+        "hug",
+        "petals",
+        "fireflies"
+      ],
+      "candidate": "The scene changes to a beach at sunset. Anna, the princess, stands beside Elsa, the ice queen. Anna, the princess, hugs Elsa, the ice queen. Flower petals drift around them and fireflies glow.",
+      "short": "Anna dismounts and walks to Elsa on the beach at sunset, and they hug. Flower petals drift around them and fireflies glow.",
+      "limits": [
+        "Explicit dismount is needed in the tested short wording; the expander sometimes omits this prerequisite when given only a hug."
+      ]
+    }
+  ]
+}

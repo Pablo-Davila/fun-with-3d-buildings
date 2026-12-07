@@ -1,4 +1,5 @@
 import {byId,CONTACT_RIGS} from './catalog/index.js';
+import {compileTransport} from './transport.js';
 import {readAssetStates} from './asset-state.js';
 
 const profiles={chop:'strike',pick_up:'grasp',sit:'support',carry:'carry',kick:'kick',punch:'punch',water:'water',push:'push',throw:'throw',give:'give',hug:'hug',open:'open'};
@@ -7,8 +8,9 @@ export const WORK_REACH=[.25,.55,1,2.2,4];
 const band=answer=>{const score=answer?.score;return WORK_REACH[Number.isFinite(score)?Math.max(0,Math.min(4,Math.round(score))):2];};
 const bad=reason=>({status:'blocked',reason});
 const one=subject=>subject?.count===1&&Number.isFinite(subject.scale)&&subject.scale>0;
-export function compileWorkPlan(scene,answers) {
+export function compileWorkPlan(scene,answers,{holding={}}={}) {
   const people=scene.subjects.filter(p=>byId.get(p.id)?.actions==='humanoid'&&CONTACT_RIGS.includes(byId.get(p.id)?.rig));
+  const transport=compileTransport(scene,answers,people);if(transport)return transport;
   const trees=scene.subjects.filter(p=>byId.get(p.id)?.category==='plants/trees');
   const fallen=trees.filter(p=>readAssetStates(byId.get(p.id),answers).posture==='fallen');
   function treePlan(tree,posture){
@@ -23,14 +25,24 @@ export function compileWorkPlan(scene,answers) {
   if(fallen.length>1)return bad('This prototype changes the posture of one tree instance at a time.');
   if(fallen.length)return treePlan(fallen[0],'fallen');
   if(people.length&&!people.some(p=>answers[p.id+'.work']))return bad('The server has not loaded the planner questions. Restart npm start, then retry.');
-  const asked=people.filter(p=>answers[p.id+'.work']?.choice&&answers[p.id+'.work'].choice!=='none');
+  const requests=people.filter(p=>answers[p.id+'.work']?.choice&&answers[p.id+'.work'].choice!=='none');
+  if(requests.length===1&&['stop','stand','put_down','create'].includes(answers[requests[0].id+'.work'].choice)){
+    const actor=requests[0],action=answers[actor.id+'.work'].choice,targetId=answers[actor.id+'.work_target']?.choice;
+    if(action==='create'&&!scene.subjects.some(p=>p.id===targetId&&p.count===1))return bad('Conjuring requires one identifiable catalog object.');
+    return {status:'control',intent:{actorId:actor.id,action,targetId}};
+  }
+  // A ground-sit motion needs no furniture rig. Keep missing-seat errors for
+  // ordinary chair-sitting requests rather than treating them as ground sitting.
+  const groundSit=p=>answers[p.id+'.work']?.choice==='sit'&&(p.clips?.sit_ground??0)>.5&&['none','ground',undefined].includes(answers[p.id+'.work_target']?.choice);
+  const asked=people.filter(p=>answers[p.id+'.work']?.choice&&answers[p.id+'.work'].choice!=='none'&&!groundSit(p));
   // A request that can't be carried out (its target isn't in the scene, or a seat that isn't seating:
   // "sitting by a campfire") is not a second interaction competing with one that can; when none can,
   // they are all kept, so the reason shown is still the real one.
   const doable=p=>{const work=answers[p.id+'.work'].choice,target=answers[p.id+'.work_target']?.choice;
     if(!Object.hasOwn(profiles,work)||target===p.id||!scene.subjects.some(s=>s.id===target))return false;
     return work!=='sit'||byId.get(target)?.category==='objects/furniture/seating';};
-  const requests=asked.length>1&&asked.some(doable)?asked.filter(doable):asked;
+  const selected=asked.length>1&&asked.some(doable)?asked.filter(doable):asked;
+  requests.splice(0,requests.length,...selected);
   if(!asked.length){
     const standing=trees.filter(p=>answers[p.id+'.state.posture']?.choice==='standing');
     return standing.length===1?treePlan(standing[0],'standing'):{status:'none',reason:'No supported current object interaction was requested.'};
@@ -44,7 +56,14 @@ export function compileWorkPlan(scene,answers) {
   if(requests.length>1&&!sitters.length)return bad('This prototype executes one object interaction at a time, or several people sitting on one seat.');
   const actor=requests[0],action=answers[actor.id+'.work'].choice,profile=Object.hasOwn(profiles,action)?profiles[action]:null;
   if(!profile)return bad('That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry, kick, punch, water, push, throw, give, hug, open.');
-  const targetId=answers[actor.id+'.work_target']?.choice,target=scene.subjects.find(p=>p.id===targetId),def=byId.get(targetId);
+  let targetId=answers[actor.id+'.work_target']?.choice;
+  // Bind an omitted carried-item reference only when achieved ownership is unique.
+  // Never replace an explicit target, guess between items, or infer ownership from prose.
+  if((!targetId||targetId==='none')&&['carry','give','throw'].includes(profile)){
+    const held=Object.keys(holding).filter(id=>holding[id]===actor.id&&scene.subjects.some(p=>p.id===id));
+    if(held.length===1)targetId=held[0];
+  }
+  const target=scene.subjects.find(p=>p.id===targetId),def=byId.get(targetId);
   if(!target||!def||target.id===actor.id)return bad('The requested target is missing or ambiguous.');
   // Sitters spread over several copies of the seat (two men on two chairs), never fewer sitters than seats.
   const seats=sitters.length&&Number.isInteger(target.count)&&target.count>1&&target.count<=seated.length?target.count:1;

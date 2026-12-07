@@ -268,18 +268,20 @@ export const moves = subject => Boolean(subject.clips || subject.travel || subje
 export function workQuestions(subject, cast = subjects.map(s => s.id)) {
   const id = subject.id, name = 'the ' + labelOf(id, subject.label), q = {};
   if (!(subject.actions === 'humanoid' && CONTACT_RIGS.includes(subject.rig))) return q;
-  q[id + '.work'] = choice(`Which current object interaction does ${name} perform? Later words override earlier ones. Use none for absent, negated or cancelled instructions, for being given something or acted on by someone else, and for what was done before this moment; unsupported for a different object interaction.`, {
-    none: 'No current object interaction', chop: 'Chop a tree with an axe', pick_up: 'Pick up an object and keep holding it', sit: 'Sit on a seat', carry: 'Carry an object to a place the text names, or keep holding it', kick: 'Kick an object', punch: 'Punch someone or something', water: 'Water a plant or aim the hand at an object', push: 'Push an object', throw: 'Throw an object', give: 'Give an object to someone or something', hug: 'Hug someone or hold them close', open: 'Open or close something', unsupported: 'Another object interaction',
+  q[id + '.work'] = choice(`Which current object interaction does ${name} INITIATE as the actor? An action done TO this person is not their action: receiving an object, being approached, hugged or kicked means none. Later words override earlier ones. Use stop for an explicit stop, put_down for releasing a held tool. Casting a spell alone MUST use none, even if a later step creates something. Unpaired actions (walking, dancing, talking, sitting on the ground) use none: their animation is handled by motion questions; sit requires seating furniture. Use none for absent or negated actions; unsupported for a different object interaction.`, {
+    none: 'Not the actor; no current action, or only receiving/being acted on', create:'This step explicitly makes a named object appear; never a spell without a named result', mount:'Get on a horse or board a carrier', ride:'Travel while mounted on a carrier', dismount:'Get off the carrier', stop: 'Explicitly stop the current action', stand: 'Stop sitting and stand up', put_down: 'Put down the tool currently held', chop: 'Chop a tree with an axe', pick_up: 'Pick up an object and keep holding it', sit: 'Sit on a seat', carry: 'Carry an object to a place the text names, or keep holding it', kick: 'Kick an object', punch: 'Punch someone or something', water: 'Water a plant or aim the hand at an object', push: 'Push an object', throw: 'Throw an object', give: 'Give an object to someone or something', hug: 'Hug someone or hold them close', open: 'Open or close something', unsupported: 'Another object interaction',
   });
   const others = cast.filter(c => c !== id && byId.has(c));
   const named = Object.fromEntries(others.map(c => [c, labelOf(c)]));
+  q[id+'.holding']=choice(`Which object is in ${name}'s hand NOW in the current step? If page explicitly says holding an object, choose it even when world.holding is empty: an empty world is unknown, not a denial. Otherwise keep achieved world.holding. Do not choose an item only approached or held by someone else.`,
+    {none:'No held object',...Object.fromEntries(others.filter(c=>byId.get(c).category.startsWith('objects/')&&!byId.get(c).category.startsWith('objects/furniture/')).map(c=>[c,labelOf(c)]))});
   const surfaces = Object.fromEntries(others.map(c => [c, 'On the ' + labelOf(c)]));
-  q[id + '.work_target'] = choice(`Which model does ${name} act on: the seat, the plant, the person being hugged, kicked, or punched, or the loose object in the hand, being kicked, pushed, thrown, given, or opened? Never the surface that object rests on or is carried to.`,
+  q[id + '.work_target'] = choice(`Which model does ${name} act on: the seat, the plant, the carrier being mounted, ridden or dismounted, the person being hugged, or the object picked up, carried, kicked, pushed, thrown, given, or opened? For carrying or giving, use the item held by this actor in world.holding. Never the surface or recipient the object is moved to.`,
     {none:'No target',...named});
   q[id + '.work_support'] = choice(`What is that object resting on before it is moved? Ground unless the text says it is already on a surface. A place it is carried to is not this.`, {
     ground:'On the ground, or no surface named',...surfaces,unsupported:'On a surface that is not one of these models',
   });
-  q[id + '.work_destination'] = choice(`Where does the object end up? None unless the text names a place it is carried to, set down on, given to, or kicked, pushed, or thrown toward. The object being acted on is not that place.`, {
+  q[id + '.work_destination'] = choice(`Where is the object released? For carry, choose none while the actor keeps holding it, even when walking toward someone or somewhere; choose a surface ONLY when explicitly setting the object down there. For give, choose its recipient. For kick, push or throw, choose the explicitly named destination. Never the object itself.`, {
     none:'No place named',...surfaces,
   });
   q[id + '.work_distance'] = score(`How far does the action send or carry the object? Normal unless the text says it barely moves, goes a short way, goes far, or crosses the scene. A gentle action stays closer; a hard one sends it farther.`, [
@@ -302,11 +304,23 @@ export function placementQuestions(subject, cast = []) {
   const others = cast.filter(c => c !== id && byId.has(c)).map(c => [c, 'the ' + labelOf(c)]);
   if (!others.length) return {};
   return {
-    [id + '.on']: choice(`What is ${name} on or in? The ground, unless they are on something or riding in it. A place an object is only carried to is not this.`, { ground: 'The ground or floor, or nothing (it flies, swims or hangs)', ...Object.fromEntries(others.map(([c, label]) => [c, 'On top of ' + label])) }),
+    [id + '.on']: choice(`What is ${name} on or in? The ground, unless they are explicitly on top of something or riding in it. By, beside, near, or standing up from a place do not put them on top of that model. A place an object is only carried to is not this.`, { ground: 'The ground or floor, or nothing (it flies, swims or hangs)', ...Object.fromEntries(others.map(([c, label]) => [c, 'On top of ' + label])) }),
     [id + '.by']: choice(`Which model is ${name} right beside? None unless the text puts them together, they move together, or they belong together (a chair at a desk).`, { none: 'None', ...Object.fromEntries(others) }),
     [id + '.by_side']: choice(`On which side of that model is ${name}?`, BESIDE),
     [id + '.faces']: choice(`Which model does ${name} face or turn toward? None unless the text or the action says so.`, { none: 'None', ...Object.fromEntries(others) }),
   };
+}
+
+export function movementQuestions(subject,cast=subjects.map(s=>s.id)){
+  const id=subject.id,name='the '+labelOf(id,subject.label),q={};
+  if (subject.travel === 'line' && Object.values(subject.clips ?? {}).some(c => c.speed > 0)) {
+    q[id + '.interaction'] = choice(`What is the current movement instruction for ${name}? Walking or running to, toward or up to a named object is approach: go to it, then stop. The motion questions choose the speed. Following a moving target is follow. Use none if absent, negated or later cancelled.`, {
+      none: 'No approach or follow instruction', approach: 'Walk up to another object, then stop beside it', follow: 'Keep following another object as it moves',
+    });
+    q[id + '.target'] = choice(`Which object does ${name} approach or follow? Choose none if it does neither.`,
+      { none: 'No target', ...Object.fromEntries(subjects.filter(s => s.id !== id&&cast.includes(s.id)).map(s => [s.id, s.label])) });
+  }
+  return q;
 }
 
 export function detailQuestions(subject, {work = false, cast} = {}) {
@@ -324,13 +338,7 @@ export function detailQuestions(subject, {work = false, cast} = {}) {
   });
   if (moves(subject)) q[id + '.pace'] = score(`How fast or energetically does ${name} move?`, PACES);
   if (subject.travel === 'line') q[id + '.travel'] = noul(`Is ${name} moving through the scene from place to place (walking, running, swimming, driving along), rather than staying in one spot?`);
-  if (subject.travel === 'line' && Object.values(subject.clips ?? {}).some(c => c.speed > 0)) {
-    q[id + '.interaction'] = choice(`What is the current movement instruction for ${name}? Walking up to something and then stopping is approach. Following a moving target is follow. Use none if absent, negated or later cancelled.`, {
-      none: 'No approach or follow instruction', approach: 'Walk up to another object, then stop beside it', follow: 'Keep following another object as it moves',
-    });
-    q[id + '.target'] = choice(`Which object does ${name} approach or follow? Choose none if it does neither.`,
-      { none: 'No target', ...Object.fromEntries(subjects.filter(s => s.id !== id).map(s => [s.id, s.label])) });
-  }
+  Object.assign(q,movementQuestions(subject,cast));
   if (work) Object.assign(q, workQuestions(subject, cast));
   if (cast) Object.assign(q, placementQuestions(subject, cast));
   if (subject.gestures) q[id + '.gesture'] = choice(`Which gesture or posture does ${name} add?`, { none: 'No particular gesture', ...subject.gestures });

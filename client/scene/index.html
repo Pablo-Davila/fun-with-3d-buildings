@@ -19,7 +19,7 @@
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M4 5.5C6.5 4.5 9.5 4.5 12 6c2.5-1.5 5.5-1.5 8-.5v13c-2.5-1-5.5-1-8 .5-2.5-1.5-5.5-1.5-8-.5z"/><path d="M12 6v13.5"/></svg>
     Stories
   </button>
-  <b>jev-and-3d</b><nav><a href="/client/scene/scene-eval.html">interaction evaluations</a> · <a href="/credits">asset credits</a></nav>
+  <b>jev-and-3d</b><button id="record-demo" type="button" aria-pressed="false" title="Record the story scene, text and page turns">Record</button><nav><a href="/client/scene/scene-eval.html">interaction evaluations</a> · <a href="/credits">asset credits</a></nav>
 </header>
 
 <aside id="library" class="hidden" aria-label="Your stories">
@@ -108,6 +108,8 @@
       <button id="prev" type="button" aria-label="Previous page">‹</button>
       <span id="page-label" aria-live="polite"></span>
       <button id="next" type="button" aria-label="Next page">›</button>
+      <button id="edit-page" type="button">Edit</button>
+      <label id="scene-break-label" title="Start a separate scene, even in the same setting"><input id="scene-break" type="checkbox"> New scene</label>
       <button id="play" type="button" aria-label="Pause" aria-pressed="true" title="Pause: stay on this scene">
         <svg class="pause-icon" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>
         <svg class="play-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>

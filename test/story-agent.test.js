@@ -147,6 +147,15 @@ test('continuing the same intent updates pace without reloading or resetting pla
   await agent.apply({...plan(),pace:1.5},agent.invalidate());agent.tick(.1);
   assert.equal(loads,1);assert.ok(rig.poses.at(-1)>time);assert.ok(Math.abs(rig.poses.at(-1)-.25)<1e-9);
 });
+test('an unrelated scene addition resumes the current fitted action without replacing it',async()=>{
+  let loads=0;const rig=fakeRig('strike'),agent=createStoryAgent({prepare:async()=>{loads++;return rig;}});
+  await agent.apply(plan('chop','strike'),agent.invalidate());agent.tick(.1);
+  const before=agent.progress.elapsed;
+  const stale=agent.invalidate(),latest=agent.invalidate();agent.resume(stale);agent.tick(.1);
+  assert.equal(agent.progress.elapsed,before);
+  agent.resume(latest);agent.tick(.1);
+  assert.equal(loads,1);assert.ok(agent.progress.elapsed>before);assert.equal(rig.disposed,false);
+});
 test('older asynchronous preparation cannot overwrite a newer typed instruction',async()=>{
   let finish;const old=fakeRig(),latest=fakeRig();
   const agent=createStoryAgent({prepare:intent=>intent.old?new Promise(resolve=>{finish=resolve;}):Promise.resolve(latest)});

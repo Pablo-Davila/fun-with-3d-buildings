@@ -131,3 +131,27 @@ test('two people sitting on two copies of a seat sit one on each',async()=>{
     assert.equal(pair.rigs.filter(r=>r.prop.root.visible).length,2,'both chairs are drawn');
   }finally{pair.dispose();}
 });
+
+test('prepared ground pickups visibly reach before attaching, without an instant-held fallback',async()=>{
+  const {prepareWork}=await import('../client/scene/prepare-work.js');
+  for(const actorId of ['girl','farmer','witch']){
+    const rig=await prepareWork({profile:'grasp',actorId,targetId:'apple',actorScale:actorId==='girl'?.8966:1,targetScale:.9897},get);
+    try{
+      assert.equal(rig.result.status,'pass',actorId);
+      const contact=rig.eventPhase*rig.duration;
+      rig.pose(0);assert.equal(rig.held,false);
+      const initial=rig.target.getWorldPosition(new THREE.Vector3());
+      rig.pose(contact-1e-7);assert.equal(rig.held,false);
+      assert.ok(rig.target.getWorldPosition(new THREE.Vector3()).distanceTo(initial)<1e-8);
+      rig.pose(contact);assert.equal(rig.held,true);
+      assert.ok(rig.palm().distanceTo(rig.contactPoint)<.03,'hand actually reaches the apple centre');
+      const atContact=rig.palm();rig.pose(contact);
+      assert.ok(rig.palm().distanceTo(atContact)<1e-7,'repeated poses do not accumulate the hip correction');
+      rig.pose(rig.duration);assert.equal(rig.held,true);
+      rig.pose(0);assert.equal(rig.held,false,'replay starts on the ground again');
+    }finally{rig.dispose();}
+  }
+  const oversized=await prepareWork({profile:'grasp',actorId:'girl',targetId:'apple',targetScale:10},get);
+  try{assert.equal(oversized.result.status,'declined');assert.equal(oversized.held,false);}
+  finally{oversized.dispose();}
+});
