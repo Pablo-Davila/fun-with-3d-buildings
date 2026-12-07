@@ -39,15 +39,16 @@ There is no hosted version yet. The app needs its Node server, which holds the J
 
 1. Install Node 22.12 or later.
 2. Get a TypeSafe API key at [typesafe.ai](https://typesafe.ai) (Jev is a paid API; each update costs about $0.001).
-3. In the repo folder:
+3. Get a free NVIDIA API key for the model that splits each page into steps: open [Nemotron 3.5 Lightning on build.nvidia.com](https://build.nvidia.com/nvidia/nemotron-3.5-lightning-30b-a3b), sign in and click **Generate API Key** (it starts with `nvapi-`). NVIDIA's trial endpoint is free; without this key (or a paid [Tinker](https://thinkingmachines.ai/tinker/) key) pages don't play.
+4. In the repo folder:
 
 ```
 npm ci
 cp .env.example .env
 ```
 
-4. Open `.env` and put your key after `TYPESAFE_API_KEY=`.
-5. Start the server, then open http://127.0.0.1:4173 (set `PORT=…` to use another port). It restarts itself when a server or shared file changes; reload the page to pick up client changes:
+5. Open `.env`: put your TypeSafe key after `TYPESAFE_API_KEY=` and your NVIDIA key after `EXPANSION_API_KEY=`.
+6. Start the server, then open http://127.0.0.1:4173 (set `PORT=…` to use another port). It restarts itself when a server or shared file changes; reload the page to pick up client changes:
 
 ```
 npm start
@@ -55,7 +56,7 @@ npm start
 
 The models are already in `assets/`. `npm run assets` re-downloads anything missing.
 
-The key is read only by the Node server and is never sent to the browser. `.env` is gitignored: never commit it or share it.
+The keys are read only by the Node server and are never sent to the browser. `.env` is gitignored: never commit it or share it.
 
 Other commands:
 - `npm test` runs offline.
@@ -173,8 +174,10 @@ Stop and axe release use the existing rig; release places the axe on the ground
 without a hand-release animation. Finished pickup holds its pose instead of
 looping. The existing ground-pickup fallback may start the apple in the hand if
 the kneeling clip cannot reach it. Saved pages retain their final plan as before.
-Tinker credentials come from `TINKER_API_KEY` or `~/.tinker/credentials.json`.
-`EXPANSION_MODEL` can override the default Nemotron Lightning model.
+The model is Nemotron 3.5 Lightning, called through any OpenAI-compatible endpoint set by
+`EXPANSION_URL`, `EXPANSION_API_KEY` and `EXPANSION_MODEL` in `.env` (`.env.example` sets
+NVIDIA's free one; see Run). Without `EXPANSION_URL` it uses Tinker (paid), with
+`TINKER_API_KEY` or `~/.tinker/credentials.json`.
 Exact prompts, outputs, errors and LLM timing append to ignored
 `logs/expansions.jsonl`; successful responses also include an `expansion` field
 in the existing raw-response panel, along with each sentence's selected action,

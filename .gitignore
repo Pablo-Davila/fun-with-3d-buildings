@@ -34,3 +34,6 @@ archive/DeepBrush/repos/
 
 # Local screen recordings (delivered separately, not repository source)
 output/story-demo/
+
+# Editor local history (holds copies of .env)
+.history/

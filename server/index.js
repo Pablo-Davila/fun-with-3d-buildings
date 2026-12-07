@@ -9,6 +9,9 @@ import { decideBeats } from './beat-decision.js';
 import { VENDOR } from './vendor.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
+// Settings and keys in .env (gitignored) fill in whatever the shell did not set.
+try { for (const [name, value] of Object.entries(parseEnv(await readFile(join(root, '.env'), 'utf8')))) process.env[name] ??= value; }
+catch (error) { if (error.code !== 'ENOENT') throw error; }
 async function typeSafeKey() {
   if (process.env.TYPESAFE_API_KEY) return process.env.TYPESAFE_API_KEY;
   try { return parseEnv(await readFile(join(root, '.env'), 'utf8')).TYPESAFE_API_KEY; }

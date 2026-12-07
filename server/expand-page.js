@@ -38,6 +38,10 @@ function validWorld(world) {
     Object.entries(world[key]).every(([id, value]) => id.length <= 100 && typeof value === 'string' && value.length <= 100));
 }
 
+// Any OpenAI-compatible chat endpoint serving the model: Tinker unless EXPANSION_URL and
+// EXPANSION_API_KEY (in .env) name another, such as NVIDIA's free trial endpoint.
+const TINKER_URL='https://tinker.thinkingmachines.dev/services/tinker-prod/oai/api/v1/chat/completions';
+
 // The only new step: plain story text in, expanded story text out; Jev stays unchanged.
 export async function expandPage(input,{request=fetch,key,logFile=new URL('../logs/expansions.jsonl',import.meta.url)}={}){
   if(typeof input?.page!=='string'||!input.page.trim()||input.page.length>PAGE_CHARS||!Array.isArray(input.story??[])||(input.story??[]).some(p=>typeof p!=='string'||p.length>PAGE_CHARS)||
@@ -53,11 +57,15 @@ export async function expandPage(input,{request=fetch,key,logFile=new URL('../lo
   const messages=[{role:'system',content:PROMPT},...EXAMPLES,{role:'user',content}];
   const started=performance.now(),entry={at:new Date().toISOString(),model,messages};
   try{
-    key??=process.env.TINKER_API_KEY;
-    if(!key){try{const credentials=JSON.parse(await readFile(join(homedir(),'.tinker/credentials.json'),'utf8'));key=credentials.keys[credentials.default].key;}catch{throw Error('Set TINKER_API_KEY or sign in to Tinker.');}}
-    const response=await request('https://tinker.thinkingmachines.dev/services/tinker-prod/oai/api/v1/chat/completions',{
+    const url=process.env.EXPANSION_URL||TINKER_URL;
+    key??=process.env.EXPANSION_API_KEY||process.env.TINKER_API_KEY;
+    if(!key&&url===TINKER_URL){try{const credentials=JSON.parse(await readFile(join(homedir(),'.tinker/credentials.json'),'utf8'));key=credentials.keys[credentials.default].key;}catch{throw Error('Set TINKER_API_KEY or sign in to Tinker.');}}
+    if(!key)throw Error('Set EXPANSION_API_KEY in .env (see README).');
+    const response=await request(url,{
       method:'POST',signal:AbortSignal.timeout(30000),headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},
-      body:JSON.stringify({model,messages,temperature:0,max_completion_tokens:384,stream:false,reasoning_effort:false}),
+      // Thinking stays off: Tinker reads reasoning_effort; other servers (NVIDIA's) read chat_template_kwargs.
+      body:JSON.stringify({model,messages,temperature:0,max_completion_tokens:384,stream:false,
+        ...(url===TINKER_URL?{reasoning_effort:false}:{chat_template_kwargs:{enable_thinking:false}})}),
     });
     if(!response.ok)throw Error('Expansion LLM returned HTTP '+response.status+'.');
     const result=await response.json();let output=result.choices?.[0]?.message?.content?.trim();
