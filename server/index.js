@@ -51,7 +51,7 @@ const server = http.createServer(async (req, res) => {
   const json = (status, data) => res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(JSON.stringify(data));
   try {
     const { pathname } = new URL(req.url, 'http://localhost');
-    if (pathname === '/api/status' && req.method === 'GET') return json(200, { configured: Boolean(await typeSafeKey()), workPlanner: 2, voice: Boolean(process.env.OPENAI_API_KEY) });
+    if (pathname === '/api/status' && req.method === 'GET') return json(200, { configured: Boolean(await typeSafeKey()), workPlanner: 2, voice: Boolean(process.env.OPENAI_KEY) });
     if (pathname === '/api/expand' && req.method === 'POST') {
       const [status,body]=await readJson(req);if(status!==200)return json(status,body);
       try{return json(200,await expandPage(body));}catch(error){return json(error.status??502,{error:error.message});}
