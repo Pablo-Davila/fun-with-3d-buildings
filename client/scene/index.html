@@ -5,11 +5,13 @@
 <title>jev-and-3d · a storybook that draws itself as you write</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/client/scene/scene.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kalam&display=swap">
 <script type="importmap">{"imports":{"three":"/vendor/three/build/three.webgpu.js","three/webgpu":"/vendor/three/build/three.webgpu.js","three/tsl":"/vendor/three/build/three.tsl.js","three/addons/":"/vendor/three/examples/jsm/","@pixiv/three-vrm":"/vendor/three-vrm/lib/three-vrm.module.min.js","three.quarks":"/vendor/quarks/three.quarks.esm.js","three.quarks/webgpu":"/vendor/quarks/three.quarks.webgpu.esm.js","quarks.core":"/vendor/quarks.core/quarks.core.esm.js","threejs-heightfield":"/vendor/threejs-heightfield/index.js","threejs-trees":"/vendor/threejs-trees/index.js","threejs-scatter":"/vendor/threejs-scatter/index.js","threejs-biomes":"/vendor/threejs-biomes/index.js","threejs-water":"/vendor/threejs-water/index.js","@pmndrs/sky":"/vendor/pmndrs-sky/index.mjs"}}</script>
 </head>
-<body>
+<body class="opening">
 <div id="veil" aria-hidden="true"></div>
 <canvas id="still" aria-hidden="true"></canvas>
+<div id="turn" aria-hidden="true"></div>
 <canvas id="stage" aria-label="Live 3D scene of the story page being written"></canvas>
 
 <header>
@@ -106,6 +108,10 @@
       <button id="prev" type="button" aria-label="Previous page">‹</button>
       <span id="page-label" aria-live="polite"></span>
       <button id="next" type="button" aria-label="Next page">›</button>
+      <button id="play" type="button" aria-label="Pause" aria-pressed="true" title="Pause: stay on this scene">
+        <svg class="pause-icon" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>
+        <svg class="play-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>
+      </button>
       <button id="redraw" type="button" aria-label="Redraw this page" title="Ask Jev again for this page and replace its saved scene">↻ Redraw</button>
       <button class="new-story" type="button">+ New story</button>
     </div>
@@ -114,11 +120,8 @@
   <p id="editing" hidden><span id="editing-label"></span><button id="edit-cancel" type="button">Cancel</button></p>
   <p id="missing" hidden>Something on this page isn't in the model library yet</p>
   <form id="field">
-    <button id="play" type="button" aria-label="Pause" aria-pressed="true" title="Pause: stay on this scene">
-      <svg class="pause-icon" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>
-      <svg class="play-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>
-    </button>
-    <textarea id="input" rows="2" maxlength="1500" placeholder="Once upon a time… write the first page" autocomplete="off" spellcheck="false" disabled></textarea>
+    <textarea id="input" rows="2" maxlength="1500" placeholder="" data-placeholder="Once upon a time…" autocomplete="off" spellcheck="false" disabled></textarea>
+    <svg id="ring" role="progressbar" aria-label="Preparing the scene" aria-valuemin="0" aria-valuemax="100"><path class="track"/><path class="ink"/></svg>
     <div id="status"><i class="dot"></i><span id="status-text">loading…</span></div>
     <button id="send" type="submit" aria-label="Add this page and start the next one" disabled>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>

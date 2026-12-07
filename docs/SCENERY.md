@@ -17,7 +17,7 @@ Everything in a scene besides its subjects. Each section's Jev questions are key
 - [ ] Camera among dense patches, e.g. a forest (see [TODO.md](TODO.md))
 
 ### Look · `scene.look.*`
-- [x] `glow` (bloom), `vignette`, `grade`, `miniature` (three.js depth of field focused on the cast, so what is nearer and farther blurs)
+- [x] `glow` (bloom)
 - [ ] Stylized rendering (toon shading, outlines), if wanted
 
 ## Part 2: Atmosphere
@@ -45,7 +45,7 @@ Everything in a scene besides its subjects. Each section's Jev questions are key
 
 ### Place · `scene.place.*`
 - [x] `setting` (inferred when the text does not say)
-- [x] `setting` is a kind of place: a threejs-biomes biome (its own climate and plants), a city street, open water or indoors (studio backdrop)
+- [x] `setting` is a kind of place: a threejs-biomes biome (its own climate and plants), a city street or open water
 - [x] Asked when a place on land changes: `water` (none, river, shore), `hills`, `mountains`
 
 ### Ground · `scene.ground.*`

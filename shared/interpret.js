@@ -6,7 +6,7 @@
  * against the previous plan to stop flicker while typing.
  */
 import { settings, subjects, byId, UNSTATED } from './catalog/index.js';
-import { CATEGORY_IDS, membersOf, COLORS, SKIES, LIGHT_DIRECTIONS, SHOTS, CAMERA_SIDES, CAMERA_MOVES, GRADES, PRECIPITATION, WATERS, PARTICLES, SUBJECT_LIGHTS, SUBJECT_EMISSIONS, assignRoles } from './questions.js';
+import { CATEGORY_IDS, membersOf, COLORS, SKIES, LIGHT_DIRECTIONS, SHOTS, CAMERA_SIDES, CAMERA_MOVES, PRECIPITATION, WATERS, PARTICLES, SUBJECT_LIGHTS, SUBJECT_EMISSIONS, assignRoles } from './questions.js';
 
 // Casting thresholds: "keep" applies to what is already on stage; a category's models are
 // asked about from "ask", lower than "show", as one more question costs little and a
@@ -309,10 +309,7 @@ export function interpret(answers, previous = {}) {
       lens: level('camera.lens', 2),
       move: distribution(scene('camera.move'), Object.keys(CAMERA_MOVES), 'still'),
     },
-    look: {
-      glow: level('look.glow'), vignette: level('look.vignette'),
-      grade: distribution(scene('look.grade'), Object.keys(GRADES), 'neutral'), miniature: likely(scene('look.miniature')),
-    },
+    look: { glow: level('look.glow') },
     fog: { density: level('fog.density'), ground: likely(scene('fog.ground')) },
     sky: {
       clouds: level('sky.clouds'),
@@ -368,7 +365,7 @@ const skyOf = old => {
 };
 const RENAMED_SETTINGS = {
   meadow: 'grassland', autumn_forest: 'deciduousForest', snow_field: 'tundra', mountain: 'alpineMeadow', beach: 'coast',
-  lake_dawn: 'grassland', night_street: 'city', courtyard: 'city', sunset_path: 'grassland', storm: 'grassland', open_water: 'deepOcean',
+  lake_dawn: 'grassland', night_street: 'city', courtyard: 'city', sunset_path: 'grassland', storm: 'grassland', open_water: 'deepOcean', indoors: 'none',
 };
 export function upgradePlan(plan) {
   if (plan.build && !plan.build.water) {
@@ -378,7 +375,7 @@ export function upgradePlan(plan) {
       hills: plan.build.hills ?? 0, mountains: plan.ground?.mountains ?? 0,
     } };
   }
-  if (plan.setting && !settings.some(s => s.id === plan.setting)) plan = { ...plan, setting: RENAMED_SETTINGS[plan.setting] ?? 'indoors' };
+  if (plan.setting && !settings.some(s => s.id === plan.setting)) plan = { ...plan, setting: RENAMED_SETTINGS[plan.setting] ?? null };
   if (plan.dressing) { const { dressing, ...rest } = plan; plan = rest; }
   if (plan.lighting && !plan.lighting.sky) { const { mood, time, rim, ...lighting } = plan.lighting; plan = { ...plan, lighting: { ...lighting, sky: skyOf(time ?? mood) } }; }
   if (plan.lighting) return plan;

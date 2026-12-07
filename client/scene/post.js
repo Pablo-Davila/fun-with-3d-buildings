@@ -1,66 +1,23 @@
 import * as THREE from 'three/webgpu';
 import { pass, mrt, output, emissive, normalView, renderOutput, uniform, vec4, select } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
-import { dof } from 'three/addons/tsl/display/DepthOfFieldNode.js';
-import { vignette } from 'three/addons/tsl/display/CRT.js';
 import { pencilDrawing } from './pencil.js';
 
 /*
- * Finishing effects on three.js's render pipeline: the sky's fog (@pmndrs/sky: geometry fades
- * toward the sky behind it with distance; its amount is set on the sky), then, from three.js's
- * own add-ons, glow around bright lights (bloom), the toy-world look (depth of field: sharp at the subject, blurred
- * nearer and farther), a colour grade (the picture times the grade colour) and a vignette.
- * Glow and vignette are always in the pipeline (at zero they change nothing), so turning them
- * on doesn't rebuild its shaders mid-story; depth of field, which costs several full-screen
- * passes, is in it only while the miniature look is on. A drawing style, when one is chosen,
- * replaces the finished picture: it is drawn from the picture as shown (tone-mapped, sRGB).
+ * Finishing effects on three.js's render pipeline, for the stage's scene and the page turn's
+ * (turn.js): the sky's fog, if there is a sky (@pmndrs/sky: geometry fades toward the sky behind
+ * it with distance; its amount is set on the sky), then glow around bright lights (bloom,
+ * three.js's add-on). Glow is always in the pipeline (at zero it changes nothing), so turning it
+ * on doesn't rebuild its shaders mid-story. The picture is then shown (tone-mapped by
+ * `toneMapping`, sRGB); a drawing style, when one is chosen, replaces it: it is drawn from the
+ * picture as shown, except what shows a drawing already (an object with `userData.drawn`: a
+ * page's picture), which it leaves as it is.
  */
 
-export function createPost(renderer, scene, camera, sky) {
-  const pipeline = new THREE.RenderPipeline(renderer);
-  const scenePass = pass(scene, camera);
-  // Glow comes from the light surfaces give off (flames, bulbs, the moon, the sun),
-  // rendered alongside the picture, so brightly lit things don't glow. For drawing styles, a
-  // third target holds in w which way each surface faces (view-space normal z, 0.01–1). It is
-  // always rendered: changing what the pass renders would rebuild every material's shader.
-  const facing = normalView.z.mul(.495).add(.505);
-  // What is see-through and leaves no depth (rain, ripples, clouds) writes 0 to `surface`, which
-  // its blending adds nothing of, so its invisible quads leave no edges. What is see-through but
-  // hides what lies behind it (the sea: it writes depth) writes w 1 (facing the camera), so its
-  // blending covers what is behind it rather than mixing their facings.
-  const cover = uniform(1).onObjectUpdate(({ object }) => {
-    const materials = [object.material].flat();
-    return !materials.some(material => material.transparent) ? 1 : materials.some(material => material.depthWrite) ? 2 : 0;
-  });
-  const targets = mrt({ output, emissive, surface: vec4(0, 0, 0, select(cover.equal(2), 1, facing)).mul(cover.min(1)) });
-  // It blends as the picture does (MRT targets default to none), so see-through things leave it be.
-  targets.setBlendMode('surface', new THREE.BlendMode(THREE.MaterialBlending));
-  scenePass.setMRT(targets);
-  const color = scenePass.getTextureNode('output'), light = scenePass.getTextureNode('emissive');
-  const surface = scenePass.getTextureNode('surface'), depth = scenePass.getTextureNode('depth');
-  const u = {
-    focus: uniform(10), blurReach: uniform(4), bokeh: uniform(0), tint: uniform(new THREE.Color(1, 1, 1)), darkness: uniform(0),
-    stride: uniform(1),
-  };
-  // Drawing styles: each draws a new picture from the one shown (stride: CSS pixels to screen pixels).
-  const STYLES = {
-    pencil: shown => pencilDrawing(shown, { surface, depth, camera, stride: u.stride }),
-  };
-  const glow = bloom(light, 0, .6, 0);
-  let built = null;
-
-  function build(miniature, style) {
-    let node = sky.applyFog(color, { scenePass }).add(glow);
-    if (miniature) node = dof(node, scenePass.getViewZNode(), u.focus, u.blurReach, u.bokeh);
-    node = vec4(vignette(node.rgb.mul(u.tint), u.darkness), 1);
-    // A style draws from the picture as shown, so the renderer's tone mapping and colour space
-    // come first (named here: the style copies the picture into its own pass, which has neither).
-    const drawn = STYLES[style];
-    pipeline.outputColorTransform = !drawn;
-    pipeline.outputNode = drawn ? drawn(renderOutput(node, renderer.toneMapping, renderer.outputColorSpace)) : node;
-    pipeline.needsUpdate = true;
-  }
-
+// Each renderer's compiles take their turns in one queue, whichever pipeline asks (see compile).
+const queues = new WeakMap();
+function queueOf(renderer) {
+  if (queues.has(renderer)) return queues.get(renderer);
   // three.js keeps a compile's progress on the renderer, so two at once (a model's and a
   // plant bake's, say) trip over each other: every compile takes its turn, and the next
   // starts a task later, after what waited on the last one (a bake's renders) has run.
@@ -76,6 +33,56 @@ export function createPost(renderer, scene, camera, sky) {
   const unqueued = new Proxy(renderer, {
     get: (target, key) => key === 'compileAsync' ? compileAsync : typeof target[key] === 'function' ? target[key].bind(target) : target[key],
   });
+  const queue = { compileAsync, inTurn, unqueued };
+  queues.set(renderer, queue);
+  return queue;
+}
+
+export function createPost(renderer, scene, camera, { sky = null, toneMapping = renderer.toneMapping } = {}) {
+  const pipeline = new THREE.RenderPipeline(renderer);
+  const scenePass = pass(scene, camera);
+  // Glow comes from the light surfaces give off (flames, bulbs, the moon, the sun),
+  // rendered alongside the picture, so brightly lit things don't glow. For drawing styles, a
+  // third target holds in w which way each surface faces (view-space normal z, 0.01–1), in x
+  // whether it belongs to the cast (a story model: 1) rather than the scenery (0), and in y
+  // whether it shows a drawing already (1). It is always rendered: changing what the pass
+  // renders would rebuild every material's shader.
+  const facing = normalView.z.mul(.495).add(.505);
+  // What is see-through and leaves no depth (rain, ripples, clouds) writes 0 to `surface`, which
+  // its blending adds nothing of, so its invisible quads leave no edges. What is see-through but
+  // hides what lies behind it (the sea: it writes depth) writes w 1 (facing the camera), so its
+  // blending covers what is behind it rather than mixing their facings.
+  const cover = uniform(1).onObjectUpdate(({ object }) => {
+    const materials = [object.material].flat();
+    return !materials.some(material => material.transparent) ? 1 : materials.some(material => material.depthWrite) ? 2 : 0;
+  });
+  const cast = uniform(0).onObjectUpdate(({ object }) => object.userData.cast ? 1 : 0);
+  const drawn = uniform(0).onObjectUpdate(({ object }) => object.userData.drawn ? 1 : 0);
+  const targets = mrt({ output, emissive, surface: vec4(cast, drawn, 0, select(cover.equal(2), 1, facing)).mul(cover.min(1)) });
+  // It blends as the picture does (MRT targets default to none), so see-through things leave it be.
+  targets.setBlendMode('surface', new THREE.BlendMode(THREE.MaterialBlending));
+  scenePass.setMRT(targets);
+  const color = scenePass.getTextureNode('output'), light = scenePass.getTextureNode('emissive');
+  const surface = scenePass.getTextureNode('surface'), depth = scenePass.getTextureNode('depth');
+  const stride = uniform(1);
+  // Drawing styles: each draws a new picture from the one shown (stride: CSS pixels to screen pixels).
+  const STYLES = {
+    pencil: shown => pencilDrawing(shown, { surface, depth, camera, stride }),
+  };
+  const glow = bloom(light, 0, .6, 0);
+  let built = null;
+
+  function build(style) {
+    const node = vec4((sky ? sky.applyFog(color, { scenePass }) : color).add(glow).rgb, 1);
+    // A style draws from the picture as shown, so the tone mapping and colour space come first
+    // (named here: the style copies the picture into its own pass, which has neither).
+    const shown = renderOutput(node, toneMapping, renderer.outputColorSpace), drawIn = STYLES[style];
+    pipeline.outputColorTransform = false;
+    pipeline.outputNode = drawIn ? drawIn(shown) : shown;
+    pipeline.needsUpdate = true;
+  }
+
+  const { compileAsync, inTurn, unqueued } = queueOf(renderer);
 
   return {
     /*
@@ -116,19 +123,11 @@ export function createPost(renderer, scene, camera, sky) {
     // its result.
     inTurn: job => inTurn(() => job(unqueued)),
     setSize() {},  // the pipeline follows the renderer's size
-    // Bloom strength; miniature 0–1; focus: metres from the camera to the subject; grade colour;
-    // vignette 0–1; drawing style (a key of STYLES, or 'none').
-    render({ bloom: strength, miniature, focus, tint, darkEdges, style }) {
-      const on = miniature > .01, key = `${on} ${style}`;
-      if (key !== built) { built = key; build(on, style); }
-      u.stride.value = renderer.getPixelRatio();
+    // Bloom strength; drawing style (a key of STYLES, or 'none').
+    render({ bloom: strength, style }) {
+      if (style !== built) { built = style; build(style); }
+      stride.value = renderer.getPixelRatio();
       glow.strength.value = strength;
-      // Depth of field: fully blurred this share of the focus distance nearer or farther, more blur the stronger the look.
-      u.focus.value = focus;
-      u.blurReach.value = focus * .4;
-      u.bokeh.value = 3 * miniature;
-      u.tint.value.copy(tint);
-      u.darkness.value = Math.min(1, .7 * darkEdges);
       pipeline.render();
     },
   };

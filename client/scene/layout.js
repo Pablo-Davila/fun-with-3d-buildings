@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import {inferSeat} from './profile-fit.js';
+import {RIGS} from './retarget.js';
+import {INTERACTION_PROFILES} from '../../shared/interaction-profiles.js';
 
 // Preserve established participants on unrelated edits. A new explicit target
 // side/depth can request relocation; weak probability drift cannot.
@@ -80,12 +82,13 @@ export function layoutSubjects(subjects, order, stage, {room = 16, anchors = new
     if (!other || anchors.has(subject.def.id) || subject.interaction) return;
     const yaw = other.heading, mine = subject.footprint, theirs = other.footprint;
     if (subject.plan.on) {
-      // On top: on the holder's broadest upward surface (a desk's top, a sofa's cushions),
-      // side by side across it when several share it.
+      // On top: on the holder's broadest upward surface (a desk's top, a sofa's cushions).
+      // Several share it in a line along its longer side for them: side by side across a
+      // sofa, one behind another along a horse's back, the first in front.
       const group = sharing.get(other) ?? present.filter(s => holder(s) === other && s.plan.on);
       sharing.set(other, group);
-      const top = surfaceOf(other), scale = other.plan.scale, n = group.length;
-      const x = (top.left + (group.indexOf(subject) + .5) * (top.right - top.left) / n) * scale, z = top.z * scale;
+      const top = surfaceOf(other), scale = other.plan.scale;
+      const { x, z } = shareSurface(top, scale, group.map(s => s.footprint))[group.indexOf(subject)];
       // Kept in the holder's own frame, so a boat or a horse carries them as it moves.
       subject.aboard = { x, y: top.y * scale, z };
       subject.home.set(other.home.x + Math.cos(yaw) * x + Math.sin(yaw) * z, other.home.y + other.elevation + top.y * scale, other.home.z - Math.sin(yaw) * x + Math.cos(yaw) * z);
@@ -127,7 +130,7 @@ export function rideAlong(subjects) {
   const riding = [...subjects.values()].filter(s => s?.aboard && withId(s) && !s.leaving);
   const depth = s => { let n = 0, id = withId(s); while (id && n < 8) { n++; id = withId(subjects.get(id) ?? {}); } return n; };
   riding.sort((a, b) => depth(a) - depth(b));
-  const local = new THREE.Vector3(), world = new THREE.Quaternion(), parent = new THREE.Quaternion();
+  const local = new THREE.Vector3(), seatAt = new THREE.Vector3(), world = new THREE.Quaternion(), parent = new THREE.Quaternion();
   for (const subject of riding) {
     const holder = subjects.get(withId(subject)), seat = holder?.instances?.[0]?.pivot;
     if (!holder || holder.leaving || !seat) continue;
@@ -135,14 +138,42 @@ export function rideAlong(subjects) {
     seat.updateWorldMatrix(true, false);
     seat.localToWorld(local);
     seat.getWorldQuaternion(world);
+    const sitting = subject.state?.clips?.sit ?? 0, hipsName = RIGS[subject.def?.rig]?.hips;
     for (const instance of subject.instances) {
       const pivot = instance.pivot;
       if (!pivot?.parent) continue;
       pivot.parent.updateWorldMatrix(true, false);
       pivot.position.copy(pivot.parent.worldToLocal(local.clone()));
       pivot.quaternion.copy(parent.copy(pivot.parent.getWorldQuaternion(parent)).invert().multiply(world));
+      // Sitting, they rest on what carries them where the sitting pose's pelvis does (as a
+      // fitted sit does, see profile-fit.js), not on the soles the model stands on.
+      const hips = sitting > 0 && hipsName && (instance.hips ??= instance.model.getObjectByName(hipsName));
+      if (!hips) continue;
+      pivot.updateWorldMatrix(false, true);
+      const pelvis = hips.getWorldPosition(seatAt).y - subject.size.y * (subject.plan.scale ?? 1) * INTERACTION_PROFILES.support.pelvisOffsetRatio;
+      seatAt.copy(local).y -= sitting * (pelvis - local.y);
+      pivot.position.copy(pivot.parent.worldToLocal(seatAt));
     }
   }
+}
+
+// Spots on a holder's surface (see surfaceOf) for those sharing it, in order, in the holder's
+// frame at its scale. They go in a line across it (x) or along it (z, the first at the front),
+// whichever has more room for their own widths or depths; spread over the surface when it is
+// long enough, else shoulder to shoulder about its middle, so no one sits inside another.
+export function shareSurface(top, scale, prints) {
+  const across = { from: top.left * scale, to: top.right * scale, size: p => p.width };
+  const along = { from: top.back * scale, to: top.front * scale, size: p => p.depth };
+  const room = axis => (axis.to - axis.from) / prints.reduce((sum, p) => sum + axis.size(p), 0);
+  const axis = prints.length > 1 && Number.isFinite(along.to - along.from) && room(along) > room(across) ? along : across;
+  const sizes = prints.map(axis.size), total = sizes.reduce((sum, size) => sum + size, 0), length = axis.to - axis.from;
+  // Each one's share of the line: an even slice of a long enough surface, or its own size.
+  const slots = total <= length ? prints.map(() => length / prints.length) : sizes;
+  let at = (axis.from + axis.to) / 2 - slots.reduce((sum, slot) => sum + slot, 0) / 2;
+  const spots = slots.map(slot => { at += slot; return at - slot / 2; });
+  return axis === along
+    ? spots.reverse().map(z => ({ x: (top.left + top.right) / 2 * scale, z }))
+    : spots.map(x => ({ x, z: top.z * scale }));
 }
 
 // A subject's broadest upward surface at catalog size, in its own frame: where things
@@ -150,12 +181,12 @@ export function rideAlong(subjects) {
 const surfaces = new WeakMap();
 function surfaceOf(subject) {
   if (!surfaces.has(subject)) {
-    let top = { y: subject.size.y, left: -subject.size.x / 2, right: subject.size.x / 2, z: 0 };
+    let top = { y: subject.size.y, left: -subject.size.x / 2, right: subject.size.x / 2, z: 0, back: -subject.size.z / 2, front: subject.size.z / 2 };
     try {
       // Any height, so a boat's deck counts and not only a patch up the mast.
       // Sitting keeps the narrower seat search.
       const seat = inferSeat(subject.template, 1.01, 0);
-      top = { y: seat.point.y, left: seat.left, right: seat.right, z: seat.point.z };
+      top = { y: seat.point.y, left: seat.left, right: seat.right, z: seat.point.z, back: seat.back, front: seat.front };
     } catch { /* no broad upward patch */ }
     surfaces.set(subject, top);
   }

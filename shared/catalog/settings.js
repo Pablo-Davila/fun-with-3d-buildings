@@ -1,8 +1,8 @@
 // Places Jev chooses between for each page (`scene.place.setting`), keyed by category.
-// Outdoors each is a threejs-biomes biome (`biome`): the land is that biome's own
+// Each is a threejs-biomes biome (`biome`): the land is that biome's own
 // climate, ground and plants (client/scene/land.js, place.js); `city` adds three.js's
-// CityGenerator; `land: false` is open water with no land in sight. Indoors nothing is
-// drawn yet (the stage's studio backdrop shows).
+// CityGenerator; `land: false` is open water with no land in sight. `none` (no biome) draws no
+// place: the scene stands on blank paper.
 export default {
   outdoors: [
     { id: 'grassland', biome: 'grassland', label: 'grassland', describe: 'open grassy fields, meadows, farmland, parks and lawns' },
@@ -27,7 +27,7 @@ export default {
     { id: 'deepOcean', biome: 'deepOcean', land: false, label: 'open water', describe: 'out on the sea or a big lake, far from any shore' },
     { id: 'city', biome: 'grassland', city: true, label: 'city street', describe: 'a street among tall city buildings' },
   ],
-  indoors: [
-    { id: 'indoors', label: 'indoors', describe: 'inside a room, building, cave or tunnel' },
+  none: [
+    { id: 'none', label: 'no place', describe: 'nothing in the story says or suggests where this is' },
   ],
 };

@@ -1,5 +1,5 @@
 /*
- * Reads a rigged FBX character (Microsoft Rocketbox) into a glTF-Transform document:
+ * Reads a rigged FBX character (Microsoft Rocketbox, or one rigged on Mixamo) into a glTF-Transform document:
  * three.js parses the FBX, GLTFExporter writes it, and the TGA textures each material
  * names (in the avatar's Textures folder) are decoded, shrunk and attached.
  * Biped bone names lose their Bip01/Bip02 number so every avatar shares one rig,
@@ -15,6 +15,7 @@ import { TGALoader } from 'three/addons/loaders/TGALoader.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'meshoptimizer';
 import sharp from 'sharp';
+import { resolveObjectURL } from 'node:buffer';
 import { bakeClips } from './retarget-clips.js';
 
 // GLTFExporter reads its output blobs with FileReader, which Node lacks.
@@ -49,14 +50,20 @@ function tPose(root) {
   return new THREE.AnimationClip('TPose', 0, tracks);
 }
 
+// A texture the FBX embeds (as Mixamo's do) is a blob URL FBXLoader made of its bytes,
+// flipped to match the FBX's bottom-up texture coordinates; any other is a TGA file beside the model.
 async function texture(document, download, url, { alpha }) {
-  const tga = new TGALoader().parse(new Uint8Array(await download(url)).buffer);
-  let image = sharp(Buffer.from(tga.data.buffer), { raw: { width: tga.width, height: tga.height, channels: 4 } });
-  // TGALoader keeps the file's bottom-up row order and asks three.js to flip it.
-  if (tga.flipY) image = image.flip();
+  let image;
+  if (url.startsWith('blob:')) image = sharp(Buffer.from(await resolveObjectURL(url).arrayBuffer())).flip();
+  else {
+    const tga = new TGALoader().parse(new Uint8Array(await download(url)).buffer);
+    image = sharp(Buffer.from(tga.data.buffer), { raw: { width: tga.width, height: tga.height, channels: 4 } });
+    // TGALoader keeps the file's bottom-up row order and asks three.js to flip it.
+    if (tga.flipY) image = image.flip();
+  }
   image = image.resize(TEXTURE_SIZE, TEXTURE_SIZE, { fit: 'inside' });
   const bytes = alpha ? await image.png().toBuffer() : await image.removeAlpha().jpeg({ quality: 88 }).toBuffer();
-  return document.createTexture(url.split('/').pop()).setImage(bytes).setMimeType(alpha ? 'image/png' : 'image/jpeg');
+  return document.createTexture(url.startsWith('blob:') ? '' : url.split('/').pop()).setImage(bytes).setMimeType(alpha ? 'image/png' : 'image/jpeg');
 }
 
 // The other model's scene and clips, read without its textures (Node has no image decoder).
@@ -86,9 +93,9 @@ export async function readFbx({ fbx, textures, clipsFrom }, { download, io }) {
   const document = await io.readBinary(new Uint8Array(glb));
   for (const material of document.getRoot().listMaterials()) {
     const { color, normal } = maps[material.getName()], alpha = material.getAlphaMode() === 'BLEND';
-    if (color) material.setBaseColorTexture(await texture(document, download, textures + color, { alpha }));
+    if (color) material.setBaseColorTexture(await texture(document, download, color.startsWith('blob:') ? color : textures + color, { alpha }));
     if (alpha) material.setAlphaMode('MASK').setAlphaCutoff(.5);
-    else if (normal) material.setNormalTexture(await texture(document, download, textures + normal, { alpha: false }));
+    else if (normal) material.setNormalTexture(await texture(document, download, normal.startsWith('blob:') ? normal : textures + normal, { alpha: false }));
   }
   return document;
 }

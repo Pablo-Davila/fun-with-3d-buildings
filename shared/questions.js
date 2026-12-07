@@ -23,6 +23,7 @@ export const STATE_TASK = 'A live 3D scene illustrates one page of a children\'s
   '"page" is the page being drawn; "story" holds the earlier pages, as context only. Questions about "the text" or "the final scene" mean this page\'s scene. ' +
   'When "moment" is given, the page is drawn as several scenes and this scene shows only that moment: read "the page" and "the text" below and in the questions as the moment, with the page before it as context like the earlier pages. ' +
   'Use the earlier pages to resolve what the page refers to (who "she" or "the dog" is, their colors) and keep the place, time and weather unless the page changes them. ' +
+  'A name a reader would know from a fairy tale, film or book stands for that character: cast the model that best fits how it looks and who it is. ' +
   'A character from earlier pages is in this scene only if the page includes or implies it. Later words can revise, replace or remove earlier ones. ' +
   'Something introduced as new ("a flamingo" after "a bird") is a separate one; it is the same only when the text refers back to it ("the bird", "it", a name) or says so. ' +
   'When asked whether the scene includes a model, answer no if it is absent, removed, negated, only a metaphor, or a different kind of thing was asked for. ' +
@@ -84,7 +85,6 @@ export const CAMERA_MOVES = {
   orbit: 'Circles around the scene: celebration, wonder', pan: 'Pans slowly across the scene: calm, establishing a place',
   handheld: 'Shaky and handheld: chaos, panic, action',
 };
-export const GRADES = { neutral: 'Natural colours', warm: 'Warm, golden', cool: 'Cool, blue', green: 'Sickly green', pink: 'Soft pink, dreamy', purple: 'Purple, magical' };
 // What falls from the sky, each its own yes/no asking what is happening, not what would look good (a jungle is
 // not rainy unless the text makes it so).
 export const PRECIPITATION = { rain: 'Is it raining?', snow: 'Is it snowing?', hail: 'Is it hailing?' };
@@ -116,7 +116,7 @@ export const PACES = ['Very slow, sluggish', 'Slow and relaxed', 'Normal speed',
 
 export function sceneQuestions() {
   return {
-    'scene.place.setting': choice('What kind of place is this scene in? When the text does not say, infer it from who is there and what they are doing.',
+    'scene.place.setting': choice('What kind of place is this scene in? When the text does not say, infer it from who is there and what they are doing; only when nothing hints at a place, no place.',
       Object.fromEntries(settings.map(s => [s.id, s.label + ': ' + s.describe]))),
     'scene.lighting.sky': choice('How light is the sky? When the text does not say, infer the most likely.', SKIES),
     'scene.lighting.direction': choice('Where should the main light come from?', LIGHT_DIRECTIONS),
@@ -126,9 +126,6 @@ export function sceneQuestions() {
     'scene.camera.lens': score('Which lens suits this moment?', ['Very wide angle, distorted', 'Wide angle', 'Normal lens', 'Zoomed in, telephoto', 'Strongly zoomed in, flattened']),
     'scene.camera.move': choice('How does the camera move? Keep it still unless the moment needs movement.', CAMERA_MOVES),
     'scene.look.glow': score('How much should lights and bright things glow?', ['No glow', 'Subtle', 'Soft glow', 'Strong glow', 'Dreamy, blooming']),
-    'scene.look.vignette': score('How much should the picture\'s edges darken?', ['Not at all', 'Barely', 'Gently', 'Clearly', 'Heavily, like a spyglass']),
-    'scene.look.grade': choice('Which colour tone suits this moment?', GRADES),
-    'scene.look.miniature': noul('Should the scene have a tiny toy-world (tilt-shift) look?'),
     'scene.fog.density': score('How foggy or hazy is the air? Clear unless the text says or clearly implies fog, mist, haze or smoke.', ['Clear air', 'Slight haze', 'Misty', 'Foggy', 'Dense fog']),
     'scene.fog.ground': noul('Does the text say or clearly imply low mist lying on the ground (a misty morning, a foggy moor)?'),
     'scene.sky.clouds': score('How cloudy should the visible sky be (clear when no sky is visible)?', ['Clear sky', 'A few clouds', 'Partly cloudy', 'Mostly cloudy', 'Completely overcast']),

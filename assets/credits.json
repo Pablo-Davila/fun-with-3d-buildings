@@ -284,6 +284,11 @@
   "credit": "Kay Lousberg (KayKit), CC0 1.0",
   "page": "https://kaylousberg.itch.io/restaurant-bits"
  },
+ "models/objects/buildings/castle.glb": {
+  "label": "castle",
+  "credit": "\"frozen castle\" by khodjaadam3, CC BY 4.0",
+  "page": "https://sketchfab.com/3d-models/frozen-castle-672ded09be644b7eacd3016494785afa"
+ },
  "models/objects/containers/barrel.glb": {
   "label": "barrel",
   "credit": "Quaternius (quaternius.com), CC0 1.0",
@@ -656,8 +661,8 @@
  },
  "models/objects/street/campfire.glb": {
   "label": "campfire",
-  "credit": "Quaternius (quaternius.com), CC0 1.0",
-  "page": "https://quaternius.com"
+  "credit": "\"Camp fire\" by jhepic, CC BY 4.0",
+  "page": "https://sketchfab.com/3d-models/camp-fire-abff5851ea734cbfa2d9a025425ae5b9"
  },
  "models/objects/street/fire_hydrant.glb": {
   "label": "fire hydrant",
@@ -673,6 +678,11 @@
   "label": "gas tank",
   "credit": "Quaternius (quaternius.com), CC0 1.0",
   "page": "https://quaternius.com"
+ },
+ "models/objects/street/snowman.glb": {
+  "label": "snowman",
+  "credit": "\"Cute Stylized Snowmen free\" by Nemykin_Andrey, CC BY 4.0",
+  "page": "https://sketchfab.com/3d-models/cute-stylized-snowmen-free-88d7ce11404a4aa8b10ae002e1e35be0"
  },
  "models/objects/street/tyres.glb": {
   "label": "tyres",
@@ -899,6 +909,11 @@
   "credit": "Microsoft Rocketbox avatars, MIT License",
   "page": "https://github.com/microsoft/Microsoft-Rocketbox"
  },
+ "models/people/women/ice_queen.glb": {
+  "label": "ice queen",
+  "credit": "\"Ruby character\" by dafna290, CC BY 4.0; rigged with Mixamo",
+  "page": "https://sketchfab.com/3d-models/ruby-character-b931ac3a10ca4ae7a9bb5bf3ac04d93e"
+ },
  "models/people/women/noblewoman.glb": {
   "label": "medieval woman",
   "credit": "Quaternius (quaternius.com), CC0 1.0",
@@ -908,6 +923,11 @@
   "label": "nurse",
   "credit": "Microsoft Rocketbox avatars, MIT License",
   "page": "https://github.com/microsoft/Microsoft-Rocketbox"
+ },
+ "models/people/women/princess.glb": {
+  "label": "princess",
+  "credit": "\"Rigged Female Fashion Character in Ruffle Dress\" by florah, CC BY 4.0",
+  "page": "https://sketchfab.com/3d-models/rigged-female-fashion-character-in-ruffle-dress-8290d9dbb229407592e4a0209d4a3e12"
  },
  "models/people/women/scifi_woman.glb": {
   "label": "sci-fi woman",

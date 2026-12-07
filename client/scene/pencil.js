@@ -16,7 +16,8 @@ import { Fn, uv, vec2, vec3, vec4, add, max, mix, select, luminance, smoothstep,
  * noise that changes every pixel, which breaks its edges into scribbles. Where one surface
  * passes in front of another (an outline, a wave's crest over the water behind it), the depth
  * jumps: strokes are drawn there too, found in how near each point is (1 / distance, which
- * changes evenly across any flat surface, so only the jumps and folds stand out).
+ * changes evenly across any flat surface, so only the jumps and folds stand out). What shows a
+ * drawing already (`surface`.y 1: a page's picture) is left as shown; strokes still outline it.
  */
 // Colours as shown on screen (sRGB), so their channels are used as given.
 const shownColour = hex => vec3(...new THREE.Color().setHex(hex, THREE.LinearSRGBColorSpace).toArray());
@@ -31,7 +32,9 @@ const WEIGHT = .3;                        // share of the facing in its edges
 // Screen pixels it is softened by, and the change in brightness per CSS pixel where strokes start and are full.
 const SHAPES = { blur: 3, edge: [.006, .02] };
 const DETAILS = { blur: 1, edge: [.05, .1] };
-const WIDTH = 7 / 24;                     // CSS pixels between the edge finder's samples (strokes are about twice as thick)
+// CSS pixels between the edge finder's samples (strokes are about twice as thick): finer on the
+// cast (story models, `surface`.x 1) than on the scenery around them.
+const WIDTH = { cast: 7 / 24, scenery: 7 / 12 };
 const FAR_FOLDS = [100, 300];             // metres from the camera over which depth strokes fade out
 const DEPTH = [.03, .1];                  // change in nearness across a stroke's width, as a share of it: where depth strokes start and are full
 // The 3×3 neighbourhood with its Sobel weights across (x) and down (y).
@@ -44,7 +47,13 @@ export function pencilDrawing(shown, { surface, depth, camera, stride }) {
   const shapes = gaussianBlur(map, null, SHAPES.blur).getTextureNode(), details = gaussianBlur(map, null, DETAILS.blur).getTextureNode();
   const inverseProjection = uniform(new THREE.Matrix4()).onRenderUpdate(() => camera.projectionMatrixInverse);
   return Fn(() => {
-    const step = vec2(stride.mul(WIDTH)).div(screenSize);
+    // The cast's fine width wherever the cast is within a scenery stroke's reach, so its
+    // outlines (drawn on both sides of them) stay fine.
+    const reach = vec2(stride.mul(WIDTH.scenery)).div(screenSize);
+    const castAt = (x, y) => surface.sample(uv().add(vec2(x, y).mul(reach))).x;
+    const cast = max(castAt(0, 0), castAt(-1, 0), castAt(1, 0), castAt(0, -1), castAt(0, 1)).clamp(0, 1);
+    const width = mix(WIDTH.scenery, WIDTH.cast, cast).toVar();
+    const step = vec2(stride.mul(width)).div(screenSize).toVar();
     const pixel = screenCoordinate.floor();
     const grain = hash(pixel.x.add(pixel.y.mul(65536))).mul(2).sub(1).mul(GRAIN);
     const at = (x, y) => uv().add(vec2(x, y).mul(step));
@@ -57,7 +66,7 @@ export function pencilDrawing(shown, { surface, depth, camera, stride }) {
     const edges = (soft, edge) => {
       const bright = p => luminance(soft.sample(p).rgb);
       const slope = p => vec2(bright(p.add(vec2(step.x, 0))).sub(bright(p.sub(vec2(step.x, 0)))),
-        bright(p.add(vec2(0, step.y))).sub(bright(p.sub(vec2(0, step.y))))).div(WIDTH * 2);
+        bright(p.add(vec2(0, step.y))).sub(bright(p.sub(vec2(0, step.y))))).div(width.mul(2));
       const change = slope(here).toVar(), steep = change.length().toVar();
       const along = change.div(steep.max(1e-6)).mul(step);
       const middle = steep.greaterThanEqual(slope(here.add(along)).length()).and(steep.greaterThanEqual(slope(here.sub(along)).length()));
@@ -76,7 +85,8 @@ export function pencilDrawing(shown, { surface, depth, camera, stride }) {
     const bend = add(near(-1, 0), near(1, 0), near(0, -1), near(0, 1)).sub(centre.mul(4)).abs();
     const fold = smoothstep(...DEPTH, bend.div(centre)).mul(smoothstep(...FAR_FOLDS, centre.reciprocal()).oneMinus());
     const stroke = max(outline, smoothstep(.01, .03, gx.mul(gx).add(gy.mul(gy)).clamp(0, 1)), fold);
-    const shade = mix(GRAPHITE, PAPER, luminance(map.sample(uv()).rgb).clamp(0, 1));
-    return vec4(mix(shade, LINE, stroke), 1);
+    const picture = map.sample(uv()).rgb.toVar();
+    const shade = mix(GRAPHITE, PAPER, luminance(picture).clamp(0, 1));
+    return vec4(mix(mix(shade, LINE, stroke), picture, surface.sample(uv()).y), 1);
   })();
 }

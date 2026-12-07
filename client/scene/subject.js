@@ -8,7 +8,7 @@ import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
 import { byId, fileOf, HUMANOID_SOURCES } from '../../shared/catalog/index.js';
 import { sure } from '../../shared/interpret.js';
 import { addSway, addSwim, addFlames, PALETTE, SUBJECT_LIGHT_COLORS } from './effects.js';
-import { describeRig, describeVrm, retarget } from './retarget.js';
+import { describeRig, describeSubject, describeVrm, retarget } from './retarget.js';
 
 const damp = (current, target, lambda, dt) => THREE.MathUtils.damp(current, target, lambda, dt);
 const AXES = { x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 1, 0), z: new THREE.Vector3(0, 0, 1) };
@@ -26,18 +26,19 @@ export function setupLoader() {
     .setMeshoptDecoder(MeshoptDecoder)
     .register(parser => new VRMLoaderPlugin(parser));
 }
-// Each file is downloaded and parsed once; subjects clone what they show.
-export function loadFile(file) {
-  if (!files.has(file)) files.set(file, loader.loadAsync('/assets/models/' + file).catch(error => { files.delete(file); throw error; }));
-  return files.get(file);
-}
-// A VRM's runtime (expressions, spring bones) is bound to its own scene and cannot be
-// cloned, so each appearance parses a fresh copy from the downloaded bytes.
+// Every model file is downloaded once (the opening downloads them all: app.js) and kept as bytes.
 const bytes = new Map();
-function download(file) {
+export function download(file) {
   if (!bytes.has(file)) bytes.set(file, fetch('/assets/models/' + file).then(r => r.ok ? r.arrayBuffer() : Promise.reject(new Error(file + ': HTTP ' + r.status))).catch(error => { bytes.delete(file); throw error; }));
   return bytes.get(file);
 }
+// Each file is parsed once, when first shown; subjects clone what they show.
+export function loadFile(file) {
+  if (!files.has(file)) files.set(file, download(file).then(data => loader.parseAsync(data.slice(0), '/assets/models/')).catch(error => { files.delete(file); throw error; }));
+  return files.get(file);
+}
+// A VRM's runtime (expressions, spring bones) is bound to its own scene and cannot be
+// cloned, so each appearance parses a fresh copy of its bytes.
 async function loadVrm(file) {
   const gltf = await loader.parseAsync((await download(file)).slice(0), '/assets/models/');
   VRMUtils.removeUnnecessaryVertices(gltf.scene);
@@ -45,9 +46,6 @@ async function loadVrm(file) {
   VRMUtils.rotateVRM0(gltf.userData.vrm);
   return gltf;
 }
-// An unknown form (from a story saved before the catalog changed) falls back to the first.
-export const prefetch = def => def.vrm ? download(def.file) : loadFile(fileOf(def));
-
 // Library sources and their rig descriptions, measured once per page.
 const sources = new Map();
 function librarySource(key) {
@@ -63,11 +61,11 @@ function librarySource(key) {
 async function libraryClips(def, gltf) {
   const library = Object.entries(def.clips ?? {}).filter(([, spec]) => spec.library);
   if (!library.length) return [];
-  const target = gltf.userData.vrm ? describeVrm(gltf.userData.vrm) : describeRig(gltf, def.rig, def.rest);
+  const target = gltf.userData.vrm ? describeVrm(gltf.userData.vrm) : describeSubject(gltf, def);
   return Promise.all(library.map(async ([key, spec]) => {
     const source = await librarySource(spec.from);
     const clip = source.gltf.animations.find(a => a.name === spec.clip);
-    return Object.assign(retarget(clip, source.rig, target), { name: key });
+    return Object.assign(retarget(clip, source.rig, target, Boolean(spec.speed)), { name: key });
   }));
 }
 
@@ -156,6 +154,7 @@ export class Subject {
       if (node.isLight) node.visible = false;
       if (!node.isMesh) return;
       node.castShadow = node.receiveShadow = true;
+      node.userData.cast = true;  // drawing styles draw the cast with finer strokes than the scenery
       // Some sources ship glass as an opaque texture; replace it with clear glass.
       if (def.glass?.includes(node.material.name)) node.material = new THREE.MeshPhysicalMaterial({ name: node.material.name, roughness: .05, transparent: true, opacity: .12, depthWrite: false });
       if (node.morphTargetInfluences) node.morphTargetInfluences.fill(0);

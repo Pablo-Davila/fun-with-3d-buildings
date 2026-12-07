@@ -51,4 +51,5 @@ A model the interface shows by itself, such as the start screen's book, goes in 
 - **Animation libraries** are trimmed to the clips the catalog uses (body rotations and hip motion only): about 0.7 MB instead of 42 MB.
 - **Particle sprites** come from the Kenney Particle Pack zip in `assets/downloads/` (kenney.nl blocks scripts, so download it by hand; the script says where to save it). They are resized to 128 px.
 - **Models behind a sign-in** (Sketchfab): download the .glb by hand into `assets/downloads/` and name it with `downloaded(file, page, credit)` (`shared/catalog/sources.js`); the build says where to save it when it is missing. `drop` removes nodes the file ships with (a water plane).
+- **Edits on the catalog entry** (`scripts/asset-edits.js`): `trimNames` drops the `_<index>` Sketchfab appends to node and bone names; `simplify` keeps a share of a heavy source's triangles; `paint` recolors flat-colored materials; `recolor` repaints the parts of a texture picked out by their color (hair, a dress), for one body in several outfits.
 - **Credits** are written to `assets/CREDITS.md` and `assets/credits.json`.

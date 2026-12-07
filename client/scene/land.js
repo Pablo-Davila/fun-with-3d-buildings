@@ -20,7 +20,9 @@ const SEED = 'jev';
 // lying flat for hundreds.
 const COAST = { continents: { curve: [[-1, -140], [-.45, -70], [-.2, -12], [-.01, -2], [0, 0], [.01, 3], [.15, 8], [.45, 30], [1, 70]] }, rules: { coastHeight: 4 } };
 export const VIEW = 300;              // metres of land drawn round the camera
-const TERRAIN = { viewDistance: VIEW, receiveShadow: true, material: { haze: 0 } };  // haze: the stage's own fog
+// haze: the stage's own fog. bump: a quarter of the ground's fine relief (the package's default
+// is 1), whose shading the pencil drawing scatters over the ground as specks.
+const TERRAIN = { viewDistance: VIEW, receiveShadow: true, material: { haze: 0, bump: .25 } };
 // The stage spot is chosen from a survey of the world: a grid of SURVEY.step metres out
 // to SURVEY.reach round the origin.
 const SURVEY = { reach: 6000, step: 150 };
@@ -272,6 +274,8 @@ export function createLand(scene, { camera, renderer, sun, environment }) {
         state.flatten = { type: 'circle', center: [spot.x, 0, spot.z], radius, falloff: city ? 60 : Math.min(FLAT.falloff, spot.shore), height: spot.h };
       } else state.flatten = { type: 'circle', center: [spot.x, 0, spot.z], radius: SEABED.reach, falloff: SEABED.falloff, height: world.options.seaLevel - SEABED.depth };
       world.addModifier(state.flatten);
+      // Out on the water no ground is in sight (it lies SEABED.depth down, past the view), so none is drawn.
+      terrain.object.visible = !spot.afloat;
       state.spot = spot;
       // The sea and rivers are drawn only when some lie within sight.
       const near = [false, false, false];
@@ -283,7 +287,7 @@ export function createLand(scene, { camera, renderer, sun, environment }) {
       state.version++;
     },
     /*
-     * visible: false indoors or with no place; snow 0–1 (see `snowLine`); current 0–1
+     * visible: false with no place; snow 0–1 (see `snowLine`); current 0–1
      * river flow; wind 0–1; light: the DirectionalLight lighting the scene now (the sun, or the
      * moon at night), which lights the water's body and glint (threejs-water's `sun`); skyLight 0–1, how much of the sky's light gets through its clouds
      * (the water reflects that much of it: threejs-water's `environmentIntensity`); foam: the
@@ -340,8 +344,6 @@ export function createLand(scene, { camera, renderer, sun, environment }) {
     // (threejs-water's own waves, which the sea draws), wherever the sea is (see `seaAt`);
     // 0 with no sea near. Local is the sea's render space: its origin is the stage spot.
     waveAt: (x, z) => state.spot && state.seaNear ? ocean.waterAt(x, 0, z, wave).height : 0,
-    // How high the sea's waves can reach above the still sea (all their swells at once), 0 with no sea near.
-    get crest() { return state.spot && state.seaNear ? state.crest : 0; },
     // How strongly the biome holds local (x, z), 0–1: 0 in water, in the city's blocks and where its rule doesn't place it.
     plantsAt(x, z) {
       if (!state.spot || inCity(x, z)) return 0;

@@ -10,8 +10,9 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { NodeIO, Logger } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
-import { dedup, prune, resample, textureCompress, meshopt, draco, mergeDocuments, unpartition } from '@gltf-transform/functions';
-import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
+import { dedup, prune, resample, textureCompress, meshopt, draco, mergeDocuments, copyToDocument, unpartition, weld, simplify } from '@gltf-transform/functions';
+import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
+import { trimSketchfabNames, cropMeshes, paintMaterials, recolorTextures } from './asset-edits.js';
 import draco3d from 'draco3dgltf';
 import sharp from 'sharp';
 import { Matrix4, Vector3, Quaternion } from 'three';
@@ -41,6 +42,7 @@ async function unzipEntry({ zip, entry, page }) {
 
 await MeshoptDecoder.ready;
 await MeshoptEncoder.ready;
+await MeshoptSimplifier.ready;
 const logger = new Logger(Logger.Verbosity.WARN);
 const io = new NodeIO().setLogger(logger).registerExtensions(ALL_EXTENSIONS).registerDependencies({
   'draco3d.decoder': await draco3d.createDecoderModule(),
@@ -112,7 +114,6 @@ function renameBones(document, map) {
     node.setName(to);
   }
 }
-
 // Re-hangs bones the file attaches to the wrong parent (`reparent`: { bone: new
 // parent }), each staying where it rests, so skinning (inverse bind matrices are in
 // world space) is unchanged. The bone's own keyframes were made for the old parent
@@ -151,6 +152,42 @@ function trimLibrary(document, key, rest) {
 }
 
 const readOne = url => url.endsWith('.gltf') ? readGltf({ url }) : download(url).then(bytes => io.readBinary(bytes));
+// Adds the parts of another model drawn with `materials` (a flame from another fire) to this
+// one's scene, moved by `at` ([x, y, z], in this model's units) and scaled by `scale`.
+async function addPart(document, { source, materials, at = [0, 0, 0], scale = 1 }) {
+  const part = await readSource(source);
+  for (const mesh of part.getRoot().listMeshes())
+    for (const primitive of mesh.listPrimitives()) if (!materials.includes(primitive.getMaterial()?.getName())) primitive.dispose();
+  for (const node of part.getRoot().listNodes()) if (node.getMesh() && !node.getMesh().listPrimitives().length) node.setMesh(null);
+  const [partScene] = part.getRoot().listScenes(), holder = part.createNode('added_' + materials.join('_')).setTranslation(at).setScale([scale, scale, scale]);
+  partScene.listChildren().forEach(node => holder.addChild(node));
+  partScene.addChild(holder);
+  await part.transform(prune());
+  mergeDocuments(document, part);
+  const [scene, ...others] = document.getRoot().listScenes();
+  for (const other of others) { other.listChildren().forEach(node => scene.addChild(node)); other.dispose(); }
+  await document.transform(unpartition());
+}
+
+// Gives an FBX conversion the materials of the model it came from (normal and roughness maps,
+// cut-out hair), matched by name (Mixamo appends "mat"). The FBX's texture coordinates run
+// bottom-up, so they are turned to glTF's top-down to fit those textures.
+function takeMaterials(document, original) {
+  const byName = new Map(original.getRoot().listMaterials().map(m => [m.getName(), m]));
+  const copies = copyToDocument(document, original, [...byName.values()]);
+  for (const mesh of document.getRoot().listMeshes()) for (const primitive of mesh.listPrimitives()) {
+    const old = primitive.getMaterial(), from = byName.get(old?.getName().replace(/mat$/, ''));
+    if (!from) throw new Error(`materialsFrom: no material ${old?.getName()}`);
+    primitive.setMaterial(copies.get(from));
+    for (const uv of primitive.listSemantics().filter(s => s.startsWith('TEXCOORD')).map(s => primitive.getAttribute(s))) {
+      const values = uv.getArray().slice();
+      for (let i = 1; i < values.length; i += 2) values[i] = 1 - values[i];
+      uv.setArray(values);
+    }
+    old.dispose();
+  }
+}
+
 // A source with `merge` files gets their models added to its own scene.
 async function readSource(source, cutout) {
   if (source.polyhaven) return readPolyHaven(source, cutout);
@@ -158,6 +195,13 @@ async function readSource(source, cutout) {
   if (source.downloaded) {
     const path = new URL('downloads/' + source.downloaded, root);
     if (!await exists(path)) throw new Error(`download ${source.page} and save it as assets/downloads/${source.downloaded}`);
+    // A rigged FBX (from Mixamo) carries its textures inside, or takes the full materials of
+    // the model it was rigged from.
+    if (source.downloaded.endsWith('.fbx')) {
+      const document = await readFbx({ fbx: path.href }, { download: url => readFile(new URL(url)), io });
+      if (source.materialsFrom) takeMaterials(document, await io.readBinary(await readFile(new URL('downloads/' + source.materialsFrom, root))));
+      return document;
+    }
     return io.readBinary(await readFile(path));
   }
   // A .gltf whose buffers and images are listed in `include` (KayKit) is read with them.
@@ -180,11 +224,18 @@ async function buildModel({ file, source, subject = {}, library, shapes }) {
   if (subject.vrm) { await writeFile(target, await download(source.url)); return console.log('model', file); }
   const document = await readSource(source, Boolean(subject.sway));
   document.setLogger(logger);
+  if (subject.addPart) await addPart(document, subject.addPart);
   // A multi-model file keeps the named nodes, or else the subject's shapes.
   if (subject.keep ?? shapes) keepNodes(document, subject.keep ?? shapes);
   for (const node of document.getRoot().listNodes()) if (subject.drop?.includes(node.getName())) node.dispose();
   if (subject.sway || subject.cutout) cutoutFoliage(document);
   for (const material of document.getRoot().listMaterials()) if (subject.twoSided?.includes(material.getName())) material.setDoubleSided(true);
+  if (subject.trimNames) trimSketchfabNames(document);
+  if (subject.crop) cropMeshes(document, subject.crop);
+  if (subject.paint) paintMaterials(document, subject.paint);
+  if (subject.recolor) await recolorTextures(document, subject.recolor);
+  // A heavy source keeps `simplify` of its triangles (meshoptimizer), its silhouette first.
+  if (subject.simplify) await document.transform(weld(), simplify({ simplifier: MeshoptSimplifier, ratio: subject.simplify, error: .01 }));
   if (subject.rename) renameBones(document, subject.rename);
   if (subject.reparent) reparentBones(document, subject.reparent);
   if (library) trimLibrary(document, Object.keys(HUMANOID_SOURCES).find(k => HUMANOID_SOURCES[k] === library), library.rest);
