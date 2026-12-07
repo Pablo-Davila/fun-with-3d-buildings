@@ -43,10 +43,15 @@ const library = document.querySelector('#library');
 const panelElement = document.querySelector('#panel');
 const toggle = document.querySelector('#panel-toggle');
 const stage = await createStage(document.querySelector('#stage'));
-// Frame rate (three.js's Stats; click it for frame time and memory), bottom left.
-const stats = new Stats();
-Object.assign(stats.dom.style, { top: 'auto', bottom: '12px', left: '12px' });
+// Frame rate (three.js's Stats; click it for frame time and memory), bottom left, shown by its button.
+const stats = new Stats(), statsToggle = document.querySelector('#stats-toggle');
+Object.assign(stats.dom.style, { top: 'auto', bottom: '54px', left: '12px', display: 'none' });
 document.body.append(stats.dom);
+statsToggle.addEventListener('click', () => {
+  const on = statsToggle.getAttribute('aria-pressed') !== 'true';
+  statsToggle.setAttribute('aria-pressed', on);
+  stats.dom.style.display = on ? '' : 'none';
+});
 (function count() { stats.update(); requestAnimationFrame(count); })();
 const panel = createPanel(panelElement);
 createGallery(document.querySelector('#gallery'));
