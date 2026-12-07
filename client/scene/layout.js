@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import {inferSeat} from './profile-fit.js';
+import {RIGS} from './retarget.js';
+import {INTERACTION_PROFILES} from '../../shared/interaction-profiles.js';
 
 // Preserve established participants on unrelated edits. A new explicit target
 // side/depth can request relocation; weak probability drift cannot.
@@ -128,7 +130,7 @@ export function rideAlong(subjects) {
   const riding = [...subjects.values()].filter(s => s?.aboard && withId(s) && !s.leaving);
   const depth = s => { let n = 0, id = withId(s); while (id && n < 8) { n++; id = withId(subjects.get(id) ?? {}); } return n; };
   riding.sort((a, b) => depth(a) - depth(b));
-  const local = new THREE.Vector3(), world = new THREE.Quaternion(), parent = new THREE.Quaternion();
+  const local = new THREE.Vector3(), seatAt = new THREE.Vector3(), world = new THREE.Quaternion(), parent = new THREE.Quaternion();
   for (const subject of riding) {
     const holder = subjects.get(withId(subject)), seat = holder?.instances?.[0]?.pivot;
     if (!holder || holder.leaving || !seat) continue;
@@ -136,12 +138,21 @@ export function rideAlong(subjects) {
     seat.updateWorldMatrix(true, false);
     seat.localToWorld(local);
     seat.getWorldQuaternion(world);
+    const sitting = subject.state?.clips?.sit ?? 0, hipsName = RIGS[subject.def?.rig]?.hips;
     for (const instance of subject.instances) {
       const pivot = instance.pivot;
       if (!pivot?.parent) continue;
       pivot.parent.updateWorldMatrix(true, false);
       pivot.position.copy(pivot.parent.worldToLocal(local.clone()));
       pivot.quaternion.copy(parent.copy(pivot.parent.getWorldQuaternion(parent)).invert().multiply(world));
+      // Sitting, they rest on what carries them where the sitting pose's pelvis does (as a
+      // fitted sit does, see profile-fit.js), not on the soles the model stands on.
+      const hips = sitting > 0 && hipsName && (instance.hips ??= instance.model.getObjectByName(hipsName));
+      if (!hips) continue;
+      pivot.updateWorldMatrix(false, true);
+      const pelvis = hips.getWorldPosition(seatAt).y - subject.size.y * (subject.plan.scale ?? 1) * INTERACTION_PROFILES.support.pelvisOffsetRatio;
+      seatAt.copy(local).y -= sitting * (pelvis - local.y);
+      pivot.position.copy(pivot.parent.worldToLocal(seatAt));
     }
   }
 }

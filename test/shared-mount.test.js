@@ -6,12 +6,14 @@ import {interpret} from '../shared/interpret.js';
 import {Subject} from '../client/scene/subject.js';
 import {layoutSubjects, rideAlong, shareSurface} from '../client/scene/layout.js';
 import {loadModel} from './helpers/load-model.js';
+import {RIGS} from '../client/scene/retarget.js';
+import {INTERACTION_PROFILES} from '../shared/interaction-profiles.js';
 
 const choice = value => ({choice: value, probabilities: {[value]: 1}});
 const ids = ['horse', 'knight', 'dancer'], models = new Map();
 before(async () => { for (const id of ids) { const def = byId.get(id); models.set(id, await loadModel(def.file ?? (def.forms.summer ?? Object.values(def.forms)[0]).file)); } });
 
-test('two riders on one horse each get their own seat, one behind the other', () => {
+test('two riders on one horse each get their own seat, one behind the other, on its back', () => {
   const answers = {'horse.present': {noul: 1}};
   for (const rider of ['knight', 'dancer']) Object.assign(answers, {[rider + '.present']: {noul: 1}, [rider + '.on']: choice('horse'), [rider + '.posture']: choice('sit')});
   const plan = interpret(answers), subjects = new Map(), stage = {pathLength: 6, circleRadius: 4};
@@ -27,6 +29,16 @@ test('two riders on one horse each get their own seat, one behind the other', ()
     assert.ok(gap >= room - 1e-6, `riders ${gap.toFixed(2)} m apart, need ${room.toFixed(2)}`);
     const at = s => s.instances[0].pivot.getWorldPosition(new THREE.Vector3());
     assert.ok(at(knight).distanceTo(at(dancer)) >= room - 1e-3, 'they stay apart as the horse carries them');
+    // Seated on its back, not floating over it: each pelvis rests on the horse's top right under it.
+    const ray = new THREE.Raycaster(), down = new THREE.Vector3(0, -1, 0);
+    for (const s of subjects.values()) s.root.updateMatrixWorld(true);
+    for (const rider of [knight, dancer]) {
+      const hips = rider.instances[0].model.getObjectByName(RIGS[rider.def.rig].hips).getWorldPosition(new THREE.Vector3());
+      const pelvis = hips.y - rider.size.y * rider.plan.scale * INTERACTION_PROFILES.support.pelvisOffsetRatio;
+      ray.set(new THREE.Vector3(hips.x, 10, hips.z), down);
+      const back = ray.intersectObject(subjects.get('horse').root, true)[0].point.y;
+      assert.ok(Math.abs(pelvis - back) < .08, `${rider.def.id} sits ${(pelvis - back).toFixed(2)} m above the horse's back`);
+    }
   } finally { for (const s of subjects.values()) s.dispose(); }
 });
 
