@@ -20,10 +20,6 @@ Some props have separate moving parts but nothing moves them: the refrigerator (
 
 Limits: it needs parts that are separate in the file (single-mesh models would first need automatic part segmentation, e.g. Articulate AnyMesh), and it covers opening and closing only, not actions like eating a cake slice by slice.
 
-## Camera in crowded places (open)
-
-"A fox runs through the autumn forest" gives a grey, hazy view with the fox out of sight. Jev casts a patch of 8 oak trees that spreads about ±12 m, the running fox gets a lane in front of it, and a close, low camera from behind ends up among the trunks. Fading what blocks the view (per instance) and placing the background beyond the cast didn't fix it. To look at: where the camera ends up relative to the patch, and whether the fog is causing the haze (background blur has been removed). Possible fixes: keep patches out of the space between camera and subject, or choose the camera from a render of the scene.
-
 ## Campfire friends (open)
 
 "Three friends sit around a campfire" casts `casual_man` only weakly (presence about 0.2, count 1–3 between runs), so Jev features the campfire. The friends sit on the ground in a cluster on one side, not around the fire. To look at: the people entries' `describe` for words like "friends"; something to sit on when the action needs it (we have `log`, `tree_stump`, `bench`) and sitting on it; subjects arranged around a centre ("sit around").

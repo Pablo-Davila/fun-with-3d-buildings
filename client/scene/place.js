@@ -1,17 +1,20 @@
 import * as THREE from 'three/webgpu';
 import { texture, uv } from 'three/tsl';
-import { Scatter, disposeLayers } from 'threejs-scatter';
-import { createVegetationLayers, setTreeEnvironment, species, rocks } from 'threejs-trees';
+import { Scatter, disposeLayers, fitLodBudget } from 'threejs-scatter';
+import { createVegetationLayers, setTreeEnvironment, species, rocks, triangleCount } from 'threejs-trees';
 import { WIND_DIRECTION } from './effects.js';
 import { createLand, afterFrame } from './land.js';
+import { fromView, fromSweep } from './keep-clear.js';
 import { loadLeafLibrary } from './leaf-atlases.js';
 
 const damp = THREE.MathUtils.damp;
 // Plants: the biome's own scatter table (threejs-biomes) grown by threejs-trees and spread
 // by threejs-scatter round the camera. threejs-trees draws each plant full, then simplified,
-// then as an impostor (a baked picture) with distance, and pulls those distances in until
-// the triangles it expects fit its budget. The plants are grown one species per call, so
-// the biome's species share threejs-trees' default budget (3 million) between them.
+// then as an impostor (a baked picture) with distance; the distances are pulled in until the
+// triangles expected fit TRIANGLE_BUDGET (threejs-trees' default). The small plants (below)
+// are fitted each to an even share of it, as their own calls would; the trees share what
+// those leave, fitted together as each species arrives (see `fit`), so a woodland's few tree
+// species aren't held to the share of the ferns and rocks that need little of theirs.
 const TRIANGLE_BUDGET = 3e6;
 // No dithered band between a plant's levels (threejs-trees' default .12): its dots show as
 // see-through speckles; plants switch level outright instead.
@@ -20,10 +23,11 @@ const CROSSFADE = 0;
 // default [35, 110, 600]); each species scales them by its size. threejs-trees lets only the
 // full level cast shadows; the simplified level casts them here too, so
 // shadows reach as far as the meshes do, not just the few dozen metres of full detail the
-// trees' budget leaves. Plants under the budget
-// (ferns, rocks) keep these ranges, so they stay meshes twice as far as the default; the
-// trees are over it, so the budget alone sets theirs.
-const LOD_DISTANCES = [120, 220, 1200];
+// trees' budget leaves. The simplified level costs about a quarter of a full tree, so it
+// reaches over three times as far: the trees behind the cast stay meshes rather than flat
+// impostors. Plants under the budget (ferns, rocks) keep these ranges, so they stay meshes
+// far beyond the default; the trees are over it, so the budget alone sets theirs.
+const LOD_DISTANCES = [100, 320, 1200];
 // Small plants (shrubs, ferns, rocks: under SMALL_PLANT metres) reach their simplified level and
 // their picture soon, which in a sparse place leaves the few plants near the cast patchy. Their levels
 // reach farther by how sparse the biome's plants are next to a woodland's (DENSE plants per m², counted
@@ -38,8 +42,9 @@ const CAST_CLEARING = 1;  // metres between the cast's reach and the nearest pla
 // tufts) grow right up to the cast's reach, without the clearing.
 const FLOOR_PLANT = 1;
 // The view is kept clear too: taller plants stay off the ground between the cast and
-// where the shot stands, as far either side as the cast reaches, so the camera never
-// stands inside a tree or looks at the cast through one. Within one place the cleared
+// where the shot stands, as far either side as the cast reaches and their crowns spread at
+// the height the camera looks through (keep-clear.js), so the camera never stands inside a
+// tree or looks at the cast through one. Within one place the cleared
 // ground only grows: plants are placed again only when a new shot, lane or sweep reaches
 // past it, by more than this share of its half-width (the shot's spot shifts as the
 // framing follows moving subjects, a swinging axe, a galloping horse), or the cast reaches farther.
@@ -124,12 +129,12 @@ export function createPlace(scene, { camera, sun: light, environment, renderer, 
   // The land is created the first time a place is drawn.
   let land = null;
   const groundOf = (x, z) => land ? land.groundAt(x, z) : 0;
-  // The cleared ground: how far the cast reaches, and every shot ({ view }), traveller's lane
+  // The cleared ground: how far the cast reaches and how high it stands, and every shot ({ view }), traveller's lane
   // ({ lane }) and followed lane ({ view, sweep }) cleared since the land or the page last changed.
   // Within a page it only grows, so cutting back to a shot doesn't place the plants again; each
   // page starts afresh (its scene is built out of sight), so a long story in one place doesn't
   // wear its plants away.
-  const plantState = { extent: 0, clearings: [] };
+  const plantState = { extent: 0, top: 0, clearings: [] };
   // No further than the land is drawn. Tiles are generated within threejs-scatter's per-frame
   // build budget, but a tile is never split: smaller tiles than its default (64 m) keep each
   // one's work inside a frame, so plants stream in without stalls.
@@ -140,33 +145,15 @@ export function createPlace(scene, { camera, sun: light, environment, renderer, 
     const t = THREE.MathUtils.clamp((x - lane.x) * lane.dx + (z - lane.z) * lane.dz, -lane.length, lane.length);
     return Math.hypot(x - lane.x - lane.dx * t, z - lane.z - lane.dz * t) - lane.width;
   };
-  // How far (x, z) is outside the view of the cast: the ground from the cast (the origin) to
-  // the shot's spot, as wide each side as the cast reaches.
-  const fromView = (view, x, z) => {
-    const { extent } = plantState, length = view.x * view.x + view.z * view.z;
-    const t = length > 0 ? THREE.MathUtils.clamp((x * view.x + z * view.z) / length, 0, 1) : 0;
-    return Math.hypot(x - t * view.x, z - t * view.z) - extent;
+  // How far (x, z) is outside a clearing, for the plant `name` standing on `ground` there:
+  // shots and sweeps keep its crown off their line of sight too (keep-clear.js); with no name
+  // (floor plants, and the checks below), only the ground counts.
+  const fromClearing = (c, x, z, name = null, ground = 0) => {
+    const { extent, top } = plantState;
+    return c.sweep ? fromSweep(name, x, z, ground, { sweep: c.sweep, view: c.view, extent })
+      : c.lane ? fromLane(c.lane, x, z) : fromView(name, x, z, ground, { view: c.view, extent, top });
   };
-  // How far (x, z) is outside the ground a following shot sweeps: the view carried along the
-  // followed traveller's lane (from its middle, `length` each way), as wide as the cast reaches.
-  const toSegment = (x, z, ax, az, bx, bz) => {
-    const ex = bx - ax, ez = bz - az, length = ex * ex + ez * ez;
-    const t = length > 0 ? THREE.MathUtils.clamp(((x - ax) * ex + (z - az) * ez) / length, 0, 1) : 0;
-    return Math.hypot(x - ax - t * ex, z - az - t * ez);
-  };
-  const fromSweep = ({ sweep, view }, x, z) => {
-    const { extent } = plantState;
-    const qx = x - sweep.x, qz = z - sweep.z, L = sweep.length, det = view.x * sweep.dz - view.z * sweep.dx;
-    if (Math.abs(det) > 1e-6) {
-      const along = (qx * sweep.dz - qz * sweep.dx) / det, across = (view.x * qz - view.z * qx) / det;
-      if (along >= 0 && along <= 1 && Math.abs(across) <= L) return -extent;
-    }
-    const [ax, az, bx, bz] = [-L * sweep.dx, -L * sweep.dz, L * sweep.dx, L * sweep.dz];
-    return Math.min(toSegment(qx, qz, ax, az, bx, bz), toSegment(qx, qz, ax + view.x, az + view.z, bx + view.x, bz + view.z),
-      toSegment(qx, qz, ax, az, ax + view.x, az + view.z), toSegment(qx, qz, bx, bz, bx + view.x, bz + view.z)) - extent;
-  };
-  const fromClearing = (c, x, z) => c.sweep ? fromSweep(c, x, z) : c.lane ? fromLane(c.lane, x, z) : fromView(c.view, x, z);
-  const cleared = (x, z, margin) => plantState.clearings.some(c => fromClearing(c, x, z) < margin);
+  const cleared = (x, z, margin, name, ground) => plantState.clearings.some(c => fromClearing(c, x, z, name, ground) < margin);
   // Whether a clearing lies within the cleared ground already: points along its middle stand
   // at least (1 - VIEW_SLACK) of its half-width inside.
   const covered = c => {
@@ -174,9 +161,18 @@ export function createPlace(scene, { camera, sun: light, environment, renderer, 
     const points = c.lane ? steps.map(t => [c.lane.x + t * c.lane.length * c.lane.dx, c.lane.z + t * c.lane.length * c.lane.dz])
       : c.sweep ? steps.flatMap(t => [0, .5, 1].map(v => [c.sweep.x + t * c.sweep.length * c.sweep.dx + v * c.view.x, c.sweep.z + t * c.sweep.length * c.sweep.dz + v * c.view.z]))
       : steps.filter(t => t >= 0).map(t => [t * c.view.x, t * c.view.z]);
-    return points.every(([x, z]) => cleared(x, z, margin));
+    // A shot's crowns are cleared for its camera's height: one cleared from about the same spot
+    // (and the same sweep) at least as high counts.
+    const near = (a, b) => Math.hypot(a.x - b.x, a.z - b.z) <= VIEW_SLACK * plantState.extent;
+    const high = c.lane || plantState.clearings.some(o => o.view && o.view.y >= c.view.y - 1 && near(o.view, c.view)
+      && (c.sweep ? o.sweep && near(o.sweep, c.sweep) && o.sweep.dx * c.sweep.dx + o.sweep.dz * c.sweep.dz > .99 : !o.sweep));
+    return high && points.every(([x, z]) => cleared(x, z, margin));
   };
-  const density = (name, x, z) => cleared(x, z, clearing(name)) ? 0 : land.plantsAt(x, z);
+  // Floor plants don't count their leaves either: they grow right up to the cast.
+  const density = (name, x, z) => {
+    const clear = clearing(name);
+    return cleared(x, z, clear, clear > 0 ? name : null, groundOf(x, z)) ? 0 : land.plantsAt(x, z);
+  };
   const status = { baking: 0 };  // plant sets being made (their impostors bake meanwhile)
   let layers = [], grownFor = null, plantedFor = -1, plantedPage = null, bakes = Promise.resolve();
   // The leaf atlases drawn ahead (leaf-atlases.js), fetched while the start screen shows.
@@ -188,6 +184,23 @@ export function createPlace(scene, { camera, sun: light, environment, renderer, 
     built.forEach((layer, i) => { for (let level = 0; level < layer.lods.length + (layer.impostor ? 1 : 0); level++) probe.ensurePool(i, level, 1); });
     try { await compile(probe.object); } finally { probe.dispose(); }
   };
+  // What a layer's levels cost in triangles round the camera, as threejs-trees reckons it
+  // (fitLodBudget): its levels' distances as made, triangles, and plants per m² (a species'
+  // variants share its density).
+  const costOf = (layer, entry, variants, small) => ({
+    small,
+    distances: [...layer.lods.map(lod => lod.distance), ...layer.impostor ? [layer.impostor.distance] : []],
+    triangles: layer.lods.map(lod => triangleCount(lod.geometry)),
+    instancesPerM2: .6 / entry.spacing ** 2 * Math.min(1, entry.probability / variants),
+    impostor: Boolean(layer.impostor),
+  });
+  const trianglesOf = costs => costs.reduce((sum, c) => sum + c.triangles.reduce((s, t, i) => s + c.instancesPerM2 * Math.PI * (c.distances[i] ** 2 - (c.distances[i - 1] ?? 0) ** 2) * t, 0), 0);
+  // The trees' levels end as far as the budget the small plants leave them allows.
+  function fit(all) {
+    const costs = all.map(layer => layer.cost), trees = costs.filter(c => !c.small);
+    const { distances } = fitLodBudget(trees, Math.max(TRIANGLE_BUDGET - trianglesOf(costs.filter(c => c.small)), TRIANGLE_BUDGET / 4));
+    all.filter(layer => !layer.cost.small).forEach((layer, i) => layer.lods.forEach((lod, j) => { lod.distance = distances[i][j]; }));
+  }
   // The plants are made one species at a time between frames, one set at a time (each
   // bakes its impostors through the shared renderer), and the scene keeps drawing
   // meanwhile. A new biome's plants stream in: the old ones go at once, and each species
@@ -208,8 +221,9 @@ export function createPlace(scene, { camera, sun: light, environment, renderer, 
         for (const entry of biome.scatter) {
           await afterFrame();
           if (!current()) break;
+          const small = sizeOf(entry.species) < SMALL_PLANT;
           const made = await inTurn(async renderer => {
-            const made = await createVegetationLayers({ assets, style: 'textured', triangleBudget: TRIANGLE_BUDGET / biome.scatter.length, crossfade: CROSSFADE,
+            const made = await createVegetationLayers({ assets, style: 'textured', triangleBudget: small ? TRIANGLE_BUDGET / biome.scatter.length : Infinity, crossfade: CROSSFADE,
               lodDistances: sizeOf(entry.species) < SMALL_PLANT ? LOD_DISTANCES.map(d => d * widen) : LOD_DISTANCES, species: [{ name: entry.species, spacing: entry.spacing, density: entry.probability }], density, renderer });
             uprightImpostors(renderer, made);
             for (const layer of made) for (const lod of layer.lods) lod.castShadow = true;
@@ -217,7 +231,9 @@ export function createPlace(scene, { camera, sun: light, environment, renderer, 
           });
           if (current() && made.length) await precompile(made);
           if (!current()) { disposeLayers(made); break; }
-          scatter.set({ layers: layers = [...layers, ...made] });
+          for (const layer of made) layer.cost = costOf(layer, entry, made.length, small);
+          fit(layers = [...layers, ...made]);
+          scatter.set({ layers });
         }
       } finally { status.baking--; release(); }
     });
@@ -248,12 +264,12 @@ export function createPlace(scene, { camera, sun: light, environment, renderer, 
      * stage's spot depends on how high they reach, so it must not drift while the wind
      * eases). key: the DirectionalLight lighting the scene now (the sun, or the moon at night). skyLight 0–1: how much of the sky's light gets through its clouds. foam: the water's foam colour (a Color). side: the
      * camera side's azimuth (a new place puts its water opposite it). extent: how far the
-     * cast reaches; lanes: the lines travellers walk (stage.js), kept clear of plants too;
-     * view: where the shot stands, before it moves (local x, z); sweep: the lane a following shot moves
+     * cast reaches; top: how high it stands (local y); lanes: the lines travellers walk (stage.js), kept clear of plants too;
+     * view: where the shot stands, before it moves (local x, y, z); sweep: the lane a following shot moves
      * along (as stage.js lanes, its middle relative to the followed subject), or null. page:
      * changes when another page is shown. Returns whether a place is drawn.
      */
-    update(dt, { setting, build, ground, wind, seaWind, key, skyLight, foam, side, extent, lanes, view, sweep, page }) {
+    update(dt, { setting, build, ground, wind, seaWind, key, skyLight, foam, side, extent, top, lanes, view, sweep, page }) {
       const outdoors = Boolean(setting?.biome);
       root.visible = outdoors;
       land?.update(dt, { visible: outdoors, snow: state.snow, current: ground.current, wind: seaWind, light: key, skyLight, foam });
@@ -275,11 +291,13 @@ export function createPlace(scene, { camera, sun: light, environment, renderer, 
       if (planted) {
         if (land.biome && land.biome !== grownFor) grow(land.biome);
         const reach = Math.ceil(extent);
-        if (land.version !== plantedFor || page !== plantedPage) Object.assign(plantState, { extent: 0, clearings: [] });
-        const wanted = [{ view: { x: view.x, z: view.z } }, ...lanes.map(lane => ({ lane })), ...sweep ? [{ view: { x: view.x, z: view.z }, sweep }] : []];
+        if (land.version !== plantedFor || page !== plantedPage) Object.assign(plantState, { extent: 0, top: 0, clearings: [] });
+        const spot = { x: view.x, y: view.y, z: view.z }, height = Math.ceil(top);
+        const wanted = [{ view: spot }, ...lanes.map(lane => ({ lane })), ...sweep ? [{ view: spot, sweep }] : []];
         const added = wanted.filter(c => !covered(c));
-        if (added.length || reach > plantState.extent) {
+        if (added.length || reach > plantState.extent || height > plantState.top) {
           plantState.extent = Math.max(plantState.extent, reach);
+          plantState.top = Math.max(plantState.top, height);
           plantState.clearings.push(...added);
           plantedFor = land.version;
           plantedPage = page;
