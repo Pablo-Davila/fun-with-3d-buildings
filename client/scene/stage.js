@@ -127,13 +127,13 @@ export async function createStage(canvas) {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(38, 1, .05, 3000);
   camera.position.set(0, 1.6, 7);
-  // The reader's mouse (OrbitControls): left drag moves the camera across the picture (pan),
-  // right drag orbits it round the point it is looking at (`orbit.target`), scroll zooms.
-  // On a touch screen one finger pans and two zoom and orbit.
+  // The reader's mouse (OrbitControls): left drag orbits the camera round the point it is looking at
+  // (`orbit.target`), right drag moves it across the picture (pan), scroll zooms.
+  // On a touch screen one finger orbits and two zoom and pan.
   const orbit = new OrbitControls(camera, canvas);
   orbit.enableDamping = true;
-  orbit.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE };
-  orbit.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE };
+  orbit.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
+  orbit.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
   orbit.target.set(0, .9, 0);
   // A view the reader moves with the mouse (position, aim and lens) stays until a different page is shown.
   // Until the reader asks for the automatic camera back (`followCamera`).
@@ -209,7 +209,7 @@ export async function createStage(canvas) {
   const skyShown = { sun: NaN, azimuth: NaN, haze: NaN, disc: null, outdoors: false, stars: 0, fog: '', glow: NaN };
   // The finishing effects, and over the picture the sky's fog.
   const post = createPost(renderer, scene, camera, { sky });
-  let style = 'none';   // the drawing style the picture is shown in (post.js)
+  const style = 'pencil';   // the drawing style the picture is shown in (post.js)
 
   // Lights: the sun (key), a fill that carries lightning, a spotlight for the
   // main subject, and a fixed pool of point lights for switched-on props (a fixed
@@ -1001,8 +1001,6 @@ export async function createStage(canvas) {
     },
     // Gives the camera back to the scene's own framing after the reader moved it; it eases back.
     followCamera: () => {fixedAzimuth=null;hold(null);},
-    // Shows the picture in a drawing style ('none' or 'pencil').
-    setStyle(name) { style = name; },
     // Called with true when the reader takes the camera, false when the automatic camera returns.
     onCameraHeld(fn) { onHold = fn; },
   };

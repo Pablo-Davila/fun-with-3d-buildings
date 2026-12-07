@@ -204,3 +204,17 @@ test('a rider stays on a holder after the holder moves',()=>{
   rideAlong(subjects);
   assert.ok(Math.abs(manPivot.position.x-11)<1e-6&&Math.abs(manPivot.position.y-1.2)<1e-6&&Math.abs(manPivot.position.z-1)<1e-6);
 });
+
+test('something new joining a laid-out scene keeps clear of what stays put',()=>{
+  const world=setup(plan()),{subjects}=world;
+  try{
+    const fox=subjects.get('fox'),horse=subjects.get('horse');
+    // The new tree's own slot would be the middle of the row; the fox and horse stay where they are.
+    world.apply(plan(true,{'oak_tree.depth':choice('middle'),'oak_tree.side':choice('center')}));
+    const tree=subjects.get('oak_tree');
+    for(const other of [fox,horse]){
+      const apart=Math.abs(tree.home.x-other.home.x)>=(tree.footprint.width+other.footprint.width)/2+.29||Math.abs(tree.home.z-other.home.z)>=(tree.footprint.depth+other.footprint.depth)/2+.29;
+      assert.ok(apart,`the tree stands clear of the ${other.def.id}`);
+    }
+  }finally{world.dispose();}
+});

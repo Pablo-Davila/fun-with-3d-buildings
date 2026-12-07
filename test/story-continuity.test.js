@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import {byId} from '../shared/catalog/index.js';
 import {createSequenceState} from '../shared/sequence-state.js';
 import {compileWorkPlan} from '../shared/work-plan.js';
-import {currentStepAnswers,continueScene,settleReactions} from '../client/scene/sentence-loop.js';
+import {currentStepAnswers,continueScene,rerunsCamera,settleReactions} from '../client/scene/sentence-loop.js';
 import {layoutSubjects} from '../client/scene/layout.js';
 import {placeWorkRig} from '../client/scene/work-placement.js';
 import {prepareWork} from '../client/scene/prepare-work.js';
@@ -139,4 +139,14 @@ test('the princess and ice queen hold a finite face-to-face embrace instead of r
   for(let n=0;n<100;n++)agent.tick(.1);
   assert.ok(hand.distanceTo(rig.bone('rightHand').getWorldPosition(new THREE.Vector3()))<1e-8,'completed hug holds the arm pose');
  }finally{agent.clear();}
+});
+
+test('a step bringing in someone new decides the camera again; one with the same cast keeps it',()=>{
+  const old={subjects:[entity('girl')],camera:{side:'front',shot:{close:1}},setting:'mountainPeaks'};
+  const same={subjects:[entity('girl')],camera:{side:'left',shot:{wide:1}},setting:'mountainPeaks'};
+  const joined={subjects:[entity('girl'),entity('fox')],camera:{side:'left',shot:{wide:1}},setting:'mountainPeaks'};
+  assert.equal(continueScene(old,same,{}).camera,old.camera);
+  assert.equal(rerunsCamera(old,same,{}),false);
+  assert.equal(continueScene(old,joined,{}).camera,joined.camera);
+  assert.equal(rerunsCamera(old,joined,{}),true);
 });

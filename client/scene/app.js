@@ -2,7 +2,7 @@ import {setupRecording} from './recording.js';
 import { modelFiles } from '/shared/catalog/index.js';
 import { interpret, upgradePlan, remember } from '/shared/interpret.js';
 import {applyTransport,isTransport} from '/shared/transport.js';
-import {playSentences,waitForStep,continueScene,currentStepAnswers,settleReactions,castReady,sceneCut,continuingWork} from './sentence-loop.js';
+import {playSentences,waitForStep,continueScene,rerunsCamera,currentStepAnswers,settleReactions,castReady,sceneCut,continuingWork} from './sentence-loop.js';
 import {createSequenceState,createPageProgress,extendsSource,sameStoryRevision} from '/shared/sequence-state.js';
 import { recentPages } from '/shared/questions.js';
 import { compileWorkPlan } from '/shared/work-plan.js';
@@ -51,22 +51,6 @@ createGallery(document.querySelector('#gallery'));
 const follow = document.querySelector('#camera-follow');
 stage.onCameraHeld(held => { follow.hidden = !held; });
 follow.addEventListener('click', () => stage.followCamera());
-// The drawing style the picture is shown in, picked from a menu and kept between visits.
-const styleToggle = document.querySelector('#style-toggle'), styleMenu = document.querySelector('#styles');
-const styleOptions = [...styleMenu.querySelectorAll('[data-style]')];
-function drawIn(style) {
-  for (const option of styleOptions) option.setAttribute('aria-checked', option.dataset.style === style);
-  styleToggle.classList.toggle('styled', style !== 'none');
-  stage.setStyle(style);
-  localStorage.setItem('style', style);
-}
-drawIn(styleOptions.some(option => option.dataset.style === localStorage.getItem('style')) ? localStorage.getItem('style') : 'none');
-styleMenu.addEventListener('click', event => {
-  const option = event.target.closest('[data-style]');
-  if (!option) return;
-  drawIn(option.dataset.style);
-  styleMenu.hidePopover();
-});
 const sequenceState = createSequenceState(), pageProgress = createPageProgress();
 let pendingIntent = null;
 const workAgent = createStoryAgent({
@@ -107,9 +91,14 @@ function showWork(work, revision, preserve = false) {
 
 setupRecording(stage,document.querySelector('#record-demo'),()=>({page:document.querySelector('#page-label').textContent,text:input.value.trim()||pages()[current]?.text||'',status:document.querySelector('#status-text').textContent}),message=>setStatus('error',message));
 
-function setStatus(state, text) {
+// `steps`: what drawing a page went through, listed under a toggle beside the status.
+function setStatus(state, text, steps = []) {
   status.className = state;
   status.querySelector('#status-text').textContent = text;
+  const toggle = status.querySelector('#status-steps');
+  toggle.hidden = !steps.length;
+  if (!steps.length) toggle.open = false;
+  toggle.querySelector('ol').replaceChildren(...steps.map(step => Object.assign(document.createElement('li'), { textContent: step })));
 }
 // The scene centres in the space left by the readings panel and the composer.
 function updateInsets() {
@@ -271,6 +260,9 @@ async function evaluate(next) {
   previous=remember(plan??EMPTY_PLAN);
   let lastReport;
   const trace=[],beats=!next.redraw&&sameJob(drawn,next)?[...(drawn.beats??[])]:[];
+  // Each update goes under the status's toggle; the status itself shows only the time taken.
+  const log=[],elapsed=()=>`${Math.round(performance.now()-started)} ms`;
+  const note=text=>{log.push(text);setStatus('pending',elapsed(),log);};
   try{
     if(!sequenceState.completed.length&&plan?.worldFacts)sequenceState.restore(plan.worldFacts,plan.completedSteps??[]);
     const progress=pageProgress.begin(next.index,next.text,{plan:structuredClone(plan),world:sequenceState.snapshot(plan),completed:sequenceState.completed,sceneBreak:next.newScene});
@@ -281,21 +273,22 @@ async function evaluate(next) {
       setStatus('done','Scene unchanged · write what happens next');
       return;
     }
-    setStatus('pending','LLM expanding…');
+    note('LLM expanding…');
     const canned=!configured&&fixtureFor(next.text);
     const expansion=canned?{input:next.text,output:next.text}:await post('/api/expand',{
-      page:progress.page,story:recentPages([...next.story,...(progress.source?[progress.source]:[])]),
+      page:progress.page,drawn:progress.source||undefined,story:recentPages(next.story),
       completed:sequenceState.completed,world:sequenceState.snapshot(plan),
     },signal);
     if(expansion.output)await playSentences(expansion.output,async(sentence,{index,total,completed})=>{
-      setStatus('pending',`Step ${index+1}/${total} · Jev: ${sentence}`);
+      note(`Step ${index+1}/${total} · Jev: ${sentence}`);
       const body=canned?{answers:canned.answers}:await post('/api/scene',{
         ...storySceneBody({...next,text:sentence,story:recentPages([...next.story,...sequenceState.completed])},previous),sequence:true,sceneBreak:Boolean(next.newScene&&index===0),pageStart:index===0&&!progress.source&&!progress.completed.length,pageRequest:next.text,world:sequenceState.snapshot(plan),
       },signal);
       signal.throwIfAborted();
       const stepAnswers=currentStepAnswers(plan,body.answers);
       const locationChange=sceneCut(body.answers);
-      plan=continueScene(plan,interpret(body.answers,locationChange?{...previous,setting:null}:previous),body.answers,{holding:sequenceState.holding,aliases:body.aliases});
+      const stepPlan=interpret(body.answers,locationChange?{...previous,setting:null}:previous),keepCamera=!locationChange&&!rerunsCamera(plan,stepPlan,body.answers);
+      plan=continueScene(plan,stepPlan,body.answers,{holding:sequenceState.holding,aliases:body.aliases});
       plan.roles=body.roles??plan.roles;previous=remember(plan);
       let work={...compileWorkPlan(plan,stepAnswers,{holding:sequenceState.holding}),repeat:false};
       if(work.intent?.profile==='carry'&&!work.intent.destination&&
@@ -314,7 +307,7 @@ async function evaluate(next) {
       if(locationChange||isTransport(work)){workAgent.clear();pendingIntent=null;}
       const entry={sentence,action:work.intent?.action??'scene',status:'playing',started:performance.now()};trace.push(entry);
       preparingStep=true;
-      drawn={...next,plan,work,beats};await show(plan,!locationChange,!locationChange&&(body.answers['sequence.camera']?.noul??0)<.5);
+      drawn={...next,plan,work,beats};await show(plan,!locationChange,keepCamera);
       const report=lastReport={...body,expansion,sequence:trace};panel.render(report,plan,performance.now()-started);
       // Newly cast objects must exist before the controller can approach or release them.
       await waitForStep(()=>castReady(plan.subjects,id=>stage.participantState(id)),signal);
@@ -334,7 +327,7 @@ async function evaluate(next) {
       await waitForStep(()=>!document.body.classList.contains('veiled'),signal);
       const visibleAt=performance.now();
       if(isTransport(work))await waitForStep(()=>work.intent.actors.every(id=>work.intent.action==='dismount'?!stage.participantState(id)?.carrier:stage.participantState(id)?.mounted),signal);
-      setStatus('pending',`Step ${index+1}/${total} · Playing: ${sentence}`);
+      note(`Step ${index+1}/${total} · Playing: ${sentence}`);
       const began=workAgent.progress?.elapsed??0;
       const approaches=plan.subjects.filter(p=>p.interaction?.kind==='approach'&&(body.answers['sequence.change.'+p.id]?.noul??1)>=.5);
       if(approaches.length)await waitForStep(()=>approaches.every(p=>stage.participantState(p.id)?.interaction?.arrived),signal);
@@ -349,14 +342,14 @@ async function evaluate(next) {
       pageProgress.complete(next.index,sentence);
       entry.status='completed';entry.elapsedMs=Math.round(performance.now()-started);
       entry.result={fitted:workAgent.intent?{...workAgent.intent,completed:workAgent.progress?.completed}:null,held:workAgent.progress?.held??false,world:sequenceState.snapshot(plan),camera:stage.cameraState(),participants:plan.subjects.map(p=>({id:p.id,...stage.participantState(p.id)}))};
-      beats.push({text:sentence,plan,work:retained,holding:holdingBefore,preserveLayout:!locationChange,preserveCamera:!locationChange&&(body.answers['sequence.camera']?.noul??0)<.5});
+      beats.push({text:sentence,plan,work:retained,holding:holdingBefore,preserveLayout:!locationChange,preserveCamera:keepCamera});
       drawn={...drawn,work:retained??work,beats};
       const page=pages()[next.index];if(page?.text===next.text){page.plan=plan;page.work=retained;page.beats=[...beats];persist();}
       panel.render(report,plan,performance.now()-started);
     },signal);
     pageProgress.finish(next.index,next.text);
     drawn={...drawn,...next};
-    setStatus('done',`${trace.length} steps played · ${Math.round(performance.now()-started)} ms`);
+    log.push(`${trace.length} ${trace.length===1?'step':'steps'} played`);setStatus('done',elapsed(),log);
   }catch(error){
     if(signal.aborted)return;
     workAgent.cancel();
