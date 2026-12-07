@@ -17,7 +17,7 @@ import { Fn, uniform, float, vec2, vec3, uv, positionLocal, sin, cos, select, mi
  * image) from the left.
  */
 export const PAPER = new THREE.Color(0xf4ecdc);
-const BLOCK = .24;                                // how high each block of pages stands (its top leaf's height)
+const BLOCK = .18;                                // how high each block of pages stands (its top leaf's height)
 const UNDER = .004;                               // how far the block's own top lies under its top leaf, so they never overlap
 const GUTTER = { width: .3, dip: .09 };           // how far from the spine the pages dip into it, and how deep
 const FALL = .03;                                 // how far the pages fall from there to their outer edge

@@ -13,9 +13,9 @@ import { createPost } from './post.js';
  * exactly the screen's picture, and the turn starts and ends there without a seam. The camera
  * eases back to see the whole book, the page turns and the camera moves down into the next one.
  */
-const FOV = 35;
+const FOV = 50;
 const EXPOSURE = .87;   // the night sky's, as the start screen shows it (tone-mapped by the stage there)
-const BOOK_VIEW = { elevation: 55, fill: .62 };   // degrees above the book; share of the view it fills
+const BOOK_VIEW = { elevation: 60, fill: .62 };   // degrees above the book; share of the view it fills
 // Milliseconds: easing back to see the book, a leaf turning, each later leaf's delay, moving down into the page.
 export const TIMES = { pull: 650, turn: 1500, stagger: 220, dive: 650 };
 
