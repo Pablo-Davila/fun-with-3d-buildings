@@ -1,22 +1,26 @@
 import * as THREE from 'three/webgpu';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { byId } from '/shared/catalog/index.js';
 import { sure } from '/shared/interpret.js';
-import { Subject, setupLoader, prefetch, trackRadius } from './subject.js';
+import { Subject, setupLoader, trackRadius } from './subject.js';
 import {updateInteractions} from './interaction.js';
 import {continuingParticipants, layoutSubjects, rideAlong} from './layout.js';
-import { WIND_DIRECTION, windSpeed, GUST, LIGHT_PRESETS, SUN_LUX, SHOT_PRESETS, SHOT_FLOOR, LENS_FOV, GRADE_TINTS, blendPresets, blendColors, motionUniforms } from './effects.js';
+import { WIND_DIRECTION, windSpeed, GUST, LIGHT_PRESETS, SUN_LUX, SHOT_PRESETS, SHOT_FLOOR, LENS_FOV, blendPresets, motionUniforms } from './effects.js';
 import { createPost } from './post.js';
 import { Sky, generateStarCatalog } from '@pmndrs/sky';
 import { createParticles } from './particles.js';
 import { createRain } from './rain.js';
 import { createClouds } from './clouds.js';
 import { createPlace } from './place.js';
-import { createIntro, INTRO_VIEW, CLOSE_VIEW } from './intro.js';
+import { createIntro, INTRO_VIEW } from './intro.js';
+import { createPageTurn, TALLER } from './turn.js';
 
 const damp = THREE.MathUtils.damp;
-const STUDIO_BACKDROP = new THREE.Color(0x3b424b);
+// The backdrop behind a page with no place drawn (none decided yet, or Jev's `none`): blank paper.
+const BLANK = new THREE.Color(0xf4ecdc);
+// Share of the composer's height a scene is framed clear of: framing in the whole space above it
+// leaves the cast high on the screen, so the rest of it lies over the picture's lower edge.
+const CLEAR_OF_COMPOSER = .4;
 const PROP_LIGHTS = 4;
 const SPOT_LUX = 3;
 // Camera azimuth for each side, turned from the way the main subject faces (0 looks at its front);
@@ -43,7 +47,7 @@ const draft = height => THREE.MathUtils.clamp(DRAFT[0] * height, DRAFT[1], DRAFT
 const ORBIT_ARC = 1.2;
 // The sun's shadows reach at least this far (metres) each way round the stage, so the trees and
 // buildings round it cast them too; SHADOW_MAP pixels across keep them sharp at that size.
-const SHADOW_REACH = 50, SHADOW_MAP = 4096;
+const SHADOW_REACH = 50, SHADOW_MAP = 2048;
 const EXPOSURE = .87;  // all light presets' exposure scaled by this
 // Under a completely overcast sky: the share of the sun's light that gets through, and of the sky's
 // own light (on the models, and in the water's reflections).
@@ -88,10 +92,10 @@ const NIGHT_SKY = { zenith: '#020308', horizon: '#0a1428' };
 const FLY_KEYS = { forward: ['ArrowUp', 'KeyW'], back: ['ArrowDown', 'KeyS'], left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], up: ['Space', 'KeyE'], down: ['ShiftLeft', 'ShiftRight', 'KeyQ'] };
 const FLY_SPEED = 4;
 // However it moves (flying, dragging, zooming, or the automatic framing easing between shots),
-// the camera stays CLEARANCE metres above the ground or water within CLEARANCE_REACH of it,
-// so the near plane never cuts into a slope; what it looks at stays TARGET_CLEARANCE above it.
+// the camera stays CLEARANCE metres above the ground within CLEARANCE_REACH of it (so the near
+// plane never cuts into a slope) and above the water right under it (the sea's waves as they
+// stand now); what it looks at stays TARGET_CLEARANCE above it.
 const CLEARANCE = .3, CLEARANCE_REACH = .5, TARGET_CLEARANCE = .05;
-const WAVE_REACH = [.5, 5, 12, 20];  // metres round the camera it looks for the highest wave, near the sea
 // Resolution follows the frame rate: while frames take longer than SLOW_FRAME seconds it
 // steps down toward one pixel per screen point, and back up (to at most 2) once they are
 // quicker than FAST_FRAME. A step up waits RAISE_WAIT seconds after a step down.
@@ -157,13 +161,11 @@ export async function createStage(canvas) {
   }
   // Height of the ground or water at a point, the sea's waves as they stand now included.
   const surfaceAt = (x, z) => place.heightAt(x, z) + (place.seaAt(x, z) ? place.waveAt(x, z) : 0);
-  // The lowest height the camera may have at a point: the highest ground or water near it, plus
-  // CLEARANCE. Near the sea that is the highest wave within WAVE_REACH, so the camera rises as a
-  // crest comes by and none rises in front of it.
+  // The lowest height the camera may have at a point: the highest ground or still water within
+  // CLEARANCE_REACH of it, or the water right under it as its waves stand now, plus CLEARANCE.
   const cameraFloor = ({ x, z }) => {
     let top = surfaceAt(x, z);
-    for (const reach of place.crest ? WAVE_REACH : [CLEARANCE_REACH])
-      for (let i = 0; i < 8; i++) top = Math.max(top, surfaceAt(x + reach * Math.cos(i * Math.PI / 4), z + reach * Math.sin(i * Math.PI / 4)));
+    for (let i = 0; i < 8; i++) top = Math.max(top, place.heightAt(x + CLEARANCE_REACH * Math.cos(i * Math.PI / 4), z + CLEARANCE_REACH * Math.sin(i * Math.PI / 4)));
     return top + CLEARANCE;
   };
   // Lifts the automatic camera's aim and then the camera above the ground (the orbit reads both
@@ -186,31 +188,29 @@ export async function createStage(canvas) {
     camera.position.y = floor;
     camera.lookAt(orbit.target);
   }
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const studio = pmrem.fromScene(new RoomEnvironment(), .04).texture;
-  scene.environment = studio;
-  scene.background = STUDIO_BACKDROP.clone();
-  // The sky outdoors (@pmndrs/sky): the background, and soft light from it on the models
-  // (its environment map, at the light preset's `environment` strength).
+  // The sky (@pmndrs/sky): the background, and soft light from it on the models (its
+  // environment map, at the light preset's `environment` strength).
   // Its exposure (the package's default is 40) sets how bright the sky, its sunlight and its light
   // on the models are: lower is a deeper blue and a softer sun.
   const sky = new Sky(renderer, { exposure: SKY_EXPOSURE, atmosphere: { rayleighScattering: SKY_RAYLEIGH }, sunDirection: { elevation: 50, azimuth: 0, raw: true } });
   sky.attach(scene, { background: false, environment: false });
   sky.compileAsync().catch(error => console.error('Could not prepare the sky', error));
+  scene.environment = sky.environmentTexture;
+  scene.background = BLANK;
   const skyShown = { sun: NaN, azimuth: NaN, haze: NaN, disc: null, outdoors: false, stars: 0, fog: '', glow: NaN };
-  // The finishing effects, and over the picture the sky's fog (outdoors only).
-  const post = createPost(renderer, scene, camera, sky);
+  // The finishing effects, and over the picture the sky's fog.
+  const post = createPost(renderer, scene, camera, { sky });
   let style = 'none';   // the drawing style the picture is shown in (post.js)
 
-  // Lights: the sun (key), sky fill, a spotlight for the
+  // Lights: the sun (key), a fill that carries lightning, a spotlight for the
   // main subject, and a fixed pool of point lights for switched-on props (a fixed
   // count, because adding lights recompiles every material); the first, the
   // brightest prop's, casts shadows too.
   // The key is the sky's sunlight (@pmndrs/sky): it follows the sky's sun and takes its colour
   // and strength from the sky, dimmer and redder as the sun sets, out once it has set; the light
-  // preset scales and tints it. At night outdoors the sky's moonlight (a moon in the sky, its
-  // light and a night fill; the package's full moon, placed as the key would be) takes over. It stays in the scene,
-  // dark indoors: adding or removing a light changes every material's shader, so all would recompile.
+  // preset scales and tints it. At night the sky's moonlight (a moon in the sky, its light and a
+  // night fill; the package's full moon, placed as the key would be) takes over. It stays in the
+  // scene, dark with no place: adding or removing a light changes every material's shader, so all would recompile.
   const sunlight = sky.createSun({ physical: true, castShadow: true, shadowMapSize: SHADOW_MAP, shadowNormalBias: .02, target: new THREE.Object3D() });
   const key = sunlight.light;
   // A storybook night: a dark sky (its glow: NIGHT_GLOW) over a moonlit scene: a bright night fill
@@ -239,6 +239,9 @@ export async function createStage(canvas) {
   shadowCatcher.receiveShadow = true;
   scene.add(shadowCatcher);
   const intro = createIntro(scene);
+  // The storybook pages turn in (turn.js), drawn in place of the picture while `turning`.
+  const pageTurn = createPageTurn(renderer);
+  let turning = false;
   const particles = createParticles(scene);
   const rain = createRain(scene, renderer);
   const clouds = createClouds(scene, { camera, skyTexture: sky.texture });
@@ -246,8 +249,8 @@ export async function createStage(canvas) {
 
   // Targets set by apply(); `now` eases toward them.
   const light = blendPresets(LIGHT_PRESETS, { light: 1 });
-  const target = { light, grade: new THREE.Color(1, 1, 1), fov: 38 };
-  const now = { ...blendPresets(LIGHT_PRESETS, { light: 1 }), grade: new THREE.Color(1, 1, 1), fov: 38, spot: 0, glow: 0, vignette: 0, flash: 0, wind: .1, rain: 0, snow: 0, hail: 0, fog: 0, mist: 0, stars: 0, clouds: 0 };
+  const target = { light, fov: 38 };
+  const now = { ...blendPresets(LIGHT_PRESETS, { light: 1 }), fov: 38, spot: 0, glow: 0, flash: 0, wind: .1, rain: 0, snow: 0, hail: 0, fog: 0, mist: 0, stars: 0, clouds: 0 };
   const subjects = new Map();
   // waveAt(x, z): the sea's wave height there (see place.js), which subjects afloat on the sea ride.
   const stage = { pathLength: 6, circleRadius: 4, extent: 4, lanes: [], heightAt: (x, z) => place.heightAt(x, z), waveAt: (x, z) => place.waveAt(x, z) };
@@ -256,6 +259,8 @@ export async function createStage(canvas) {
   let workRoot = null, workAnchor = null, workRig = null, workTick = () => {};
   // paused: nothing moves (dt 0); hidden: the scene is covered, so changes take effect at once.
   let paused = false, hidden = false;
+  let zoomed = null;   // resolves once the start screen's camera is down in the book's page (zoomIntro)
+  let introPage = null;   // the start screen's close view of its page (intro.closeView), as last framed
   const snapshots = [];
   const workHidden = new Set();
   function syncWork() {
@@ -338,7 +343,6 @@ export async function createStage(canvas) {
     // light would be neither); a change of light still eases in.
     const skies = next.lighting.sky, sky = Object.keys(skies).reduce((a, b) => skies[b] > skies[a] ? b : a);
     target.light = blendPresets(LIGHT_PRESETS, { [sky]: 1 });
-    target.grade = blendColors(GRADE_TINTS, next.look.grade);
     // Lens: the score (0–1) steps through the field-of-view table.
     const lens = next.camera.lens * (LENS_FOV.length - 1), low = Math.floor(lens);
     target.fov = THREE.MathUtils.lerp(LENS_FOV[low], LENS_FOV[Math.min(low + 1, LENS_FOV.length - 1)], lens - low);
@@ -399,9 +403,12 @@ export async function createStage(canvas) {
    * right/bottom: pixels covered by the readings panel and the composer.
    */
   const view = { width: 1, height: 1, right: 0, bottom: 0 };
-  function offsetView() {
+  // `taller` (1 or more): the view goes on above and below the picture, as much taller, its middle the picture.
+  function offsetView(taller = 1) {
     camera.aspect = view.width / Math.max(1, view.height);
-    camera.setViewOffset(view.width, view.height, view.right / 2, view.bottom / 2, view.width, view.height);
+    const more = (taller - 1) * view.height;
+    // The start screen's book centres in the whole space above the composer.
+    camera.setViewOffset(view.width, view.height, view.right / 2, view.bottom * (intro.active ? 1 : CLEAR_OF_COMPOSER) / 2 - more / 2, view.width, view.height + more);
     camera.updateProjectionMatrix();
   }
   // spot: where the shot stands with its main subject back where it stands (so a shot that keeps
@@ -449,7 +456,8 @@ export async function createStage(canvas) {
 
     // How far off a box fills `share` of the visible picture (its height or width, whichever is
     // larger on screen), and the point a shot aims at in it.
-    const visible = 1 - view.bottom / Math.max(1, view.height), aspect = (view.width - view.right) / Math.max(1, view.height - view.bottom);
+    const below = view.bottom * CLEAR_OF_COMPOSER;
+    const visible = 1 - below / Math.max(1, view.height), aspect = (view.width - view.right) / Math.max(1, view.height - below);
     const tan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
     const distanceToFill = (box, share) => {
       const size = box.getSize(new THREE.Vector3());
@@ -494,13 +502,14 @@ export async function createStage(canvas) {
     const shake = (m.handheld ?? 0) * .06;
     goal.position.add(new THREE.Vector3(Math.sin(time * 1.7) + Math.sin(time * 3.1), Math.sin(time * 2.3), Math.cos(time * 1.9)).multiplyScalar(shake));
     // The start screen frames its floating book, stepping back on narrow screens so it keeps about 2 m of width in view.
-    // While writing the first page it moves in close on the pages.
+    // Before the first scene comes in it moves down into the pages until they fill the view.
     const close = intro.close;
     if (intro.active) {
-      const visibleWidth = 2 * INTRO_VIEW.position.distanceTo(INTRO_VIEW.target) * tan * (view.width - view.right) / Math.max(1, view.height);
-      goal.target.copy(INTRO_VIEW.target).lerp(CLOSE_VIEW.target, close);
+      const aspect = (view.width - view.right) / Math.max(1, view.height), visibleWidth = 2 * INTRO_VIEW.position.distanceTo(INTRO_VIEW.target) * tan * aspect;
+      const pages = introPage = intro.closeView(camera.fov, aspect);
+      goal.target.copy(INTRO_VIEW.target).lerp(pages.target, close);
       goal.position.copy(INTRO_VIEW.position).sub(INTRO_VIEW.target).multiplyScalar(Math.max(1, 2 / visibleWidth)).add(INTRO_VIEW.target)
-        .lerp(CLOSE_VIEW.position, close);
+        .lerp(pages.position, close);
     }
     // The shoulder and shake moves can carry the framing over higher ground.
     if (!intro.active) goal.position.y = Math.max(goal.position.y, cameraFloor(goal.position));
@@ -510,17 +519,17 @@ export async function createStage(canvas) {
   }
 
   // While the start screen shows, the land is made and then every shader the scene can draw is
-  // compiled in the background (the sky's parts and stars, the sea, the ground, the effects),
-  // indoors and outdoors (under the sky's light and background), so the first page doesn't
-  // stall on them. The stars are made then too, dark, and put away once compiled (unless a
+  // compiled in the background (the sky's parts and stars, the sea, the ground, the effects, the
+  // storybook pages turn in), so the first page doesn't stall on them. The stars are made then too, dark, and put away once compiled (unless a
   // page has called for them meanwhile).
   const starCatalog = evenStars();
   const ready = new Promise(resolve => (globalThis.requestIdleCallback ?? setTimeout)(async () => {
     try {
       await sky.enableStars({ ...STARS, milkyWayTexture: NO_MILKY_WAY, catalog: starCatalog, intensity: 0 });
       await place.prepare();
-      await post.compile(scene);
-      await post.compile(scene, { environment: sky.environmentTexture, background: sky.texture });
+      // As a place draws it: under the sky (the backdrop has no shader of its own).
+      await post.compile(scene, { background: sky.texture });
+      await pageTurn.prepare(style);
       if (!skyShown.stars) sky.disableStars();
     } catch (error) { console.error('Could not prepare the scene', error); }
     resolve();
@@ -579,7 +588,6 @@ export async function createStage(canvas) {
 
   const clock = new THREE.Timer();
   clock.connect(document);
-  const white = new THREE.Color(1, 1, 1), tint = new THREE.Color();
   // Plants' far impostors bake and shaders compile through this renderer while the scene
   // keeps drawing (place.js, post.js): each frame draws to the screen with the stage's own
   // settings, then hands back the render target, MRT and clear settings it found.
@@ -608,10 +616,9 @@ export async function createStage(canvas) {
     const p = plan;
     // Behind the cover the light, weather and lens take their new values at once rather than easing.
     const ease = hidden ? 60 : dt;
-    for (const field of ['keyIntensity', 'elevation', 'fill', 'exposure', 'environment', 'skySun', 'skyHaze', 'rainLight']) now[field] = damp(now[field], target.light[field], 2.5, ease);
-    for (const field of ['key', 'tint', 'foam']) now[field].lerp(target.light[field], 1 - Math.exp(-2.5 * ease));
-    now.grade.lerp(target.grade, 1 - Math.exp(-2.5 * ease));
-    for (const [field, value] of Object.entries({ glow: p?.look.glow ?? 0, vignette: p?.look.vignette ?? 0 })) now[field] = damp(now[field], value, 2.5, ease);
+    for (const field of ['keyIntensity', 'elevation', 'exposure', 'environment', 'skySun', 'skyHaze', 'rainLight']) now[field] = damp(now[field], target.light[field], 2.5, ease);
+    for (const field of ['key', 'foam']) now[field].lerp(target.light[field], 1 - Math.exp(-2.5 * ease));
+    now.glow = damp(now.glow, p?.look.glow ?? 0, 2.5, ease);
     const weatherNow = { wind: p?.wind ?? .1, rain: p?.precipitation.rain ?? 0, snow: p?.precipitation.snow ?? 0, hail: p?.precipitation.hail ?? 0, fog: p?.fog.density ?? 0, mist: p?.fog.ground ?? 0, stars: p?.sky.stars ?? 0, clouds: p?.sky.clouds ?? 0 };
     for (const [field, value] of Object.entries(weatherNow)) now[field] = damp(now[field], value, 2, ease);
     now.fov = damp(now.fov, target.fov, 2, ease);
@@ -637,9 +644,8 @@ export async function createStage(canvas) {
     const lightAzimuth = goal.azimuth + Math.atan2(lx, lz);
     const elevation = THREE.MathUtils.degToRad(THREE.MathUtils.lerp(now.elevation, 80, direction.top ?? 0));
     const reach = Math.max(size * .6, SHADOW_REACH);
-    // The sky's sun: outdoors as high as the time of day's sky sun, indoors as high as its key light.
-    // Moving it re-bakes the sky, so only when it has moved.
-    const sunHeight = skyShown.outdoors ? now.skySun : THREE.MathUtils.radToDeg(elevation);
+    // The sky's sun: as high as the time of day's sky sun. Moving it re-bakes the sky, so only when it has moved.
+    const sunHeight = now.skySun;
     if (!(Math.abs(sunHeight - skyShown.sun) <= .1 && Math.abs(angleBetween(THREE.MathUtils.degToRad(skyShown.azimuth), lightAzimuth)) <= .002)) {
       sky.setSunDirection({ elevation: sunHeight, azimuth: THREE.MathUtils.radToDeg(lightAzimuth), raw: true });
       // The moon lights from the same side (the lighting answer is the key's, sun or moon) and
@@ -658,9 +664,8 @@ export async function createStage(canvas) {
     const dim = (1 - .75 * now.spot) * (1 - (1 - OVERCAST_SUN) * overcast), skyLight = 1 - (1 - OVERCAST_SKY) * overcast;
     sunlight.setColor(now.key);
     sunlight.setIntensity((now.keyIntensity * dim + now.flash * 8) / SUN_LUX);
-    // Indoors the fill lights the room; outdoors the sky does (moonlight's fill at night), and
-    // the fill only carries lightning.
-    fill.intensity = (skyShown.outdoors ? 0 : now.fill * dim) + now.flash;
+    // The sky lights the scene (moonlight's fill at night); the fill only carries lightning.
+    fill.intensity = now.flash;
     const focusBox = goal.main && boundsOf(goal.main);
     if (focusBox) {
       const top = focusBox.getCenter(new THREE.Vector3());
@@ -673,15 +678,14 @@ export async function createStage(canvas) {
     scene.environmentIntensity = now.environment * (1 - .6 * now.spot) * skyLight;
 
     // The place, built from the answers (land, water, plants).
-    tint.copy(white).lerp(now.tint, .7).multiplyScalar(1 + now.flash);
     const shown = intro.weight < .5 && p?.setting;
     const outdoors = place.update(dt, {
       setting: shown ? byId.get(p.setting) ?? null : null, build: p?.build ?? null,
       ground: { snow: p?.ground.snow ?? 0, puddles: p?.ground.puddles ?? 0, current: p?.ground.current ?? 0 },
       wind: now.wind * gust, seaWind: p?.wind ?? .1, key: moonlight.moon.light.intensity > key.intensity ? moonlight.moon.light : key, skyLight, foam: now.foam, side: goal.side, extent: stage.extent, lanes: stage.lanes, view: goal.spot, sweep: goal.sweep,
     });
-    // Outdoors the sky fills the background, its sun where the key light comes from; it re-bakes
-    // only when its sun or haze has moved; it also lights the models softly.
+    // With a place drawn, the sky shows its sun (where the key light comes from), moon, clouds,
+    // stars and fog; it re-bakes only when its sun or haze has moved.
     if (outdoors !== skyShown.outdoors) {
       moonlight.setIntensity(outdoors ? MOONLIGHT : 0);
       skyShown.outdoors = outdoors;
@@ -694,7 +698,7 @@ export async function createStage(canvas) {
       moonlight.fitShadowToBox(shadowBox);
     }
     // Fog: seen to about 10 km in clear air, 12 m in the densest fog (95% hidden there); ground
-    // mist lowers it onto the ground and thickens it there. None indoors.
+    // mist lowers it onto the ground and thickens it there. None with no place.
     const sight = FAR_SIGHT * (NEAR_SIGHT / FAR_SIGHT) ** (now.fog ** 2);
     const fogNow = {
       density: Math.max(3000 / sight, MIST * now.mist), heightFalloff: HAZE_HEIGHT * (MIST_HEIGHT / HAZE_HEIGHT) ** now.mist,
@@ -703,7 +707,7 @@ export async function createStage(canvas) {
     const fogKey = Object.values(fogNow).map(v => v.toFixed(3)).join();
     if (fogKey !== skyShown.fog) { sky.setFog(fogNow); skyShown.fog = fogKey; }
     // Stars: as bright as the stars answer is sure; they come out through twilight by themselves.
-    // None indoors.
+    // None with no place.
     const stars = outdoors ? Math.round(now.stars * 100) / 100 : 0;
     if (stars !== skyShown.stars) {
       if (!stars) sky.disableStars();
@@ -714,8 +718,7 @@ export async function createStage(canvas) {
     sky.update(camera);
     clouds.update(dt, { amount: outdoors ? now.clouds : 0, wind: blowing, direction: WIND_DIRECTION, lights: [key, moonlight.moon.light], fill: moonlight.ambient.light, skyTexture: sky.texture });
     if (skyShown.disc !== outdoors) sky.setSunDisc(skyShown.disc = outdoors);
-    scene.environment = outdoors ? sky.environmentTexture : studio;
-    scene.background = outdoors ? sky.texture : STUDIO_BACKDROP.clone().multiply(tint);
+    scene.background = outdoors ? sky.texture : BLANK;
     // The start screen's sky sits in front of the backdrop; the floating book casts no ground shadow.
     intro.update(dt, time, camera, view);
     shadowCatcher.visible = !outdoors && intro.weight < .5;
@@ -796,19 +799,34 @@ export async function createStage(canvas) {
         orbit.target.add(carried).lerp(goal.target, 1 - Math.exp(-CAMERA_EASE * dt));
       }
     }
+    // The page fills the view well before the eased move ends.
+    if (zoomed && introPage && intro.fills(camera, introPage)) { zoomed(); zoomed = null; }
     if (!held) camera.fov = now.fov;
     fly(dt);
     offsetView();
     orbit.update();
     keepAboveGround();
-    // The sky's night fill hides itself while it is dark (by day, indoors) and @pmndrs/sky has no
+    // The sky's night fill hides itself while it is dark (by day, with no place) and @pmndrs/sky has no
     // option to keep it; a light coming or going rebuilds every material's shader, so it stays (dark).
     moonlight.ambient.light.visible = true;
-    post.render({
-      bloom: now.glow * 1.5, miniature: p?.look.miniature ?? 0, focus: camera.position.distanceTo(orbit.target), tint: now.grade, darkEdges: now.vignette + .4 * now.spot, style,
-    });
-    // The picture can be copied only in the task that drew it.
-    for (const take of snapshots.splice(0)) take();
+    if (turning) pageTurn.render(view, style);
+    else post.render({ bloom: now.glow * 1.5, style });
+    // The picture can be copied only in the task that drew it. A page's picture is drawn again for
+    // it, TALLER, into a canvas as much taller, and then the picture is drawn back as it was.
+    for (const { target, page, resolve } of snapshots.splice(0)) {
+      const redraw = taller => {
+        renderer.setSize(view.width, view.height * taller, false);
+        offsetView(taller);
+        post.render({ bloom: now.glow * 1.5, style });
+      };
+      if (page) redraw(TALLER);
+      try {
+        target.width = canvas.width; target.height = canvas.height;
+        target.getContext('2d').drawImage(canvas, 0, 0);
+        resolve(true);
+      } catch { resolve(false); }
+      if (page) redraw(1);
+    }
   }
 
   return {
@@ -848,17 +866,22 @@ export async function createStage(canvas) {
     // `hidden` makes the light, weather and lens take new values at once.
     setPaused(on) { paused = on; },
     setHidden(on) { hidden = on; },
-    // Copies the next frame drawn into a 2D canvas (sized to the picture); resolves true once
-    // copied, false if the browser would not copy it.
-    snapshot(target) {
-      return new Promise(resolve => snapshots.push(() => {
-        try {
-          target.width = canvas.width; target.height = canvas.height;
-          target.getContext('2d').drawImage(canvas, 0, 0);
-          resolve(true);
-        } catch { resolve(false); }
-      }));
+    // Copies the next frame drawn into a 2D canvas (sized to it); resolves true once copied, false
+    // if the browser would not copy it. `page`: the picture for a page of the book (turn.js): the
+    // view made TALLER, its middle the frame.
+    snapshot(target, { page = false } = {}) {
+      return new Promise(resolve => snapshots.push({ target, page, resolve }));
     },
+    // Turns pages in the storybook (turn.js play: { shown, arriving, back, leaves, onShown }),
+    // drawn in place of the picture from the next frame on, until closeBook; resolves once on the
+    // arriving page. The scene goes on behind it, unseen. False until the book is ready.
+    turnBook(options) {
+      if (!pageTurn.ready) return null;
+      turning = true;
+      return pageTurn.play({ ...options, view });
+    },
+    closeBook() { turning = false; pageTurn.clear(); },
+    get bookReady() { return pageTurn.ready; },
     // Resolves once the cast has loaded (or CAST_WAIT has passed) and the camera has cut to its framing.
     cutToCast() {
       if (held) return Promise.resolve();
@@ -871,15 +894,19 @@ export async function createStage(canvas) {
       intro.setActive(on, instantly);
       if (on && instantly) cut.now = () => {};
     },
-    // Moves the start screen's camera into the book's pages (the first page is being written) or back out.
-    zoomIntro: on => intro.setZoom(on),
+    // Moves the start screen's camera down into the book's pages until they fill the view (the
+    // first scene is ready to come in); resolves once it is there.
+    zoomIntro() {
+      intro.setZoom(true);
+      return new Promise(resolve => { zoomed = resolve; });
+    },
     // Ends the start screen at once and cuts to the scene's framing once its cast has loaded
     // (or CAST_WAIT has passed); resolves then.
     leaveIntro() {
       intro.setActive(false);
       return new Promise(resolve => { cut.now = resolve; });
     },
-    // Pixels covered on the right (panel) and bottom (composer); the view centres on the rest.
+    // Pixels covered on the right (panel) and bottom (composer); the view centres on the rest (clear of CLEAR_OF_COMPOSER of the composer).
     setInsets(right, bottom) {
       Object.assign(view, { right, bottom });
       offsetView();
@@ -890,8 +917,6 @@ export async function createStage(canvas) {
     setStyle(name) { style = name; },
     // Called with true when the reader takes the camera, false when the automatic camera returns.
     onCameraHeld(fn) { onHold = fn; },
-    // Downloads every model in the background so later subjects appear instantly.
-    async prefetch(defs) { for (const def of defs) await prefetch(def).catch(() => {}); },
   };
 }
 

@@ -440,11 +440,11 @@ Every character with `actions: 'humanoid'` can do these, retargeted onto its own
 | `deepOcean` | out on the sea or a big lake, far from any shore |
 | `city` | a street among tall city buildings |
 
-### indoors
+### none
 
 | id | place |
 |---|---|
-| `indoors` | inside a room, building, cave or tunnel |
+| `none` | nothing in the story says or suggests where this is |
 
 ## interface
 
@@ -466,10 +466,11 @@ Models scene answers show around the subjects (falling leaves and petals); Jev n
 ## generated effects and software
 
 - **Effects** (`client/scene/effects.js`): wind sway and fish-swim vertex shaders, light presets.
-- **Start screen** (`client/scene/intro.js`): the floating book, its rising sparkles and the animated night sky behind it are shaders.
+- **Start screen** (`client/scene/intro.js`): the book's rising sparkles and the animated night sky behind it are shaders.
+- **Page turn** (`client/scene/book.js`): the book pages turn in is built in code (cover, page blocks, leaves bent in their shader).
 - **Pencil drawing** (`client/scene/pencil.js`): a TSL port of Maya Nedeljković Batić's [pencil-lines](https://github.com/mayacoda/pencil-lines) (MIT).
 - **Model gallery** (`client/scene/gallery.js`): thumbnails and the preview are rendered live from the catalog models; nothing is pre-rendered.
-- **three.js 0.187** (MIT): WebGPU rendering (WebGL 2 fallback) and TSL shaders, glTF/Draco/Meshopt loaders, CityGenerator (city streets), OrbitControls, render pipeline effects (bloom, depth of field, vignette).
+- **three.js 0.187** (MIT): WebGPU rendering (WebGL 2 fallback) and TSL shaders, glTF/Draco/Meshopt loaders, CityGenerator (city streets), OrbitControls, render pipeline effects (bloom).
 - **@pmndrs/sky 0.6** (MIT): the sky outdoors (sun, haze, time of day), its sunlight and moonlight, stars and fog.
 - **three.quarks 0.18** (MIT): particle systems, WebGPU build (rain, snow, hail, fireflies, leaves, smoke, sparks, shooting stars).
 - **threejs-biomes 0.1** and **threejs-water 0.1** (Apache-2.0): the land outdoors, one streamed world with its climate, relief, snow and ground, and its sea and rivers.

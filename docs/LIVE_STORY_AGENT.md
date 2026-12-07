@@ -50,7 +50,7 @@ infer arbitrary new grips, solve IK, repair a failed pose or plan the approach w
 
 ## Updates while typing
 
-Typing pauses current execution and advances a revision counter. A 500 ms debounce
+Typing pauses current execution and advances a revision counter. A 750 ms debounce
 starts interpretation; only one request is in flight and at most the latest
 pending text is retained. Stale model replies and stale asset loads are discarded.
 Repeated semantic plans keep the rig and elapsed time; a pace change adjusts speed

@@ -26,18 +26,19 @@ export function setupLoader() {
     .setMeshoptDecoder(MeshoptDecoder)
     .register(parser => new VRMLoaderPlugin(parser));
 }
-// Each file is downloaded and parsed once; subjects clone what they show.
-export function loadFile(file) {
-  if (!files.has(file)) files.set(file, loader.loadAsync('/assets/models/' + file).catch(error => { files.delete(file); throw error; }));
-  return files.get(file);
-}
-// A VRM's runtime (expressions, spring bones) is bound to its own scene and cannot be
-// cloned, so each appearance parses a fresh copy from the downloaded bytes.
+// Every model file is downloaded once (the opening downloads them all: app.js) and kept as bytes.
 const bytes = new Map();
-function download(file) {
+export function download(file) {
   if (!bytes.has(file)) bytes.set(file, fetch('/assets/models/' + file).then(r => r.ok ? r.arrayBuffer() : Promise.reject(new Error(file + ': HTTP ' + r.status))).catch(error => { bytes.delete(file); throw error; }));
   return bytes.get(file);
 }
+// Each file is parsed once, when first shown; subjects clone what they show.
+export function loadFile(file) {
+  if (!files.has(file)) files.set(file, download(file).then(data => loader.parseAsync(data.slice(0), '/assets/models/')).catch(error => { files.delete(file); throw error; }));
+  return files.get(file);
+}
+// A VRM's runtime (expressions, spring bones) is bound to its own scene and cannot be
+// cloned, so each appearance parses a fresh copy of its bytes.
 async function loadVrm(file) {
   const gltf = await loader.parseAsync((await download(file)).slice(0), '/assets/models/');
   VRMUtils.removeUnnecessaryVertices(gltf.scene);
@@ -45,9 +46,6 @@ async function loadVrm(file) {
   VRMUtils.rotateVRM0(gltf.userData.vrm);
   return gltf;
 }
-// An unknown form (from a story saved before the catalog changed) falls back to the first.
-export const prefetch = def => def.vrm ? download(def.file) : loadFile(fileOf(def));
-
 // Library sources and their rig descriptions, measured once per page.
 const sources = new Map();
 function librarySource(key) {
@@ -156,6 +154,7 @@ export class Subject {
       if (node.isLight) node.visible = false;
       if (!node.isMesh) return;
       node.castShadow = node.receiveShadow = true;
+      node.userData.cast = true;  // drawing styles draw the cast with finer strokes than the scenery
       // Some sources ship glass as an opaque texture; replace it with clear glass.
       if (def.glass?.includes(node.material.name)) node.material = new THREE.MeshPhysicalMaterial({ name: node.material.name, roughness: .05, transparent: true, opacity: .12, depthWrite: false });
       if (node.morphTargetInfluences) node.morphTargetInfluences.fill(0);

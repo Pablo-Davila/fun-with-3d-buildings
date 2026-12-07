@@ -116,7 +116,7 @@ test('a moment is drawn with the page up to its end as context; later moments as
 test('a page without moments is one; a storybook file keeps the page text only', () => {
   const plan = { setting: 'grassland' };
   assert.deepEqual(pageBeats({ text: 'Hi.', plan }), [{ text: 'Hi.', plan, work: null }]);
-  const beats = [{ text: 'A.', plan, work: null }, { text: 'B.', plan: { setting: 'indoors' }, work: null }];
+  const beats = [{ text: 'A.', plan, work: null }, { text: 'B.', plan: { setting: 'coast' }, work: null }];
   assert.equal(pageBeats({ text: 'A. B.', plan: beats[1].plan, beats }), beats);
   assert.equal(pageBeats({ text: 'A. B.', plan, beats: [beats[0], { text: 'B.', plan: null }] }).length, 1);
 

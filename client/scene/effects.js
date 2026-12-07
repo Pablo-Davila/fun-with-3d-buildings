@@ -3,19 +3,19 @@ import { Fn, uniform, vec2, vec3, vec4, dot, sin, positionLocal, modelWorldMatri
 import { DEFAULT_WIND } from 'threejs-water';
 
 /*
- * What Jev's answers look like. Each light preset (one per sky: light, sunset, dark) sets the key (sun) light, fill,
- * exposure, how much the scene is tinted and the sky (@pmndrs/sky): how high
+ * What Jev's answers look like. Each light preset (one per sky: light, sunset, dark) sets the key (sun) light,
+ * exposure, the sky's light on the models (`environment`) and the sky (@pmndrs/sky): how high
  * its sun stands, in degrees (below 0 is dusk and night), and how hazy its air is; how bright
  * rain shows under it (`rainLight`, of the daylight rain's brightness); and the water's foam
  * colour (threejs-water's `foamColor`, its default by day); each shot preset
  * sets camera distance, elevation and the height it aims at. Shot distributions blend between them; the light is the likeliest preset.
  */
-const light = (key, keyIntensity, elevation, fill, exposure, environment, tint, skySun, skyHaze, rainLight, foam) =>
-  ({ key, keyIntensity, elevation, fill, exposure, environment, tint, skySun, skyHaze, rainLight, foam });
+const light = (key, keyIntensity, elevation, exposure, environment, skySun, skyHaze, rainLight, foam) =>
+  ({ key, keyIntensity, elevation, exposure, environment, skySun, skyHaze, rainLight, foam });
 export const LIGHT_PRESETS = {
-  light: light(0xfff1e0, 2.4, 55, .45, 1, 1, 0xffffff, 50, .4, 1, 0xf2f5f5),
-  sunset: light(0xffffff, 2.8, 16, .45, 1.05, 1, 0xffe9d1, 5, 1.5, .8, 0xf2e2d4),
-  dark: light(0x8aa4ff, .35, 40, .1, .75, .3, 0x4a5878, -20, 1, .5, 0x8592a6),
+  light: light(0xfff1e0, 2.4, 55, 1, 1, 50, .4, 1, 0xf2f5f5),
+  sunset: light(0xffffff, 2.8, 16, 1.05, 1, 5, 1.5, .8, 0xf2e2d4),
+  dark: light(0x8aa4ff, .35, 40, .75, .3, -20, 1, .5, 0x8592a6),
 };
 // Camera shots. Each frames the measured box of the whole cast, or of its main subject (`main`),
 // so that it fills `fill` of the visible picture (its height or width, whichever is larger on
@@ -38,23 +38,15 @@ export const SHOT_PRESETS = {
 export const SUN_LUX = 35;
 // Lens score 0–4 → vertical field of view in degrees.
 export const LENS_FOV = [70, 52, 38, 24, 15];
-// Colour grades (multiplied over the picture) and subjects' light colours.
-export const GRADE_TINTS = { neutral: 0xffffff, warm: 0xfff0dc, cool: 0xe6eeff, green: 0xe6ffe9, pink: 0xfff0f6, purple: 0xf2e8ff };
+// Subjects' light colours.
 export const SUBJECT_LIGHT_COLORS = { fire: 0xff8a3a, warm: 0xffb36b, white: 0xfff4e0, cool: 0x8fb8ff, magic: 0xd36bff };
 export const PALETTE = {
   white: 0xf2f2f2, black: 0x111111, red: 0xb3121b, orange: 0xe8701a, yellow: 0xf2c014, green: 0x1f8a3a,
   blue: 0x1d4fd6, purple: 0x6d2fb3, pink: 0xf07ab0, brown: 0x6b4226, gray: 0x8c9196, gold: 0xc9a227,
 };
 
-const COLOR_FIELDS = new Set(['key', 'tint', 'foam']);
+const COLOR_FIELDS = new Set(['key', 'foam']);
 // Weighted average of numeric fields and hex colors across presets.
-// A colour table blended by an answer's probabilities.
-export function blendColors(table, weights) {
-  const out = new THREE.Color(0, 0, 0);
-  for (const [name, w] of Object.entries(weights)) if (w && table[name] !== undefined) out.add(new THREE.Color(table[name]).multiplyScalar(w));
-  return out;
-}
-
 export function blendPresets(presets, weights) {
   const out = {};
   for (const [name, w] of Object.entries(weights)) {

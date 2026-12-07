@@ -9,7 +9,7 @@ A storybook that draws itself as you write it. Each page of a children's story b
 Three.js eases the scene toward the answers. It works like [jev-face](https://github.com/Imjungjuna/jev-face) applied to a whole catalog of moving characters, animals, vehicles, plants and objects.
 
 **Writing a story**
-- Each visit opens on a new story: an open storybook floating in a night sky. When you start typing, the camera zooms into its pages, and the first scene appears from inside the book.
+- Each visit opens on a new story: an open storybook floating in a night sky. When you pause typing the first page, the camera dives into its pages, and the scene appears from inside the book. Adding a page turns it over in a storybook.
 - Type a page and the scene follows as you type. Press Enter (or the send button) to add it to the story and start the next page; Shift+Enter makes a new line.
 - A page that tells several things happening one after another is drawn as a short sequence of scenes once it is added: Jev decides how many and where each starts, and the page plays them in turn (the pager replays it).
 - Earlier pages stay as context, so a later page can say "she" or "the dog" without repeating details. The scene shows only the page being written.
@@ -168,7 +168,7 @@ not yet implemented.
 shared/catalog/  every asset, by category (animals, people, plants, vehicles, objects, settings)
 shared/          questions.js (Jev questions), interpret.js (answers → scene targets)
 server/          index.js (static files + /api/scene), scene-decision.js (request plan), jev.js
-client/scene/    app (story pages), stories (saved in localStorage), stage, intro (start screen), subject, retarget (humanoid animation), effects, panel, gallery (model browser)
+client/scene/    app (story pages), stories (saved in localStorage), stage, intro (start screen), night (its night sky), book (the storybook pages turn in), turn (page turns), subject, retarget (humanoid animation), effects, panel, gallery (model browser)
 assets/          models/<category>/…, models/ui/ (start-screen book), textures/, CREDITS.md (built by npm run assets)
 scripts/         fetch-assets.js, asset-docs.js (writes docs/ASSETS.md), probe.js
 archive/         earlier projects, no longer used (see archive/README.md)

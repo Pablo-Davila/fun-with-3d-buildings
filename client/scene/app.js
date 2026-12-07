@@ -1,4 +1,4 @@
-import { subjects } from '/shared/catalog/index.js';
+import { modelFiles } from '/shared/catalog/index.js';
 import { interpret, upgradePlan, remember } from '/shared/interpret.js';
 import { recentPages } from '/shared/questions.js';
 import { compileWorkPlan } from '/shared/work-plan.js';
@@ -10,22 +10,16 @@ import { createGallery } from './gallery.js';
 import { loadStories, saveStory, deleteStory, deleteAllStories, newStoryId, storybookFile, storybookFileName, parseStorybook, importStories, MAX_IMPORT_BYTES } from './stories.js';
 import { createStoryAgent } from './story-agent.js';
 import { prepareWork } from './prepare-work.js';
-import { loadFile } from './subject.js';
+import { loadFile, download } from './subject.js';
 import { storySceneBody, workParticipants, fixtureFor, WORK_FIXTURES } from './story-work.js';
 
-const DEBOUNCE_MS = 500;
-// The first scene of a story comes in behind a blank page (#veil): milliseconds for the page to
-// cover the screen, then, once the scene is built and framed, the least and most it stays while
+const DEBOUNCE_MS = 750;
+// The first scene of a story comes in behind a blank page (#veil): the longest wait (milliseconds) for
+// the camera to move into the start screen's book, then for the page to cover the screen, then, once the scene is built and framed, the least and most it stays while
 // frames settle.
-const VEIL = { in: 250, least: 350, most: 3000 };
-// Starting sentences offered under the empty bar on the start screen; they fade out once the
-// reader types (keeping their space, so the bar doesn't move) and go once the story has a page.
-const EXAMPLES = [
-  'A girl and her dog walked along the beach at sunset',
-  'On a sunny farm, a brown horse ate grass while the farmer chopped down a tree',
-  'A pirate ship sailed across the stormy sea',
-  'One rainy night, a lonely robot sat under a street lamp',
-];
+const VEIL = { zoom: 4000, in: 250, least: 350, most: 3000 };
+// The opening waits at most this long (milliseconds) for frames to settle once the stage is ready.
+const OPENING_SETTLE = 8000;
 const EMPTY_PLAN = interpret({});
 
 const input = document.querySelector('#input');
@@ -33,6 +27,8 @@ const send = document.querySelector('#send');
 const status = document.querySelector('#status');
 // Noted when Jev is this sure the page names something no model can show.
 const missing = document.querySelector('#missing'), UNLISTED = .75;
+// Without an API key, the interaction examples (offline fits) are offered under the empty bar; they
+// fade out once the reader types (keeping their space, so the bar doesn't move) and go once the story has a page.
 const examples = document.querySelector('#examples');
 const strip = document.querySelector('#story');
 const editBar = document.querySelector('#editing');
@@ -140,7 +136,10 @@ let generation = 0;   // bumped when another story opens, so late answers about 
 // The previous plan feeds hysteresis (who stays on stage, which setting holds) and keeps the place's background models.
 let previous = remember(EMPTY_PLAN);
 // The queue holds at most one request per page index: the latest draft, or an added page still waiting to be drawn.
-let inFlight = false, running = null, queue = [], requested = null, drawn = null, debounce, prefetch, startScreen = false, veiling = null;
+let inFlight = false, running = null, queue = [], requested = null, drawn = null, debounce, startScreen = false, veiling = null;
+// The page whose scene is on stage (null on the start screen), the page turn under way (turnPage),
+// and, once a page is added, the blank page it turned over to (the next page's index) until a scene shows.
+let onStage = null, turning = null, blank = null;
 
 const pages = () => story.pages;
 const draft = () => input.value.trim();
@@ -157,44 +156,218 @@ const pageCount = n => n === 1 ? '1 page' : n + ' pages';
 const pending = j => sameJob(running, j) || queue.some(q => sameJob(q, j));
 // What a page continues from when it is drawn on its own: the scene of the page before it.
 const before = index => { const plan = pages()[index - 1]?.plan; return remember(plan ? upgradePlan(plan) : EMPTY_PLAN); };
-// The page on stage: the one picked, else the draft while there is one, else the latest page.
-const shownIndex = () => viewing ?? (draft() ? pages().length : pages().length - 1);
+// The page on stage: the one picked, else the draft while there is one (or the blank page a page
+// added turned over to), else the latest page.
+const shownIndex = () => viewing ?? (draft() || blank !== null ? pages().length : pages().length - 1);
 
 function show(saved) {
   const plan = upgradePlan(saved);
   previous = remember(plan);
   missing.hidden = plan.unlisted < UNLISTED;
-  const draw = () => { stage.setIntro(false); stage.apply(plan, { story, index: shownIndex() }); };
-  if (veiling) return void (veiling.draw = draw);
-  if (!startScreen) return draw();
-  // Leaving the start screen (the camera is close on the book's pages): a blank page covers
-  // the screen, the scene is built behind it (once the stage has finished preparing: the land,
-  // the shaders) and the camera cuts to it, and the page gives way once frames run smoothly again.
-  startScreen = false;
-  veiling = { draw };
-  document.body.classList.add('veiled');
-  setTimeout(async () => {
-    await stage.ready;
-    const framed = stage.leaveIntro();
-    veiling.draw();
-    veiling = null;
-    await framed;
-    await framesSettle();
-    document.body.classList.remove('veiled');
-  }, VEIL.in);
+  const index = shownIndex();
+  const draw = () => { stage.setIntro(false); stage.apply(plan, { story, index }); };
+  if (startScreen) leaveStartScreen();
+  if (veiling) { Object.assign(veiling, { draw, index }); return void veiling.arrive?.(); }
+  // A page turn under way shows whichever page was asked for last.
+  if (turning) { onStage = index; return turning.drawn ? draw() : void (turning.draw = draw); }
+  // After a page is added, the next page's scene comes in on the blank page as it is first
+  // drawn; an earlier page is turned back to.
+  if (blank !== null) {
+    const from = blank;
+    blank = null;
+    if (index >= from) return reveal(draw, index);
+    return turnPage({ back: true, leaves: from - index, draw, index });
+  }
+  if (onStage !== null && index !== onStage) return turnPage({ back: index < onStage, leaves: Math.abs(index - onStage), draw, index });
+  if (document.body.classList.contains('veiled')) return reveal(draw, index);
+  onStage = index;
+  draw();
 }
-// Resolves once several frames in a row have come quickly (VEIL.least–VEIL.most milliseconds on).
-const framesSettle = () => new Promise(resolve => {
+// Leaving the start screen, as Jev is first asked for the first page: the camera moves down into
+// the book until its pages fill the screen and a blank page fades in over them, which stays while
+// Jev answers and the stage finishes preparing (the land, the shaders); the scene comes in on it (reveal).
+function leaveStartScreen() {
+  startScreen = false;
+  blank = null;
+  const leaving = veiling = { draw: null, index: null };
+  const arrived = new Promise(resolve => { leaving.arrive = resolve; });
+  (async () => {
+    await stage.ready;
+    await Promise.race([stage.zoomIntro(), wait(VEIL.zoom)]);
+    // Back on the start screen meanwhile (the draft was erased).
+    if (veiling !== leaving) return;
+    setVeil(true);
+    await wait(VEIL.in);
+    await arrived;
+    if (veiling === leaving) reveal(() => leaving.draw(), leaving.index, true);
+  })();
+}
+// A scene comes in on the blank page (#veil): it is built behind it and the camera cuts to it
+// (from the start screen, `leavingIntro`, once the stage is ready), and the page gives way once
+// frames run smoothly again.
+async function reveal(draw, index, leavingIntro = false) {
+  onStage = index;
+  const veil = veiling = { draw };
+  if (leavingIntro) await stage.ready;
+  const framed = leavingIntro ? stage.leaveIntro() : stage.cutToCast();
+  veil.draw();
+  if (veiling === veil) veiling = null;
+  await framed;
+  await framesSettle();
+  // A turn to the blank page may still be under way: it lifts once the book is put away.
+  await bookTurn;
+  if (blank === null && !veiling) setVeil(false);
+}
+// The blank page fades in or out, or (`instantly`) is there or gone at once.
+const blankPage = document.querySelector('#veil');
+function setVeil(on, instantly = false) {
+  if (instantly) blankPage.style.transition = 'none';
+  document.body.classList.toggle('veiled', on);
+  if (instantly) { blankPage.getBoundingClientRect(); blankPage.style.transition = ''; }
+}
+// Resolves once several frames in a row have come quickly (VEIL.least–`most` milliseconds on).
+const framesSettle = (most = VEIL.most) => new Promise(resolve => {
   const start = performance.now();
   let last = start, quick = 0;
   const frame = now => {
     quick = now - last < 50 ? quick + 1 : 0;
     last = now;
-    if ((quick >= 6 && now - start > VEIL.least) || now - start > VEIL.most) resolve();
+    if ((quick >= 6 && now - start > VEIL.least) || now - start > most) resolve();
     else requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
 });
+
+/*
+ * Turning a page: the picture is a page of the storybook (turn.js), which the camera eases back
+ * from to see the whole book; a page turns, and it moves down into the next. Forward, the page
+ * shown turns over to the left; back, earlier leaves turn back over it from the left (going back
+ * several pages), the last of them the earlier page. Each page shows a still of its picture, or
+ * blank paper for one with no picture yet. The new page's scene is built first, behind a still of
+ * the picture shown (#turn: its cast loaded and placed, light and weather set, the camera cut to
+ * it) until frames run smoothly, and held still until the book is put away. Without `draw`, the
+ * next page is blank: a page was just added.
+ */
+const cover = document.querySelector('#turn');
+let bookTurn = Promise.resolve();   // the book's last turn, done once it is put away
+// A still of the picture on stage for a page of the book (a canvas, taller than the screen: #turn
+// shows its middle), or null if the browser would not copy it; `paused`: everything stays still
+// after it, so the stage shows that picture until let go.
+async function hold(paused = false) {
+  const canvas = document.createElement('canvas');
+  stage.setPaused(true);
+  const held = await stage.snapshot(canvas, { page: true });
+  stage.setPaused(paused);
+  return held ? canvas : null;
+}
+async function turnPage({ back = false, leaves = 1, draw = null, index = onStage }) {
+  // A turn to the blank page builds nothing, so a page asked for meanwhile is shown as from the blank page.
+  const turn = draw ? (turning = { draw }) : {};
+  onStage = index;
+  let done;
+  const previous = bookTurn;
+  bookTurn = new Promise(resolve => { done = resolve; });
+  try {
+    await previous;
+    const fromBlank = document.body.classList.contains('veiled');
+    const shown = fromBlank ? null : await hold();
+    // Without a still of the picture (or before the book is ready), the new page just comes in (on the blank page, if it has a scene).
+    if (!stage.bookReady || (!fromBlank && !shown)) {
+      if (turning === turn) turning = null;
+      setVeil(true);
+      return draw && reveal(turn.draw, index);
+    }
+    if (shown) cover.replaceChildren(shown);
+    let arriving = null;
+    if (draw) {
+      stage.setHidden(true);
+      const framed = stage.cutToCast();
+      turn.draw();
+      turn.drawn = true;
+      await Promise.race([(async () => { await framed; await framesSettle(); })(), wait(DISSOLVE.most)]);
+      stage.setHidden(false);
+      arriving = await hold(true);
+    }
+    await stage.turnBook({ shown, arriving, back, leaves, onShown: () => { cover.replaceChildren(); setVeil(false, true); } });
+    // The book, on the arriving page, gives way to it: the stage (still on that picture) or the blank page.
+    if (!draw) setVeil(true, true);
+    stage.closeBook();
+    stage.setPaused(false);
+  } finally {
+    if (turning === turn) turning = null;
+    done();
+  }
+}
+
+// The opening (scene.css): a short line in the middle of the text bar fills as everything loads:
+// every model file, and the stage (the land and every shader) with its frames running smoothly
+// (half the line each). Once it is full, its head runs on to the bar's right edge and round it into
+// a ring, the line's tail following it in, so the stroke draws a G as it goes; "Once upon a time…"
+// then types where the line was, and the bar moves down to its place as the start screen fades in.
+const TYPING = [55, 110], RING_MS = 2200;   // milliseconds between letters (least … most); the ring's drawing
+const LOADING = { length: .3, pace: 4 };    // the line's share of the bar's width; how quickly it catches up with what has loaded (per second)
+const easeInOutCubic = t => t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
+async function endOpening() {
+  const field = document.querySelector('#field'), ring = document.querySelector('#ring'), [track, ink] = ring.querySelectorAll('path');
+  // The line, then on from its right end, curving down at the bar's edge, along the bottom, up the
+  // left, along the top and back down the right side to where the curve met it; inset by half the
+  // stroke, its corners the bar's.
+  let line = 0, toEdge = 0, length = 0;
+  const trace = () => {
+    const { width, height } = field.getBoundingClientRect();
+    const e = .75, w = width - e, h = height - e, r = parseFloat(getComputedStyle(input).borderTopLeftRadius) - e, mid = height / 2;
+    line = LOADING.length * width;
+    const start = (width - line) / 2;
+    track.setAttribute('d', `M${start},${mid}H${start + line}`);
+    const bend = Math.max(0, Math.min(r, h - r - mid));
+    ink.setAttribute('d', `M${start},${mid}H${w - bend}A${bend},${bend} 0 0 1 ${w},${mid + bend}V${h - r}A${r},${r} 0 0 1 ${w - r},${h}H${e + r}A${r},${r} 0 0 1 ${e},${h - r}V${e + r}A${r},${r} 0 0 1 ${e + r},${e}H${w - r}A${r},${r} 0 0 1 ${w},${e + r}V${mid + bend}`);
+    toEdge = w - bend - start + Math.PI * bend / 2;
+    length = ink.getTotalLength();
+  };
+  const resized = new ResizeObserver(trace);
+  resized.observe(field);
+  trace();
+  let files = 0, staged = 0;
+  for (const { file } of modelFiles) download(file).catch(() => {}).then(() => { files++; });
+  Promise.all([stage.ready, document.fonts.load('17px Kalam').catch(() => {})]).then(() => framesSettle(OPENING_SETTLE)).then(() => { staged = 1; });
+  const loaded = () => (files / modelFiles.length + staged) / 2;
+  await new Promise(resolve => {
+    let shown = 0, last = performance.now();
+    const frame = now => {
+      const target = loaded();
+      shown += (target - shown) * (1 - Math.exp(-LOADING.pace * (now - last) / 1000));
+      last = now;
+      if (target === 1 && shown > .995) shown = 1;
+      ink.style.strokeDasharray = `${shown * line} ${2 * length}`;
+      ring.setAttribute('aria-valuenow', Math.round(shown * 100));
+      if (shown === 1) resolve();
+      else requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  });
+  resized.disconnect();
+  // The stroke's head and tail along the path: the tail sets off just after the head and is round
+  // the bar's edge a little after halfway, as the head goes on round the ring.
+  const keyframes = Array.from({ length: 41 }, (_, i) => {
+    const t = i / 40, head = line + (length - line) * easeInOutCubic(t), tail = toEdge * easeInOutCubic(Math.min(1, Math.max(0, (t - .05) / .55)));
+    return { strokeDasharray: `${head - tail} ${2 * length}`, strokeDashoffset: -tail };
+  });
+  await Promise.all([
+    ink.animate(keyframes, { duration: RING_MS, fill: 'forwards' }).finished,
+    track.animate([{ opacity: 1 }, { opacity: 0 }], { duration: RING_MS / 3, fill: 'forwards' }).finished,
+  ]);
+  const words = input.dataset.placeholder;
+  for (let shown = 1; shown <= words.length; shown++) {
+    input.placeholder = words.slice(0, shown) + '|';
+    await wait(TYPING[0] + Math.random() * (TYPING[1] - TYPING[0]));
+  }
+  input.placeholder = words;
+  await wait(300);
+  document.body.classList.remove('opening');
+  renderStrip();
+  input.disabled = false;
+  input.focus();
+}
 
 function persist() {
   if (!pages().length) return;
@@ -263,13 +436,12 @@ async function drawScene(next, started, revision) {
   // A page already drawn as moments keeps them (its plan is their last), unless it is redrawn as one scene.
   if (page?.text === next.text && (!page.beats || next.redraw)) { delete page.beats; page.plan = plan; page.work = work.status === 'ready' ? work : null; persist(); }
   // A draft erased meanwhile must not count as drawn: pasting the same sentence again would skip the action.
-  if (next.index !== shownIndex()) return;
+  if (next.index !== shownIndex() || (!next.beats && next.index === pages().length && !newDraft())) return;
   drawn = { ...next, plan, work };
   stopPlayback();
   show(plan);
   if (body) panel.render(body, plan, performance.now() - started);
   await showWork(work, revision);
-  prefetch ??= stage.prefetch(subjects);
   const ms = Math.round(performance.now() - started);
   if (work.status === 'blocked' || workAgent.state.phase === 'blocked') setStatus('error', work.reason || workAgent.state.message);
   else if (canned) setStatus('done', 'offline fit · no API key');
@@ -457,27 +629,32 @@ function renderStrip() {
   list.scrollTop = item ? item.offsetTop - (list.clientHeight - item.offsetHeight) / 2 : list.scrollHeight;
   strip.querySelector('#page-label').textContent = shown >= count ? `Draft · page ${count + 1}` : `${editing === null ? 'Page' : 'Editing page'} ${shown + 1} of ${count}`;
   strip.querySelector('#prev').disabled = shown <= 0;
-  strip.querySelector('#next').disabled = shown >= count - (newDraft() ? 0 : 1);
+  strip.querySelector('#next').disabled = shown >= count;
   strip.querySelector('#redraw').disabled = shown >= count || redrawing(shown);
-  input.placeholder = editing !== null ? `Page ${editing + 1}: rewrite this page`
-    : count ? `Page ${count + 1}: what happens next?` : 'Once upon a time… write the first page';
+  // During the opening, endOpening types the placeholder out.
+  if (!document.body.classList.contains('opening')) input.placeholder = editing !== null ? `Page ${editing + 1}: rewrite this page`
+    : count ? `Page ${count + 1}: what happens next?` : input.dataset.placeholder;
   document.querySelector('#composer').classList.toggle('editing', editing !== null);
   editBar.hidden = editing === null;
   editBar.querySelector('#editing-label').textContent = `Editing page ${editing + 1} · Enter saves it and draws it again`;
   send.setAttribute('aria-label', editing === null ? 'Add this page and start the next one' : `Save page ${editing + 1} and draw it again`);
 }
 
-// Pager: moves the stage to page `index`; past the last page it returns to the draft.
-// During an edit it moves the edit instead (past the last page, it ends the edit).
+// Pager: moves the stage to page `index`; past the last page it returns to the page being written
+// (its draft, or the blank page). During an edit it moves the edit instead (past the last page, it ends the edit).
 function goTo(index) {
   const count = pages().length;
-  if (index < 0 || index > count || (index === count && !newDraft())) return;
+  if (index < 0 || index > count) return;
   if (editing !== null) return index < count ? editPage(index) : cancelEdit();
   clearTimeout(debounce);
   stopPlayback();
-  viewing = index < count && !(index === count - 1 && !draft()) ? index : null;
+  viewing = index < count && !(index === count - 1 && !draft() && blank === null) ? index : null;
   if (index < count) showPage(index);
-  else drawDraft();
+  else if (draft()) drawDraft();
+  else {
+    turnToBlank();
+    setStatus('done', `page ${count + 1} · write what happens next`);
+  }
   renderStrip();
 }
 
@@ -496,7 +673,10 @@ function drawDraft() {
     return;
   }
   setStatus('pending', 'Jev is deciding…');
-  debounce = setTimeout(() => evaluate(job(draft())), DEBOUNCE_MS);
+  debounce = setTimeout(() => {
+    if (startScreen) leaveStartScreen();
+    evaluate(job(draft()));
+  }, DEBOUNCE_MS);
 }
 
 function onInput() {
@@ -506,7 +686,6 @@ function onInput() {
   send.disabled = !text;
   examples.hidden = pages().length > 0;
   examples.classList.toggle('faded', Boolean(text));
-  stage.zoomIntro(Boolean(text));
   if (editing !== null) {
     renderStrip();
     // The page as saved plays until its text changes; the edit then draws from the page before it.
@@ -519,7 +698,7 @@ function onInput() {
     return drawDraft();
   }
   // Typing returns the stage to the draft, continuing from the latest page (from its last moment).
-  if (viewing !== null || (played && text)) {
+  if (viewing !== null || ((played || blank !== null) && text)) {
     viewing = null;
     const latest = pages().at(-1)?.plan;
     if (latest) previous = remember(upgradePlan(latest));
@@ -527,6 +706,7 @@ function onInput() {
   renderStrip();
   if (text) return drawDraft();
   queue = queue.filter(j => j.index < pages().length);
+  if (blank !== null) return void setStatus('done', `page ${pages().length} added · write what happens next`);
   if (pages().length) return showPage(pages().length - 1);
   // The fitted farmer stays in the scene unless the rig is cleared; the book is a separate layer.
   // Forget the draft too, so pasting the same sentence plays it again.
@@ -535,15 +715,20 @@ function onInput() {
   pendingIntent = null;
   previous = remember(EMPTY_PLAN);
   missing.hidden = true;
+  blank = null;
   if (veiling) veiling.draw = () => {};
+  else setVeil(false);
+  veiling = null;
   stage.apply(EMPTY_PLAN);
   stage.setIntro(true);
   startScreen = true;
+  onStage = null;
   panel.clear();
   setStatus('', 'waiting for the first page');
 }
 
-// Adds the draft as a page. Its scene stays on stage until the next page is typed.
+// Adds the draft as a page: it turns over to a blank page for the next one. Its moments are
+// planned and drawn meanwhile, and play when the page is shown again.
 function addPage() {
   const text = draft();
   if (!text || input.disabled) return;
@@ -556,8 +741,18 @@ function addPage() {
   const drawnNow = sameJob(drawn, current) ? drawn : null;
   pages().push({ text, plan: drawnNow?.plan ?? null, work: drawnNow?.work?.status === 'ready' ? drawnNow.work : null });
   persist();
+  stopPlayback();
+  turnToBlank();
   input.value = '';
   onInput();
+}
+// Turns over to the blank page the next page is written on. Before anything is on stage (a page
+// added before its scene came in) there is nothing to turn over: the blank page just covers it.
+function turnToBlank() {
+  const showing = onStage !== null && blank === null && !veiling && !turning && !startScreen;
+  blank = pages().length;
+  if (showing) turnPage({ index: blank });
+  else if (!startScreen) setVeil(true);
 }
 
 // Loads page `index` into the box to edit, putting the new page's draft aside.
@@ -626,6 +821,8 @@ function openStory(saved, keepLibrary = false) {
   viewing = editing = null;
   stash = '';
   story = saved ? structuredClone(saved) : { id: null, created: 0, pages: [] };
+  // Leaving a blank page, the story opens from it (show turns or reveals from it).
+  if (blank !== null) { blank = null; onStage = null; }
   input.value = '';
   onInput();
   if (keepLibrary) renderLibrary();
@@ -747,7 +944,6 @@ function addExample(text) {
   button.addEventListener('click', () => { input.value = text; onInput(); input.focus(); });
   examples.append(button);
 }
-for (const example of EXAMPLES) addExample(example);
 
 // Every visit starts on a new story: the start screen shows in full at once, while the stage
 // prepares behind it (stage.ready, awaited before the first scene is drawn). Saved stories open
@@ -755,8 +951,7 @@ for (const example of EXAMPLES) addExample(example);
 stage.apply(EMPTY_PLAN);
 stage.setIntro(true, true);
 onInput();
-input.disabled = false;
-input.focus();
+endOpening();
 // Without an API key, the interaction examples run offline; they are offered as buttons.
 try {
   configured = Boolean((await (await fetch('/api/status')).json()).configured);

@@ -5,8 +5,8 @@ import { Fn, If, instancedArray, instanceIndex, hash, time, deltaTime, texture, 
  * Rain as three.js draws it in its WebGPU example (webgpu_compute_particles_rain): thin streaks
  * that a compute shader moves on the GPU, each falling (slanted by the wind) through a box round
  * what the camera looks at and leaving a ripple where it meets the ground or the sea, then starting
- * again at the top. Where it meets them comes from a small height map of the place (its ground and still
- * water, and the sea's waves each frame) rather than the example's render of the scene from above.
+ * again at the top. Where it meets them comes from a small height map of the place (its ground and
+ * still water) rather than the example's render of the scene from above.
  *
  * Sizes are metres for a camera WEATHER_NEAR (stage.js) from what it looks at; `scale` grows the
  * box, the streaks, the ripples and the fall speed together, so a wide shot shows the rain as a
@@ -94,34 +94,27 @@ export function createRain(scene, renderer) {
   scene.add(box);
 
   let started = false;
-  const ground = new Float32Array(GRID * GRID), sea = new Uint8Array(GRID * GRID);
   const surveyed = { x: NaN, z: NaN, scale: NaN, version: NaN };
   return {
     /*
      * amount 0–1 (how heavy); light: how bright the streaks show under the sky (0–1); center: the floor under what the camera looks at; scale (see above);
-     * wind: its speed, m/s (the drops drift with DRIFT of it), and direction (a unit Vector2, x and z); place: heightAt, seaAt and waveAt (place.js) and its version.
+     * wind: its speed, m/s (the drops drift with DRIFT of it), and direction (a unit Vector2, x and z); place: heightAt (place.js) and its version.
      */
     update({ amount, light, center, scale, wind, direction, place }) {
       box.visible = amount > .01;
       if (!box.visible) return;
       const cell = AREA * scale / GRID;
-      // The ground and still water under the box, surveyed again once it moves a cell or the place changes.
+      // The ground and still water under the box, surveyed again once it moves a cell or the place
+      // changes; heights in the box's frame, whose bottom is the lowest of them.
       if (Math.hypot(center.x - surveyed.x, center.z - surveyed.z) > cell || Math.abs(scale / surveyed.scale - 1) > .05 || place.version !== surveyed.version) {
         Object.assign(surveyed, { x: center.x, z: center.z, scale, version: place.version });
-        for (let row = 0; row < GRID; row++) for (let col = 0; col < GRID; col++) {
-          const x = center.x + (col + .5 - GRID / 2) * cell, z = center.z + (row + .5 - GRID / 2) * cell, i = row * GRID + col;
-          ground[i] = place.heightAt(x, z);
-          sea[i] = place.seaAt(x, z) ? 1 : 0;
-        }
+        for (let row = 0; row < GRID; row++) for (let col = 0; col < GRID; col++)
+          floors[row * GRID + col] = place.heightAt(center.x + (col + .5 - GRID / 2) * cell, center.z + (row + .5 - GRID / 2) * cell);
+        surveyed.bottom = Math.min(...floors);
+        for (let i = 0; i < floors.length; i++) floors[i] = (floors[i] - surveyed.bottom) / scale;
+        floorMap.needsUpdate = true;
       }
-      // Heights in the box's frame: its bottom is the lowest ground under it (the waves' troughs included).
-      let bottom = Infinity;
-      for (let i = 0; i < floors.length; i++) {
-        floors[i] = ground[i] + (sea[i] ? place.waveAt(center.x + ((i % GRID) + .5 - GRID / 2) * cell, center.z + (Math.floor(i / GRID) + .5 - GRID / 2) * cell) : 0);
-        bottom = Math.min(bottom, floors[i]);
-      }
-      for (let i = 0; i < floors.length; i++) floors[i] = (floors[i] - bottom) / scale;
-      floorMap.needsUpdate = true;
+      const bottom = surveyed.bottom;
       if (!started) { renderer.compute(init); started = true; }
       box.position.set(center.x, bottom, center.z);
       box.scale.setScalar(scale);
