@@ -4,6 +4,7 @@ import { Scatter, disposeLayers } from 'threejs-scatter';
 import { createVegetationLayers, setTreeEnvironment, species, rocks } from 'threejs-trees';
 import { WIND_DIRECTION } from './effects.js';
 import { createLand, afterFrame } from './land.js';
+import { loadLeafLibrary } from './leaf-atlases.js';
 
 const damp = THREE.MathUtils.damp;
 // Plants: the biome's own scatter table (threejs-biomes) grown by threejs-trees and spread
@@ -175,6 +176,8 @@ export function createPlace(scene, { camera, sun: light, environment, renderer, 
   const density = (name, x, z) => cleared(x, z, clearing(name)) ? 0 : land.plantsAt(x, z);
   const status = { baking: 0 };  // plant sets being made (their impostors bake meanwhile)
   let layers = [], grownFor = null, plantedFor = -1, bakes = Promise.resolve();
+  // The leaf atlases drawn ahead (leaf-atlases.js), fetched while the start screen shows.
+  const leaves = loadLeafLibrary().catch(error => { console.warn('Leaf atlases not loaded', error); return null; });
   // Compiles the plants' shaders before they show: a scatter that is never drawn makes
   // one of each mesh the real one can draw (every level of detail and impostor).
   const precompile = async built => {
@@ -195,6 +198,7 @@ export function createPlace(scene, { camera, sun: light, environment, renderer, 
     const widen = THREE.MathUtils.clamp(Math.sqrt(DENSE / plantsPerM2(biome)), 1, WIDEST);
     bakes = bakes.then(async () => {
       if (!current()) return;
+      const assets = await leaves;
       status.baking++;
       const release = holdShaders(renderer);
       try {
@@ -202,7 +206,7 @@ export function createPlace(scene, { camera, sun: light, environment, renderer, 
           await afterFrame();
           if (!current()) break;
           const made = await inTurn(async renderer => {
-            const made = await createVegetationLayers({ triangleBudget: TRIANGLE_BUDGET / biome.scatter.length, crossfade: CROSSFADE,
+            const made = await createVegetationLayers({ assets, style: 'textured', triangleBudget: TRIANGLE_BUDGET / biome.scatter.length, crossfade: CROSSFADE,
               lodDistances: sizeOf(entry.species) < SMALL_PLANT ? LOD_DISTANCES.map(d => d * widen) : LOD_DISTANCES, species: [{ name: entry.species, spacing: entry.spacing, density: entry.probability }], density, renderer });
             uprightImpostors(renderer, made);
             for (const layer of made) for (const lod of layer.lods) lod.castShadow = true;
@@ -220,9 +224,9 @@ export function createPlace(scene, { camera, sun: light, environment, renderer, 
   const state = { snow: 0, wet: 0 };
   const makeLand = () => land ??= createLand(scene, { camera, renderer, sun: light, environment });
   return {
-    // Makes the land ahead (call it while the start screen shows), so the first page
-    // doesn't wait for it. It stays hidden until a page has a place.
-    prepare: () => makeLand().ready,
+    // Makes the land ahead and fetches the leaf atlases (call it while the start screen shows),
+    // so the first page doesn't wait for them. The land stays hidden until a page has a place.
+    prepare: () => Promise.all([makeLand().ready, leaves]),
     // Height of the ground or water at local (x, z), in metres above the stage (0 with no place).
     heightAt: (x, z) => root.visible && land ? land.heightAt(x, z) : 0,
     // Whether local (x, z) is open sea, and how high its waves stand there now (metres above

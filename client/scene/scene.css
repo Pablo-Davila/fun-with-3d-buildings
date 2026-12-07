@@ -114,9 +114,14 @@ body.veiled #veil { opacity: 1; transition: opacity .25s ease-in; }
 #story { margin-bottom: 8px; border: 1px solid var(--line); border-radius: 14px; background: var(--sheet); backdrop-filter: blur(10px); overflow: hidden; }
 #story-head { display: flex; align-items: center; gap: 4px; padding: 6px 8px; border-bottom: 1px solid var(--line); color: var(--muted); }
 #story-head #page-label { min-width: 8.5em; text-align: center; font-variant-numeric: tabular-nums; }
-#prev, #next { width: 28px; height: 26px; border: 0; border-radius: 6px; background: transparent; color: var(--ink); font-size: 18px; line-height: 1; cursor: pointer; }
-#prev:hover:not(:disabled), #next:hover:not(:disabled) { background: #2b242012; }
-#prev:disabled, #next:disabled { color: #2b242033; cursor: default; }
+#prev, #next, #play { width: 28px; height: 26px; border: 0; border-radius: 6px; background: transparent; color: var(--ink); font-size: 18px; line-height: 1; cursor: pointer; }
+#prev:hover:not(:disabled), #next:hover:not(:disabled), #play:hover:not(:disabled) { background: #2b242012; }
+#prev:disabled, #next:disabled, #play:disabled { color: #2b242033; cursor: default; }
+/* Play / pause (app.js): beside the pager; showing play while paused, faint when there is no next scene to go to. */
+#play { padding: 6px 7px; }
+#play svg { display: block; width: 100%; height: 100%; }
+#play .play-icon, #play.paused .pause-icon { display: none; }
+#play.paused .play-icon { display: block; }
 #redraw { margin-left: 4px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--ink); padding: 3px 10px; font: inherit; font-size: 12px; cursor: pointer; }
 #redraw:hover:not(:disabled) { border-color: var(--line-strong); }
 #redraw:disabled { color: #2b242033; border-color: #2b242012; cursor: default; }

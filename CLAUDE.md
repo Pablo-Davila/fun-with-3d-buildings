@@ -18,4 +18,4 @@ A children's storybook, page by page: typing a page → TypeSafe Jev answers typ
   git push origin main && git push pablo main
   ```
   (The first line is needed once per clone.)
-- Commands: `npm start` (port 4173, `PORT=…` to change; restarts itself when a server or shared file changes), `npm test`, `npm run assets`, `npm run docs`, `npm run probe -- "text"` (add `--story "page 1" "page 2"` to draw pages in sequence).
+- Commands: `npm start` (port 4173, `PORT=…` to change; restarts itself when a server or shared file changes), `npm test`, `npm run assets`, `npm run atlases` (after updating threejs-trees), `npm run docs`, `npm run probe -- "text"` (add `--story "page 1" "page 2"` to draw pages in sequence).

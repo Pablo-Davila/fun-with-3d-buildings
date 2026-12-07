@@ -8,7 +8,7 @@ import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
 import { byId, fileOf, HUMANOID_SOURCES } from '../../shared/catalog/index.js';
 import { sure } from '../../shared/interpret.js';
 import { addSway, addSwim, addFlames, PALETTE, SUBJECT_LIGHT_COLORS } from './effects.js';
-import { describeRig, describeVrm, retarget } from './retarget.js';
+import { describeRig, describeSubject, describeVrm, retarget } from './retarget.js';
 
 const damp = (current, target, lambda, dt) => THREE.MathUtils.damp(current, target, lambda, dt);
 const AXES = { x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 1, 0), z: new THREE.Vector3(0, 0, 1) };
@@ -61,11 +61,11 @@ function librarySource(key) {
 async function libraryClips(def, gltf) {
   const library = Object.entries(def.clips ?? {}).filter(([, spec]) => spec.library);
   if (!library.length) return [];
-  const target = gltf.userData.vrm ? describeVrm(gltf.userData.vrm) : describeRig(gltf, def.rig, def.rest);
+  const target = gltf.userData.vrm ? describeVrm(gltf.userData.vrm) : describeSubject(gltf, def);
   return Promise.all(library.map(async ([key, spec]) => {
     const source = await librarySource(spec.from);
     const clip = source.gltf.animations.find(a => a.name === spec.clip);
-    return Object.assign(retarget(clip, source.rig, target), { name: key });
+    return Object.assign(retarget(clip, source.rig, target, Boolean(spec.speed)), { name: key });
   }));
 }
 

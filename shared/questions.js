@@ -23,6 +23,7 @@ export const STATE_TASK = 'A live 3D scene illustrates one page of a children\'s
   '"page" is the page being drawn; "story" holds the earlier pages, as context only. Questions about "the text" or "the final scene" mean this page\'s scene. ' +
   'When "moment" is given, the page is drawn as several scenes and this scene shows only that moment: read "the page" and "the text" below and in the questions as the moment, with the page before it as context like the earlier pages. ' +
   'Use the earlier pages to resolve what the page refers to (who "she" or "the dog" is, their colors) and keep the place, time and weather unless the page changes them. ' +
+  'A name a reader would know from a fairy tale, film or book stands for that character: cast the model that best fits how it looks and who it is. ' +
   'A character from earlier pages is in this scene only if the page includes or implies it. Later words can revise, replace or remove earlier ones. ' +
   'Something introduced as new ("a flamingo" after "a bird") is a separate one; it is the same only when the text refers back to it ("the bird", "it", a name) or says so. ' +
   'When asked whether the scene includes a model, answer no if it is absent, removed, negated, only a metaphor, or a different kind of thing was asked for. ' +
