@@ -47,7 +47,7 @@ npm ci
 cp .env.example .env
 ```
 
-5. Open `.env`: put your TypeSafe key after `TYPESAFE_API_KEY=` and your NVIDIA key after `EXPANSION_API_KEY=`.
+5. Open `.env`: put your TypeSafe key after `TYPESAFE_API_KEY=` and your NVIDIA key after `EXPANSION_API_KEY=`. For voice input (the mic button beside send), put an OpenAI key after `OPENAI_KEY=`; without one, the mic uses the browser's own speech recognition where it has one (Chrome, Edge, Safari). On Vercel, add `OPENAI_KEY` under the project's Environment Variables.
 6. Start the server, then open http://127.0.0.1:4173 (set `PORT=…` to use another port). It restarts itself when a server or shared file changes; reload the page to pick up client changes:
 
 ```
