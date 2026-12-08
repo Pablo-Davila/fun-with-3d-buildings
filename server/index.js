@@ -7,6 +7,7 @@ import { decideScene } from './scene-decision.js';
 import { expandPage } from './expand-page.js';
 import { decideBeats } from './beat-decision.js';
 import { VENDOR } from './vendor.js';
+import { transcribe, MAX_AUDIO_BYTES } from './transcribe.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 // Settings and keys in .env (gitignored) fill in whatever the shell did not set.
@@ -50,10 +51,19 @@ const server = http.createServer(async (req, res) => {
   const json = (status, data) => res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(JSON.stringify(data));
   try {
     const { pathname } = new URL(req.url, 'http://localhost');
-    if (pathname === '/api/status' && req.method === 'GET') return json(200, { configured: Boolean(await typeSafeKey()), workPlanner: 2 });
+    if (pathname === '/api/status' && req.method === 'GET') return json(200, { configured: Boolean(await typeSafeKey()), workPlanner: 2, voice: Boolean(process.env.OPENAI_KEY) });
     if (pathname === '/api/expand' && req.method === 'POST') {
       const [status,body]=await readJson(req);if(status!==200)return json(status,body);
       try{return json(200,await expandPage(body));}catch(error){return json(error.status??502,{error:error.message});}
+    }
+    if (pathname === '/api/transcribe' && req.method === 'POST') {
+      let size = 0;
+      const chunks = [];
+      for await (const chunk of req) {
+        if ((size += chunk.length) > MAX_AUDIO_BYTES) return json(413, { error: 'Recording too long.' });
+        chunks.push(chunk);
+      }
+      return json(...await transcribe(Buffer.concat(chunks), req.headers['content-type']));
     }
     if (pathname === '/api/scene' && req.method === 'POST') {
       const [status, body] = await readJson(req);
