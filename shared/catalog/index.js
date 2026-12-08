@@ -90,7 +90,7 @@ export const CATEGORIES = {
   'animals/mammals': 'animal (mammal)', 'animals/dinosaurs': 'dinosaur',
   'animals/critters': 'small creature (frog, rat, crab, snake, spider or insect)', 'animals/birds': 'bird',
   'animals/sea': 'fish or sea creature',
-  'people/men': 'man or boy', 'people/women': 'woman or girl', 'people/others': 'robot, mannequin or other figure that is not a real person',
+  'people/men': 'man or boy', 'people/women': 'woman or girl', 'people/others': 'robot or mannequin',
   'plants/houseplants': 'houseplant or potted plant', 'plants/garden': 'outdoor plant, grass or flowers', 'plants/trees': 'tree',
   'vehicles/cars': 'car or truck', 'vehicles/boats': 'boat or ship',
   'objects/furniture/seating': 'chair, sofa or other seat', 'objects/furniture/tables': 'table or desk',
