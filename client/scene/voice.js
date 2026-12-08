@@ -2,9 +2,10 @@
 // While the reader speaks, the browser's own speech recognition (Web Speech API, where there is one)
 // drafts the words into the box live. When the server has an OpenAI key (/api/status `voice`), the
 // recording is also sent to /api/transcribe on stop, and its more careful transcript replaces the
-// live draft. With neither, the button stays hidden. Submitting stays the reader's step.
+// live draft. With neither, pressing the button says what is missing. Submitting stays the reader's step.
 const Recognition = globalThis.SpeechRecognition ?? globalThis.webkitSpeechRecognition;
 const MAX_MS = 120000;  // a page of speech; stops on its own after this
+const canRecord = Boolean(globalThis.MediaRecorder && globalThis.navigator?.mediaDevices?.getUserMedia);
 
 export function setupVoice({ button, input, onError }) {
   let server = false, state = 'idle', run = 0;
@@ -66,7 +67,7 @@ export function setupVoice({ button, input, onError }) {
       recognition.onend = () => { if (id === run && state === 'listening' && !recorder) { release(); show('idle'); } };
       try { recognition.start(); } catch { recognition = null; }
     }
-    if (!recorder && !recognition) { show('idle'); return onError('voice input is not available in this browser'); }
+    if (!recorder && !recognition) { show('idle'); return onError(server || !canRecord ? 'voice input is not available in this browser' : 'voice input needs OPENAI_KEY on the server for this browser'); }
     timer = setTimeout(stop, MAX_MS);
   }
 
@@ -111,13 +112,14 @@ export function setupVoice({ button, input, onError }) {
   // The button follows the box: off while the box is.
   new MutationObserver(() => { button.disabled = input.disabled; if (input.disabled) cancel(); }).observe(input, { attributes: true, attributeFilter: ['disabled'] });
   button.disabled = input.disabled;
+  // Shown wherever the browser can listen or record; whether the server can transcribe arrives later.
+  button.hidden = !Recognition && !canRecord;
   show('idle');
 
   return {
     // `serverVoice`: whether /api/status says the server can transcribe.
     configure(serverVoice) {
-      server = Boolean(serverVoice && globalThis.MediaRecorder && navigator.mediaDevices?.getUserMedia);
-      button.hidden = !server && !Recognition;
+      server = Boolean(serverVoice) && canRecord;
     },
     cancel,
     get active() { return state !== 'idle'; },
