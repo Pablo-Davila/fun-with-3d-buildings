@@ -1,10 +1,18 @@
 import * as THREE from 'three';
 import { byId, CONTACT_RIGS, HUMANOID_ACTIONS, HUMANOID_SOURCES } from '../../shared/catalog/index.js';
-import { INTERACTION_PROFILES } from '../../shared/interaction-profiles.js';
+import { actionOf, INTERACTION_PROFILES } from '../../shared/interaction-profiles.js';
 import { Subject } from '../stage/subject.js';
-import { describeRig, describeSubject, retarget, RIGS } from '../stage/retarget.js';
+import { describeRig, describeSubject, gripFrame, retarget, RIGS } from '../stage/retarget.js';
 import { bendArm, easeBack, setWorldQuaternion } from '../stage/posture.js';
-import { createContactRig, placeContactRig, contactMetrics, placementPasses } from './contact-fit.js';
+import {
+  createContactRig,
+  placeContactRig,
+  contactMetrics,
+  placementPasses,
+  sectionAt,
+  solidMaterial,
+} from './contact-fit.js';
+import { holdInRig } from './hold.js';
 
 const V = () => new THREE.Vector3(),
   UP = new THREE.Vector3(0, 1, 0);
@@ -376,8 +384,8 @@ export function reachGround(bone, targetOf) {
 }
 
 export function createProfileRig(assets, c) {
-  const profile = INTERACTION_PROFILES[c.profile];
-  if (!profile) throw Error('Unsupported interaction profile.');
+  if (!INTERACTION_PROFILES[c.profile]) throw Error('Unsupported interaction profile.');
+  const profile = { ...INTERACTION_PROFILES[c.profile], action: actionOf(c) };
   if (c.profile === 'strike') {
     const contactRig = createContactRig(
       { farmer: assets.actor, tree: assets.target, tool: assets.tool, animations: assets.animations },
@@ -412,7 +420,7 @@ export function createProfileRig(assets, c) {
   );
   if (spec.bend) clip = easeBack(clip, assets.actor.scene, def.rig, spec.bend);
   clip.name = profile.action;
-  // The second library (watering) has no standing idle, so that comes from the first.
+  // The second library has no standing idle, so that comes from the first.
   const idleFile = assets.idleAnimations ?? assets.animations;
   const idleSource = assets.idleAnimations ? HUMANOID_SOURCES[HUMANOID_ACTIONS.idle.from] : source;
   const idleClip = idleFile.animations.find(a => a.name === HUMANOID_ACTIONS.idle.clip);
@@ -447,6 +455,7 @@ export function createProfileRig(assets, c) {
     root = new THREE.Group();
   actor.actions[profile.action].setEffectiveWeight(1);
   root.add(person.root, prop.root);
+  if (profile.apart) prop.root.visible = false;
   let pedestal;
   if (c.pedestal) {
     pedestal = new Subject(byId.get(c.pedestal), assets.pedestal);
@@ -456,14 +465,14 @@ export function createProfileRig(assets, c) {
   const bone = k => actor.model.getObjectByName(RIGS[def.rig][k]);
   // Interact reaches with the left hand. The other reaches use the right.
   const offer = c.profile === 'give' ? 'left' : 'right';
-  const palm = () => {
+  const palm = (side = rig.side ?? offer) => {
     if (c.profile === 'give') {
       const tip = fingerTip(actor.model, def.rig, 'left');
       if (tip) return tip;
     }
-    return bone(offer + 'Hand')
+    return bone(side + 'Hand')
       .getWorldPosition(V())
-      .lerp((bone(offer + 'MiddleProximal') ?? bone(offer + 'Hand')).getWorldPosition(V()), profile.palmBlend ?? 0.5);
+      .lerp((bone(side + 'MiddleProximal') ?? bone(side + 'Hand')).getWorldPosition(V()), profile.palmBlend ?? 0.5);
   };
   const foot = () => bone('rightFoot').getWorldPosition(V());
   const hips = () =>
@@ -495,6 +504,7 @@ export function createProfileRig(assets, c) {
     for (const [joint, rotation] of beforeIK) joint.quaternion.copy(rotation);
     actor.mixer.setTime(Math.max(0, Math.min(clip.duration - 1e-6, time)));
     root.updateMatrixWorld(true);
+    if (rig.onGround) rig.take(person.size.y * actor.pivot.scale.y, actor.pivot.getWorldPosition(V()).y);
     if (c.profile === 'support' && profile.footSupport === 'ground') {
       beforeIK = ['leftUpperLeg', 'leftLowerLeg', 'leftFoot', 'rightUpperLeg', 'rightLowerLeg', 'rightFoot']
         .map(name => bone(name))
@@ -504,6 +514,15 @@ export function createProfileRig(assets, c) {
       root.updateMatrixWorld(true);
     }
   };
+  const tool = assets.tool && new Subject(byId.get(c.tool), assets.tool);
+  const inHand =
+    tool &&
+    holdInRig(tool, {
+      hand: bone('rightHand'),
+      frame: gripFrame(describeSubject(assets.actor, def)),
+      how: c.hold,
+      scale: c.toolScale,
+    });
   const recoil = prop.instances[0].actions.hit;
   if (recoil) {
     recoil.setLoop(THREE.LoopOnce, 1);
@@ -528,10 +547,23 @@ export function createProfileRig(assets, c) {
     pose: rawPose,
     footTarget,
     recoil,
-    once: ['kick', 'water', 'push', 'throw', 'give', 'punch', 'hug'].includes(c.profile),
+    // A use plays its clip through, unless it is one made to repeat.
+    once:
+      ['kick', 'push', 'throw', 'give', 'punch', 'hug'].includes(c.profile) ||
+      (c.profile === 'use' && !/_Loop$/.test(spec.clip)),
+    ...inHand,
   };
-  rig.effector = () => (c.profile === 'kick' ? foot() : c.profile === 'support' ? hips() : palm());
+  rig.effector = () =>
+    inHand
+      ? inHand.tip.getWorldPosition(V())
+      : c.profile === 'kick'
+        ? foot()
+        : c.profile === 'support'
+          ? hips()
+          : palm();
   rig.dispose = () => {
+    inHand?.tool.removeFromParent();
+    tool?.dispose();
     person.dispose();
     prop.dispose();
     pedestal?.dispose();
@@ -541,7 +573,7 @@ export function createProfileRig(assets, c) {
 
 // Profiles that aim a limb at the object rather than grasp it or sit on it. Their fit always passes: the limb
 // goes as near as the motion allows.
-const REACHES = ['kick', 'water', 'push', 'throw', 'hug', 'open', 'give', 'punch'];
+const REACHES = ['kick', 'use', 'push', 'throw', 'hug', 'open', 'give', 'punch'];
 
 // The target's direction in the rig before anything moves it. The actor faces `yaw`; without a stance
 // (work-placement.js), so does the target.
@@ -566,6 +598,8 @@ export function fitProfile(rig, method) {
   rig.actor.pivot.scale.setScalar(actorScale);
   rig.actor.actions[rig.profile.action].setEffectiveWeight(1);
   rig.actor.actions.idle.setEffectiveWeight(0);
+  rig.root.updateMatrixWorld(true);
+  rig.take?.(rig.person.size.y * actorScale);
   rig.target.position.set(c.x ?? 0, rig.pedestal?.size.y ?? 0, c.z ?? 0);
   rig.target.rotation.set(0, restYaw(c), 0);
   rig.target.scale.setScalar(targetScale);
@@ -591,12 +625,14 @@ export function fitProfile(rig, method) {
   const contact =
     c.profile === 'grasp'
       ? graspContact(rig, bounds, yaw, actorScale)
-      : REACHES.includes(c.profile)
-        ? reachContact(rig, bounds, yaw)
-        : seatContact(rig, actorScale, targetScale);
+      : c.profile === 'use'
+        ? useContact(rig, bounds, yaw, actorScale)
+        : REACHES.includes(c.profile)
+          ? reachContact(rig, bounds, yaw)
+          : seatContact(rig, actorScale, targetScale);
   if (contact.declined) return contact.declined;
-  const { point, phase } = contact;
-  const placed = placeActor(rig, method, { point, phase, yaw, resetProp });
+  const { point, phase, back = 0 } = contact;
+  const placed = placeActor(rig, method, { point, phase, yaw, back, resetProp });
   rig.result = measureFit(rig, { ...placed, point, phase, yaw, actorScale });
 
   const path = sendPath(rig, yaw);
@@ -784,6 +820,68 @@ function reachContact(rig, bounds, yaw) {
   return { point: center.setY(y).addScaledVector(forward, -depth), phase: best.phase };
 }
 
+// Where a use meets its target: what does the work (the tool's tip, or the palm) is level with it and as far out as it
+// goes. Something held upright works from above too (pouring, shining), then over the middle. The body stays clear
+// of the target (`back`, metres). `low`: how far it has yet to come down to touch.
+function useContact(rig, bounds, yaw, actorScale) {
+  const height = rig.person.size.y * actorScale,
+    fromAbove = rig.scenario.hold === 'upright';
+  const missAt = y => (y < bounds.min.y ? bounds.min.y - y : fromAbove ? 0 : Math.max(0, y - bounds.max.y));
+  let best;
+  for (let n = 1; n < 120; n++) {
+    rig.rawPose((rig.duration * n) / 120);
+    // Without a tool, whichever hand the movement reaches out with.
+    for (const side of rig.tool ? ['right'] : ['right', 'left']) {
+      const { y, z } = rig.tool ? rig.effector() : rig.palm(side),
+        miss = missAt(y) <= rig.profile.gapLimit ? 0 : missAt(y);
+      // Reaching out comes first: a hand by the hip is lower, but does nothing.
+      const rank = [z > height * 0.15 ? 0 : 1, miss, -z],
+        k = best ? rank.findIndex((value, i) => value !== best.rank[i]) : 0;
+      if (!best || (k >= 0 && rank[k] < best.rank[k])) best = { phase: n / 120, y, z, side, rank };
+    }
+  }
+  rig.side = best.side;
+  const y = THREE.MathUtils.clamp(best.y, bounds.min.y, bounds.max.y),
+    { near, point } = nearSurface(rig.target, bounds, yaw, y);
+  const over = fromAbove && best.y > bounds.max.y;
+  if (over) bounds.getCenter(point).setY(y);
+  // The body leans and kneels with the clip: whatever of it is farthest forward must stay outside.
+  rig.rawPose(rig.duration * best.phase);
+  const forward = new THREE.Vector3(0, 0, 1).applyAxisAngle(UP, yaw);
+  const front = Math.max(
+    ...BODY.map(rig.bone)
+      .filter(Boolean)
+      .map(bone => bone.getWorldPosition(V()).z),
+  );
+  const toNear = best.z - (forward.dot(point) - near);
+  rig.low = fromAbove ? 0 : Math.max(0, best.y - bounds.max.y);
+  return { point, phase: best.phase, back: Math.max(0, front + height * rig.profile.bodyDepthRatio - toNear) };
+}
+
+// The target's surface toward an actor facing `yaw`, at height `y`: the point in front of them, and how far along
+// `yaw` its nearest part is. Foliage is not surface: they go up to the trunk.
+function nearSurface(target, bounds, yaw, y) {
+  const forward = new THREE.Vector3(0, 0, 1).applyAxisAngle(UP, yaw),
+    inset = (bounds.max.y - bounds.min.y) * 0.02,
+    level = THREE.MathUtils.clamp(y, bounds.min.y + inset, bounds.max.y - inset);
+  let section;
+  try {
+    section = sectionAt(target, level);
+  } catch {
+    const { center, depth } = nearDepth(bounds, yaw);
+    return { near: forward.dot(center) - depth, point: center.addScaledVector(forward, -depth).setY(y) };
+  }
+  const near = Math.min(...section.points.map(p => forward.dot(p))),
+    center = section.center.clone().setY(level),
+    reach = section.radius + 1;
+  const ray = new THREE.Raycaster(center.clone().addScaledVector(forward, -reach), forward, 0, reach);
+  const hit = ray
+    .intersectObject(target, true)
+    .find(({ object, face }) => solidMaterial(object, face?.materialIndex))?.point;
+  const point = hit ?? center.addScaledVector(forward, near - forward.dot(center));
+  return { near, point: point.setY(y) };
+}
+
 // The point sat on. Several sitters each take an equal share of the width; a share too narrow declines.
 function seatContact(rig, actorScale, targetScale) {
   const c = rig.scenario;
@@ -820,14 +918,15 @@ function seatContact(rig, actorScale, targetScale) {
 }
 
 // Turns the actor along `yaw` and moves it so the effector meets the contact point at the contact moment
-// ('fit'), or stands it 2.5 m off ('default'). A grasp that lands then holds the object.
-function placeActor(rig, method, { point, phase, yaw, resetProp }) {
+// ('fit'; `back` metres short of it), or stands it 2.5 m off ('default'). A grasp that lands then holds the object.
+function placeActor(rig, method, { point, phase, yaw, back, resetProp }) {
   const c = rig.scenario;
   rig.rawPose(rig.duration * phase);
   const rotated = rig.effector().clone().applyAxisAngle(UP, yaw);
   rig.actor.pivot.rotation.y = yaw;
   if (method === 'fit') {
     const position = point.clone().sub(rotated);
+    position.addScaledVector(new THREE.Vector3(0, 0, 1).applyAxisAngle(UP, yaw), -back);
     if (c.profile !== 'support') position.y = 0;
     rig.actor.pivot.position.copy(position);
   } else rig.actor.pivot.position.set((c.x ?? 0) - 2.5, 0, c.z ?? 0);

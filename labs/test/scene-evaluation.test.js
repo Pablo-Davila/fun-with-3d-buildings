@@ -167,7 +167,7 @@ test('real asset sequence run exposes continuity gaps and separates safe rejecti
     passedBeats: 31,
     failedBeats: 2,
     unsupported: 15,
-    achievedGoals: 30,
+    achievedGoals: 31,
     safeRejections: 0,
     measuredJevScenes: 0,
     measuredFullScenes: 0,

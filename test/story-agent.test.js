@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { compileWorkPlan, upgradeWork } from '../shared/work-plan.js';
+import { applyAction, compileWorkPlan, upgradeWork } from '../shared/work-plan.js';
 import { createStoryAgent } from '../client/interaction/story-agent.js';
 import { detailQuestions } from '../shared/questions.js';
 import { byId } from '../shared/catalog/index.js';
@@ -161,7 +161,6 @@ test('unsupported, missing, incompatible and ambiguous plans are blocked before 
   for (const [s, a] of [
     [scene('farmer', 'apple'), answers('insert', 'apple')],
     [scene('farmer', 'apple'), answers('__proto__', 'apple')],
-    [scene('farmer', 'apple'), answers('chop', 'apple')],
     [scene('farmer', 'oak_tree'), answers('sit', 'oak_tree')],
     [scene('farmer'), answers()],
     [scene('farmer', 'apple'), answers('pick_up', 'missing')],
@@ -224,11 +223,67 @@ test('what an action is done with is offered from the page and the tools, and ol
     cast: ['farmer', 'frying_pan', 'plain_chair'],
   })['farmer.work_tool'];
   assert.ok(criteria.frying_pan && criteria.axe && criteria.sledgehammer);
-  assert.ok(!criteria.plain_chair && !criteria.farmer);
+  assert.ok(criteria.none && !criteria.plain_chair && !criteria.farmer);
   const chop = { status: 'ready', key: 'k', intent: { profile: 'strike', actorId: 'farmer', targetId: 'oak_tree' } };
   assert.equal(upgradeWork(chop).intent.tool, 'axe');
   const hug = { ...chop, intent: { ...chop.intent, profile: 'hug' } };
   for (const kept of [hug, upgradeWork(chop), null]) assert.equal(upgradeWork(kept), kept);
+  const water = upgradeWork({ ...chop, intent: { ...chop.intent, profile: 'water' } });
+  assert.deepEqual([water.intent.profile, water.intent.clip], ['use', 'water_plants']);
+});
+test('any action is done with what Jev says, on whatever it is done to', () => {
+  const does = (work, target, tool, more = {}) => ({
+    ...answers(work, target),
+    'farmer.work_tool': choice(tool),
+    'farmer.work_hold': choice('upright'),
+    'farmer.work_motion': choice('water_plants'),
+    ...more,
+  });
+  const water = compileWorkPlan(scene('farmer', 'fern'), does('use', 'fern', 'watering_can')).intent;
+  assert.deepEqual(
+    [water.profile, water.clip, water.tool, water.hold],
+    ['use', 'water_plants', 'watering_can', 'upright'],
+  );
+  // Bare hands, and a chop at something that is no tree or with nothing to chop with, are uses too.
+  assert.equal(compileWorkPlan(scene('farmer', 'crate'), does('use', 'crate', 'none')).intent.tool, undefined);
+  assert.equal(compileWorkPlan(scene('farmer', 'apple'), does('chop', 'apple', 'axe')).intent.profile, 'use');
+  const oak = entity('oak_tree', { form: 'summer' });
+  assert.equal(compileWorkPlan(scene('farmer', oak), does('chop', 'oak_tree', 'none')).intent.profile, 'use');
+  assert.equal(compileWorkPlan(scene('farmer', oak), does('chop', 'oak_tree', 'axe')).intent.hold, 'swing');
+  // What the body does, and what another person does, uses no tool.
+  assert.equal(compileWorkPlan(scene('farmer', 'crate'), does('kick', 'crate', 'axe')).intent.tool, undefined);
+  const present = Object.fromEntries(['farmer', 'witch', 'fern'].map(id => [id + '.present', { noul: 1 }]));
+  const cast = more => interpret({ ...present, ...does('use', 'fern', 'watering_can', more) }).subjects.map(s => s.id);
+  assert.ok(cast().includes('watering_can'), 'what is needed is in the scene, though the text never names it');
+  assert.ok(!cast({ 'sequence.actor': choice('witch') }).includes('watering_can'));
+  assert.ok(!cast({ 'farmer.work': choice('hug') }).includes('watering_can'));
+});
+test('with nothing to do it to, they do it where they are, holding what they use', () => {
+  const given = {
+    ...answers('use', 'none'),
+    'farmer.present': { noul: 1 },
+    'farmer.work_tool': choice('broom'),
+    'farmer.work_hold': choice('swing'),
+    'farmer.work_motion': choice('mine'),
+  };
+  const plan = interpret(given),
+    work = compileWorkPlan(plan, given);
+  assert.deepEqual(
+    [work.status, work.uses],
+    ['none', { actorId: 'farmer', tool: 'broom', hold: 'swing', clip: 'mine' }],
+  );
+  const after = Object.fromEntries(applyAction(plan, work).subjects.map(s => [s.id, s]));
+  assert.equal(after.farmer.clips.mine, 1);
+  assert.equal(after.broom.hold, 'swing');
+  const resting = { ...plan, subjects: plan.subjects.map(p => (p.id === 'broom' ? { ...p, on: 'farmer' } : p)) };
+  assert.equal(
+    applyAction(resting, work).subjects.find(p => p.id === 'broom').on,
+    undefined,
+    'in the hand, it rests on nobody',
+  );
+  // Looking through binoculars is done with them, not to them.
+  const seen = { ...given, 'farmer.work_target': choice('broom') };
+  assert.equal(compileWorkPlan(interpret(seen), seen).status, 'none');
 });
 test('work targets are offered only among the cast drawn on the page', () => {
   const questions = detailQuestions(byId.get('farmer'), {
@@ -512,19 +567,10 @@ test('give, hug and open take whoever or whatever the page names', () => {
   );
   assert.equal(compileWorkPlan(scene('farmer', 'refrigerator'), answers('open', 'refrigerator')).status, 'ready');
 });
-test('kick takes any object on the page and water takes any plant', () => {
+test('kick takes any object on the page', () => {
   assert.equal(compileWorkPlan(scene('farmer', 'crate'), answers('kick', 'crate')).intent.profile, 'kick');
   assert.equal(compileWorkPlan(scene('farmer', 'apple'), answers('kick', 'apple')).status, 'ready');
   assert.equal(compileWorkPlan(scene('farmer', 'dining_table'), answers('kick', 'dining_table')).status, 'ready');
-  const fern = compileWorkPlan(scene('farmer', 'fern'), answers('water', 'fern'));
-  assert.equal(fern.status, 'ready');
-  assert.equal(fern.intent.profile, 'water');
-  assert.equal(fern.intent.targetId, 'fern');
-  const oak = compileWorkPlan(scene('farmer', entity('oak_tree', { form: 'summer' })), answers('water', 'oak_tree'));
-  assert.equal(oak.status, 'ready');
-  assert.equal(oak.intent.form, 'summer');
-  assert.equal(compileWorkPlan(scene('farmer', 'snake_plant'), answers('water', 'snake_plant')).status, 'ready');
-  assert.equal(compileWorkPlan(scene('farmer', 'apple'), answers('water', 'apple')).status, 'ready');
   assert.equal(compileWorkPlan(scene('farmer', 'crate'), answers('push', 'crate')).intent.profile, 'push');
   assert.equal(compileWorkPlan(scene('farmer', 'apple'), answers('throw', 'apple')).intent.profile, 'throw');
   const score = n => ({ type: 'score', score: n });

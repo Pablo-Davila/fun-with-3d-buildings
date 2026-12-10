@@ -38,7 +38,12 @@ export function goldPlannerInput(c, b) {
     answers[actor.asset + '.work'] = choice(contract.jevChoice ?? 'unsupported');
     answers[actor.asset + '.work_target'] = choice(target?.asset ?? 'none');
     const tool = objects.find(o => o.id === i.roles.tool);
-    if (tool) answers[actor.asset + '.work_tool'] = choice(tool.asset);
+    if (tool)
+      Object.assign(answers, {
+        [actor.asset + '.work_tool']: choice(tool.asset),
+        [actor.asset + '.work_hold']: choice('swing'),
+        [actor.asset + '.work_motion']: choice('chop'),
+      });
     const support = objects.find(o => o.id === i.roles.support);
     answers[actor.asset + '.work_support'] = choice(support?.asset ?? 'ground');
     for (const p of subjects) if (p.id === actor.asset) p.pace = i.parameters.pace ?? 1;

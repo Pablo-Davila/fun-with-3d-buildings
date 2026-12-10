@@ -8,6 +8,7 @@ import { createTreeStateRig, treeStateFiles, createTreeFall } from '../client/in
 import { createSequenceState } from '../shared/sequence-state.js';
 import { profileFiles } from '../shared/interaction-profiles.js';
 import { createProfileRig, fitProfile } from '../client/interaction/profile-fit.js';
+import { prepareWork } from '../client/interaction/prepare-work.js';
 import { createStoryAgent } from '../client/interaction/story-agent.js';
 import { loadModel } from './helpers/load-model.js';
 import { decideScene } from '../server/scene-decision.js';
@@ -183,6 +184,25 @@ test('opt-in Jev pipeline asks object capabilities and compiles the explicit fal
   assert.equal(calls.length, 3);
   assert.ok(calls[2]['oak_tree.state.posture']);
   assert.equal(compileWorkPlan(interpret(body.answers), body.answers).worldState, 'fallen');
+});
+
+test('a chopped tree falls from where it stands, away from who chops it, wherever on stage that is', async () => {
+  const at = node => node.getWorldPosition(new THREE.Vector3());
+  for (const yaw of [0, 1.2, 2.5]) {
+    const rig = await prepareWork({ ...intent(), action: 'chop', profile: 'strike', tool: 'axe' }, get);
+    rig.root.position.set(5, 2, -3);
+    rig.root.rotation.y = yaw;
+    rig.pose(0);
+    const tree = at(rig.target),
+      away = tree.clone().sub(at(rig.actor.pivot)).setY(0).normalize();
+    rig.fall.set('fallen');
+    for (let i = 0; i < 100; i++) rig.fall.tick(0.02);
+    const box = new THREE.Box3().setFromObject(rig.target, true),
+      fell = box.getCenter(new THREE.Vector3()).sub(tree).setY(0);
+    assert.ok(fell.normalize().dot(away) > 0.8, `turned ${yaw}`);
+    assert.ok(box.distanceToPoint(tree) < 0.5 && Math.abs(box.min.y - 2) < 0.05, 'it lies on the ground, by its stump');
+    rig.dispose();
+  }
 });
 
 test('an existing actual chopping scene transitions once to fallen and stops the swing', async () => {

@@ -130,6 +130,7 @@ export class Subject {
 
   constructor(def, gltf, borrowed = [], form = null, shape = 0) {
     this.def = def;
+    this.gltf = gltf;
     this.form = form;
     this.clips = new Map([...gltf.animations, ...borrowed].map(clip => [clip.name, clip]));
     this.root = new THREE.Group();

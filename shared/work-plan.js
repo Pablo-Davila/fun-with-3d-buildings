@@ -10,7 +10,7 @@ const profiles = {
   carry: 'carry',
   kick: 'kick',
   punch: 'punch',
-  water: 'water',
+  use: 'use',
   push: 'push',
   throw: 'throw',
   give: 'give',
@@ -23,6 +23,23 @@ const band = answer => {
   const score = answer?.score;
   return WORK_REACH[Number.isFinite(score) ? Math.max(0, Math.min(4, Math.round(score))) : 2];
 };
+/*
+ * What someone does with their hands, as Jev answers: the object they use (`tool`, none for bare hands), how it is
+ * `hold`, and the movement (`clip`). Null if they do no such thing.
+ */
+export function handiwork(id, answers) {
+  if (!['chop', 'use'].includes(answers[id + '.work']?.choice)) return null;
+  const actor = answers['sequence.actor'];
+  if (actor && actor.choice !== id) return null;
+  const tool = answers[id + '.work_tool']?.choice,
+    clip = answers[id + '.work_motion']?.choice;
+  return {
+    ...(byId.get(tool)?.category.startsWith('objects/')
+      ? { tool, hold: answers[id + '.work_hold']?.choice ?? 'upright' }
+      : {}),
+    clip: byId.get(id)?.clips?.[clip]?.hands ? clip : 'fix',
+  };
+}
 const bad = reason => ({ status: 'blocked', reason });
 const one = subject => subject?.count === 1 && Number.isFinite(subject.scale) && subject.scale > 0;
 // holding: who holds what ({ item: holder }). felled: the tree lying down on stage, the only one that can stand up.
@@ -108,10 +125,11 @@ export function compileWorkPlan(scene, answers, { holding = {}, felled = null } 
     return bad('This prototype executes one object interaction at a time, or several people sitting on one seat.');
   const actor = requests[0],
     action = answers[actor.id + '.work'].choice,
-    profile = Object.hasOwn(profiles, action) ? profiles[action] : null;
+    hands = handiwork(actor.id, answers);
+  let profile = Object.hasOwn(profiles, action) ? profiles[action] : null;
   if (!profile)
     return bad(
-      'That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry, kick, punch, water, push, throw, give, hug, open.',
+      'That interaction has no validated profile yet. Supported actions: chop, use, pick up, sit, carry, kick, punch, push, throw, give, hug, open.',
     );
   let targetId = answers[actor.id + '.work_target']?.choice;
   // An unnamed item is the one the actor holds, if there is exactly one. Never a guess between several.
@@ -121,6 +139,11 @@ export function compileWorkPlan(scene, answers, { holding = {}, felled = null } 
   }
   const target = scene.subjects.find(p => p.id === targetId),
     def = byId.get(targetId);
+  // With nothing to do it to (sweeping, looking through binoculars), they do it where they are.
+  if (hands && (!target || targetId === hands.tool) && actor.count === 1)
+    return { status: 'none', reason: 'Done where they are.', uses: { actorId: actor.id, ...hands } };
+  // Only a tree is struck with a tool to fell it.
+  if (profile === 'strike' && (def?.category !== 'plants/trees' || !hands.tool)) profile = 'use';
   if (!target || !def || target.id === actor.id) return bad('The requested target is missing or ambiguous.');
   // Sitters spread over several copies of the seat (two men on two chairs), never fewer sitters than seats.
   const seats =
@@ -131,15 +154,12 @@ export function compileWorkPlan(scene, answers, { holding = {}, felled = null } 
     return bad('Actor and target must each resolve to one instance.');
   if (![actor.scale, target.scale, actor.pace].every(v => Number.isFinite(v) && v > 0))
     return bad('The planned sizes or pace are invalid.');
-  if (profile === 'strike' && def.category !== 'plants/trees')
-    return bad('The chopping profile requires a tree target.');
   if (profile === 'support' && def.category !== 'objects/furniture/seating')
     return bad('The sitting profile requires seating furniture.');
   if (def.forms && !Object.hasOwn(def.forms, target.form))
     return bad('The requested target form is not in the catalog.');
-  const toolId = INTERACTION_PROFILES[profile]?.tool ? answers[actor.id + '.work_tool']?.choice : null;
-  if (toolId !== null && (!byId.has(toolId) || toolId === targetId)) return bad('What it is done with is missing.');
-  const toolScale = scene.subjects.find(p => p.id === toolId)?.scale ?? 1;
+  const { tool, hold, clip } = INTERACTION_PROFILES[profile]?.tool ? hands : {};
+  const toolScale = scene.subjects.find(p => p.id === tool)?.scale ?? 1;
   // The named surface, if it is one model in the scene; otherwise the ground.
   const support = answers[actor.id + '.work_support']?.choice ?? 'ground';
   const surface = scene.subjects.find(p => p.id === support);
@@ -167,7 +187,8 @@ export function compileWorkPlan(scene, answers, { holding = {}, felled = null } 
     actorScale: actor.scale,
     targetScale: target.scale,
     ...(def.forms ? { form: target.form } : {}),
-    ...(toolId ? { tool: toolId } : {}),
+    ...(profile === 'use' ? { clip } : {}),
+    ...(tool ? { tool, hold: profile === 'strike' ? 'swing' : hold } : {}),
     ...(toolScale !== 1 ? { toolScale } : {}),
     ...(pedestal ? { pedestal } : {}),
     ...(destination ? { destination } : {}),
@@ -181,22 +202,44 @@ export function compileWorkPlan(scene, answers, { holding = {}, felled = null } 
   return { status: 'ready', key: JSON.stringify(intent), intent, pace: actor.pace };
 }
 
-// An action saved before intents named their tool was done with an axe.
+// Actions saved before intents named their tool: a chop was done with an axe, and watering was an action of its own.
 export function upgradeWork(work) {
-  const { profile, tool } = work?.intent ?? {};
-  return INTERACTION_PROFILES[profile]?.tool && !tool ? { ...work, intent: { ...work.intent, tool: 'axe' } } : work;
+  const { profile, tool } = work?.intent ?? {},
+    change =
+      profile === 'strike' && !tool
+        ? { tool: 'axe', hold: 'swing' }
+        : profile === 'water'
+          ? { profile: 'use', clip: 'water_plants' }
+          : null;
+  return change ? { ...work, intent: { ...work.intent, ...change } } : work;
 }
 
-// The scene of a step with a fitted action. Going to one another is part of it, so nobody in it also walks up to
-// another of them.
+/*
+ * The scene of a step with its action. Going to one another is part of a fitted one, so nobody in it also walks up to
+ * another of them. What someone uses is held the way they use it (`hold`), until it is moved some other way.
+ */
 export function applyAction(scene, work) {
-  if (work?.status !== 'ready' || work.intent.profile === 'world') return scene;
-  const { actorId, targetId, destination, companions = [] } = work.intent,
-    together = new Set([actorId, targetId, destination, ...companions.map(c => c.actorId)]);
+  const { uses } = work ?? {},
+    intent = work?.status === 'ready' && work.intent.profile !== 'world' ? work.intent : null;
+  if (!uses && !intent) return scene;
+  const { actorId, targetId, destination, companions = [] } = intent ?? {},
+    together = new Set([actorId, targetId, destination, ...companions.map(c => c.actorId)]),
+    { tool, hold } = uses ?? intent,
+    taken = intent && !INTERACTION_PROFILES[intent.profile]?.apart ? targetId : null;
   return {
     ...scene,
-    subjects: scene.subjects.map(p =>
-      together.has(p.id) && together.has(p.interaction?.target) ? { ...p, interaction: undefined } : p,
-    ),
+    subjects: scene.subjects.map(p => {
+      const next = { ...p };
+      if (together.has(p.id) && together.has(p.interaction?.target)) next.interaction = undefined;
+      // What is in a hand rests on nothing, nor on who takes it.
+      if (p.id === tool) Object.assign(next, { hold, on: undefined, by: undefined });
+      else if (p.id === taken) {
+        delete next.hold;
+        if (p.on === actorId) next.on = undefined;
+      }
+      if (p.id === uses?.actorId)
+        next.clips = Object.fromEntries(Object.keys(p.clips).map(name => [name, name === uses.clip ? 1 : 0]));
+      return next;
+    }),
   };
 }

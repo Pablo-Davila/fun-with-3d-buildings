@@ -74,7 +74,8 @@ export const critterClips = (name, actions, size) =>
 
 /*
  * The humanoid library: every human character can do all of these, retargeted at load. The files in
- * assets/animations/ keep only the clips used here. `bend`: the share (0–1) of a clip's back bend kept.
+ * assets/animations/ keep only the clips used here. `bend`: the share (0–1) of a clip's back bend kept. `hands`: work
+ * done standing or kneeling at something, or with something in hand. `lower`: the action that does the same to something lower than this one reaches.
  */
 export const HUMANOID_SOURCES = {
   ual1: {
@@ -94,9 +95,9 @@ export const HUMANOID_SOURCES = {
 const a = (from, clip, describe, more = {}) => ({ from, clip, describe, ...more });
 export const HUMANOID_ACTIONS = {
   idle: a('ual1', 'Idle_Loop', 'standing idle'),
-  look_around: a('ual1', 'Idle_LookAround_Loop', 'looking around'),
-  talk: a('ual1', 'Idle_Talking_Loop', 'talking, gesturing'),
-  phone: a('ual2', 'Idle_TalkingPhone_Loop', 'talking on the phone'),
+  look_around: a('ual1', 'Idle_LookAround_Loop', 'looking around, arms down', { hands: true }),
+  talk: a('ual1', 'Idle_Talking_Loop', 'talking, gesturing', { hands: true }),
+  phone: a('ual2', 'Idle_TalkingPhone_Loop', 'talking on the phone', { hands: true }),
   fold_arms: a('ual2', 'Idle_FoldArms_Loop', 'standing with arms folded'),
   tired: a('ual1', 'Idle_Tired_Loop', 'tired, catching their breath'),
   walk: a('ual1', 'Walk_Loop', 'walking', { speed: 1.3 }),
@@ -117,29 +118,34 @@ export const HUMANOID_ACTIONS = {
   surprise: a('ual2', 'Surprise', 'startled, surprised'),
   nod: a('ual2', 'Yes', 'nodding yes'),
   shake_head: a('ual2', 'Idle_No_Loop', 'shaking head no'),
-  drink: a('ual1', 'Drink', 'drinking'),
-  eat: a('ual2', 'Consume', 'eating'),
+  drink: a('ual1', 'Drink', 'drinking', { hands: true }),
+  eat: a('ual2', 'Consume', 'eating', { hands: true }),
   sit: a('ual1', 'Sitting_Idle_Loop', 'sitting on a chair'),
   sit_talk: a('ual1', 'Sitting_Talking_Loop', 'sitting and talking'),
   sit_ground: a('ual1', 'GroundSit_Idle_Loop', 'sitting on the ground'),
   punch: a('ual1', 'Punch_Cross', 'punching'),
   kick: a('ual1', 'Kick', 'kicking'),
   fight: a('ual2', 'Melee_Combo', 'brawling, throwing a combo of punches'),
-  spell: a('ual1', 'Spell_Simple_Shoot', 'casting a magic spell'),
+  spell: a('ual1', 'Spell_Simple_Shoot', 'casting a magic spell', { hands: true }),
   throw: a('ual2', 'OverhandThrow', 'throwing something'),
   give: a('ual1', 'Interact', 'handing something to someone'),
   hug: a('ual1', 'Idle_Loop', 'holding someone close'),
   open: a('ual1', 'Push_Loop', 'opening or closing something'),
   push: a('ual1', 'Push_Loop', 'pushing something heavy'),
   pick_up: a('ual1', 'PickUp_Kneeling', 'kneeling to pick something up', { bend: 0.35 }),
-  fix: a('ual1', 'Fixing_Kneeling', 'kneeling, fixing or repairing something'),
-  mine: a('ual2', 'Mining_Loop', 'digging or mining with a pick'),
-  chop: a('ual2', 'TreeChopping_Loop', 'chopping wood with an axe'),
-  water_plants: a('ual2', 'Farm_Watering', 'watering plants'),
-  plant_seeds: a('ual2', 'Farm_PlantSeed', 'planting seeds'),
-  fish: a('ual2', 'Fish_Cast_Idle_Loop', 'fishing with a rod'),
+  fix: a('ual1', 'Fixing_Kneeling', 'kneeling, fixing or repairing something', { hands: true }),
+  mine: a('ual2', 'Mining_Loop', 'swinging a tool down hard: digging, mining, smashing', { hands: true }),
+  chop: a('ual2', 'TreeChopping_Loop', 'swinging a tool sideways: chopping wood with an axe', {
+    hands: true,
+    lower: 'mine',
+  }),
+  water_plants: a('ual2', 'Farm_Watering', 'watering plants, sweeping one hand from side to side', { hands: true }),
+  plant_seeds: a('ual2', 'Farm_PlantSeed', 'planting seeds', { hands: true }),
+  fish: a('ual2', 'Fish_Cast_Idle_Loop', 'fishing with a rod', { hands: true }),
   drive: a('ual1', 'Driving_Loop', 'sitting and steering, driving'),
-  lantern: a('ual2', 'Idle_Lantern_Loop', 'holding up a lantern'),
+  lantern: a('ual2', 'Idle_Lantern_Loop', 'holding something up in front of them, to see by it or through it', {
+    hands: true,
+  }),
   hit: a('ual1', 'Hit_Chest', 'getting hit, recoiling', { once: true, recover: true }),
   roll: a('ual1', 'Roll', 'rolling on the ground'),
   death: a('ual1', 'Death01', 'collapsing, dying', { once: true }),

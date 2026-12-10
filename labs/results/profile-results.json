@@ -111,24 +111,27 @@
       ],
       "limitations": "A person recoils. Anything else slides a short way."
     },
-    "water": {
-      "label": "Water · hand aimed at a plant",
-      "action": "water_plants",
-      "phase": "The most extended frame whose hand is aimed at the object.",
-      "contact": "Palm → a point on the object at hand height",
+    "use": {
+      "label": "Use · a tool or the hand meets a thing",
+      "tool": true,
+      "apart": true,
+      "phase": "The most extended frame whose tool or hand is level with the thing, or over it.",
+      "contact": "Working end of the tool, or the palm → the near surface of the thing, or above it",
       "rootAxes": [
         "x",
         "z",
         "yaw"
       ],
-      "gapLimit": 2,
+      "gapLimit": 0.12,
       "palmBlend": 0.5,
       "soleOffsetRatio": 0.04,
       "groundLimit": 1.5,
+      "bodyDepthRatio": 0.1,
+      "lowestHipsRatio": 0.2,
       "checks": [
-        "Hand aimed at the object"
+        "Tool or hand aimed at the thing"
       ],
-      "limitations": "The object stays put. The hand aims at it even when the pour is above a short plant."
+      "limitations": "The thing itself does not change. What is poured or painted is not shown."
     },
     "push": {
       "label": "Push · hand meets an object and it slides",
@@ -446,7 +449,7 @@
       "profile": "strike",
       "method": "default",
       "status": "fail",
-      "gapM": 2.7296596347157123,
+      "gapM": 2.709682567531904,
       "cycleDepthM": 0,
       "groundErrorM": null,
       "attachmentDriftM": null,
@@ -458,7 +461,7 @@
       "profile": "strike",
       "method": "fit",
       "status": "pass",
-      "gapM": 8.015548823677527e-16,
+      "gapM": 9.053594779595603e-16,
       "cycleDepthM": 0,
       "groundErrorM": null,
       "attachmentDriftM": null,
@@ -470,11 +473,11 @@
       "profile": "strike",
       "method": "default",
       "status": "fail",
-      "gapM": 2.348366256930907,
+      "gapM": 2.322548156134949,
       "cycleDepthM": 0,
       "groundErrorM": null,
       "attachmentDriftM": null,
-      "eventPhase": 0.275,
+      "eventPhase": 0.24166666666666667,
       "scope": "Strike placement and penetration proxies only."
     },
     {
@@ -482,11 +485,11 @@
       "profile": "strike",
       "method": "fit",
       "status": "pass",
-      "gapM": 7.021666937153402e-16,
-      "cycleDepthM": 3.1086244689504383e-15,
+      "gapM": 2.482534153247273e-16,
+      "cycleDepthM": 0,
       "groundErrorM": null,
       "attachmentDriftM": null,
-      "eventPhase": 0.275,
+      "eventPhase": 0.24166666666666667,
       "scope": "Strike placement and penetration proxies only."
     },
     {

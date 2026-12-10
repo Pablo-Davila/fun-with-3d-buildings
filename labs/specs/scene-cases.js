@@ -394,20 +394,18 @@ export const SCENE_CASES = [
     ],
   ),
   scenario(
-    'invalid-target',
-    'Chopping an apple has no compatible adapter',
+    'small-target',
+    'Chopping something that is no tree',
     [person(), fruit(), axe()],
     [
       beat(
-        'bad',
+        'chop',
         'A farmer chops an apple with an axe.',
         [action('chop', { actor: 'person', target: 'fruit', tool: 'axe' })],
         {},
-        [phase('blocked')],
-        { expectPlanner: 'blocked' },
+        [phase('acting'), rendered('person', 'fruit')],
       ),
     ],
-    { mode: 'negative' },
   ),
   scenario(
     'negated-action',

@@ -37,11 +37,18 @@ export async function waitForStep(
  * The scene after a step. What a subject is like and does is its own, and stays until Jev says the step changes
  * it. Which way it faces belongs to the moment, so it is taken from every step for everyone: what one does
  * moves where the others look. Those who move together do so as one: what changes one changes the other.
- * Scenery keeps its plan unless the step changes it.
+ * Scenery keeps its plan unless the step changes it. What is in a hand no longer rests where it was picked up, nor on
+ * whoever holds it: it rests only where the step puts it.
  */
 export function continueScene(old, next, answers, { holding = {}, aliases = {} } = {}) {
   if (!old) return next;
   if (Object.keys(aliases).length) old = { ...old, subjects: old.subjects.filter(p => !aliases[p.id]) };
+  const inHand = p => ({ ...p, on: undefined, by: undefined });
+  old = { ...old, subjects: old.subjects.map(p => (holding[p.id] ? inHand(p) : p)) };
+  next = {
+    ...next,
+    subjects: next.subjects.map(p => (holding[p.id] && [p.on, p.by?.target].includes(holding[p.id]) ? inHand(p) : p)),
+  };
   // A location cut replaces the cast/layout; a weather or object update does not.
   if (sceneCut(answers)) {
     const oldIds = new Set(old.subjects.map(p => p.id));
@@ -51,7 +58,7 @@ export function continueScene(old, next, answers, { holding = {}, aliases = {} }
       present = new Set(subjects.map(p => p.id));
     for (const [item, owner] of Object.entries(holding)) {
       const prop = old.subjects.find(p => p.id === item);
-      if (prop && present.has(owner) && !present.has(item)) subjects.push({ ...prop, on: undefined, by: undefined });
+      if (prop && present.has(owner) && !present.has(item)) subjects.push(prop);
     }
     return { ...next, subjects };
   }

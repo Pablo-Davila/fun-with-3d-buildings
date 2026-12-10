@@ -55,7 +55,7 @@ const TARGETS = {
   strike: 'oak_tree',
   grasp: 'treasure_chest',
   support: 'bench',
-  water: 'fern',
+  use: 'fern',
   open: 'refrigerator',
   push: 'crate',
   kick: 'crate',
@@ -86,12 +86,12 @@ test('a target keeps its place and direction, whatever is done to it and from wh
           profile,
           actorId: 'farmer',
           targetId,
-          tool: INTERACTION_PROFILES[profile].tool && 'axe',
+          ...(INTERACTION_PROFILES[profile].tool && { tool: 'axe', hold: 'swing', clip: 'mine' }),
           ...(target.form && { form: target.form }),
         };
       const rig = await prepareWork({ ...intent, stance: work.stanceOf(intent) }, load);
       rig.pose(0);
-      await work.mount(rig, { hide: ['farmer', targetId] });
+      await work.mount(rig, { hide: workParticipants(intent) });
       scene.updateMatrixWorld(true);
       const at = `${profile} from ${side}`,
         stands = rig.target.getWorldPosition(new THREE.Vector3());
@@ -338,6 +338,7 @@ function createScene(t) {
   return {
     subjects,
     work,
+    cast,
     async show(plan, options) {
       cast.show(plan, { samePage: false, preserveLayout: false, ...options });
       while (!cast.loaded) await new Promise(resolve => setTimeout(resolve, 2));
@@ -367,7 +368,7 @@ const ACTIONS = {
   grasp: { targetId: 'treasure_chest' },
   carry: { targetId: 'apple', destination: 'crate' },
   support: { targetId: 'bench' },
-  water: { targetId: 'fern' },
+  use: { targetId: 'fern', tool: 'watering_can', hold: 'upright', clip: 'water_plants' },
   open: { targetId: 'refrigerator' },
   push: { targetId: 'crate', destination: 'witch' },
   kick: { targetId: 'crate' },
@@ -384,7 +385,7 @@ test('every action is walked to: nobody jumps, nothing is walked through, from a
     Object.keys(INTERACTION_PROFILES).sort(),
     'every profile is tried',
   );
-  for (const [profile, { targetId, destination, tool }] of Object.entries(ACTIONS))
+  for (const [profile, { targetId, destination, tool, hold, clip }] of Object.entries(ACTIONS))
     for (const [side, distance] of [
       [0.3, 3],
       [2.4, 1.6],
@@ -404,7 +405,7 @@ test('every action is walked to: nobody jumps, nothing is walked through, from a
           actorId: 'farmer',
           targetId,
           ...(destination && { destination }),
-          ...(tool && { tool }),
+          ...(tool && { tool, hold, clip }),
           ...(form && { form }),
         };
       await stage.show(plan, { intent });
@@ -457,6 +458,67 @@ test('every action is walked to: nobody jumps, nothing is walked through, from a
       rig.dispose();
       dispose(subjects);
     }
+});
+
+test('whatever is put down lies on the ground, wherever it was picked up and whoever it was said to be on', async t => {
+  for (const item of ['apple', 'bottle', 'sledgehammer'])
+    for (const on of ['dining_table', 'farmer']) {
+      const stage = createScene(t),
+        { subjects, work, cast } = stage,
+        picked = interpret({ ...present('farmer', 'dining_table', item), [item + '.on']: pick(on) }),
+        held = { [item]: 'farmer' },
+        at = `the ${item}, said to be on the ${on}`;
+      assert.equal(picked.subjects.find(p => p.id === item).on, on);
+      await stage.show(picked, {});
+      work.hold(held);
+      for (let n = 0; n < 60; n++) stage.frame();
+      // Jev may say again that it is on whoever holds it.
+      const again = interpret({ ...present('farmer', 'dining_table', item), [item + '.on']: pick('farmer') }),
+        next = continueScene(picked, again, { [`sequence.change.${item}`]: { noul: 1 } }, { holding: held });
+      assert.equal(next.subjects.find(p => p.id === item).on, undefined, at);
+      await stage.show(next, { samePage: true, preserveLayout: true });
+      work.release(item);
+      cast.pin(item);
+      for (let n = 0; n < 60; n++) stage.frame();
+      const { min } = new THREE.Box3().setFromObject(work.nodeOf(item));
+      assert.ok(Math.abs(min.y) < 0.03, `${at}: ${min.y.toFixed(2)} m off the ground`);
+      // Put on something else, it rests there.
+      const table = interpret({ ...present('farmer', 'dining_table', item), [item + '.on']: pick('dining_table') }),
+        put = continueScene(next, table, { [`sequence.change.${item}`]: { noul: 1 } }, { holding: held });
+      assert.equal(put.subjects.find(p => p.id === item).on, 'dining_table', at);
+      dispose(subjects);
+    }
+});
+
+test('what hides the main subject turns see-through, but never what they hold', async t => {
+  const stage = createScene(t),
+    { subjects, work, cast } = stage;
+  await stage.show(interpret(present('farmer', 'sledgehammer', 'crate')), {});
+  const [farmer, hammer, crate] = ['farmer', 'sledgehammer', 'crate'].map(id => subjects.get(id)),
+    fades = () => [farmer, hammer, crate].map(s => s.instances[0].fade > 0.5);
+  const look = (main, from) => {
+    const camera = new THREE.PerspectiveCamera();
+    camera.position.copy(from);
+    for (let n = 0; n < 60; n++) {
+      stage.frame();
+      cast.clearView(1 / 60, { main, camera });
+    }
+  };
+  farmer.home.set(0, 0, 0);
+  hammer.home.set(5, 0, 0);
+  crate.home.set(0, 0, 4);
+  for (const s of subjects.values()) s.arrive();
+  work.hold({ sledgehammer: 'farmer' });
+  look(farmer, new THREE.Vector3(0, 0.2, 6));
+  assert.deepEqual(fades(), [false, false, true], 'the crate is in the way');
+  // From right behind the hammer, wherever the hand has it.
+  const at = new THREE.Box3().setFromObject(work.nodeOf('sledgehammer')).getCenter(new THREE.Vector3()),
+    middle = farmer.instanceBox(farmer.instances[0]).getCenter(new THREE.Vector3());
+  look(farmer, at.clone().add(at.clone().sub(middle).multiplyScalar(4)));
+  assert.equal(hammer.instances[0].fade > 0.5, false, 'the hammer is theirs');
+  look(crate, new THREE.Vector3(0, 0.4, -5));
+  assert.deepEqual(fades(), [true, true, false], 'in the way, they fade with what they hold; the crate is seen again');
+  dispose(subjects);
 });
 
 test("they go to an action the way Jev says: running, sneaking, or walking if it doesn't", async t => {

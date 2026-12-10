@@ -516,7 +516,7 @@ export function workQuestions(subject, cast = subjects.map(s => s.id)) {
     q = {};
   if (!(subject.actions === 'humanoid' && CONTACT_RIGS.includes(subject.rig))) return q;
   q[id + '.work'] = choice(
-    `Which current object interaction does ${name} INITIATE as the actor? An action done TO this person is not their action: receiving an object, being approached, hugged or kicked means none. Later words override earlier ones. Use stop for an explicit stop, put_down for releasing a held tool. Casting a spell alone MUST use none, even if a later step creates something. Unpaired actions (walking, dancing, talking, sitting on the ground) use none: their animation is handled by motion questions; sit requires seating furniture. Use none for absent or negated actions; unsupported for a different object interaction.`,
+    `Which current object interaction does ${name} INITIATE as the actor? An action done TO this person is not their action: receiving an object, being approached, hugged or kicked means none. Later words override earlier ones. Use stop for an explicit stop, put_down for releasing a held tool. Casting a spell alone MUST use none, even if a later step creates something. Unpaired actions (walking, dancing, talking, sitting on the ground) use none: their animation is handled by motion questions; sit requires seating furniture. Use none for absent or negated actions; use for any other action with an object.`,
     {
       none: 'Not the actor; no current action, or only receiving/being acted on',
       create: 'This step explicitly makes a named object appear; never a spell without a named result',
@@ -527,18 +527,17 @@ export function workQuestions(subject, cast = subjects.map(s => s.id)) {
       stand: 'Stop sitting and stand up',
       put_down: 'Put down the tool currently held',
       chop: 'Chop or strike a tree with something in hand',
+      use: 'Do anything else to a thing or with one in hand: water, hit with it, fix, clean, dig, sweep, paint, drink, examine',
       pick_up: 'Pick up an object and keep holding it',
       sit: 'Sit on a seat',
       carry: 'Carry an object to a place the text names, or keep holding it',
       kick: 'Kick an object',
-      punch: 'Punch someone or something',
-      water: 'Water a plant or aim the hand at an object',
+      punch: 'Punch someone or something with the fist',
       push: 'Push an object',
       throw: 'Throw an object',
       give: 'Give an object to someone or something',
       hug: 'Hug someone or hold them close',
       open: 'Open or close something',
-      unsupported: 'Another object interaction',
     },
   );
   const others = cast.filter(c => c !== id && byId.has(c));
@@ -555,14 +554,30 @@ export function workQuestions(subject, cast = subjects.map(s => s.id)) {
   );
   // What the page has, or any of the catalog's tools when the text names none.
   q[id + '.work_tool'] = choice(
-    `If ${name} does it with something in hand, with what? What the text says they use or hold; otherwise what someone would most likely use for it.`,
+    `With what in hand does ${name} do it? What the text says they use or hold; otherwise what someone would need for it. None if it is done with the body or bare hands.`,
+    {
+      none: 'Nothing in hand, or nothing like these',
+      ...Object.fromEntries(
+        [...new Set([...inHand, ...membersOf('objects/tools').map(s => s.id)])].map(c => [c, labelOf(c)]),
+      ),
+    },
+  );
+  q[id + '.work_hold'] = choice(`How is that held to do it?`, {
+    swing: 'By one end, to strike, stir or turn with the other',
+    down: 'By one end, with the other on the ground, to sweep, mop, rake, dig or lean on',
+    upright: 'As it stands, to pour, drink from, shine, look through or show',
+  });
+  q[id + '.work_motion'] = choice(
+    `Which of these movements is closest to what ${name} does with their hands?`,
     Object.fromEntries(
-      [...new Set([...inHand, ...membersOf('objects/tools').map(s => s.id)])].map(c => [c, labelOf(c)]),
+      Object.entries(subject.clips)
+        .filter(([, clip]) => clip.hands)
+        .map(([clip, spec]) => [clip, spec.describe]),
     ),
   );
   const surfaces = Object.fromEntries(others.map(c => [c, 'On the ' + labelOf(c)]));
   q[id + '.work_target'] = choice(
-    `Which model does ${name} physically interact with: the one the action needs? If the action moves an object, or makes one appear, that object, not where it starts or ends up. Not a tool used on something else.`,
+    `Which model does ${name} physically interact with: the one the action needs? If the action moves an object, or makes one appear, that object, not where it starts or ends up. Not a tool used on something else, nor the ground.`,
     { none: 'No target', ...named },
   );
   q[id + '.work_support'] = choice(

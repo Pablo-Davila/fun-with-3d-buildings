@@ -1,7 +1,8 @@
 import * as THREE from 'three/webgpu';
 import { placeParticipant, placeObject } from '../app/sentence-loop.js';
-import { RIGS } from '../stage/retarget.js';
+import { describeSubject, gripFrame, RIGS } from '../stage/retarget.js';
 import { createPropAttachments } from './prop-attachments.js';
+import { createGrip } from './hold.js';
 import { standing } from '../stage/facing.js';
 import { canGo } from '../stage/movement.js';
 import { placeWorkRig, stanceFor, copyBonePose } from './work-placement.js';
@@ -49,7 +50,33 @@ export function createMountedWork({ scene, subjects, compile, onBegin = () => {}
         name = RIGS[subjects.get(id)?.def.rig]?.rightHand;
       return name ? instance?.model.getObjectByName(name) : instance?.pivot;
     },
+    gripOf,
   });
+  // How someone holds what they use (its plan's `hold`), measured once for each way of holding a model.
+  const grips = new Map(),
+    frames = new Map();
+  function gripOf(itemId, holderId) {
+    const item = subjects.get(itemId),
+      holder = subjects.get(holderId),
+      how = item?.plan.hold;
+    if (!how || !item.instances.length || !holder?.def.actions) return null;
+    const key = itemId + ' ' + how;
+    if (!grips.has(key)) grips.set(key, createGrip(item.instances[0].pivot, how));
+    if (!frames.has(holderId)) frames.set(holderId, gripFrame(describeSubject(holder.gltf, holder.def)));
+    const grip = grips.get(key);
+    return {
+      key,
+      onGround: grip.onGround,
+      local: hand =>
+        grip.local(
+          hand,
+          frames.get(holderId),
+          holder.size.y * (holder.plan.scale ?? 1),
+          item.plan.scale ?? 1,
+          holderOf(holderId).pivot.getWorldPosition(new THREE.Vector3()).y,
+        ),
+    };
+  }
   function syncHeld() {
     attachments.set({ ...holding, ...along });
     attachments.sync();
@@ -132,7 +159,7 @@ export function createMountedWork({ scene, subjects, compile, onBegin = () => {}
     if (!rig || !root.visible) return; // they never got to it
     const { actorId, targetId, destination } = rig.scenario;
     placeParticipant(subjects.get(actorId), rig.actor?.pivot);
-    const target = subjects.get(targetId);
+    const target = hide.includes(targetId) ? subjects.get(targetId) : null;
     if (target?.def.actions === 'humanoid') placeParticipant(target, rig.target);
     else placeObject(target, rig.target);
     if (rig.receiver) placeParticipant(subjects.get(destination), rig.receiver.instances[0]?.pivot);

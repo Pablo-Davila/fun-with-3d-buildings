@@ -41,7 +41,7 @@ test('each interaction fixture compiles to one ready profile and names every cat
     carry: 'carry',
     kick: 'kick',
     punch: 'punch',
-    water: 'water',
+    use: 'use',
     push: 'push',
     throw: 'throw',
     give: 'give',
@@ -56,7 +56,8 @@ test('each interaction fixture compiles to one ready profile and names every cat
     assert.equal(work.intent.actorId, fixture.actor);
     assert.equal(work.intent.targetId, fixture.target);
     const hidden = workParticipants(work.intent);
-    assert.ok(hidden.includes(fixture.actor) && hidden.includes(fixture.target));
+    assert.ok(hidden.includes(fixture.actor));
+    assert.equal(hidden.includes(fixture.target), fixture.action !== 'use', 'what is only worked at stays on stage');
     if (fixture.tool) assert.ok(work.intent.tool === fixture.tool && hidden.includes(fixture.tool));
     if (fixture.support) assert.ok(hidden.includes(fixture.support));
     if (fixture.distance != null) assert.equal(work.intent.reach, WORK_REACH[fixture.distance]);

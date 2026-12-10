@@ -323,9 +323,8 @@ export function createCast({ scene, place, subjects, work, compile }) {
         ray = new THREE.Ray(),
         hit = new THREE.Vector3();
       const inFrame = (point, { at, yaw }, out) => out.copy(point).sub(at).applyAxisAngle(UP, -yaw);
-      for (const subject of subjects.values()) {
-        if (!subject || subject === main) continue;
-        const fades = subject.instances.map(instance => {
+      const fadesOf = subject =>
+        subject.instances.map(instance => {
           if (instance.grow < 0.01) return 0;
           const turned = subject.turnedBox(instance),
             { box } = turned;
@@ -340,7 +339,14 @@ export function createCast({ scene, place, subjects, work, compile }) {
           };
           return points.some(blocks) ? 0.8 : 0;
         });
-        subject.updateFade(fades, dt);
+      const held = work.carried;
+      for (const subject of subjects.values()) {
+        if (!subject) continue;
+        // What someone holds is part of them.
+        const holder = subjects.get(held[subject.def.id]),
+          whole = subject === main ? main : (holder ?? subject),
+          fades = whole === main ? [] : fadesOf(whole);
+        subject.updateFade(holder ? subject.instances.map(() => fades[0] ?? 0) : fades, dt);
       }
     },
   };

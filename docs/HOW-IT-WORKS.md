@@ -34,6 +34,7 @@ A page often tells several actions, and one scene can't show them all. So a smal
 > 4. The girl picks up the pear.
 
 - It is given the earlier pages, the steps already played and the world now: who is there, and who holds, sits on or rides what (`shared/sequence-state.js`).
+- It adds no object, tool or place the page doesn't mention: what an action is done with is Jev's answer.
 - Words added to a page already drawn are expanded on their own, so the scene continues. Any other change plays the page again from its start.
 - One page is drawn at a time; others wait. Changing the text cancels the steps left to play.
 
@@ -83,7 +84,7 @@ Asked of each subject on stage, where it applies:
 | `pace`, `travel`                          | Speed (0.4–1.6×), and whether it moves through the scene                 |
 | `interaction`, `target`                   | Going up to someone, or following them                                   |
 | `gait`                                    | How it goes to someone or something: walking, running, sneaking…         |
-| `work`, `holding`, `work_*`               | An object interaction: what, with what, from where, to where, how far    |
+| `work`, `holding`, `work_*`               | An object interaction: what, with what, held how, from where, to where   |
 | `light`, `emit`                           | Light, smoke, sparks, sparkles or bubbles it gives off                   |
 | `spin`, `rock`, `afloat`, `state.posture` | Fan blades, a rocking chair, a boat on water, a fallen tree              |
 
@@ -125,10 +126,12 @@ Jev: work, work_target, …  ──►  compileWorkPlan  ──►  prepareWork 
                                 against the cast      the geometry      held items
 ```
 
-- **Fitted:** chop, pick up, sit, carry, kick, punch, water, push, throw, give, hug, open.
+- **Fitted:** chop, pick up, sit, carry, kick, punch, push, throw, give, hug, open, and _use_: anything else done to or with an object (water, sweep, fix, smash, look through…).
 - **Not fitted:** stop, stand, put down, create, mount, ride, dismount.
 - `shared/interaction-profiles.js` sets how close each contact must be. A fit that misses is refused; a refused sit has the character stand beside the seat.
-- **Chopping** is done with whatever Jev answers (`work_tool`): an object on the page, or the likeliest of the catalog's tools when the text names none. Its handle and striking end are found from its mesh, and it keeps its own size. Only trees can be chopped.
+- **Tools.** For any action, Jev answers what it is done with (`work_tool`: an object on the page, the likeliest of the catalog's tools, or nothing), how that is held (`work_hold`) and the closest movement (`work_motion`). The tool joins the scene if it wasn't there, and stays in the hand afterwards; taking up another puts it down.
+- **Holding** is one rule for every object, person and clip (`client/interaction/hold.js`), worked out from the object's mesh and the hand's own axes: _swing_ (by the slimmer end, like an axe), _down_ (the same, with its head kept on the ground, like a broom) or _upright_ (as it stands, like a watering can).
+- **Using** something brings the tool's far end, or the bare hand, to the nearest surface of the target. With no target, it plays through once where they are. Only trees can be chopped down; a chop at anything else is a use.
 - **Picking up** works for any person and any object. A hand-sized object turns with the hand; a deeper one is held by its near side, upright and in front of the body. If the hand can't reach it, the object comes to the hand.
 - A fitted rig takes over once those taking part are where it starts. While it plays, it stands in for their ordinary models (`client/interaction/mounted-work.js`).
 - If a step can't be played, the page stops there and the status line says why.
@@ -166,7 +169,7 @@ The place is in `client/world/`: `land.js` (terrain, water, city), `place.js` (p
 - `client/book/pager.js` handles every move between the start screen and pages, one at a time.
 - A new page is blank paper until its scene is ready behind it.
 - Turning a page shows a still of each scene on a 3D book (`book.js`, `turn.js`).
-- Replaying a page plays its saved steps, each held 4–9 s and dissolving into the next.
+- Replaying a page plays its saved steps, each held 4–9 s. The scene moves on from one to the next live, as when it was first drawn.
 
 ## Saved stories
 

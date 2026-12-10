@@ -118,13 +118,28 @@ function feetOnFurniture(rig) {
   });
 }
 
-// Deepens a valid kneel to the object's height, keeping the feet planted. The fit still decides whether it
-// lands.
+// Deepens a valid kneel to the object's height. The fit still decides whether it lands.
 function deepenPickup(rig) {
+  rig.rawPose(rig.eventPhase * rig.duration);
+  const drop = rig.palm().y - rig.contactPoint.y;
+  if (drop > 0 && drop < rig.person.size.y * (rig.scenario.actorScale ?? 1) * 0.35) bendDown(rig, drop);
+}
+
+// Brings what does the work down to something lower than it goes, if the hips can go down about that far. Otherwise it
+// is done over it, as a spell is cast.
+const SHORT = 0.25; // metres it may still be off
+function bendToUse(rig) {
+  rig.rawPose(rig.eventPhase * rig.duration);
+  const hips = rig.bone('hips').getWorldPosition(new THREE.Vector3()).y,
+    lowest = rig.person.size.y * (rig.scenario.actorScale ?? 1) * rig.profile.lowestHipsRatio;
+  const drop = Math.min(rig.low, hips - lowest);
+  if (drop > 0.01 && rig.low - drop < SHORT) bendDown(rig, drop);
+}
+
+// Lowers the body by `drop` at the contact, bending the legs so the feet stay planted, and fits again.
+function bendDown(rig, drop) {
   const event = rig.eventPhase * rig.duration;
   rig.rawPose(event);
-  const drop = rig.palm().y - rig.contactPoint.y;
-  if (!(drop > 0 && drop < rig.person.size.y * (rig.scenario.actorScale ?? 1) * 0.35)) return;
   const sole = Math.min(...['leftFoot', 'rightFoot'].map(k => rig.bone(k).getWorldPosition(new THREE.Vector3()).y));
   const raw = rig.rawPose;
   let restore = [];
@@ -268,6 +283,14 @@ export async function prepareWork(intent, load) {
   try {
     fitProfile(rig, 'fit');
     if (intent.profile === 'grasp' && rig.result?.status === 'fail') deepenPickup(rig);
+    if (intent.profile === 'use') {
+      const { lower } = HUMANOID_ACTIONS[intent.clip];
+      if (lower && rig.low > 0.1) {
+        rig.dispose();
+        return await prepareWork({ ...intent, clip: lower }, load);
+      }
+      bendToUse(rig);
+    }
     if (intent.profile === 'grasp' && rig.result?.status === 'pass' && feetOnFurniture(rig))
       rig.result = { ...rig.result, status: 'fail', reason: 'feet_on_furniture' };
     const short = rig.result?.status === 'fail' && !rig.pedestal;

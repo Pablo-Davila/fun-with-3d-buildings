@@ -101,11 +101,10 @@ const workAgent = createStoryAgent({
       stage.standAside([intent.actorId, ...(intent.companions ?? []).map(c => c.actorId)], intent.targetId);
   },
 });
-// workShown: resolves once the interaction is compiled and can begin. actionHeld: it waits while covered, rather than playing unseen.
-let workShown = Promise.resolve(),
-  actionHeld = false;
+// Resolves once the interaction is compiled and can begin.
+let workShown = Promise.resolve();
 stage.setWorkTick(dt => {
-  if (!actionHeld && stage.workReady && !document.body.classList.contains('veiled')) workAgent.tick(dt);
+  if (stage.workReady && !document.body.classList.contains('veiled')) workAgent.tick(dt);
 });
 
 function showWork(work, revision, preserve = false) {
@@ -516,9 +515,10 @@ async function decideStep(run, progress, sentence, index) {
 async function stageStep(run, step) {
   const { next, signal, plan } = run;
   const { sentence, body, stepAnswers, locationChange, work } = step;
-  step.holdingBefore = { ...sequenceState.holding };
   sequenceState.validate(work);
+  for (const id of sequenceState.free(work)) if (stage.participantState(id)) stage.releaseTool(id);
   sequenceState.establishHolding(plan, stepAnswers, work);
+  step.holding = { ...sequenceState.holding };
   stage.setHolding(sequenceState.holding);
   if (locationChange || isTransport(work)) {
     workAgent.clear();
@@ -553,8 +553,8 @@ async function stageStep(run, step) {
   }
 }
 
-// Resolves once everyone has arrived and the interaction has finished (a step without one holds for a
-// second).
+// Resolves once everyone has arrived and the interaction has finished. What is done on the spot plays through once; any
+// other step without an interaction holds for a second.
 async function waitForPlayed(run, { body, work, visibleAt }) {
   const { signal, plan } = run;
   const began = workAgent.progress?.elapsed ?? 0;
@@ -568,17 +568,18 @@ async function waitForPlayed(run, { body, work, visibleAt }) {
       () => workAgent.progress?.completed || workAgent.progress?.elapsed >= began + workAgent.progress?.duration,
       signal,
     );
-  else
-    await waitForStep(() => performance.now() - visibleAt >= 1000, signal, {
-      frame: () => new Promise(requestAnimationFrame),
-    });
+  else {
+    const { actorId, clip } = work.uses ?? {},
+      seconds = Math.max(1, stage.clipSeconds(actorId, clip));
+    await waitForStep(() => performance.now() - visibleAt >= seconds * 1000, signal);
+  }
   signal.throwIfAborted();
 }
 
 // Records the step as done, and saves the page's plan and steps so far.
 function recordStep(run, step) {
   const { next } = run;
-  const { sentence, work, retained, holdingBefore, locationChange, entry } = step;
+  const { sentence, work, retained, holding, locationChange, entry } = step;
   sequenceState.complete(work, sentence, run.plan);
   let plan = { ...run.plan, worldFacts: sequenceState.snapshot(run.plan), completedSteps: sequenceState.completed };
   const settled = settleReactions(plan);
@@ -603,7 +604,8 @@ function recordStep(run, step) {
     text: sentence,
     plan,
     work: retained,
-    holding: holdingBefore,
+    // A fitted action starts with what they held before it; any other (putting down) shows what it leaves.
+    holding: work.status === 'control' ? { ...sequenceState.holding } : holding,
     preserveLayout: !locationChange,
   });
   drawn = { ...drawn, work: retained ?? work, beats: run.beats };
@@ -617,7 +619,7 @@ function recordStep(run, step) {
   panel.render(run.report, plan, performance.now() - run.started);
 }
 
-// Stops the interaction, records where the step failed, and tells the reader if the page is still shown.
+// Stops the interaction, records where the step failed, and tells the reader (who may be on the next page, writing).
 function failRun(run, error) {
   const { next, plan } = run;
   workAgent.cancel();
@@ -632,7 +634,7 @@ function failRun(run, error) {
     };
     if (run.report) panel.render({ ...run.report, sequence: run.trace }, plan, performance.now() - run.started);
   }
-  if (next.generation === generation && next.index === shownIndex()) {
+  if (next.generation === generation) {
     panel.fail(error.message);
     setStatus('error', error.message);
   }
@@ -652,7 +654,6 @@ function momentsOf(index) {
  */
 let playback = null; // { index, at, timer, waiting, until, ended }: until, when the moment's hold ends
 function stopPlayback() {
-  if (crossing) clearStill();
   if (!playback) return false;
   clearTimeout(playback.timer);
   const ended = playback.ended;
@@ -699,7 +700,7 @@ function setAutoplay(on) {
       run.waiting = false;
     }
   }
-  if (run && on && !run.waiting && run.until && crossing !== run) holdThenAdvance(run, run.until - performance.now());
+  if (run && on && !run.waiting && run.until) holdThenAdvance(run, run.until - performance.now());
   renderPlay();
 }
 // Once the moment on stage has been held, the next moment, else the next page (while playing).
@@ -734,13 +735,19 @@ function step(run) {
   run.waiting = !beat?.plan;
   renderPlay();
   if (run.waiting) return;
-  // Later moments dissolve in from a still.
-  if (run.at > 0) return void crossFade(run, beat);
   // Its hold starts once it shows (after the page turns to it).
-  stage.setHolding(beat.holding ?? {});
-  // It goes on from the page before only if that is what is on stage; otherwise (going back, or jumping
+  run.until = 0;
+  // It goes on from the moment before only if that is what is on stage; otherwise (going back, or jumping
   // ahead) everyone is placed afresh.
-  const follows = staged?.story === story && staged.index === run.index - 1;
+  const follows = run.at > 0 || (staged?.story === story && staged.index === run.index - 1),
+    holding = beat.holding ?? {};
+  // What is no longer held stays where it was let go; what the action on stage was done to, it leaves in place.
+  if (follows) {
+    const { tool, targetId } = workAgent.intent ?? {};
+    for (const id of new Set([...Object.keys(stage.holding), tool]))
+      if (id && !holding[id] && id !== targetId && stage.participantState(id)) stage.releaseTool(id);
+  }
+  stage.setHolding(holding);
   show(beat.plan, follows && Boolean(beat.preserveLayout), beat.work).then(async shown => {
     if (!shown || playback !== run) return;
     await showWork(beat.work, workAgent.revision);
@@ -764,63 +771,6 @@ function playing(run, beat, total) {
   run.acting = beat.work?.status === 'ready' && workAgent.plan?.key === beat.work.key;
   holdThenAdvance(run, run.until - performance.now());
   renderPlay();
-}
-
-/*
- * From one moment to the next: the picture is held as a still (#still) while the next moment is built behind
- * it. Once frames run smoothly the still dissolves, and only then do the moment's actions play, so none is
- * missed.
- */
-const still = document.querySelector('#still');
-const DISSOLVE = { out: 1100, most: 8000 }; // milliseconds: the dissolve, and the longest wait behind the still
-let crossing = null; // the run whose moment change is behind the still
-async function crossFade(run, beat) {
-  crossing = run;
-  const live = () => playback === run && crossing === run;
-  try {
-    await pager.settled;
-    if (!live()) return;
-    stage.setPaused(true);
-    actionHeld = true;
-    // Without a copy of the picture (a browser that won't give one) the moment cuts in once built.
-    const held = await stage.snapshot(still);
-    if (!live()) return;
-    still.className = held ? 'shown' : '';
-    stage.setHidden(true);
-    stage.setPaused(false);
-    const framed = stage.cutToCast();
-    stage.setHolding(beat.holding ?? {});
-    await show(beat.plan, Boolean(beat.preserveLayout), beat.work);
-    await Promise.race([
-      (async () => {
-        await showWork(beat.work, workAgent.revision);
-        await workShown;
-        await framed;
-        await framesSettle();
-      })(),
-      wait(DISSOLVE.most),
-    ]);
-    if (!live()) return;
-    stage.setHidden(false);
-    if (held) {
-      still.className = 'dissolving';
-      await wait(DISSOLVE.out);
-      if (!live()) return;
-    }
-    actionHeld = false;
-    const { total } = momentsOf(run.index);
-    playing(run, beat, total);
-  } finally {
-    if (crossing === run) clearStill();
-  }
-}
-// Takes the still away and lets everything move again.
-function clearStill() {
-  crossing = null;
-  stage.setPaused(false);
-  stage.setHidden(false);
-  actionHeld = false;
-  still.className = '';
 }
 
 // Shows a page that was already added; one drawn before (or saved) needs no request.

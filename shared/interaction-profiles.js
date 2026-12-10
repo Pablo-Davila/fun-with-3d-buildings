@@ -3,7 +3,10 @@
  *   facing   how the actor faces the target (facing.js); toward it, from wherever the actor is, if left out
  *   inHand   the object starts in the actor's hand, so they need not go to it
  *   sends    the object goes off the way the actor faces, so they face where it is to go
- *   tool     it is done with an object in the actor's hand: the catalog model the intent names (`tool`)
+ *   tool     it is done with an object in the actor's hand, if the intent names one (`tool`, a catalog model, held as
+ *            `hold` says: hold.js), and otherwise with the hand
+ *   apart    the target is only worked at: it stays on stage as itself, and the rig draws the actor alone
+ *   action   the animation (HUMANOID_ACTIONS); the intent's `clip` if left out
  *   meets    whom the actor goes to: the target if left out, nobody for an object in hand, or the 'destination'
  */
 export const INTERACTION_PROFILES = {
@@ -82,18 +85,22 @@ export const INTERACTION_PROFILES = {
     checks: ['Hand gap, then a short slide'],
     limitations: 'A person recoils. Anything else slides a short way.',
   },
-  water: {
-    label: 'Water · hand aimed at a plant',
-    action: 'water_plants',
-    phase: 'The most extended frame whose hand is aimed at the object.',
-    contact: 'Palm → a point on the object at hand height',
+  use: {
+    label: 'Use · a tool or the hand meets a thing',
+    tool: true,
+    apart: true,
+    phase: 'The most extended frame whose tool or hand is level with the thing, or over it.',
+    contact: 'Working end of the tool, or the palm → the near surface of the thing, or above it',
     rootAxes: ['x', 'z', 'yaw'],
-    gapLimit: 2,
+    gapLimit: 0.12,
     palmBlend: 0.5,
     soleOffsetRatio: 0.04,
     groundLimit: 1.5,
-    checks: ['Hand aimed at the object'],
-    limitations: 'The object stays put. The hand aims at it even when the pour is above a short plant.',
+    // Shares of the actor's height: from the spine to the body's front, and the lowest the hips go to reach down.
+    bodyDepthRatio: 0.1,
+    lowestHipsRatio: 0.2,
+    checks: ['Tool or hand aimed at the thing'],
+    limitations: 'The thing itself does not change. What is poured or painted is not shown.',
   },
   push: {
     label: 'Push · hand meets an object and it slides',
@@ -170,6 +177,9 @@ export const INTERACTION_PROFILES = {
     limitations: 'The hand reaches it. A model opens only when it has its own open animation.',
   },
 };
+
+// The animation an intent plays.
+export const actionOf = intent => INTERACTION_PROFILES[intent.profile].action ?? intent.clip;
 
 export const PROFILE_CASES = [
   {
@@ -337,7 +347,7 @@ export function profileFiles(c, byId, actions, sources) {
       ...(c.pedestal ? { pedestal: byId.get(c.pedestal).file } : {}),
     };
   }
-  const source = sources[actions[INTERACTION_PROFILES[c.profile].action].from];
+  const source = sources[actions[actionOf(c)].from];
   const form = c.form ?? (target.forms?.summer ? 'summer' : Object.keys(target.forms ?? {})[0]);
   return {
     actor: actor.file,
@@ -346,8 +356,8 @@ export function profileFiles(c, byId, actions, sources) {
     ...(c.profile === 'kick' && target.actions === 'humanoid'
       ? { reactionAnimations: sources[actions.hit.from].file }
       : {}),
-    ...(INTERACTION_PROFILES[c.profile].tool ? { tool: byId.get(c.tool).file } : {}),
-    ...(['strike', 'water', 'throw'].includes(c.profile) ? { idleAnimations: sources[actions.idle.from].file } : {}),
+    ...(INTERACTION_PROFILES[c.profile].tool && c.tool ? { tool: byId.get(c.tool).file } : {}),
+    ...(source !== sources[actions.idle.from] ? { idleAnimations: sources[actions.idle.from].file } : {}),
     ...(c.profile === 'give' && c.destination ? { receiver: byId.get(c.destination).file } : {}),
     ...(c.pedestal ? { pedestal: byId.get(c.pedestal).file } : {}),
   };

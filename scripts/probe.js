@@ -45,10 +45,11 @@ function printPlan(plan, answers) {
         .join(' · ')}`,
     );
   const work = compileWorkPlan(plan, answers);
-  const intent = work.intent;
-  console.log(
-    `  work: ${work.status}${intent ? ` ${intent.actorId} ${intent.action} ${intent.targetId}${intent.tool ? ' with ' + intent.tool : ''}${intent.destination ? ' → ' + intent.destination : ''}` : ''}${work.status === 'ready' ? '' : ` (${work.reason})`}`,
-  );
+  const { actorId, action = 'use', targetId = '', destination, tool, hold, clip } = work.intent ?? work.uses ?? {};
+  const does = actorId
+    ? ` ${actorId} ${action} ${targetId}${tool ? ` with ${tool} (${hold})` : ''}${clip ? ` · ${clip}` : ''}${destination ? ` → ${destination}` : ''}`
+    : '';
+  console.log(`  work: ${work.status}${does}${work.status === 'ready' ? '' : ` (${work.reason})`}`);
   for (const s of plan.subjects) {
     const extras = [
       s.clips && Object.keys(s.clips).length > 1 && 'motion ' + top(s.clips),

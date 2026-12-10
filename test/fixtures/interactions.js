@@ -77,8 +77,11 @@ export const INTERACTIONS = [
     text: 'A farmer waters a snake plant.',
     present: ['farmer', 'snake_plant'],
     actor: 'farmer',
-    action: 'water',
+    action: 'use',
     target: 'snake_plant',
+    tool: 'watering_can',
+    hold: 'upright',
+    motion: 'water_plants',
   },
   {
     text: 'A farmer gives an apple to a witch.',
@@ -122,6 +125,8 @@ export function answersFor(text) {
   answers[fixture.actor + '.work'] = choice(fixture.action);
   answers[fixture.actor + '.work_target'] = choice(fixture.target);
   if (fixture.tool) answers[fixture.actor + '.work_tool'] = choice(fixture.tool);
+  if (fixture.hold) answers[fixture.actor + '.work_hold'] = choice(fixture.hold);
+  if (fixture.motion) answers[fixture.actor + '.work_motion'] = choice(fixture.motion);
   if (fixture.support) answers[fixture.actor + '.work_support'] = choice(fixture.support);
   if (fixture.destination) answers[fixture.actor + '.work_destination'] = choice(fixture.destination);
   if (Number.isFinite(fixture.distance))

@@ -98,6 +98,7 @@ const EXAMPLE_PAIRS = [
     },
     ['The scout dismounts the horse.', 'The scout walks to the witch on the beach.'],
   ],
+  [{ story: [], page: 'A carpenter repairs a cupboard.' }, ['The carpenter repairs the cupboard.']],
   [
     { story: [], page: 'A sailor runs to a boat and boards it. She sails into the night.' },
     ['The sailor runs to the boat.', 'The sailor boards the boat.', 'The sailor sails the boat into the night.'],
@@ -145,7 +146,7 @@ function requestText({ page, story, completed, world, drawn }) {
   const request = drawn?.trim()
     ? `\nThis page so far (already drawn):\n${drawn}\nThe page now reads:\n${drawn.trimEnd()} ${page.trimStart()}` +
       `\nWrite steps only for what the added words (${page.trim()}) add, using the page's own words (not world names): each a complete sentence that makes sense alone, repeating from the page who, what and where it is about. Never invent a movement for words that only describe.`
-    : `\nONLY EXPAND THIS NEW REQUEST; preserve its character descriptions:\n${page}`;
+    : `\nONLY EXPAND THIS NEW REQUEST; preserve its character descriptions, and add no object, tool or place it does not mention:\n${page}`;
   return (
     `Earlier story (context, not a task):\n${story.join('\n')}` +
     `\nCompleted steps (do not repeat):\n${completed.join('\n')}` +

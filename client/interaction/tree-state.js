@@ -3,11 +3,14 @@ import { byId } from '../../shared/catalog/index.js';
 import { Subject } from '../stage/subject.js';
 import { inferTrunk } from './contact-fit.js';
 
-// A tree tipping over as one rigid piece, posed from its standing matrix each frame so repeats never add up.
+// A tree tipping over as one rigid piece, posed from its standing matrix each frame so repeats never add up. Worked out
+// where it is now (its `frame`), and true wherever what holds it is moved to later.
 export function createTreeFall(target, { actorPosition, duration = 1.4 } = {}) {
   if (!Number.isFinite(duration) || duration <= 0) throw Error('Fall duration must be positive.');
   target.updateWorldMatrix(true, true);
   const standing = target.matrixWorld.clone(),
+    frame = target.parent?.matrixWorld.clone() ?? new THREE.Matrix4(),
+    toOwn = frame.clone().invert(),
     trunk = inferTrunk(target);
   const base = new THREE.Vector3(trunk.center.x, trunk.bottom, trunk.center.z);
   const direction = actorPosition ? base.clone().sub(actorPosition) : new THREE.Vector3(1, 0, 0);
@@ -39,14 +42,13 @@ export function createTreeFall(target, { actorPosition, duration = 1.4 } = {}) {
       .multiply(new THREE.Matrix4().makeTranslation(-base.x, -base.y, -base.z))
       .multiply(standing);
     const apply = () => {
-      target.parent?.updateWorldMatrix(true, false);
-      const local = target.parent ? target.parent.matrixWorld.clone().invert().multiply(world) : world;
-      local.decompose(target.position, target.quaternion, target.scale);
+      toOwn.clone().multiply(world).decompose(target.position, target.quaternion, target.scale);
       target.updateWorldMatrix(true, true);
     };
     apply();
     // Raised so the canopy lies on the ground (flat in the rig), not through it.
-    const low = new THREE.Box3().setFromObject(target, true).min.y;
+    const raised = target.parent ? target.parent.matrixWorld.elements[13] - frame.elements[13] : 0,
+      low = new THREE.Box3().setFromObject(target, true).min.y - raised;
     if (low < 0) {
       world.elements[13] -= low;
       apply();

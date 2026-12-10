@@ -1,10 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
+import { byId } from '../shared/catalog/index.js';
 import { compileWorkPlan } from '../shared/work-plan.js';
 import { interpret } from '../shared/interpret.js';
 import { answersFor } from './fixtures/interactions.js';
 import { prepareWork } from '../client/interaction/prepare-work.js';
+import { inferStanding } from '../client/interaction/hold.js';
+import { Subject } from '../client/stage/subject.js';
 import { RIGS } from '../client/stage/retarget.js';
 import { loadModel } from './helpers/load-model.js';
 
@@ -69,24 +72,80 @@ test('a kick reaches a small object on the ground and declines one far above the
   }
 });
 
-test('watering aims the hand at whatever plant the page drew', async () => {
-  for (const target of ['snake_plant', entity('oak_tree', { form: 'summer' })]) {
-    const rig = await play('water', target);
-    const name = typeof target === 'string' ? target : target.id;
-    try {
-      assert.equal(rig.result.status, 'pass', `${name} gap ${rig.result.gapM}`);
-      rig.pose(rig.eventPhase * rig.duration);
-      assert.ok(rig.palm().distanceTo(rig.contactPoint) <= rig.profile.gapLimit, name);
-      assert.equal(rig.held, false);
-    } finally {
-      rig.dispose();
+// Whatever the tool, the way it is held, the movement and the thing: the working end meets it, the tool is in the hand
+// at its own size, and the body stays outside.
+const USES = [
+  ['water_plants', 'watering_can', 'upright', 'fern'],
+  ['water_plants', 'teapot', 'upright', 'snake_plant'],
+  ['water_plants', 'watering_can', 'upright', 'oak_tree'],
+  ['mine', 'hammer', 'swing', 'treasure_chest'],
+  ['mine', 'axe', 'swing', 'apple'],
+  ['chop', 'frying_pan', 'swing', 'snowman'],
+  ['chop', 'broom', 'swing', 'witch'],
+  ['fix', 'wrench', 'swing', 'wooden_chair'],
+  ['water_plants', 'broom', 'down', 'apple'],
+  ['fix', 'drill', 'upright', 'cabinet'],
+  ['look_around', 'magnifying_glass', 'upright', 'apple'],
+  ['fix', 'none', 'swing', 'television'],
+  ['plant_seeds', 'none', 'swing', 'cooking_pot'],
+];
+test('anything can be used on anything: the working end meets it, and the body stays outside', async () => {
+  for (const actor of ['farmer', 'girl', 'ice_queen'])
+    for (const [motion, tool, hold, target] of USES) {
+      const at = `${actor} · ${motion} · ${tool} → ${target}`,
+        form = Object.keys(byId.get(target).forms ?? {})[0];
+      const plan = compileWorkPlan(scene(entity(actor, { scale: 0.9 }), entity(target, { form })), {
+        [actor + '.work']: choice('use'),
+        [actor + '.work_target']: choice(target),
+        [actor + '.work_tool']: choice(tool),
+        [actor + '.work_hold']: choice(hold),
+        [actor + '.work_motion']: choice(motion),
+      });
+      assert.equal(plan.status, 'ready', at);
+      assert.equal(plan.intent.tool, tool === 'none' ? undefined : tool, at);
+      const rig = await prepareWork(plan.intent, get);
+      try {
+        rig.pose(rig.eventPhase * rig.duration);
+        rig.root.updateMatrixWorld(true);
+        const end = rig.effector(),
+          gap = end.clone().sub(rig.contactPoint),
+          hips = rig.bone('hips').getWorldPosition(new THREE.Vector3());
+        assert.ok(Math.hypot(gap.x, gap.z) < 0.35, `${at}: ${gap.toArray()}`);
+        assert.ok(gap.y > -0.1 && (hold === 'upright' || gap.y < 0.26), `${at}: ${gap.y} m over it`);
+        assert.ok(hips.y > 0.2 && hips.distanceTo(rig.contactPoint) > 0.25, at + ': the body stays outside');
+        if (tool !== 'none') {
+          const box = new THREE.Box3().setFromObject(rig.tool, true);
+          assert.ok(box.distanceToPoint(rig.palm()) < 0.04, at + ': it is in the hand');
+          assert.ok(Math.abs(rig.tool.getWorldScale(new THREE.Vector3()).x - 1) < 1e-6, at + ': it keeps its size');
+        }
+        assert.equal(rig.prop.root.visible, false, 'the thing itself is drawn by the stage');
+      } finally {
+        rig.dispose();
+      }
     }
+});
+
+test('a broom held to the ground stays on it all through the movement, whoever sweeps', async () => {
+  for (const actorId of ['farmer', 'girl', 'king']) {
+    const rig = await prepareWork(
+      { profile: 'use', clip: 'water_plants', tool: 'broom', hold: 'down', actorId, targetId: 'crate' },
+      get,
+    );
+    rig.root.position.set(3, 1.5, 2);
+    for (let n = 0; n < 20; n++) {
+      rig.pose((rig.duration * n) / 20);
+      const low = new THREE.Box3().setFromObject(rig.tool, true).min.y - 1.5;
+      assert.ok(low > -0.15 && low < 0.15, `${actorId}: ${low.toFixed(2)} m off the ground at ${n / 20}`);
+    }
+    rig.dispose();
   }
-  const fern = await play('water', 'fern');
-  try {
-    assert.equal(fern.result.status, 'pass', `gap ${fern.result.gapM}`);
-  } finally {
-    fern.dispose();
+});
+
+test('an object held as it stands points out what reaches farthest from its foot', async () => {
+  for (const id of ['watering_can', 'teapot', 'jug', 'bottle', 'lantern', 'apple']) {
+    const { out, tip, depth, near } = inferStanding(new Subject(byId.get(id), await get(byId.get(id).file)).template);
+    assert.ok(out.y === 0 && depth > 0 && near <= 0, id);
+    assert.ok(tip.dot(out) > 0, id + ': the tip is on the side it points out');
   }
 });
 
@@ -244,7 +303,7 @@ test('distance, height and direction change where the same action sends the obje
   }
 });
 
-test('the kick and water fixtures are ready plans', () => {
+test('the kick and watering fixtures are ready plans', () => {
   for (const text of ['A farmer kicks a wooden crate.', 'A farmer waters a snake plant.']) {
     const answers = answersFor(text);
     const work = compileWorkPlan(interpret(answers), answers);

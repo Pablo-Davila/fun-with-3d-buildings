@@ -19,7 +19,12 @@ test('an expansion sends the prompt, examples and context, and returns the steps
   assert.ok(PROMPT.length < 1500);
   const context = sent.messages.at(-1).content;
   assert.ok(context.includes('Earlier story (context, not a task):\n' + input.story[0]));
-  assert.ok(context.endsWith('ONLY EXPAND THIS NEW REQUEST; preserve its character descriptions:\n' + input.page));
+  assert.ok(
+    context.endsWith(
+      'ONLY EXPAND THIS NEW REQUEST; preserve its character descriptions, and add no object, tool or place it does not mention:\n' +
+        input.page,
+    ),
+  );
   assert.equal(result.input, input.page);
   assert.equal(result.output, 'The farmer puts down his axe, walks to the apple and picks it up.');
   assert.deepEqual(input.active, ['farmer']);

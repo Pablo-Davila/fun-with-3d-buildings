@@ -1,3 +1,5 @@
+import { INTERACTION_PROFILES } from '../../shared/interaction-profiles.js';
+
 // The /api/scene request for one step of a page, and the catalog models a fitted interaction draws itself.
 
 export function storySceneBody(next, previous) {
@@ -16,7 +18,8 @@ export function storySceneBody(next, previous) {
 export function workParticipants(intent) {
   if (!intent) return [];
   if (intent.profile === 'world') return [intent.targetId];
-  const ids = [intent.actorId, intent.targetId];
+  const ids = [intent.actorId];
+  if (!INTERACTION_PROFILES[intent.profile]?.apart) ids.push(intent.targetId);
   if (intent.pedestal) ids.push(intent.pedestal);
   if (intent.tool) ids.push(intent.tool);
   // A carry or give draws its own copy of where the object goes; a kick, push or throw uses the one in the

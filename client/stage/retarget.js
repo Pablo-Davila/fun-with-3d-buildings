@@ -155,6 +155,17 @@ export function describeSubject(gltf, def) {
   return { ...describeRig(gltf, def.rig, def.rest), stance: def.stance ?? 1, stride: def.stride ?? 1 };
 }
 
+// The right hand's own axes, which no animation changes: where its thumb and its fingers point. At rest (a T-pose,
+// palms down) that is forward and out to the side.
+export function gripFrame({ bones, facing }) {
+  const { parentWorld, restLocal } = bones.rightHand,
+    toHand = parentWorld.clone().multiply(restLocal).invert().multiply(facing.clone().invert());
+  return {
+    thumb: new THREE.Vector3(0, 0, 1).applyQuaternion(toHand),
+    fingers: new THREE.Vector3(-1, 0, 0).applyQuaternion(toHand),
+  };
+}
+
 /*
  * Straightens a rig bound in an A-pose to the T-pose clips are measured from: arms straight out, legs down,
  * with the feet most of the way in under the hips.

@@ -321,6 +321,9 @@ export async function createStage(canvas) {
     get workReady() {
       return work.ready;
     },
+    get holding() {
+      return work.holding;
+    },
     setHolding: work.hold,
     releaseTool(id) {
       work.release(id);
@@ -384,6 +387,11 @@ export async function createStage(canvas) {
       }
     },
     // What a subject is doing now, or null if it isn't on stage.
+    // How long one of a subject's clips takes to play through, at its pace (seconds).
+    clipSeconds(id, name) {
+      const subject = subjects.get(id);
+      return (subject?.clips.get(name)?.duration ?? 0) / (subject?.plan.pace || 1);
+    },
     participantState(id) {
       const subject = subjects.get(id);
       if (!subject) return null;

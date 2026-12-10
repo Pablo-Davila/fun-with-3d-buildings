@@ -141,6 +141,21 @@ test('an interrupted expansion retains completed prerequisites but does not comm
   assert.match(retry.page, /gives/, 'the LLM receives the uncommitted input plus explicit completed events');
 });
 
+test('what someone uses is in their hand, and takes the place of what they held', () => {
+  const state = createSequenceState(),
+    scene = { subjects: ['farmer', 'axe', 'broom', 'watering_can', 'fern'].map(id => ({ id })) };
+  const chop = { status: 'ready', intent: { profile: 'strike', actorId: 'farmer', targetId: 'oak_tree', tool: 'axe' } };
+  assert.deepEqual(state.free(chop), []);
+  state.complete(chop, 'The farmer chops.', scene);
+  assert.deepEqual(state.holding, { axe: 'farmer' });
+  const sweep = { status: 'none', uses: { actorId: 'farmer', tool: 'broom', hold: 'swing', clip: 'mine' } };
+  assert.deepEqual(state.free(sweep), ['axe']);
+  state.establishHolding(scene, {}, sweep);
+  assert.deepEqual(state.holding, { broom: 'farmer' });
+  assert.deepEqual(state.free(sweep), [], 'it is already in hand');
+  assert.deepEqual(state.free({ status: 'ready', intent: { profile: 'kick', actorId: 'farmer' } }), []);
+});
+
 test('a measured grip survives fitted→ordinary handoff, actor motion, and a change of owner', () => {
   const scene = new THREE.Group(),
     ordinary = new THREE.Group(),

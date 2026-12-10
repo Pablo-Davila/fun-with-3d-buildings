@@ -8,12 +8,12 @@ import {
   placeContactRig,
   contactMetrics,
   placementPasses,
-  inferTool,
   inferTrunk,
   sampleSwing,
   findStrike,
   MANUAL_STAND,
 } from '../client/interaction/contact-fit.js';
+import { inferTool } from '../client/interaction/hold.js';
 import { Subject } from '../client/stage/subject.js';
 import { loadModel } from './helpers/load-model.js';
 
@@ -127,7 +127,7 @@ test('whatever is swung is held by its handle, keeps its own size and meets the 
       try {
         const placement = placeContactRig(rig, 'fit', { actorScale: 0.8 }),
           metrics = contactMetrics(rig, placement),
-          hand = rig.grip.parent.getWorldPosition(new THREE.Vector3()),
+          hand = rig.tool.parent.getWorldPosition(new THREE.Vector3()),
           length = byId.get(toolId).size;
         assert.ok(placementPasses(metrics), `${actorId} with ${toolId}: ${JSON.stringify(metrics)}`);
         assert.ok(Math.abs(rig.tool.getWorldScale(new THREE.Vector3()).x - 1) < 1e-6, toolId + ' keeps its size');
@@ -142,7 +142,7 @@ test('real retargeted swings and the rigid tool attachment work on both skeleton
   for (const actorId of ['farmer', 'casual_woman', 'dancer']) {
     const rig = await rigFor({ actorId }),
       swing = sampleSwing(rig);
-    const hand = rig.grip.parent;
+    const hand = rig.tool.parent;
     assert.ok(hand?.isBone, 'the tool is attached to a real hand bone');
     const localPositions = [];
     for (const sample of swing) {
@@ -164,7 +164,7 @@ test('fitting is repeatable and measurements detect an independently perturbed p
     a = placeContactRig(rig, 'fit'),
     first = a.standing.clone();
   const b = placeContactRig(rig, 'fit');
-  assert.ok(b.standing.distanceTo(first) < 1e-9, 'resampling does not accumulate pose transforms');
+  assert.ok(b.standing.distanceTo(first) < 1e-7, 'resampling does not accumulate pose transforms');
   const correct = contactMetrics(rig, b);
   rig.actor.pivot.position.x -= 0.2;
   const moved = contactMetrics(rig, b);

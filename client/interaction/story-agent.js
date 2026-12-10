@@ -147,7 +147,7 @@ export function createStoryAgent({ prepare, mount = () => {}, bring = () => true
           : 'The object stays in the hand.',
         kick: 'The foot meets the object and it slides away.',
         punch: 'The fist meets them and a person recoils.',
-        water: 'The hand is aimed at the object.',
+        use: 'It has been worked at.',
         push: 'The object slides with the push.',
         throw: 'The object leaves the hand.',
         give: 'The object reaches whoever it was given to.',

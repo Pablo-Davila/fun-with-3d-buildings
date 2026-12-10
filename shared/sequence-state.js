@@ -18,15 +18,24 @@ export function createSequenceState() {
   return {
     establishHolding(scene, answers, work) {
       if (work?.status !== 'none') return;
+      if (work.uses?.tool) items.set(work.uses.tool, { holder: work.uses.actorId });
       const present = new Set(scene.subjects.map(p => p.id));
       for (const p of scene.subjects) {
         const id = answers[p.id + '.holding']?.choice;
-        if (!id || id === 'none' || !present.has(id)) continue;
+        if (!id || id === 'none' || id === work.uses?.tool || !present.has(id)) continue;
         const known = items.get(id);
         if (known?.holder && known.holder !== p.id)
           throw Error(`${id} is held by ${known.holder}; it must be given to ${p.id} first.`);
         items.set(id, { holder: p.id });
       }
+    },
+    // Someone who takes up a tool puts down what else they hold: returns those objects.
+    free(work) {
+      const { tool, actorId } = work?.uses ?? (work?.status === 'ready' ? work.intent : {});
+      if (!tool) return [];
+      const others = [...items].filter(([id, { holder }]) => holder === actorId && id !== tool).map(([id]) => id);
+      for (const id of others) items.delete(id);
+      return others;
     },
     validate(work) {
       if (work?.status !== 'ready') return;

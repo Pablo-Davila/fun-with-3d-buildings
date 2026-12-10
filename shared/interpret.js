@@ -17,6 +17,7 @@ import {
   SUBJECT_EMISSIONS,
   assignRoles,
 } from './questions.js';
+import { handiwork } from './work-plan.js';
 
 // Casting thresholds:
 //   ask      ask about a category's models: low, since a question is cheap and a miss drops a character
@@ -233,7 +234,7 @@ function place(plans, answers) {
     links.delete(loop.reduce((a, b) => (links.get(b).p < links.get(a).p ? b : a)));
   }
   // work_support is where a moved object starts; the general resting answer often names where it ends up.
-  const moved = new Set(['pick_up', 'carry', 'kick', 'punch', 'push', 'throw', 'water', 'give']);
+  const moved = new Set(['pick_up', 'carry', 'kick', 'punch', 'push', 'throw', 'use', 'give']);
   for (const actor of plans) {
     if (!moved.has(answers[actor.id + '.work']?.choice)) continue;
     const target = plans.find(p => p.id === answers[actor.id + '.work_target']?.choice);
@@ -305,6 +306,11 @@ function subjectPlan(subject, answers, active) {
  */
 export function interpret(answers, previous = {}) {
   const active = selectSubjects(answers, previous.active ?? new Set());
+  // What someone needs for what they do is in the scene too, named or not.
+  for (const id of [...active]) {
+    const { tool } = handiwork(id, answers) ?? {};
+    if (tool) active.add(tool);
+  }
   const scene = key => answers['scene.' + key];
   const level = (key, fallback = 0) => (scene(key)?.score ?? fallback) / 4;
   const amount = 0.15 + 0.85 * level('precipitation.amount');

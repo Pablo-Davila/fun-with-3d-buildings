@@ -7,34 +7,46 @@ function gapBetween(item, hand) {
   return box.isEmpty() ? item.getWorldPosition(new THREE.Vector3()).distanceTo(at) : box.distanceToPoint(at);
 }
 
-// Keeps a held object where it was in the hand when a fitted rig hands back to the ordinary scene.
-export function createPropAttachments({ itemNode, handNode, visibleItem = itemNode }) {
+/*
+ * Keeps held objects in the hand. One that someone uses goes in it the way they use it: `gripOf(item, holder)` gives its
+ * matrix in the hand (each frame, if `onGround`) and a key for that way of holding it, or null. Any other stays as it was in the hand when a
+ * fitted rig hands back to the ordinary scene.
+ */
+export function createPropAttachments({ itemNode, handNode, visibleItem = itemNode, gripOf = () => null }) {
   const bindings = new Map();
   return {
     set(holding) {
       for (const id of bindings.keys()) if (!holding[id]) bindings.delete(id);
       for (const [id, owner] of Object.entries(holding)) {
-        if (bindings.get(id)?.owner === owner) continue;
-        const item = itemNode(id),
+        const grip = gripOf(id, owner),
+          bound = bindings.get(id),
           hand = handNode(owner);
+        // An object keeps its size in a hand that grows, as when its owner appears.
+        const size = grip && hand?.getWorldScale(new THREE.Vector3()).x.toPrecision(4);
+        if (bound?.owner === owner && (!grip || (bound.grip === grip.key && bound.size === size))) continue;
+        const item = itemNode(id);
         if (!item || !hand) continue;
         item.updateWorldMatrix(true, false);
         hand.updateWorldMatrix(true, false);
-        const local = hand.matrixWorld.clone().invert().multiply(item.matrixWorld);
+        const local = grip ? grip.local(hand) : hand.matrixWorld.clone().invert().multiply(item.matrixWorld);
         // A newly asserted holding state can start with a loose prop elsewhere in
         // the layout. Preserve measured grips, never a floating world-space gap.
-        if (gapBetween(item, hand) > 0.3) local.setPosition(0, 0, 0);
-        bindings.set(id, { owner, local });
+        if (!grip && gapBetween(item, hand) > 0.3) local.setPosition(0, 0, 0);
+        bindings.set(id, { owner, local, grip: grip?.key, size, now: grip?.onGround && grip.local });
       }
     },
     sync() {
-      for (const [id, { owner, local }] of bindings) {
+      for (const [id, { owner, local, now }] of bindings) {
         const item = visibleItem(id),
           hand = handNode(owner);
         if (!item?.parent || !hand) continue;
         item.parent.updateWorldMatrix(true, false);
         hand.updateWorldMatrix(true, false);
-        const matrix = item.parent.matrixWorld.clone().invert().multiply(hand.matrixWorld).multiply(local);
+        const matrix = item.parent.matrixWorld
+          .clone()
+          .invert()
+          .multiply(hand.matrixWorld)
+          .multiply(now ? now(hand) : local);
         matrix.decompose(item.position, item.quaternion, item.scale);
         item.updateWorldMatrix(false, true);
       }

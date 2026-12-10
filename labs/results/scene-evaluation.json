@@ -1443,8 +1443,8 @@
       "mode": "scene"
     },
     {
-      "id": "invalid-target",
-      "title": "Chopping an apple has no compatible adapter",
+      "id": "small-target",
+      "title": "Chopping something that is no tree",
       "objects": [
         {
           "id": "person",
@@ -1470,7 +1470,7 @@
       ],
       "beats": [
         {
-          "id": "bad",
+          "id": "chop",
           "text": "A farmer chops an apple with an axe.",
           "interactions": [
             {
@@ -1490,14 +1490,21 @@
           "checks": [
             {
               "kind": "phase",
-              "equals": "blocked"
+              "equals": "acting"
+            },
+            {
+              "kind": "rendered",
+              "entities": [
+                "person",
+                "fruit"
+              ]
             }
           ],
           "settleS": 2.4,
-          "expectPlanner": "blocked"
+          "expectPlanner": "ready"
         }
       ],
-      "mode": "negative"
+      "mode": "scene"
     },
     {
       "id": "negated-action",
@@ -2794,7 +2801,7 @@
     "passedBeats": 31,
     "failedBeats": 2,
     "unsupported": 15,
-    "achievedGoals": 30,
+    "achievedGoals": 31,
     "safeRejections": 0,
     "measuredJevScenes": 0,
     "measuredFullScenes": 0
@@ -2821,7 +2828,7 @@
           "planner": "ready",
           "resolvedPlan": {
             "status": "ready",
-            "key": "{\"action\":\"chop\",\"profile\":\"strike\",\"actorId\":\"farmer\",\"targetId\":\"oak_tree\",\"actorScale\":1,\"targetScale\":1,\"form\":\"summer\",\"tool\":\"axe\"}",
+            "key": "{\"action\":\"chop\",\"profile\":\"strike\",\"actorId\":\"farmer\",\"targetId\":\"oak_tree\",\"actorScale\":1,\"targetScale\":1,\"form\":\"summer\",\"tool\":\"axe\",\"hold\":\"swing\"}",
             "intent": {
               "action": "chop",
               "profile": "strike",
@@ -2830,7 +2837,8 @@
               "actorScale": 1,
               "targetScale": 1,
               "form": "summer",
-              "tool": "axe"
+              "tool": "axe",
+              "hold": "swing"
             },
             "pace": 1
           },
@@ -2894,7 +2902,7 @@
             "holding": null,
             "geometry": {
               "status": "pass",
-              "gapM": 8.015548823677527e-16,
+              "gapM": 9.053594779595603e-16,
               "cycleDepthM": 0,
               "groundErrorM": null,
               "attachmentDriftM": null,
@@ -2973,7 +2981,7 @@
             "holding": null,
             "geometry": {
               "status": "pass",
-              "gapM": 8.015548823677527e-16,
+              "gapM": 9.053594779595603e-16,
               "cycleDepthM": 0,
               "groundErrorM": null,
               "attachmentDriftM": null,
@@ -3046,7 +3054,7 @@
             "holding": null,
             "geometry": {
               "status": "pass",
-              "gapM": 8.015548823677527e-16,
+              "gapM": 9.053594779595603e-16,
               "cycleDepthM": 0,
               "groundErrorM": null,
               "attachmentDriftM": null,
@@ -3348,7 +3356,7 @@
           "planner": "ready",
           "resolvedPlan": {
             "status": "ready",
-            "key": "{\"action\":\"chop\",\"profile\":\"strike\",\"actorId\":\"farmer\",\"targetId\":\"oak_tree\",\"actorScale\":1,\"targetScale\":1,\"form\":\"autumn\",\"tool\":\"axe\"}",
+            "key": "{\"action\":\"chop\",\"profile\":\"strike\",\"actorId\":\"farmer\",\"targetId\":\"oak_tree\",\"actorScale\":1,\"targetScale\":1,\"form\":\"autumn\",\"tool\":\"axe\",\"hold\":\"swing\"}",
             "intent": {
               "action": "chop",
               "profile": "strike",
@@ -3357,7 +3365,8 @@
               "actorScale": 1,
               "targetScale": 1,
               "form": "autumn",
-              "tool": "axe"
+              "tool": "axe",
+              "hold": "swing"
             },
             "pace": 1
           },
@@ -3401,8 +3410,8 @@
             "holding": null,
             "geometry": {
               "status": "pass",
-              "gapM": 4.2489394844777044e-16,
-              "cycleDepthM": 2.220446049250313e-16,
+              "gapM": 5.016988543484703e-16,
+              "cycleDepthM": 4.440892098500626e-16,
               "groundErrorM": null,
               "attachmentDriftM": null,
               "eventPhase": 0.275,
@@ -3476,8 +3485,8 @@
             "holding": null,
             "geometry": {
               "status": "pass",
-              "gapM": 4.2489394844777044e-16,
-              "cycleDepthM": 2.220446049250313e-16,
+              "gapM": 5.016988543484703e-16,
+              "cycleDepthM": 4.440892098500626e-16,
               "groundErrorM": null,
               "attachmentDriftM": null,
               "eventPhase": 0.275,
@@ -3506,7 +3515,7 @@
           "planner": "ready",
           "resolvedPlan": {
             "status": "ready",
-            "key": "{\"action\":\"chop\",\"profile\":\"strike\",\"actorId\":\"dancer\",\"targetId\":\"birch_tree\",\"actorScale\":1,\"targetScale\":1.3,\"tool\":\"axe\"}",
+            "key": "{\"action\":\"chop\",\"profile\":\"strike\",\"actorId\":\"dancer\",\"targetId\":\"birch_tree\",\"actorScale\":1,\"targetScale\":1.3,\"tool\":\"axe\",\"hold\":\"swing\"}",
             "intent": {
               "action": "chop",
               "profile": "strike",
@@ -3514,7 +3523,8 @@
               "targetId": "birch_tree",
               "actorScale": 1,
               "targetScale": 1.3,
-              "tool": "axe"
+              "tool": "axe",
+              "hold": "swing"
             },
             "pace": 1
           },
@@ -3563,11 +3573,11 @@
             "holding": null,
             "geometry": {
               "status": "pass",
-              "gapM": 3.925231146709438e-17,
+              "gapM": 2.633125101432526e-16,
               "cycleDepthM": 0,
               "groundErrorM": null,
               "attachmentDriftM": null,
-              "eventPhase": 0.16666666666666669,
+              "eventPhase": 0.175,
               "scope": "Strike placement and penetration proxies only."
             },
             "pace": 1.0000000000000009,
@@ -3628,11 +3638,11 @@
             "holding": null,
             "geometry": {
               "status": "pass",
-              "gapM": 3.925231146709438e-17,
+              "gapM": 2.633125101432526e-16,
               "cycleDepthM": 0,
               "groundErrorM": null,
               "attachmentDriftM": null,
-              "eventPhase": 0.16666666666666669,
+              "eventPhase": 0.175,
               "scope": "Strike placement and penetration proxies only."
             },
             "pace": 1.0000000000000009,
@@ -3658,7 +3668,7 @@
           "planner": "ready",
           "resolvedPlan": {
             "status": "ready",
-            "key": "{\"action\":\"chop\",\"profile\":\"strike\",\"actorId\":\"farmer\",\"targetId\":\"oak_tree\",\"actorScale\":1,\"targetScale\":1,\"form\":\"summer\",\"tool\":\"axe\"}",
+            "key": "{\"action\":\"chop\",\"profile\":\"strike\",\"actorId\":\"farmer\",\"targetId\":\"oak_tree\",\"actorScale\":1,\"targetScale\":1,\"form\":\"summer\",\"tool\":\"axe\",\"hold\":\"swing\"}",
             "intent": {
               "action": "chop",
               "profile": "strike",
@@ -3667,7 +3677,8 @@
               "actorScale": 1,
               "targetScale": 1,
               "form": "summer",
-              "tool": "axe"
+              "tool": "axe",
+              "hold": "swing"
             },
             "pace": 0.7
           },
@@ -3709,7 +3720,7 @@
             "holding": null,
             "geometry": {
               "status": "pass",
-              "gapM": 8.015548823677527e-16,
+              "gapM": 9.053594779595603e-16,
               "cycleDepthM": 0,
               "groundErrorM": null,
               "attachmentDriftM": null,
@@ -3729,7 +3740,7 @@
           "planner": "ready",
           "resolvedPlan": {
             "status": "ready",
-            "key": "{\"action\":\"chop\",\"profile\":\"strike\",\"actorId\":\"farmer\",\"targetId\":\"oak_tree\",\"actorScale\":1,\"targetScale\":1,\"form\":\"summer\",\"tool\":\"axe\"}",
+            "key": "{\"action\":\"chop\",\"profile\":\"strike\",\"actorId\":\"farmer\",\"targetId\":\"oak_tree\",\"actorScale\":1,\"targetScale\":1,\"form\":\"summer\",\"tool\":\"axe\",\"hold\":\"swing\"}",
             "intent": {
               "action": "chop",
               "profile": "strike",
@@ -3738,7 +3749,8 @@
               "actorScale": 1,
               "targetScale": 1,
               "form": "summer",
-              "tool": "axe"
+              "tool": "axe",
+              "hold": "swing"
             },
             "pace": 1.6
           },
@@ -3792,7 +3804,7 @@
             "holding": null,
             "geometry": {
               "status": "pass",
-              "gapM": 8.015548823677527e-16,
+              "gapM": 9.053594779595603e-16,
               "cycleDepthM": 0,
               "groundErrorM": null,
               "attachmentDriftM": null,
@@ -3822,7 +3834,7 @@
           "planner": "ready",
           "resolvedPlan": {
             "status": "ready",
-            "key": "{\"action\":\"chop\",\"profile\":\"strike\",\"actorId\":\"farmer\",\"targetId\":\"oak_tree\",\"actorScale\":1,\"targetScale\":1,\"form\":\"summer\",\"tool\":\"axe\"}",
+            "key": "{\"action\":\"chop\",\"profile\":\"strike\",\"actorId\":\"farmer\",\"targetId\":\"oak_tree\",\"actorScale\":1,\"targetScale\":1,\"form\":\"summer\",\"tool\":\"axe\",\"hold\":\"swing\"}",
             "intent": {
               "action": "chop",
               "profile": "strike",
@@ -3831,7 +3843,8 @@
               "actorScale": 1,
               "targetScale": 1,
               "form": "summer",
-              "tool": "axe"
+              "tool": "axe",
+              "hold": "swing"
             },
             "pace": 1
           },
@@ -3873,7 +3886,7 @@
             "holding": null,
             "geometry": {
               "status": "pass",
-              "gapM": 8.015548823677527e-16,
+              "gapM": 9.053594779595603e-16,
               "cycleDepthM": 0,
               "groundErrorM": null,
               "attachmentDriftM": null,
@@ -3972,7 +3985,7 @@
           "planner": "ready",
           "resolvedPlan": {
             "status": "ready",
-            "key": "{\"action\":\"chop\",\"profile\":\"strike\",\"actorId\":\"farmer\",\"targetId\":\"oak_tree\",\"actorScale\":1,\"targetScale\":1,\"form\":\"summer\",\"tool\":\"axe\"}",
+            "key": "{\"action\":\"chop\",\"profile\":\"strike\",\"actorId\":\"farmer\",\"targetId\":\"oak_tree\",\"actorScale\":1,\"targetScale\":1,\"form\":\"summer\",\"tool\":\"axe\",\"hold\":\"swing\"}",
             "intent": {
               "action": "chop",
               "profile": "strike",
@@ -3981,7 +3994,8 @@
               "actorScale": 1,
               "targetScale": 1,
               "form": "summer",
-              "tool": "axe"
+              "tool": "axe",
+              "hold": "swing"
             },
             "pace": 1
           },
@@ -4025,7 +4039,7 @@
             "holding": null,
             "geometry": {
               "status": "pass",
-              "gapM": 8.015548823677527e-16,
+              "gapM": 9.053594779595603e-16,
               "cycleDepthM": 0,
               "groundErrorM": null,
               "attachmentDriftM": null,
@@ -4098,7 +4112,7 @@
             "holding": null,
             "geometry": {
               "status": "pass",
-              "gapM": 8.015548823677527e-16,
+              "gapM": 9.053594779595603e-16,
               "cycleDepthM": 0,
               "groundErrorM": null,
               "attachmentDriftM": null,
@@ -4767,40 +4781,64 @@
       ]
     },
     {
-      "id": "invalid-target",
-      "title": "Chopping an apple has no compatible adapter",
-      "mode": "negative",
+      "id": "small-target",
+      "title": "Chopping something that is no tree",
+      "mode": "scene",
       "status": "pass",
       "semantic": "unmeasured",
       "fullScene": "unmeasured",
       "beats": [
         {
-          "beatId": "bad",
+          "beatId": "chop",
           "text": "A farmer chops an apple with an axe.",
-          "planner": "blocked",
+          "planner": "ready",
           "resolvedPlan": {
-            "status": "blocked",
-            "reason": "The chopping profile requires a tree target."
+            "status": "ready",
+            "key": "{\"action\":\"chop\",\"profile\":\"use\",\"actorId\":\"farmer\",\"targetId\":\"apple\",\"actorScale\":1,\"targetScale\":1,\"clip\":\"chop\",\"tool\":\"axe\",\"hold\":\"swing\"}",
+            "intent": {
+              "action": "chop",
+              "profile": "use",
+              "actorId": "farmer",
+              "targetId": "apple",
+              "actorScale": 1,
+              "targetScale": 1,
+              "clip": "chop",
+              "tool": "axe",
+              "hold": "swing"
+            },
+            "pace": 1
           },
           "execution": "pass",
           "semantic": "unmeasured",
           "checks": [
             {
               "kind": "planner",
-              "expected": "blocked",
-              "actual": "blocked",
+              "expected": "ready",
+              "actual": "ready",
               "pass": true
             },
             {
               "kind": "phase",
-              "equals": "blocked",
-              "actual": "blocked",
+              "equals": "acting",
+              "actual": "acting",
+              "pass": true
+            },
+            {
+              "kind": "rendered",
+              "entities": [
+                "person",
+                "fruit"
+              ],
+              "actual": [
+                true,
+                true
+              ],
               "pass": true
             }
           ],
           "actual": {
-            "phase": "blocked",
-            "preparations": 0,
+            "phase": "acting",
+            "preparations": 1,
             "objects": {
               "person": {
                 "rendered": true,
@@ -4812,16 +4850,24 @@
                 "scale": 1
               },
               "axe": {
-                "rendered": true,
-                "scale": 1
+                "rendered": true
               }
             },
             "holding": null,
-            "geometry": null,
-            "pace": null,
+            "geometry": {
+              "status": "pass",
+              "reason": null,
+              "gapM": 0.11080660392907477,
+              "groundErrorM": 0.06640858314114821,
+              "attachmentDriftM": null,
+              "cycleDepthM": null,
+              "eventPhase": 0.15833333333333333,
+              "scope": "Contact/attachment and ground proxies only. No full-interaction score."
+            },
+            "pace": 1.0000000000000009,
             "replayedFall": false
           },
-          "goalAchieved": false,
+          "goalAchieved": true,
           "expectedSafetyBlock": false,
           "scope": "Gold-input controller/geometry execution, not language accuracy."
         }
@@ -5035,7 +5081,7 @@
           "planner": "ready",
           "resolvedPlan": {
             "status": "ready",
-            "key": "{\"action\":\"chop\",\"profile\":\"strike\",\"actorId\":\"farmer\",\"targetId\":\"oak_tree\",\"actorScale\":1,\"targetScale\":1,\"form\":\"summer\",\"tool\":\"axe\"}",
+            "key": "{\"action\":\"chop\",\"profile\":\"strike\",\"actorId\":\"farmer\",\"targetId\":\"oak_tree\",\"actorScale\":1,\"targetScale\":1,\"form\":\"summer\",\"tool\":\"axe\",\"hold\":\"swing\"}",
             "intent": {
               "action": "chop",
               "profile": "strike",
@@ -5044,7 +5090,8 @@
               "actorScale": 1,
               "targetScale": 1,
               "form": "summer",
-              "tool": "axe"
+              "tool": "axe",
+              "hold": "swing"
             },
             "pace": 1
           },
@@ -5225,7 +5272,7 @@
           "planner": "blocked",
           "resolvedPlan": {
             "status": "blocked",
-            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry, kick, punch, water, push, throw, give, hug, open."
+            "reason": "That interaction has no validated profile yet. Supported actions: chop, use, pick up, sit, carry, kick, punch, push, throw, give, hug, open."
           },
           "execution": "unsupported",
           "missing": [
@@ -5264,7 +5311,7 @@
           "planner": "blocked",
           "resolvedPlan": {
             "status": "blocked",
-            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry, kick, punch, water, push, throw, give, hug, open."
+            "reason": "That interaction has no validated profile yet. Supported actions: chop, use, pick up, sit, carry, kick, punch, push, throw, give, hug, open."
           },
           "execution": "unsupported",
           "missing": [
@@ -5316,7 +5363,7 @@
           "planner": "blocked",
           "resolvedPlan": {
             "status": "blocked",
-            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry, kick, punch, water, push, throw, give, hug, open."
+            "reason": "That interaction has no validated profile yet. Supported actions: chop, use, pick up, sit, carry, kick, punch, push, throw, give, hug, open."
           },
           "execution": "unsupported",
           "missing": [
@@ -5344,7 +5391,7 @@
           "planner": "blocked",
           "resolvedPlan": {
             "status": "blocked",
-            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry, kick, punch, water, push, throw, give, hug, open."
+            "reason": "That interaction has no validated profile yet. Supported actions: chop, use, pick up, sit, carry, kick, punch, push, throw, give, hug, open."
           },
           "execution": "unsupported",
           "missing": [
@@ -5374,7 +5421,7 @@
           "planner": "blocked",
           "resolvedPlan": {
             "status": "blocked",
-            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry, kick, punch, water, push, throw, give, hug, open."
+            "reason": "That interaction has no validated profile yet. Supported actions: chop, use, pick up, sit, carry, kick, punch, push, throw, give, hug, open."
           },
           "execution": "unsupported",
           "missing": [
@@ -5500,7 +5547,7 @@
           "planner": "blocked",
           "resolvedPlan": {
             "status": "blocked",
-            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry, kick, punch, water, push, throw, give, hug, open."
+            "reason": "That interaction has no validated profile yet. Supported actions: chop, use, pick up, sit, carry, kick, punch, push, throw, give, hug, open."
           },
           "execution": "unsupported",
           "missing": [
@@ -5549,7 +5596,7 @@
           "planner": "blocked",
           "resolvedPlan": {
             "status": "blocked",
-            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry, kick, punch, water, push, throw, give, hug, open."
+            "reason": "That interaction has no validated profile yet. Supported actions: chop, use, pick up, sit, carry, kick, punch, push, throw, give, hug, open."
           },
           "execution": "unsupported",
           "missing": [
@@ -5669,7 +5716,7 @@
           "planner": "blocked",
           "resolvedPlan": {
             "status": "blocked",
-            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry, kick, punch, water, push, throw, give, hug, open."
+            "reason": "That interaction has no validated profile yet. Supported actions: chop, use, pick up, sit, carry, kick, punch, push, throw, give, hug, open."
           },
           "execution": "unsupported",
           "missing": [
@@ -5856,7 +5903,7 @@
           "planner": "ready",
           "resolvedPlan": {
             "status": "ready",
-            "key": "{\"action\":\"chop\",\"profile\":\"strike\",\"actorId\":\"farmer\",\"targetId\":\"oak_tree\",\"actorScale\":1,\"targetScale\":1,\"form\":\"summer\",\"tool\":\"axe\"}",
+            "key": "{\"action\":\"chop\",\"profile\":\"strike\",\"actorId\":\"farmer\",\"targetId\":\"oak_tree\",\"actorScale\":1,\"targetScale\":1,\"form\":\"summer\",\"tool\":\"axe\",\"hold\":\"swing\"}",
             "intent": {
               "action": "chop",
               "profile": "strike",
@@ -5865,7 +5912,8 @@
               "actorScale": 1,
               "targetScale": 1,
               "form": "summer",
-              "tool": "axe"
+              "tool": "axe",
+              "hold": "swing"
             },
             "pace": 1
           },
@@ -5911,7 +5959,7 @@
             "holding": null,
             "geometry": {
               "status": "pass",
-              "gapM": 8.015548823677527e-16,
+              "gapM": 9.053594779595603e-16,
               "cycleDepthM": 0,
               "groundErrorM": null,
               "attachmentDriftM": null,
@@ -5988,7 +6036,7 @@
           "planner": "blocked",
           "resolvedPlan": {
             "status": "blocked",
-            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry, kick, punch, water, push, throw, give, hug, open."
+            "reason": "That interaction has no validated profile yet. Supported actions: chop, use, pick up, sit, carry, kick, punch, push, throw, give, hug, open."
           },
           "execution": "unsupported",
           "missing": [
@@ -6017,7 +6065,7 @@
           "planner": "blocked",
           "resolvedPlan": {
             "status": "blocked",
-            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry, kick, punch, water, push, throw, give, hug, open."
+            "reason": "That interaction has no validated profile yet. Supported actions: chop, use, pick up, sit, carry, kick, punch, push, throw, give, hug, open."
           },
           "execution": "unsupported",
           "missing": [
@@ -6056,7 +6104,7 @@
           "planner": "blocked",
           "resolvedPlan": {
             "status": "blocked",
-            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry, kick, punch, water, push, throw, give, hug, open."
+            "reason": "That interaction has no validated profile yet. Supported actions: chop, use, pick up, sit, carry, kick, punch, push, throw, give, hug, open."
           },
           "execution": "unsupported",
           "missing": [

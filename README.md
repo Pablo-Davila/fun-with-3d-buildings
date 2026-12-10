@@ -24,7 +24,7 @@ Hosted version: https://fun-with-3d-buildings-navigation.vercel.app
 | Jev decides                                          | Code works out                                      |
 | ---------------------------------------------------- | --------------------------------------------------- |
 | Who and what is in the scene, how many and how big   | Which model files to load, and when                 |
-| What each one does, to whom, with what               | How hands, feet and objects meet                    |
+| What each one does, to whom, with what, held how     | How hands, feet and objects meet                    |
 | Who faces, follows or stands by whom                 | Exact spots, clear of each other                    |
 | How they get there (walk, run, sneak…) and how fast  | The route, round anything in the way                |
 | Whom the story is about at this moment               | The camera: one medium shot, from the clearest side |
@@ -89,7 +89,7 @@ You need Node 22.12 or later.
 
 - Only the catalog's models can appear. A note says when a page names something it lacks.
 - There are no indoor places: a scene in a room stands on blank paper.
-- One object interaction (chop, give, sit…) plays at a time, and a page has at most 12 steps.
+- One object interaction (chop, give, sit, use…) plays at a time, and a page has at most 12 steps.
 - Jev sees the most recent 6,000 characters of earlier pages.
 
 ## Commands
