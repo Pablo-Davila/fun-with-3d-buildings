@@ -36,7 +36,8 @@ import {
 import { createStoryAgent } from '../interaction/story-agent.js';
 import { prepareWork } from '../interaction/prepare-work.js';
 import { loadFile, download } from '../stage/subject.js';
-import { storySceneBody, workParticipants } from './story-work.js';
+import { startSpan } from './trace.js';
+import { singlesOut, storySceneBody, workParticipants } from './story-work.js';
 
 const DEBOUNCE_MS = 750;
 // Longest wait (ms) for frames to settle once the stage is ready.
@@ -71,8 +72,10 @@ statsToggle.addEventListener('click', () => {
   statsToggle.setAttribute('aria-pressed', on);
   stats.dom.style.display = on ? '' : 'none';
 });
+let frames = 0; // drawn so far
 (function count() {
   stats.update();
+  frames++;
   requestAnimationFrame(count);
 })();
 const stage = await createStage(document.querySelector('#stage'));
@@ -210,7 +213,11 @@ function show(saved, preserveLayout = false, work = null) {
   return pager.show(index, () => {
     const begun = work?.key === workAgent.plan?.key && workAgent.progress?.begun,
       waits = work?.status === 'ready' && work.intent.profile !== 'world' && !begun;
-    stage.apply(plan, { story, index }, { preserveLayout, intent: waits ? work.intent : null });
+    stage.apply(
+      plan,
+      { story, index },
+      { preserveLayout, intent: waits ? work.intent : null, takes: singlesOut(work) ? work.intent : null },
+    );
   });
 }
 
@@ -320,10 +327,11 @@ const wanted = next => {
 };
 
 // POSTs JSON to the server and returns its JSON reply, or throws the server's error.
-async function post(url, body, signal) {
+// span: the part of the page's trace the request belongs to.
+async function post(url, body, { signal, span }) {
   const response = await fetch(url, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...span.headers },
     body: JSON.stringify(body),
     signal,
   });
@@ -352,11 +360,14 @@ async function evaluate(next) {
   running = next;
   stopPlayback();
   const controller = new AbortController();
-  liveRun = { next, controller };
   const run = startRun(next, controller.signal);
+  liveRun = { next, controller, run };
   try {
     const progress = beginPage(run);
-    if (!progress.page) return finishUnchanged(run);
+    if (!progress.page) {
+      endTrace(run);
+      return finishUnchanged(run);
+    }
     run.note('LLM expanding…');
     run.expansion = await post(
       '/api/expand',
@@ -367,18 +378,20 @@ async function evaluate(next) {
         completed: sequenceState.completed,
         world: sequenceState.snapshot(run.plan),
       },
-      run.signal,
+      { signal: run.signal, span: run.span },
     );
     if (run.expansion.output)
       await playSentences(
         run.expansion.output,
         async (sentence, { index, total }) => {
           run.note(`Step ${index + 1}/${total} · Jev: ${sentence}`);
+          run.step = startStep(run, sentence, index);
           const step = await decideStep(run, progress, sentence, index);
           await stageStep(run, step);
           run.note(`Step ${index + 1}/${total} · Playing: ${sentence}`);
           await waitForPlayed(run, step);
           recordStep(run, step);
+          run.step.end();
         },
         run.signal,
       );
@@ -386,8 +399,10 @@ async function evaluate(next) {
     drawn = { ...drawn, ...next };
     run.log.push(`${run.trace.length} ${run.trace.length === 1 ? 'step' : 'steps'} played`);
     setStatus('done', run.elapsed(), run.log);
+    endTrace(run);
   } catch (error) {
     if (!run.signal.aborted) failRun(run, error);
+    endTrace(run, error);
   } finally {
     if (liveRun?.controller === controller) liveRun = null;
     inFlight = false;
@@ -422,6 +437,11 @@ function startRun(next, signal) {
     beats: !next.redraw && sameJob(drawn, next) ? [...(drawn.beats ?? [])] : [],
     expansion: null,
     report: null,
+    span: startSpan('page ' + (next.index + 1), {
+      session: (story.id ??= newStoryId()),
+      input: { page: next.text, story: next.story, newScene: next.newScene, redraw: Boolean(next.redraw) },
+    }),
+    step: null, // the step's part of the trace
     // Each update goes under the status's toggle; the status itself shows only the time taken.
     note: text => {
       log.push(text);
@@ -429,6 +449,55 @@ function startRun(next, signal) {
     },
   };
 }
+
+/*
+ * The page's Langfuse trace (trace.js). Each step tells what was decided (its plan and action) and how that played:
+ * the fit, who ended where, the camera and the frame rate.
+ */
+function startStep(run, sentence, index) {
+  const span = run.span.step('step ' + (index + 1), {
+      input: { sentence, before: run.plan && { subjects: run.plan.subjects, world: sequenceState.snapshot(run.plan) } },
+    }),
+    since = { frames, time: performance.now() };
+  return {
+    ...span,
+    work: null,
+    end(error) {
+      const { plan, signal } = run,
+        entry = run.trace.at(-1),
+        { intent, result } = { intent: workAgent.intent, result: workAgent.state.result };
+      span.end({
+        ...(error && (signal.aborted ? { cancelled: true } : { error: error.message })),
+        output: {
+          action: this.work,
+          plan,
+          played: entry?.sentence === sentence ? entry : null,
+        },
+        metadata: {
+          seconds: (performance.now() - since.time) / 1000,
+          fps: Math.round((1000 * (frames - since.frames)) / (performance.now() - since.time)),
+          fit: intent && this.work?.status === 'ready' ? { phase: workAgent.state.phase, ...result } : null,
+        },
+      });
+    },
+  };
+}
+function endTrace(run, error) {
+  run.step?.end(error);
+  run.span.end({
+    ...(error && (run.signal.aborted ? { cancelled: true } : { error: error.message })),
+    output: {
+      outcome: !error ? 'done' : run.signal.aborted ? 'cancelled' : 'failed',
+      steps: run.trace.map(({ sentence, action, status, elapsedMs }) => ({ sentence, action, status, elapsedMs })),
+    },
+    metadata: { draft: !pages()[run.next.index], log: run.log, browser: navigator.userAgent },
+  });
+}
+addEventListener('pagehide', () => {
+  if (!liveRun) return;
+  liveRun.controller.abort();
+  endTrace(liveRun.run, Error('The tab was closed.'));
+});
 
 // Where the page picks up (pageProgress): its first step, or after the steps already played.
 function beginPage(run) {
@@ -480,7 +549,7 @@ async function decideStep(run, progress, sentence, index) {
       pageRequest: next.text,
       world: sequenceState.snapshot(run.plan),
     },
-    signal,
+    { signal, span: run.step },
   );
   signal.throwIfAborted();
   const stepAnswers = currentStepAnswers(run.plan, body.answers);
@@ -503,6 +572,7 @@ async function decideStep(run, progress, sentence, index) {
   )
     work = { status: 'none', reason: 'The movement controller carries the already-held item.' };
   run.plan = applyAction(applyTransport(plan, work), work);
+  run.step.work = work;
   if (work.status === 'blocked') {
     const sequence = [...run.trace, { sentence, status: 'blocked', work }];
     panel.render({ ...body, expansion: run.expansion, sequence }, run.plan, performance.now() - run.started);

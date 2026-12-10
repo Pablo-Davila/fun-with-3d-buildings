@@ -14,6 +14,8 @@ Run `npm start` and open http://127.0.0.1:4173/labs.
 
 The commands run offline on the real models and write to `results/`.
 
+`npm run lab:pages` is the one evaluation of the whole pipeline: it draws 43 pages (`specs/pages.js`) with the live LLM and Jev, checks who is there and how many, the place, light, weather, actions, what is held and what is lit, and says which pages got better or worse since the last run saved. It uses Jev credit (about 1M tokens) and draws nothing on screen. Add a page to it when one goes wrong in the app.
+
 ```
 pages/    the lab pages (views.js draws their 3D views in the storybook's pencil style)
 images/   the drawings on the labs' home page
@@ -56,5 +58,5 @@ test/     tests of the labs, part of npm test
 - They measure contact, not whether an interaction looks right. Fingers, full body collisions and timing are not checked.
 - A fitted gap is near zero by construction, so the other checks matter more.
 - Cases were visible during development: this is not a held-out benchmark.
-- The offline scene evaluation starts from the correct answers, so it doesn't test Jev. The page's live button does, for one story at a time, and sends Jev only the text.
+- The offline scene evaluation starts from the correct answers, so it doesn't test Jev. `npm run lab:pages` does; so does the page's live button, for one story at a time.
 - Results depend on the models. Run the commands again after replacing one.

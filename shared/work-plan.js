@@ -23,12 +23,19 @@ const band = answer => {
   const score = answer?.score;
   return WORK_REACH[Number.isFinite(score) ? Math.max(0, Math.min(4, Math.round(score))) : 2];
 };
+// The interaction someone starts, as Jev answers. Giving hands a thing over, so one that names only someone living (the
+// sheep fed, with no food or receiver named) is done to them.
+function workOf(id, answers) {
+  const work = answers[id + '.work']?.choice;
+  if (work !== 'give' || (answers[id + '.work_destination']?.choice ?? 'none') !== 'none') return work;
+  return byId.get(answers[id + '.work_target']?.choice)?.clips ? 'use' : work;
+}
 /*
  * What someone does with their hands, as Jev answers: the object they use (`tool`, none for bare hands), how it is
  * `hold`, and the movement (`clip`). Null if they do no such thing.
  */
 export function handiwork(id, answers) {
-  if (!['chop', 'use'].includes(answers[id + '.work']?.choice)) return null;
+  if (!['chop', 'use'].includes(workOf(id, answers))) return null;
   const actor = answers['sequence.actor'];
   if (actor && actor.choice !== id) return null;
   const tool = answers[id + '.work_tool']?.choice,
@@ -41,7 +48,7 @@ export function handiwork(id, answers) {
   };
 }
 const bad = reason => ({ status: 'blocked', reason });
-const one = subject => subject?.count === 1 && Number.isFinite(subject.scale) && subject.scale > 0;
+const sized = subject => Number.isFinite(subject?.scale) && subject.scale > 0;
 // holding: who holds what ({ item: holder }). felled: the tree lying down on stage, the only one that can stand up.
 export function compileWorkPlan(scene, answers, { holding = {}, felled = null } = {}) {
   const people = scene.subjects.filter(
@@ -52,9 +59,8 @@ export function compileWorkPlan(scene, answers, { holding = {}, felled = null } 
   const trees = scene.subjects.filter(p => byId.get(p.id)?.category === 'plants/trees');
   const fallen = trees.filter(p => readAssetStates(byId.get(p.id), answers).posture === 'fallen');
   function treePlan(tree, posture) {
-    if (tree.count !== 1) return bad('This prototype changes the posture of one tree instance at a time.');
     const def = byId.get(tree.id),
-      actor = people.length === 1 && people[0].count === 1 ? people[0] : null;
+      actor = people.length === 1 ? people[0] : null;
     if (!Number.isFinite(tree.scale) || tree.scale <= 0 || (def.forms && !Object.hasOwn(def.forms, tree.form)))
       return bad('The tree size or form is invalid.');
     if (actor && (!Number.isFinite(actor.scale) || actor.scale <= 0)) return bad('The actor size is invalid.');
@@ -80,8 +86,8 @@ export function compileWorkPlan(scene, answers, { holding = {}, felled = null } 
     const actor = requests[0],
       action = answers[actor.id + '.work'].choice,
       targetId = answers[actor.id + '.work_target']?.choice;
-    if (action === 'create' && !scene.subjects.some(p => p.id === targetId && p.count === 1))
-      return bad('Conjuring requires one identifiable catalog object.');
+    if (action === 'create' && !scene.subjects.some(p => p.id === targetId))
+      return bad('Conjuring requires an identifiable catalog object.');
     return { status: 'control', intent: { actorId: actor.id, action, targetId } };
   }
   // Sitting on the ground needs no seat; sitting on a chair still fails without one.
@@ -124,7 +130,7 @@ export function compileWorkPlan(scene, answers, { holding = {}, felled = null } 
   if (requests.length > 1 && !sitters.length)
     return bad('This prototype executes one object interaction at a time, or several people sitting on one seat.');
   const actor = requests[0],
-    action = answers[actor.id + '.work'].choice,
+    action = workOf(actor.id, answers),
     hands = handiwork(actor.id, answers);
   let profile = Object.hasOwn(profiles, action) ? profiles[action] : null;
   if (!profile)
@@ -140,18 +146,14 @@ export function compileWorkPlan(scene, answers, { holding = {}, felled = null } 
   const target = scene.subjects.find(p => p.id === targetId),
     def = byId.get(targetId);
   // With nothing to do it to (sweeping, looking through binoculars), they do it where they are.
-  if (hands && (!target || targetId === hands.tool) && actor.count === 1)
+  if (hands && (!target || targetId === hands.tool))
     return { status: 'none', reason: 'Done where they are.', uses: { actorId: actor.id, ...hands } };
   // Only a tree is struck with a tool to fell it.
   if (profile === 'strike' && (def?.category !== 'plants/trees' || !hands.tool)) profile = 'use';
   if (!target || !def || target.id === actor.id) return bad('The requested target is missing or ambiguous.');
-  // Sitters spread over several copies of the seat (two men on two chairs), never fewer sitters than seats.
-  const seats =
-    sitters.length && Number.isInteger(target.count) && target.count > 1 && target.count <= seated.length
-      ? target.count
-      : 1;
-  if ((actor.count !== 1 && !sitters.length) || target.count !== seats)
-    return bad('Actor and target must each resolve to one instance.');
+  // Sitters spread over several copies of the seat (two men on two chairs), as many as there are sitters. Any other
+  // action is done by one to one; the rest of a group stay as they are (client/stage/groups.js).
+  const seats = sitters.length ? Math.max(1, Math.min(target.count, seated.length)) : 1;
   if (![actor.scale, target.scale, actor.pace].every(v => Number.isFinite(v) && v > 0))
     return bad('The planned sizes or pace are invalid.');
   if (profile === 'support' && def.category !== 'objects/furniture/seating')
@@ -160,22 +162,23 @@ export function compileWorkPlan(scene, answers, { holding = {}, felled = null } 
     return bad('The requested target form is not in the catalog.');
   const { tool, hold, clip } = INTERACTION_PROFILES[profile]?.tool ? hands : {};
   const toolScale = scene.subjects.find(p => p.id === tool)?.scale ?? 1;
-  // The named surface, if it is one model in the scene; otherwise the ground.
+  // The named surface, if it is in the scene; otherwise the ground.
   const support = answers[actor.id + '.work_support']?.choice ?? 'ground';
   const surface = scene.subjects.find(p => p.id === support);
   const pedestal =
-    (profile === 'grasp' || profile === 'carry') && support !== 'ground' && one(surface) ? support : null;
+    (profile === 'grasp' || profile === 'carry') && support !== 'ground' && sized(surface) ? support : null;
   const named = answers[actor.id + '.work_destination']?.choice ?? 'none';
   let place = scene.subjects.find(p => p.id === named);
   const sends = ['carry', 'kick', 'punch', 'push', 'throw', 'give'].includes(profile);
   // "Carries it to a table" is sometimes answered as where the object rests: that is the end, unless it
   // starts there.
-  if ((profile === 'carry' || profile === 'give') && !(named !== targetId && named !== actor.id && one(place))) {
+  if ((profile === 'carry' || profile === 'give') && !(named !== targetId && named !== actor.id && sized(place))) {
     const resting = answers[targetId + '.on']?.choice;
     const end = scene.subjects.find(p => p.id === resting);
-    if (resting && resting !== support && resting !== targetId && resting !== actor.id && one(end)) place = end;
+    if (resting && resting !== support && resting !== targetId && resting !== actor.id && sized(end)) place = end;
   }
-  const destination = sends && place && place.id !== targetId && place.id !== actor.id && one(place) ? place.id : null;
+  const destination =
+    sends && place && place.id !== targetId && place.id !== actor.id && sized(place) ? place.id : null;
   const reach = band(answers[actor.id + '.work_distance']);
   const height = answers[actor.id + '.work_height']?.choice;
   const bearing = answers[actor.id + '.work_bearing']?.choice;

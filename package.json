@@ -10,13 +10,15 @@
     "assets": "node scripts/fetch-assets.js && node scripts/leaf-atlases.js && node scripts/asset-docs.js",
     "atlases": "node scripts/leaf-atlases.js",
     "probe": "node scripts/probe.js",
+    "traces": "node scripts/traces.js",
     "docs": "node scripts/asset-docs.js",
     "sit:matrix": "node scripts/sit-matrix.js",
     "lab:contact": "node labs/scripts/contact-probe.js",
     "lab:audit": "node labs/scripts/interaction-audit.js",
     "lab:interactions": "node labs/scripts/interaction-evaluate.js",
     "lab:profiles": "node labs/scripts/profile-probe.js",
-    "lab:scenes": "node labs/scripts/scene-evaluate.js"
+    "lab:scenes": "node labs/scripts/scene-evaluate.js",
+    "lab:pages": "node labs/scripts/page-evaluate.js"
   },
   "author": "",
   "license": "ISC",

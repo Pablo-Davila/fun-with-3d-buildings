@@ -5020,10 +5020,22 @@
         {
           "beatId": "left",
           "text": "A farmer chops the oak on the left and leaves the other oak untouched.",
-          "planner": "blocked",
+          "planner": "ready",
           "resolvedPlan": {
-            "status": "blocked",
-            "reason": "Actor and target must each resolve to one instance."
+            "status": "ready",
+            "key": "{\"action\":\"chop\",\"profile\":\"strike\",\"actorId\":\"farmer\",\"targetId\":\"oak_tree\",\"actorScale\":1,\"targetScale\":1,\"form\":\"summer\",\"tool\":\"axe\",\"hold\":\"swing\"}",
+            "intent": {
+              "action": "chop",
+              "profile": "strike",
+              "actorId": "farmer",
+              "targetId": "oak_tree",
+              "actorScale": 1,
+              "targetScale": 1,
+              "form": "summer",
+              "tool": "axe",
+              "hold": "swing"
+            },
+            "pace": 1
           },
           "execution": "unsupported",
           "missing": [

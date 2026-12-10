@@ -58,7 +58,6 @@ function record(subject) {
     n = 0;
   subject.root.traverse(node => node.matrixWorld.elements.forEach((e, i) => (world += e * ((n++ % 97) + i + 1))));
   const state = JSON.parse(JSON.stringify(subject.state, (k, v) => (typeof v === 'number' ? round(v) : v)));
-  delete state.color;
   return {
     world: round(world),
     state,

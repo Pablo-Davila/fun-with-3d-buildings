@@ -11,8 +11,12 @@ export function storySceneBody(next, previous) {
     built: previous.build != null,
     work: true,
     roles: previous.roles ?? {},
+    counts: previous.counts ?? {},
   };
 }
+
+// Whether a step's work is done by or to so many of a group, not all of it (groups.js).
+export const singlesOut = work => work?.status === 'ready' || work?.intent?.action === 'put_down';
 
 // The catalog models a fitted interaction draws itself, so the stage hides its own copies.
 export function workParticipants(intent) {

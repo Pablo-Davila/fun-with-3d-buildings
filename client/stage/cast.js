@@ -1,9 +1,10 @@
 import * as THREE from 'three/webgpu';
-import { byId, gaitsOf, idleOf } from '../../shared/catalog/index.js';
+import { gaitsOf, idleOf } from '../../shared/catalog/index.js';
 import { Subject, trackRadius } from './subject.js';
 import { avoidFreeTravel } from './navigation.js';
 import { updateInteractions } from './movement.js';
 import { keepFacing, standing } from './facing.js';
+import { createGroups, modelOf, restOf } from './groups.js';
 import { continuingParticipants, layoutSubjects, rideAlong } from './layout.js';
 
 // How deep water a floating model needs: this share of its height, within these metres.
@@ -46,6 +47,7 @@ export function createCast({ scene, place, subjects, work, compile }) {
     action = null, // the fitted action still to come ({ actors, others })
     aside = null, // who stands aside rather than doing an interaction that failed, and beside what
     placedFor = -1; // the place's version when the cast was last laid out
+  const groups = createGroups();
   const joining = new Set(), // newcomers, who appear at their place rather than easing to it, until all have loaded
     retiring = [], // old forms shrinking away
     loading = new Set(); // stops a second load of the same thing
@@ -58,7 +60,7 @@ export function createCast({ scene, place, subjects, work, compile }) {
   function awaiting(p) {
     const acts = action?.actors.includes(p.id);
     if (!acts && !action?.others.includes(p.id)) return p;
-    const def = byId.get(p.id),
+    const def = modelOf(p.id),
       idle = idleOf(def),
       { interaction, on, by, ...rest } = p,
       rises = on && !p.passenger && (action.others.includes(on) || p.clips?.sit > 0.5),
@@ -88,7 +90,7 @@ export function createCast({ scene, place, subjects, work, compile }) {
 
   // Loads a subject, or a new form of one on stage, which then replaces the old form as it shrinks away.
   async function add(subjectPlan) {
-    const def = byId.get(subjectPlan.id),
+    const def = modelOf(subjectPlan.id),
       key = def.id + ':' + (subjectPlan.form ?? '');
     if (loading.has(key)) return;
     loading.add(key);
@@ -145,6 +147,7 @@ export function createCast({ scene, place, subjects, work, compile }) {
         ? null
         : place.settle(subject.home.x, subject.home.z, { floats, draft: draft(subject.footprint.height) });
       if (spot) subject.home.set(spot.x, 0, spot.z);
+      if (!pinned || subject.formation === undefined) subject.formation = subject.heading;
       subject.root.position.y = spot ? spot.y : place.heightAt(subject.home.x, subject.home.z);
       subject.onWater = floats && Boolean(spot);
       subject.onSea = subject.onWater && place.seaAt(spot.x, spot.z);
@@ -188,6 +191,24 @@ export function createCast({ scene, place, subjects, work, compile }) {
     return null;
   }
 
+  // Parts those singled out of a group on stage from the rest of it: the nearest to the one they have to do with, or
+  // if that one is not there yet, to the viewer.
+  function separate({ id, copies }, takes) {
+    const rest = restOf(id),
+      subject = subjects.get(id);
+    if (!copies || !subject || subject.leaving || subjects.has(rest) || subject.instances.length <= copies) return;
+    const { actorId, targetId } = takes ?? {},
+      other = subjects.get(id === actorId ? targetId : actorId),
+      to = other && other !== subject ? standing(other) : null,
+      { front } = ground;
+    const part = subject.split(copies, modelOf(rest), ({ x, z }) =>
+      to ? Math.hypot(x - to.x, z - to.z) : -(x * Math.sin(front) + z * Math.cos(front)),
+    );
+    part.root.visible = subject.root.visible;
+    subjects.set(rest, part);
+    scene.add(part.root);
+  }
+
   // Gives everyone their plan again, once what it depends on has changed.
   function follow() {
     for (const p of plan?.subjects ?? []) subjects.get(p.id)?.setPlan(planOf(p));
@@ -201,8 +222,13 @@ export function createCast({ scene, place, subjects, work, compile }) {
       return order.every(id => subjects.get(id) !== null);
     },
     // Takes a page's plan. samePage: a later moment of the page shown; preserveLayout: everyone keeps their spot;
-    // intent: the fitted action about to be mounted, if any.
-    show(next, { samePage, preserveLayout, intent = null }) {
+    // intent: the fitted action about to be mounted, if any; takes: the action some of a group are singled out for.
+    show(page, { samePage, preserveLayout, intent = null, takes = intent }) {
+      const next = {
+        ...page,
+        subjects: groups(page.subjects, { intent: takes, held: Object.keys(work.carried), keep: preserveLayout }),
+      };
+      if (preserveLayout) for (const p of next.subjects) separate(p, takes);
       if (!samePage) for (const subject of subjects.values()) if (subject) subject.interaction = null;
       anchors = preserveLayout
         ? new Set(subjects.keys())

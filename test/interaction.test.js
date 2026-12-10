@@ -18,7 +18,7 @@ const relation = (kind = 'approach', target = 'horse') => ({
 });
 const base = () => ({ ...present('fox', 'horse'), ...relation() });
 
-test('interaction plans accept valid links and reject missing, ambiguous, elevated and cyclic targets', () => {
+test('interaction plans accept valid links and reject missing, elevated and cyclic targets', () => {
   assert.deepEqual(interpret(base()).subjects.find(s => s.id === 'fox').interaction, {
     kind: 'approach',
     target: 'horse',
@@ -33,8 +33,6 @@ test('interaction plans accept valid links and reject missing, ambiguous, elevat
     relation('approach', 'fox'),
     relation('follow', 'dragon'),
     { 'horse.present': { noul: 0 } },
-    { 'fox.count': choice(2) },
-    { 'horse.count': choice(2) },
     { ...present('parrot'), ...relation('follow', 'parrot') },
     { 'horse.interaction': choice('follow'), 'horse.target': choice('fox') },
   ];
@@ -43,6 +41,12 @@ test('interaction plans accept valid links and reject missing, ambiguous, elevat
       interpret({ ...base(), ...patch }).subjects.find(s => s.id === 'fox').interaction,
       undefined,
       JSON.stringify(patch),
+    );
+  for (const id of ['fox', 'horse'])
+    assert.ok(
+      interpret({ ...base(), [id + '.count']: { type: 'number', number: 12 } }).subjects.find(s => s.id === 'fox')
+        .interaction,
+      'a group goes, or is gone to, as one',
     );
   const ordinary = interpret(present('fox', 'horse'));
   assert.ok(ordinary.subjects.every(s => !s.interaction));

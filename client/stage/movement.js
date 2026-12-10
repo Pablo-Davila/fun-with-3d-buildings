@@ -10,18 +10,20 @@ const turnShare = dt => 1 - Math.exp(-8 * dt);
 const paceToward = (maximum, left, turn) =>
   maximum * Math.min(1, Math.max(0.3, left / 0.6)) * Math.max(0, Math.cos(turn));
 const angle = delta => Math.atan2(Math.sin(delta), Math.cos(delta));
-const position = subject => subject.instances[0]?.pivot.position ?? subject.home;
+const position = subject => subject.middle;
 const radius = subject => Math.hypot(subject.footprint.width, subject.footprint.depth) / 2;
 
 // How far apart their middles are once one has walked up to the other.
 export const meetingDistance = (subject, target) => radius(subject) + radius(target) + 0.25;
 
-// Within this of its spot (metres, radians), an errand is done. One that can't get nearer for STUCK seconds (moving
-// slower than CRAWL, metres a second) is done where it is.
+// Within this of its spot (metres, radians), an errand is done. One that gets no nearer for STUCK seconds standing
+// still (slower than CRAWL, metres a second) is done where it is; walking, perhaps the long way round, counts DETOUR as
+// much.
 const THERE = 0.03,
   TURNED = 0.05,
   STUCK = 1.5,
-  CRAWL = 0.05;
+  CRAWL = 0.05,
+  DETOUR = 0.15;
 
 // Whether a subject can go somewhere by itself: not a thing, one on a loop in the air, or one something carries.
 export const canGo = s =>
@@ -83,7 +85,9 @@ export function updateInteractions(subjects, dt, stage) {
       control.moving = error > THERE;
       let heading = errand.yaw;
       if (control.moving) {
-        const obstacles = clearOfSpot(navigationObstacles(live, id, null, stage.navigationIgnore), errand, radius),
+        // One in the middle of others may squeeze out, as it may squeeze in to its spot.
+        const around = navigationObstacles(live, id, null, stage.navigationIgnore),
+          obstacles = [errand, p].reduce((left, spot) => clearOfSpot(left, spot, radius), around),
           to = routeWaypoint(p, errand, obstacles, radius, (control.route ??= {})),
           way = Math.hypot(to.x - p.x, to.z - p.z);
         if (way > 1e-6) heading = Math.atan2(to.x - p.x, to.z - p.z);
@@ -94,7 +98,10 @@ export function updateInteractions(subjects, dt, stage) {
       }
       const left = Math.abs(angle(heading - yaw));
       yaw += angle(heading - yaw) * turnShare(dt);
-      control.stuck = control.moving && speed < CRAWL && left < TURNED ? (control.stuck ?? 0) + dt : 0;
+      const still = speed < CRAWL && left < TURNED,
+        nearer = !(error > (control.nearest ?? Infinity) - THERE);
+      if (nearer) control.nearest = error;
+      control.stuck = control.moving && !nearer ? (control.stuck ?? 0) + (still ? 1 : DETOUR) * dt : 0;
       control.arrived = control.stuck > STUCK || (!control.moving && left < TURNED);
     } else if (q && target && gait && idle) {
       const dx = q.x - p.x,

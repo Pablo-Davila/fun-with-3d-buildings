@@ -8,7 +8,10 @@
  for each step:
    step text ─────── /api/scene ──────► scene-decision.js ──────────► Jev
                                         1–4 rounds of typed questions
-   answers → plan                       (shared/questions.js)
+                                        (shared/questions.js)
+                                        count-cast.js ──────────────► the same LLM
+                                        how many of each
+   answers → plan
      interpret.js       what Jev's answers mean
      continueScene      what this step changes
      compileWorkPlan    the interaction, if any
@@ -18,7 +21,7 @@
 
 ## The model decides
 
-- Every choice about a scene is a Jev answer: the cast, place, light, weather and actions. What the text doesn't say, Jev infers from it.
+- Every choice about a scene is a Jev answer: the cast, place, light, weather and actions. Only how many there are of each is counted by the LLM, since Jev can't answer with a number of its own. What the text doesn't say is inferred from it.
 - Code defines what an answer looks like ("dark" is a moon and a dim blue light). It never decides what appears: no "if rain, then puddles".
 - When a scene is wrong, fix the question, `STATE_TASK`, the order of the requests, the model or the asset. Don't add a special case.
 
@@ -34,6 +37,7 @@ A page often tells several actions, and one scene can't show them all. So a smal
 > 4. The girl picks up the pear.
 
 - It is given the earlier pages, the steps already played and the world now: who is there, and who holds, sits on or rides what (`shared/sequence-state.js`).
+- A group stays together, with its number ("six goats").
 - It adds no object, tool or place the page doesn't mention: what an action is done with is Jev's answer.
 - Words added to a page already drawn are expanded on their own, so the scene continues. Any other change plays the page again from its start.
 - One page is drawn at a time; others wait. Changing the text cancels the steps left to play.
@@ -50,6 +54,7 @@ Each step is one `/api/scene` request. The server asks Jev in rounds, each depen
 | 4     | Details of newcomers, and how everyone else relates to them              | Someone or something arrives                  |
 
 - A step that brings a new place and cast takes all four: about 180 questions, 19,000 tokens and 0.4 s.
+- **How many** there are of each is counted at the same time as round 4 (`server/count-cast.js`), by the LLM that splits the pages: any whole number from 1 to 40. For "a flock" or "some", it picks what an illustrator would draw. It reads the whole page with the step, so a number counts whichever step it lands in. Newcomers are counted, and those on stage only when Jev says the step changes their number.
 - Guidance that many questions share is sent once, as `STATE_TASK`.
 - `npm run probe -- "text"` prints the steps, the rounds and the resulting plan.
 
@@ -74,19 +79,19 @@ Also:
 
 Asked of each subject on stage, where it applies:
 
-| Questions                                 | Control                                                                  |
-| ----------------------------------------- | ------------------------------------------------------------------------ |
-| `count`, `size`, `form`                   | How many, how big (0.35–2.8× real size), which version (summer, autumn…) |
-| `side`, `depth`                           | Where in the picture                                                     |
-| `on`, `by`, `by_side`                     | Its place relative to another subject; answers under 0.5 place nothing   |
-| `facing`, `facing_how`                    | What it faces: another subject (toward, with, away) or a direction       |
-| `motion`, `posture`                       | The clip played, sitting or standing on something                        |
-| `pace`, `travel`                          | Speed (0.4–1.6×), and whether it moves through the scene                 |
-| `interaction`, `target`                   | Going up to someone, or following them                                   |
-| `gait`                                    | How it goes to someone or something: walking, running, sneaking…         |
-| `work`, `holding`, `work_*`               | An object interaction: what, with what, held how, from where, to where   |
-| `light`, `emit`                           | Light, smoke, sparks, sparkles or bubbles it gives off                   |
-| `spin`, `rock`, `afloat`, `state.posture` | Fan blades, a rocking chair, a boat on water, a fallen tree              |
+| Questions                                 | Control                                                                |
+| ----------------------------------------- | ---------------------------------------------------------------------- |
+| `size`, `form`                            | How big (0.35–2.8× real size), which version (summer, autumn…)         |
+| `side`, `depth`                           | Where in the picture                                                   |
+| `on`, `by`, `by_side`                     | Its place relative to another subject; answers under 0.5 place nothing |
+| `facing`, `facing_how`                    | What it faces: another subject (toward, with, away) or a direction     |
+| `motion`, `posture`                       | The clip played, sitting or standing on something                      |
+| `pace`, `travel`                          | Speed (0.4–1.6×), and whether it moves through the scene               |
+| `interaction`, `target`                   | Going up to someone, or following them                                 |
+| `gait`                                    | How it goes to someone or something: walking, running, sneaking…       |
+| `work`, `holding`, `work_*`               | An object interaction: what, with what, held how, from where, to where |
+| `light`, `emit`                           | Light, smoke, sparks, sparkles or bubbles it gives off                 |
+| `spin`, `rock`, `afloat`, `state.posture` | Fan blades, a rocking chair, a boat on water, a fallen tree            |
 
 The scene's own questions are in [SCENERY.md](SCENERY.md). Some things need no question: plants sway in the wind, butterflies flap, and the wall clock shows the time.
 
@@ -114,7 +119,11 @@ One set of relations (`shared/facing.js`) covers every sentence: _toward_ someth
 - **Going to another,** they start a short walk apart. Those who move together stay side by side.
 - **Before a contact action,** whoever does it goes to where it starts, round what is in the way, and a person or animal it is done to turns to them if need be. Every walk is the same code (`client/stage/movement.js`), at Jev's `gait` and `pace`.
 
-The camera frames the main subject with everyone it has to do with. Its side is chosen last (`client/stage/viewpoint.js`), for where the step takes them: every angle is scored by whose faces show, who hides whom, and how near it is to the picture's front. It is chosen again only when a step, the cast or an interaction changes, and moves only for a clearly better view.
+**Groups.** Several of one model are one subject, which walks, turns and is walked up to as one (each turns on the spot). When an action needs only one of them, the nearest takes part and the rest go on as they were, until the story has the whole group do something else (`client/stage/groups.js`). Several sitting down take a seat each, or share one.
+
+**Riding.** A model with `passengers` in the catalog (horses, camels, donkeys, boats and ships) has seats. Whoever boards it, or is simply on it, takes one and goes where it goes (`client/stage/riding.js`). A rider's legs reach round the animal's back, however wide; on a deck they stand. Anything else set on another shares its broadest surface.
+
+The camera frames the main subject with everyone it has to do with. Its side is chosen last (`client/stage/viewpoint.js`), for where the step takes them: every angle is scored by whose faces show, who hides whom, and how near it is to the picture's front. Someone aboard is judged at their seat, going the way it goes. It is chosen again only when a step, the cast or an interaction changes, and moves only for a clearly better view.
 
 ## Object interactions
 
@@ -131,6 +140,7 @@ Jev: work, work_target, …  ──►  compileWorkPlan  ──►  prepareWork 
 - `shared/interaction-profiles.js` sets how close each contact must be. A fit that misses is refused; a refused sit has the character stand beside the seat.
 - **Tools.** For any action, Jev answers what it is done with (`work_tool`: an object on the page, the likeliest of the catalog's tools, or nothing), how that is held (`work_hold`) and the closest movement (`work_motion`). The tool joins the scene if it wasn't there, and stays in the hand afterwards; taking up another puts it down.
 - **Holding** is one rule for every object, person and clip (`client/interaction/hold.js`), worked out from the object's mesh and the hand's own axes: _swing_ (by the slimmer end, like an axe), _down_ (the same, with its head kept on the ground, like a broom) or _upright_ (as it stands, like a watering can).
+- **Giving** hands a thing over. With only an animal or person named ("feeds the sheep"), it is a use, done to them.
 - **Using** something brings the tool's far end, or the bare hand, to the nearest surface of the target. With no target, it plays through once where they are. Only trees can be chopped down; a chop at anything else is a use.
 - **Picking up** works for any person and any object. A hand-sized object turns with the hand; a deeper one is held by its near side, upright and in front of the body. If the hand can't reach it, the object comes to the hand.
 - A fitted rig takes over once those taking part are where it starts. While it plays, it stands in for their ordinary models (`client/interaction/mounted-work.js`).
@@ -146,6 +156,7 @@ Jev: work, work_target, …  ──►  compileWorkPlan  ──►  prepareWork 
 | ------------------------------------------- | ----------------------------------------------------- |
 | `cast.js`                                   | Loads, places, moves and retires subjects             |
 | `subject.js`                                | One subject: its model, clips, light and moving parts |
+| `groups.js`                                 | Parts those an action needs from the rest of a group  |
 | `layout.js`                                 | Where everyone stands                                 |
 | `movement.js`, `navigation.js`, `riding.js` | Approach and follow, walking round things, riding     |
 | `lighting.js`                               | Sky, sun, moon, stars, fog, and light from props      |
@@ -163,6 +174,8 @@ The place is in `client/world/`: `land.js` (terrain, water, city), `place.js` (p
 - A model joins once its own shaders have compiled. Plants appear one species at a time.
 - Lights and effects are always in the scene, dark when unused: adding one later would rebuild every shader.
 - Leaf textures are drawn ahead of time (`npm run atlases`).
+- Only the plants in view are drawn, nearest first, and in each shadow map only those whose shadow can be seen (`client/world/cull.js`). The land is drawn after what stands on it, and a sun or moon that isn't shining draws no shadow map.
+- The resolution drops while frames are slow.
 
 ## The book
 
@@ -170,6 +183,22 @@ The place is in `client/world/`: `land.js` (terrain, water, city), `place.js` (p
 - A new page is blank paper until its scene is ready behind it.
 - Turning a page shows a still of each scene on a 3D book (`book.js`, `turn.js`).
 - Replaying a page plays its saved steps, each held 4–9 s. The scene moves on from one to the next live, as when it was first drawn.
+
+## Tracing
+
+With Langfuse keys in `.env`, each page drawn is one trace, and each story a session:
+
+```
+page 1                 its text → done, failed or cancelled
+├ expand into steps    the LLM's prompt and reply
+├ step 1               its sentence → the plan, the action, and how it played
+│ └ scene              every Jev round and the count: questions, answers, tokens, time
+└ step 2 …
+```
+
+- How a step played: whether it finished or why not, how well the action fitted, who ended where, what is held, the camera and the frame rate.
+- The browser names each page and step (`client/app/trace.js`) and sends them to `/api/trace` once they end; the server's own requests go inside them (`server/tracing.js`).
+- `npm run traces` lists the latest pages, `npm run traces -- <trace>` shows one, and `npm run traces -- <trace> <span>` prints everything in one part of it. A page takes up to a minute or two to appear.
 
 ## Saved stories
 

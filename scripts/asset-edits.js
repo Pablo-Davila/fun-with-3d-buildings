@@ -1,4 +1,4 @@
-// Edits `npm run assets` makes to a model, from its catalog entry: trimNames, crop, paint and recolor.
+// Edits `npm run assets` makes to a model, from its catalog entry: trimNames and recolor.
 import sharp from 'sharp';
 
 // Sketchfab's exporter appends the node's index to every name ("mixamorig:Hips_01",
@@ -7,43 +7,7 @@ export function trimSketchfabNames(document) {
   for (const node of document.getRoot().listNodes()) node.setName(node.getName().replace(/_\d+$/, ''));
 }
 
-// Drops triangles whose middle is outside `box` ({ x: [min, max], y, z }, the mesh's units; a missing axis
-// keeps all).
-export function cropMeshes(document, box) {
-  for (const mesh of document.getRoot().listMeshes())
-    for (const primitive of mesh.listPrimitives()) {
-      const position = primitive.getAttribute('POSITION'),
-        indices = primitive.getIndices();
-      if (!indices) throw new Error('crop: a primitive without indices');
-      const kept = [],
-        at = new Array(3),
-        triangle = [0, 0, 0];
-      for (let i = 0; i < indices.getCount(); i += 3) {
-        for (let k = 0; k < 3; k++) triangle[k] = indices.getScalar(i + k);
-        const middle = [0, 1, 2].map(
-          axis => triangle.reduce((sum, v) => sum + position.getElement(v, at)[axis], 0) / 3,
-        );
-        if (['x', 'y', 'z'].every((axis, a) => !box[axis] || (middle[a] >= box[axis][0] && middle[a] <= box[axis][1])))
-          kept.push(...triangle);
-      }
-      indices.setArray(new Uint32Array(kept));
-    }
-}
-
-const linear = c => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
 const hexRgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
-
-// `paint`: { material name: '#rrggbb' } sets a flat-colored material's base color (sRGB).
-export function paintMaterials(document, paint) {
-  for (const [name, hex] of Object.entries(paint)) {
-    const material = document
-      .getRoot()
-      .listMaterials()
-      .find(m => m.getName() === name);
-    if (!material) throw new Error(`paint: no material ${name}`);
-    material.setBaseColorFactor([...hexRgb(hex).map(linear), material.getBaseColorFactor()[3]]);
-  }
-}
 
 function hsl([r, g, b]) {
   const max = Math.max(r, g, b),

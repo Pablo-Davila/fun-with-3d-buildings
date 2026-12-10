@@ -50,20 +50,6 @@ export const SUBJECT_LIGHT_COLORS = {
   cool: 0x8fb8ff,
   magic: 0xd36bff,
 };
-export const PALETTE = {
-  white: 0xf2f2f2,
-  black: 0x111111,
-  red: 0xb3121b,
-  orange: 0xe8701a,
-  yellow: 0xf2c014,
-  green: 0x1f8a3a,
-  blue: 0x1d4fd6,
-  purple: 0x6d2fb3,
-  pink: 0xf07ab0,
-  brown: 0x6b4226,
-  gray: 0x8c9196,
-  gold: 0xc9a227,
-};
 
 const COLOR_FIELDS = new Set(['key', 'foam']);
 // Weighted average of numeric fields and hex colors across presets.

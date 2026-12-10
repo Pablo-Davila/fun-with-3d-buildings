@@ -4,9 +4,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
-import { byId, fileOf, HUMANOID_SOURCES } from '../../shared/catalog/index.js';
+import { byId, fileOf, lists, HUMANOID_SOURCES } from '../../shared/catalog/index.js';
 import { sure } from '../../shared/interpret.js';
-import { addSway, addFlames, PALETTE, SUBJECT_LIGHT_COLORS } from './effects.js';
+import { addSway, addFlames, SUBJECT_LIGHT_COLORS } from './effects.js';
 import { restoreRider, poseRider } from './riding.js';
 import { describeRig, describeSubject, retarget } from './retarget.js';
 import { easeBack } from './posture.js';
@@ -131,7 +131,9 @@ export class Subject {
   constructor(def, gltf, borrowed = [], form = null, shape = 0) {
     this.def = def;
     this.gltf = gltf;
+    this.borrowed = borrowed;
     this.form = form;
+    this.shape = shape;
     this.clips = new Map([...gltf.animations, ...borrowed].map(clip => [clip.name, clip]));
     this.root = new THREE.Group();
     this.root.name = def.id;
@@ -149,11 +151,9 @@ export class Subject {
       yaw: 0,
       pace: 1,
       travel: 0,
-      toggle: 0,
       spin: 0,
       wheel: 0,
       clips: {},
-      color: new THREE.Color(),
     };
     this.travelled = 0;
     this.leaving = false;
@@ -193,7 +193,7 @@ export class Subject {
       node.castShadow = node.receiveShadow = true;
       node.userData.cast = true; // drawing styles draw the cast with finer strokes than the scenery
       // Some sources ship glass as an opaque texture; replace it with clear glass.
-      if (def.glass?.includes(node.material.name))
+      if (lists(def.glass, node.material))
         node.material = new THREE.MeshPhysicalMaterial({
           name: node.material.name,
           roughness: 0.05,
@@ -201,6 +201,8 @@ export class Subject {
           opacity: 0.12,
           depthWrite: false,
         });
+      // Light passes through glass, so a lamp shines out of its own.
+      if (materialsOf(node).every(m => m.transparent && m.opacity < 1)) node.castShadow = false;
       if (node.morphTargetInfluences) node.morphTargetInfluences.fill(0);
     });
     // A source built facing another way is turned to stand up facing +Z first.
@@ -230,7 +232,7 @@ export class Subject {
     // Light shines from the glow materials' centre, or from near the top without any.
     const glowing = new THREE.Box3();
     model.traverse(node => {
-      if (node.isMesh && materialsOf(node).some(material => def.glow?.includes(material.name)))
+      if (node.isMesh && materialsOf(node).some(material => lists(def.glow, material)))
         glowing.union(new THREE.Box3().setFromObject(node));
     });
     this.anchor = glowing.isEmpty()
@@ -239,11 +241,10 @@ export class Subject {
     // How far the glowing part reaches from that centre.
     this.glowRadius = glowing.isEmpty() ? 0 : glowing.getSize(new THREE.Vector3()).length() / 2;
     this.glow = new Set();
-    this.editable = new Map();
     return oriented;
   }
 
-  // Gives a copy its own materials, so tints, glow and fading stay on it, and patches their shaders.
+  // Gives a copy its own materials, so glow and fading stay on it, and patches their shaders.
   ownMaterials(model) {
     const def = this.def,
       own = [];
@@ -253,7 +254,7 @@ export class Subject {
         const material = source.clone();
         if (def.sway)
           addSway(material, this.swayHeight, this.swayBase, def.sway.stiffness, !def.sway.rigid?.includes(source.name));
-        if (def.flames?.includes(material.name)) {
+        if (lists(def.flames, material)) {
           node.updateWorldMatrix(true, false);
           addFlames(
             material,
@@ -262,9 +263,7 @@ export class Subject {
             this.burning,
           );
         }
-        if (def.glow?.includes(material.name)) this.glow.add(material);
-        if (def.colors?.some(prefix => material.name.startsWith(prefix)))
-          this.editable.set(material, material.color.clone());
+        if (lists(def.glow, material)) this.glow.add(material);
         own.push({ material, opacity: material.opacity, transparent: material.transparent });
         return material;
       };
@@ -296,13 +295,6 @@ export class Subject {
       action.time = animation.duration * ((index * 0.37) % 1);
       actions[name] = action;
     }
-    let toggle = null;
-    if (def.toggle && clip(def.toggle.clip)) {
-      toggle = mixer.clipAction(clip(def.toggle.clip));
-      toggle.play();
-      toggle.paused = true;
-      toggle.openTime = mostChangedTime(toggle.getClip());
-    }
     const nodes = names =>
       (names ?? [])
         .map(name => model.getObjectByName(THREE.PropertyBinding.sanitizeNodeName(name)))
@@ -311,7 +303,7 @@ export class Subject {
     const wheels = [];
     if (def.wheels)
       model.traverse(node => {
-        if (node.name.startsWith(def.wheels.prefix)) wheels.push({ node, base: node.quaternion.clone() });
+        if (def.wheels.nodes.some(name => node.name.startsWith(name))) wheels.push(wheelOf(node));
       });
     const hands = {};
     if (def.clock) {
@@ -327,12 +319,12 @@ export class Subject {
       model,
       mixer,
       actions,
-      toggle,
       hands,
       spinners: nodes(def.spin?.nodes),
       wheels,
       materials: this.ownMaterials(model),
-      offset: new THREE.Vector3(),
+      index,
+      offset: null, // from the group's middle, once placed
       phase: index * 2.399,
       grow: 0,
       fade: 0,
@@ -364,7 +356,6 @@ export class Subject {
     instance.pivot.removeFromParent();
     for (const { material } of instance.materials) {
       this.glow.delete(material);
-      this.editable.delete(material);
       material.dispose();
     }
   }
@@ -424,9 +415,74 @@ export class Subject {
     return box;
   }
 
-  // Ground-cover subjects (`patch`) show that many scattered plants per counted patch.
   get instanceCount() {
-    return this.plan.count * (this.def.patch ?? 1);
+    return this.plan.copies ?? this.plan.count * (this.def.patch ?? 1);
+  }
+
+  // One copy's size at the target scale.
+  get body() {
+    const { scale } = this.plan;
+    return { width: this.bodyWidth * scale, depth: this.size.z * scale };
+  }
+
+  /*
+   * Splits a group in two: this subject keeps the `count` copies for which `far(position)` is least, and the rest go
+   * to the one returned, whose model is `def`. Every copy stays exactly where it is.
+   */
+  split(count, def, far = () => 0) {
+    this.instances.sort((a, b) => far(a.pivot.position) - far(b.pivot.position));
+    const rest = new Subject(def, this.gltf, this.borrowed, this.form, this.shape),
+      { step } = this.footprint,
+      formation = this.formationNow;
+    // The shaders of the copies it takes read these.
+    for (const key of ['swayHeight', 'swayBase', 'burning']) rest[key] = this[key];
+    rest.setPlan(this.plan);
+    rest.state = { ...this.state, clips: { ...this.state.clips } };
+    for (const key of ['heading', 'formation', 'stated', 'travelled', 'layoutPathLength', 'onWater', 'onSea'])
+      rest[key] = this[key];
+    rest.home.copy(this.home);
+    rest.root.position.copy(this.root.position);
+    rest.instances = this.instances.splice(count);
+    for (const { pivot, materials } of rest.instances) {
+      rest.root.add(pivot);
+      for (const { material } of materials) {
+        if (this.glow.delete(material)) rest.glow.add(material);
+      }
+    }
+    for (const part of [this, rest]) {
+      const middle = new THREE.Vector3();
+      for (const { offset } of part.instances) if (offset) middle.addScaledVector(offset, 1 / part.instances.length);
+      part.slots = part.instances.map(({ offset }) =>
+        (offset ? offset.sub(middle) : new THREE.Vector3()).clone().divideScalar(step),
+      );
+      const { x, z } = middle.applyAxisAngle(AXES.y, formation);
+      part.home.x += x;
+      part.home.z += z;
+      part.state.x += x;
+      part.state.z += z;
+    }
+    return rest;
+  }
+
+  // Which way the group's rows lie. Its copies turn where they stand, so it isn't the way they face.
+  get formationNow() {
+    return this.state.formation ?? this.state.yaw;
+  }
+
+  // Where each copy is, from the middle of the group.
+  get spread() {
+    return this.instances.map(({ offset }) =>
+      (offset ?? new THREE.Vector3()).clone().applyAxisAngle(AXES.y, this.formationNow),
+    );
+  }
+
+  // The middle of the group where it is drawn now.
+  get middle() {
+    const { pivot, offset } = this.instances[0] ?? {};
+    if (!pivot) return this.home;
+    return offset
+      ? pivot.position.clone().sub(offset.clone().applyAxisAngle(AXES.y, this.formationNow))
+      : pivot.position;
   }
 
   // Footprint of the whole group at the target scale, for layout.
@@ -434,33 +490,39 @@ export class Subject {
     const count = this.instanceCount,
       columns = Math.ceil(Math.sqrt(count)),
       rows = Math.ceil(count / columns);
-    const scale = this.plan.scale,
-      width = this.bodyWidth * scale,
-      depth = this.size.z * scale;
-    const step = Math.max(width, depth) * (this.def.patch ? 0.7 : SPACING);
-    const spread = this.def.patch ? 2 * step * Math.sqrt(count) * 0.6 : 0;
+    const { width, depth } = this.body,
+      step = Math.max(width, depth) * (this.def.patch ? 0.7 : SPACING),
+      height = this.size.y * this.plan.scale + this.elevation;
+    if (this.slots?.length === count) {
+      const reach = key => 2 * Math.max(...this.slots.map(slot => Math.abs(slot[key]))) * step;
+      return { width: reach('x') + width, depth: reach('z') + depth, height, columns, rows, step };
+    }
+    const spread = this.def.patch && count > 1 ? 2 * step * Math.sqrt(count) * 0.6 : 0;
     return {
       width: spread || (columns - 1) * step + width,
       depth: spread || (rows - 1) * step + depth,
-      height: this.size.y * scale + this.elevation,
+      height,
       columns,
       rows,
       step,
     };
   }
 
-  // Where copy i stands in the group: a slightly uneven grid, or a sunflower spiral for a patch.
-  instanceOffset(i, instance, { columns, rows, step }) {
-    if (this.instanceCount === 1 && !this.def.patch) return instance.offset.set(0, 0, 0);
+  // Where copy i belongs in the group: a slightly uneven grid, or a sunflower spiral for a patch. Those of a group
+  // split in two keep the places they had in it, until their number changes.
+  slotOf(i, instance, { columns, rows, step }) {
+    const count = this.instanceCount;
+    if (this.slots?.length === count && this.slots[i]) return this.slots[i].clone().multiplyScalar(step);
+    if (count === 1) return new THREE.Vector3();
     if (this.def.patch) {
       const radius = step * 0.6 * Math.sqrt(i + 0.5),
         angle = i * 2.39996;
-      return instance.offset.set(Math.cos(angle) * radius, 0, Math.sin(angle) * radius);
+      return new THREE.Vector3(Math.cos(angle) * radius, 0, Math.sin(angle) * radius);
     }
     const col = i % columns,
       row = Math.floor(i / columns),
       jitter = 0.18 * step;
-    return instance.offset.set(
+    return new THREE.Vector3(
       (col - (columns - 1) / 2) * step + Math.sin(instance.phase * 7.1) * jitter,
       0,
       (row - (rows - 1) / 2) * step + Math.cos(instance.phase * 5.3) * jitter,
@@ -486,7 +548,7 @@ export class Subject {
   // Puts it at its place at once, rather than easing there.
   arrive() {
     const { x, y, z } = this.home;
-    Object.assign(this.state, { x, y, z, yaw: this.heading });
+    Object.assign(this.state, { x, y, z, yaw: this.heading, formation: this.formation });
     for (const { pivot } of this.instances) {
       pivot.position.set(x, y, z);
       pivot.rotation.y = this.heading;
@@ -502,7 +564,7 @@ export class Subject {
     const path = this.layoutPathLength ?? stage.pathLength;
     this.instances.forEach((instance, i) => {
       instance.grow = damp(instance.grow, i >= count || this.leaving ? 0 : 1, 6, dt);
-      this.placeInstance(instance, i, { footprint, path, time, stage });
+      this.placeInstance(instance, i, { footprint, path, time, stage, dt });
       this.animateInstance(instance, dt);
     });
     while (this.instances.length > count && this.instances.at(-1).grow < 0.01) this.removeInstance();
@@ -521,9 +583,9 @@ export class Subject {
     s.z = interaction ? interaction.z : damp(s.z, this.home.z, 3, dt);
     s.y = interaction ? 0 : damp(s.y, this.home.y, 3, dt); // resting on top of another subject
     s.yaw = interaction ? interaction.yaw : dampAngle(s.yaw, this.heading, 4, dt);
+    if (this.formation !== undefined) s.formation = dampAngle(s.formation ?? this.formation, this.formation, 4, dt);
     s.pace = damp(s.pace, plan.pace, 4, dt);
     s.travel = interaction ? 0 : damp(s.travel, plan.travel, 3, dt);
-    s.toggle = damp(s.toggle, plan.toggle ?? 0, 3, dt);
     s.spin = damp(s.spin, plan.spin ?? 0, 1.5, dt);
     s.rock = damp(s.rock ?? 0, plan.rock ?? 0, 2, dt);
     // Afloat by the plan, unless the stage found it no water to float on (`onWater` false).
@@ -553,33 +615,28 @@ export class Subject {
     // Clips missing from the plan ease out like any other.
     for (const name of new Set([...Object.keys(s.clips), ...Object.keys(clipTargets)]))
       s.clips[name] = damp(s.clips[name] ?? 0, clipTargets[name] ?? 0, 5, dt);
-    if (this.editable.size) {
-      const target = new THREE.Color(0, 0, 0);
-      for (const [name, w] of Object.entries(plan.color ?? {}))
-        if (name !== 'original' && w > 0) target.add(new THREE.Color(PALETTE[name]).multiplyScalar(w));
-      const original = plan.color?.original ?? 1;
-      for (const [material, base] of this.editable)
-        material.color.lerp(base.clone().multiplyScalar(original).add(target), 1 - Math.exp(-5 * dt));
-    }
   }
 
   // Where copy `i` stands this frame: its spot in the group, along its track or loop, then wings, rocking and
   // waves.
-  placeInstance(instance, i, { footprint, path, time, stage }) {
+  placeInstance(instance, i, { footprint, path, time, stage, dt }) {
     const def = this.def,
       s = this.state,
       pivot = instance.pivot;
-    this.instanceOffset(i, instance, footprint);
+    // Those already there make room as their number changes; a newcomer appears at its place.
+    const slot = this.slotOf(i, instance, footprint);
+    if (instance.offset) instance.offset.lerp(slot, 1 - Math.exp(-3 * dt));
+    else instance.offset = slot;
     pivot.scale.setScalar(
       Math.max(1e-4, s.scale * instance.grow * (def.patch ? 0.75 + 0.5 * ((instance.phase * 0.618) % 1) : 1)),
     );
     pivot.rotation.y = s.yaw + (def.patch ? instance.phase * 3.7 : 0);
-    pivot.position.copy(instance.offset).applyAxisAngle(AXES.y, s.yaw);
+    pivot.position.copy(instance.offset).applyAxisAngle(AXES.y, this.formationNow);
     pivot.position.x += s.x;
     pivot.position.z += s.z;
     pivot.position.y = this.elevation + s.y;
     if (def.travel === 'line') this.followTrack(instance, footprint, path, stage);
-    else if (def.travel === 'circle') this.followLoop(instance, i, time, stage);
+    else if (def.travel === 'circle') this.followLoop(instance, instance.index, time, stage);
     pivot.rotation.x = pivot.rotation.z = 0;
     // Wings fold and open: the model squashes along the flap axis.
     if (def.flap)
@@ -669,18 +726,19 @@ export class Subject {
         instance.actions.idle?.setEffectiveWeight(1);
       }
     instance.mixer.timeScale = s.pace;
-    if (instance.toggle) instance.toggle.time = s.toggle * instance.toggle.openTime;
     restoreRider(instance);
     instance.mixer.update(dt);
-    if (this.plan.on) poseRider(instance, def, this.ridingPose);
+    if (this.plan.on) poseRider(instance, def, this.astride);
 
     instance.spinAngle = (instance.spinAngle ?? 0) + dt * s.spin * s.pace * (def.spin?.rps ?? 0) * Math.PI * 2;
     for (const { node, base } of instance.spinners)
       node.quaternion
         .copy(base)
         .multiply(new THREE.Quaternion().setFromAxisAngle(AXES[def.spin.axis], instance.spinAngle));
-    for (const { node, base } of instance.wheels)
+    for (const { node, base, hub, middle } of instance.wheels) {
       node.quaternion.copy(base).multiply(new THREE.Quaternion().setFromAxisAngle(AXES[def.wheels.axis], s.wheel));
+      node.position.copy(hub).sub(middle.clone().applyQuaternion(node.quaternion));
+    }
     if (def.clock) setClock(instance.hands);
   }
 
@@ -719,22 +777,20 @@ export class Subject {
   }
 }
 
-// Open/close clips often loop back to closed, so "open" is the keyframe farthest from the first.
-function mostChangedTime(clip) {
-  let best = 0,
-    time = clip.duration;
-  for (const track of clip.tracks) {
-    const size = track.getValueSize();
-    track.times.forEach((t, k) => {
-      let distance = 0;
-      for (let i = 0; i < size; i++) distance += (track.values[k * size + i] - track.values[i]) ** 2;
-      if (distance > best) {
-        best = distance;
-        time = t;
-      }
-    });
-  }
-  return time;
+// A wheel turns about its own middle, wherever its file puts its pivot: `middle` from the pivot, and where that is in
+// its parent (`hub`).
+function wheelOf(node) {
+  node.updateWorldMatrix(true, true);
+  const toNode = node.matrixWorld.clone().invert(),
+    box = new THREE.Box3();
+  node.traverse(({ isMesh, geometry, matrixWorld }) => {
+    if (!isMesh) return;
+    geometry.computeBoundingBox();
+    box.union(geometry.boundingBox.clone().applyMatrix4(toNode.clone().multiply(matrixWorld)));
+  });
+  const middle = box.getCenter(new THREE.Vector3()).multiply(node.scale),
+    base = node.quaternion.clone();
+  return { node, base, middle, hub: middle.clone().applyQuaternion(base).add(node.position) };
 }
 
 function dampAngle(current, target, lambda, dt) {

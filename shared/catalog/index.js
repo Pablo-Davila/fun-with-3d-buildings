@@ -6,9 +6,8 @@
  *
  * What Jev reads
  *   label      short noun phrase used inside questions
- *   describe   what the model is and how it can move; leave out states Jev controls (mood, color)
+ *   describe   what the model is and how it can move; leave out states Jev controls (mood)
  *   forms      { name: { source, describe } }: one subject in different states, a file each
- *   colors     material-name prefixes Jev may tint
  *
  * Size and placing
  *   size       longest real dimension in metres (omit when the file is metric)
@@ -16,7 +15,6 @@
  *   elevation  metres above the ground, instead of the height `place` implies
  *   axes       { forward, up }: the source's own axes ('+y', '-x' …) when not standing and facing +z
  *   yaw        radians that then turn it to face the camera
- *   single     at most one on stage
  *   patch      plants scattered per counted patch (ground cover)
  *   shapes     node names of alternative shapes in the file (tree variants); copies vary. A form may list its own
  *   footrest   { height, reach }: where seated feet rest, metres above the floor and in front of the seat's centre
@@ -30,12 +28,12 @@
  *   travel     'line' | 'circle' (a wandering loop); `speed` m/s when no clip sets it
  *   spin       { nodes, axis, ask, rps }: parts that spin while the answer is yes
  *   rock       { axis, degrees, period, ask }: rocks while the answer is yes
- *   toggle     { clip, ask }: an animation scrubbed open or closed by a yes/no answer
- *   wheels     { prefix, axis, radius }: nodes that roll with travel speed
+ *   wheels     { nodes, axis, radius }: nodes (what their names start with) that roll with travel speed
  *   clock      { hour, minute, second, axis, up }: hands showing the time; axis: the dial's facing, up: its 12 o'clock
  *   flap       { axis, period }: folds and opens along an axis (butterfly wings)
  *   bob        floats, riding the sea's waves
- *   passengers { pose, seats, motion }: riders' pose ('straddle' | 'stand') and spots, and its own clip while ridden
+ *   passengers { pose, seats, motion }: riders' pose ('straddle' | 'stand') and spots ([x, y, z], metres at its
+ *              size), and its own clip while ridden. A form may list its own `seats`, as many
  *   sway       { stiffness, rigid }: wind bends it; materials in `rigid` (bark) don't flutter
  *
  * Materials
@@ -44,13 +42,11 @@
  *   glass      material names drawn as clear glass
  *   cutout     blended textures drawn as cutouts, so the see-through sea doesn't cover them (sails) *
  *   twoSided   material names drawn from both sides (sails, flags) *
- *   paint      { material: '#rrggbb' }: new base colors *
  *   recolor    { material: [{ where: { hue, sat, light }, color, contrast }] }: repaints parts of a texture *
  *
  * The file
  *   source     where scripts/fetch-assets.js downloads it (sources.js)
- *   keep, drop node names kept from, or removed from, the source *
- *   crop       { x, y, z: [min, max] }: keeps the triangles inside the box *
+ *   drop       node names removed from the source *
  *   simplify   share of the triangles kept *
  *   trimNames  drops the `_<index>` Sketchfab appends to node names *
  *   reparent   { bone: new parent }: skeleton fixes (people.js) *
@@ -155,6 +151,11 @@ export const idleOf = def =>
     const { speed, once, describe } = def.clips[c];
     return !speed && !once && /standing|idle|still/i.test(describe);
   });
+
+// Whether a catalog field naming materials names this one. Blender numbers its copies ("window.004"): they count
+// as the same material.
+export const lists = (names, { name = '' }) =>
+  Boolean(names?.some(n => n === name || n === name.replace(/\.\d+$/, '')));
 
 // The file of a subject's form (its first form when none or an unknown one is named).
 export const fileOf = (def, form) => (def.forms ? (def.forms[form] ?? Object.values(def.forms)[0]).file : def.file);

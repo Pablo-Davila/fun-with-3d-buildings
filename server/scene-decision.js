@@ -5,6 +5,7 @@ import {
   NEW_SCENE_TASK,
   ROLES_TASK,
   PAGE_CHARS,
+  MAX_COUNT,
   storyContext,
   withRoles,
   isCharacter,
@@ -27,24 +28,27 @@ import {
 } from '../shared/questions.js';
 import { selectSubjects, chooseSetting, wantedCategories, pickUnstated } from '../shared/interpret.js';
 import { askJev } from './jev.js';
+import { countCast } from './count-cast.js';
 import { bindCharacterRoles } from '../shared/character-identity.js';
 
 const details = (ids, options) => Object.assign({}, ...ids.map(id => detailQuestions(byId.get(id), options)));
 
 /*
  * Jev's answers for one /api/scene request: a page, or one step of it. Up to four rounds (marked below);
- * steady typing costs only the first. Returns [status, body].
+ * steady typing costs only the first. The language model counts newcomers, and those whose number the step
+ * changes (count-cast.js). Returns [status, body].
  *
  *   page       the text to draw
  *   story      the earlier pages, oldest first
  *   active     the subject ids on stage
  *   setting    the place shown (null for none), and `built`, whether it is
  *   roles      who each character model plays
+ *   counts     how many of each subject are on stage
  *   work       also ask about interactions
- *   sequence   a step of a page, with pageStart, sceneBreak (the author's new scene) and world
- *              (who holds, sits on or stands on what)
+ *   sequence   a step of a page, with pageRequest (the whole page), pageStart, sceneBreak (the author's new
+ *              scene) and world (who holds, sits on or stands on what)
  */
-export async function decideScene(input = {}, key, request = fetch) {
+export async function decideScene(input = {}, key, request = fetch, count = countCast) {
   input ??= {};
   const invalid = check(input, key);
   if (invalid) return invalid;
@@ -110,6 +114,21 @@ export async function decideScene(input = {}, key, request = fetch) {
   if (named.error) return named.error;
   const { cast, arriving, aliases } = named;
 
+  // Counted while Jev answers the last round.
+  const known = knownCounts(input.counts, onStage);
+  const recount = cast.filter(
+    id => !known[id] || !sequence || moved || (answers['sequence.number.' + id]?.noul ?? 0) >= 0.5,
+  );
+  const counting = count({
+    step: page,
+    page: input.pageRequest ?? page,
+    story: recentPages(pages),
+    ids: recount,
+    cast,
+    roles,
+    now: known,
+  });
+
   // 3. The details of newcomers. Those on stage are asked again about the main subject, targets and
   // placements, as their first answers couldn't name the newcomers.
   if (arriving.length) {
@@ -138,6 +157,8 @@ export async function decideScene(input = {}, key, request = fetch) {
     if (third[0] !== 200) return third;
     Object.assign(answers, third[1].answers);
   }
+  const counts = { ...known, ...(await counting) };
+  for (const id of cast) answers[id + '.count'] = { type: 'number', number: counts[id] ?? 1 };
   return [
     200,
     {
@@ -152,8 +173,8 @@ export async function decideScene(input = {}, key, request = fetch) {
 }
 
 // An error reply for a request that can't be asked, else null.
-function check({ page, story = [] }, key) {
-  if (typeof page !== 'string' || !page.trim() || page.length > PAGE_CHARS)
+function check({ page, pageRequest, story = [] }, key) {
+  if ([page, pageRequest ?? page].some(text => typeof text !== 'string' || !text.trim() || text.length > PAGE_CHARS))
     return [400, { error: `Enter 1–${PAGE_CHARS.toLocaleString('en')} characters.` }];
   if (!Array.isArray(story) || !story.every(p => typeof p === 'string' && p.length <= PAGE_CHARS))
     return [400, { error: 'Invalid story pages.' }];
@@ -166,6 +187,14 @@ const knownRoles = given =>
   Object.fromEntries(
     Object.entries(given && typeof given === 'object' ? given : {}).filter(
       ([id, word]) => isCharacter(id) && typeof word === 'string' && /^\p{L}[\p{L}'’-]{0,29}$/u.test(word),
+    ),
+  );
+
+// How many of each subject were on stage before.
+const knownCounts = (given, onStage) =>
+  Object.fromEntries(
+    Object.entries(given && typeof given === 'object' ? given : {}).filter(
+      ([id, n]) => onStage.includes(id) && Number.isInteger(n) && n >= 1 && n <= MAX_COUNT,
     ),
   );
 

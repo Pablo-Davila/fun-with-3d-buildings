@@ -43,7 +43,8 @@ const SHORT_TAIL = { Tail: 'Tail1' };
 const DOG_TAIL = { Tail: 'Tail2', Tail1: 'Tail3', Tail2: 'Tail4', Tail3: 'Tail5' };
 const ABILITIES = 'can stand, look around, graze, walk, run, leap, jump, attack, flinch or collapse';
 /*
- * models: the Rocketbox model's name, or { form: [model name, what it looks like, its bones if different] }.
+ * models: the Rocketbox model's name, or { form: [model name, what it looks like, its bones if different, its
+ * seats if different] }.
  * from: the Quaternius animal whose clips it plays.
  */
 const realistic = (id, models, label, size, from, bones, clips) => {
@@ -60,9 +61,9 @@ const realistic = (id, models, label, size, from, bones, clips) => {
       ? { source: source(models) }
       : {
           forms: Object.fromEntries(
-            Object.entries(models).map(([form, [name, describe, own]]) => [
+            Object.entries(models).map(([form, [name, describe, own, seats]]) => [
               form,
-              { source: source(name, own), describe },
+              { source: source(name, own), describe, ...(seats && { seats }) },
             ]),
           ),
         }),
@@ -141,18 +142,38 @@ export default {
       grazerClips,
     ),
     mammal('alpaca', 'Alpaca', 'alpaca', 1.6, grazerClips),
-    realistic(
-      'camel',
-      {
-        one_hump: ['Camel_OneHump_01', 'camel with one hump (dromedary)', quadrupedBones('dromedar_', CAMEL_TAIL)],
-        two_humps: ['Camel_TwoHump_01', 'camel with two humps (Bactrian)', quadrupedBones('camel_', CAMEL_TAIL)],
+    {
+      ...realistic(
+        'camel',
+        {
+          one_hump: ['Camel_OneHump_01', 'camel with one hump (dromedary)', quadrupedBones('dromedar_', CAMEL_TAIL)],
+          two_humps: [
+            'Camel_TwoHump_01',
+            'camel with two humps (Bactrian)',
+            quadrupedBones('camel_', CAMEL_TAIL),
+            // Between the humps, then behind them.
+            [
+              [0, 2.12, -0.42],
+              [0, 2.07, -1.1],
+            ],
+          ],
+        },
+        'camel',
+        3.2,
+        'Horse',
+        null,
+        grazerClips,
+      ),
+      // In front of the hump, then behind it.
+      passengers: {
+        pose: 'straddle',
+        seats: [
+          [0, 2.13, 0],
+          [0, 2.05, -1.05],
+        ],
+        motion: 'AnimalArmature|Walk',
       },
-      'camel',
-      3.2,
-      'Horse',
-      null,
-      grazerClips,
-    ),
+    },
     realistic(
       'goat',
       { brown: ['Goat_Brown_01', 'brown goat'], white: ['Goat_White_01', 'white goat'] },
@@ -172,15 +193,25 @@ export default {
       quadrupedBones('sheep_', SHORT_TAIL, 2),
       grazerClips,
     ),
-    realistic(
-      'donkey',
-      'Donkey_Grey_01',
-      'grey donkey',
-      1.9,
-      'Donkey',
-      quadrupedBones('donkey_', HELD_TAIL),
-      grazerClips,
-    ),
+    {
+      ...realistic(
+        'donkey',
+        'Donkey_Grey_01',
+        'grey donkey',
+        1.9,
+        'Donkey',
+        quadrupedBones('donkey_', HELD_TAIL),
+        grazerClips,
+      ),
+      passengers: {
+        pose: 'straddle',
+        seats: [
+          [0, 1.04, -0.1],
+          [0, 1.05, -0.6],
+        ],
+        motion: 'AnimalArmature|Walk',
+      },
+    },
     realistic('beagle', 'Dog_Beagle_01', 'beagle dog', 0.8, 'Husky', quadrupedBones('beagle_', DOG_TAIL), canineClips),
     realistic(
       'german_shepherd',

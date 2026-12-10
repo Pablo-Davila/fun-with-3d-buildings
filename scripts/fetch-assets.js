@@ -23,7 +23,7 @@ import {
   simplify,
 } from '@gltf-transform/functions';
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
-import { trimSketchfabNames, cropMeshes, paintMaterials, recolorTextures } from './asset-edits.js';
+import { trimSketchfabNames, recolorTextures } from './asset-edits.js';
 import draco3d from 'draco3dgltf';
 import sharp from 'sharp';
 import { Matrix4, Vector3, Quaternion } from 'three';
@@ -272,15 +272,13 @@ async function buildModel({ file, source, subject = {}, library, shapes }) {
   const document = await readSource(source);
   document.setLogger(logger);
   if (subject.addPart) await addPart(document, subject.addPart);
-  // A multi-model file keeps the named nodes, or else the subject's shapes.
-  if (subject.keep ?? shapes) keepNodes(document, subject.keep ?? shapes);
+  // A multi-model file keeps only the subject's shapes.
+  if (shapes) keepNodes(document, shapes);
   for (const node of document.getRoot().listNodes()) if (subject.drop?.includes(node.getName())) node.dispose();
   if (subject.sway || subject.cutout) cutoutFoliage(document);
   for (const material of document.getRoot().listMaterials())
     if (subject.twoSided?.includes(material.getName())) material.setDoubleSided(true);
   if (subject.trimNames) trimSketchfabNames(document);
-  if (subject.crop) cropMeshes(document, subject.crop);
-  if (subject.paint) paintMaterials(document, subject.paint);
   if (subject.recolor) await recolorTextures(document, subject.recolor);
   // A heavy source keeps `simplify` of its triangles (meshoptimizer), its silhouette first.
   if (subject.simplify)
@@ -308,13 +306,13 @@ async function buildModel({ file, source, subject = {}, library, shapes }) {
     .listExtensionsUsed()
     .find(e => e.extensionName === 'KHR_draco_mesh_compression')
     ?.dispose();
-  // Meshopt quantization moves the pivots of parts the app rotates (clock hands, wheels, fan blades), so
+  // Meshopt quantization moves the pivots of parts the app rotates (clock hands, fan blades), so
   // those models use Draco. Quantizing an already quantized source breaks morph targets.
   const quantized = document
     .getRoot()
     .listExtensionsUsed()
     .some(e => e.extensionName === 'EXT_meshopt_compression');
-  const pivots = subject.clock || subject.wheels || subject.spin;
+  const pivots = subject.clock || subject.spin;
   const geometry = quantized ? [] : pivots ? [draco()] : [meshopt({ encoder: MeshoptEncoder, level: 'medium' })];
   await document.transform(
     dedup(),

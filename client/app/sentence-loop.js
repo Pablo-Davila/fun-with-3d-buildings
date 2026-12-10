@@ -77,8 +77,8 @@ export function continueScene(old, next, answers, { holding = {}, aliases = {} }
     const n = incoming.get(p.id);
     incoming.delete(p.id);
     if (!n) return p;
-    const own = changed.has(p.id) ? { ...n, count: p.count, scale: p.scale, side: p.side, depth: p.depth } : p;
-    return { ...own, facing: n.facing };
+    const own = changed.has(p.id) ? { ...n, scale: p.scale, side: p.side, depth: p.depth } : p;
+    return { ...own, count: answers[p.id + '.count'] ? n.count : p.count, facing: n.facing };
   });
   subjects.push(...incoming.values());
   const environment = (answers['sequence.environment']?.noul ?? 0) >= 0.5 ? next : old;
@@ -103,24 +103,20 @@ export function continueScene(old, next, answers, { holding = {}, aliases = {} }
 export function currentStepAnswers(old, answers) {
   const current = { ...answers };
   const actor = answers['sequence.actor']?.choice;
-  const sharedRide = actor && ['mount', 'ride', 'dismount'].includes(answers[actor + '.work']?.choice);
+  const idle = { type: 'choice', choice: 'none', probabilities: { none: 1 } },
+    work = id => answers[id + '.work']?.choice,
+    target = id => answers[id + '.work_target']?.choice;
+  // Those who ride with the actor do what the actor does.
+  const acts = id =>
+    id === actor ||
+    (['mount', 'ride', 'dismount'].includes(work(actor)) && work(id) === work(actor) && target(id) === target(actor));
   if (actor)
     for (const key of Object.keys(current))
-      if (
-        key.endsWith('.work') &&
-        key !== actor + '.work' &&
-        !(
-          sharedRide &&
-          answers[key]?.choice === answers[actor + '.work']?.choice &&
-          answers[key.replace(/\.work$/, '.work_target')]?.choice === answers[actor + '.work_target']?.choice
-        )
-      )
-        current[key] = { type: 'choice', choice: 'none', probabilities: { none: 1 } };
+      if (key.endsWith('.work') && !acts(key.replace(/\.work$/, ''))) current[key] = idle;
   for (const p of old?.subjects ?? [])
     if ((answers['sequence.change.' + p.id]?.noul ?? 0) < 0.5) {
       delete current[p.id + '.state.posture'];
-      if (p.id !== actor && answers['sequence.change.' + p.id] && current[p.id + '.work'])
-        current[p.id + '.work'] = { type: 'choice', choice: 'none', probabilities: { none: 1 } };
+      if (!acts(p.id) && answers['sequence.change.' + p.id] && current[p.id + '.work']) current[p.id + '.work'] = idle;
     }
   return current;
 }

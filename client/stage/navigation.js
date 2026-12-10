@@ -34,9 +34,9 @@ export function navigationObstacles(subjects, id, target, ignore = new Set()) {
 }
 // The ground a body covers: a circle, or a row of them along a long one (a bench, a horse).
 function bodyCircles(s, { position: { x, z }, rotation }) {
-  const { width, depth } = s.footprint,
-    r = bodyRadius(s),
-    spare = s.instances.length > 1 ? 0 : Math.max(width, depth) / 2 - r,
+  const { width, depth } = s.body,
+    r = Math.max(0.1, Math.min(width, depth) / 2),
+    spare = Math.max(width, depth) / 2 - r,
     n = Math.min(5, Math.ceil(spare / r)),
     yaw = rotation.y + (width > depth ? Math.PI / 2 : 0);
   return Array.from({ length: n + 1 }, (_, i) => {

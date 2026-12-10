@@ -119,7 +119,7 @@ test('live evaluation sends only growing text and observed IDs, with no gold hin
     request = async (url, options) => {
       const body = JSON.parse(options.body);
       calls.push({ url, ...body });
-      assert.deepEqual(Object.keys(body).sort(), ['active', 'draft', 'work']);
+      assert.deepEqual(Object.keys(body).sort(), ['active', 'page', 'work']);
       return Response.json({
         answers: {
           'oak_tree.present': { noul: 1 },
@@ -133,7 +133,7 @@ test('live evaluation sends only growing text and observed IDs, with no gold hin
   assert.equal(calls.length, 2);
   assert.deepEqual(calls[0].active, []);
   assert.deepEqual(calls[1].active, ['oak_tree']);
-  assert.equal(calls[1].draft, c.beats.map(b => b.text).join(' '));
+  assert.equal(calls[1].page, c.beats.map(b => b.text).join(' '));
   assert.ok(result.scope.includes('No scene was executed'));
 });
 test('changing the selected scene stops further live requests and discards stale results', async () => {

@@ -191,6 +191,8 @@ export function createMountedWork({ scene, subjects, compile, onBegin = () => {}
       tick = fn;
     },
     tick: dt => tick(dt),
+    // Whether the mounted action has a part for a subject.
+    plays: id => players().some(([other]) => other === id),
     // Where the mounted action has a subject, on its way there or not, or else where it stands.
     settledAt(id) {
       const [, nodes] = players().find(([other]) => other === id) ?? [];

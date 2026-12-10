@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { settings, subjects, HUMANOID_ACTIONS, HUMANOID_SOURCES } from '../shared/catalog/index.js';
+import { settings, subjects, lists, HUMANOID_ACTIONS, HUMANOID_SOURCES } from '../shared/catalog/index.js';
 import { RIGS } from '../client/stage/retarget.js';
 import {
   sceneQuestions,
@@ -40,7 +40,6 @@ test('every catalog asset is installed and references parts that exist in its fi
         ...Object.entries(s.clips ?? {})
           .filter(([, c]) => !c.library)
           .map(([name]) => name),
-        ...(s.toggle ? [s.toggle.clip] : []),
       ];
       for (const name of own) assert.ok(clipsOf(gltf).includes(name), `${s.id}: clip ${name}`);
       if (s.actions)
@@ -50,14 +49,16 @@ test('every catalog asset is installed and references parts that exist in its fi
         );
       const nodes = gltf.nodes.map(n => n.name);
       const hands = [s.clock?.hour, s.clock?.minute, s.clock?.second].filter(Boolean);
-      for (const name of [...hands, ...(s.spin?.nodes ?? []), ...(s.keep ?? [])])
-        assert.ok(nodes.includes(name), `${s.id}: node ${name}`);
-      if (s.wheels) assert.ok(nodes.filter(n => n.startsWith(s.wheels.prefix)).length >= 2, `${s.id}: wheels`);
-      const materials = (gltf.materials ?? []).map(m => m.name);
-      for (const prefix of [...(s.colors ?? []), ...(s.glass ?? []), ...(s.glow ?? []), ...(s.twoSided ?? [])])
+      for (const name of [...hands, ...(s.spin?.nodes ?? [])]) assert.ok(nodes.includes(name), `${s.id}: node ${name}`);
+      if (s.wheels)
         assert.ok(
-          materials.some(m => m.startsWith(prefix)),
-          `${s.id}: material ${prefix}`,
+          s.wheels.nodes.every(name => nodes.some(n => n.startsWith(name))),
+          `${s.id}: wheels`,
+        );
+      for (const name of [...(s.glass ?? []), ...(s.glow ?? []), ...(s.flames ?? []), ...(s.twoSided ?? [])])
+        assert.ok(
+          gltf.materials?.some(material => lists([name], material)),
+          `${s.id}: material ${name}`,
         );
     }
   }
@@ -179,7 +180,7 @@ test('interpret blends distributions into continuous targets', () => {
     'fox.facing': choice({ left: 0.5, viewer: 0.5 }),
     'fox.pace': score(4),
     'fox.motion': choice({ 'AnimalArmature|Idle': 0.1, 'AnimalArmature|Walk': 0.3, 'AnimalArmature|Gallop': 0.6 }),
-    'fox.count': choice({ 2: 0.9, 1: 0.1 }),
+    'fox.count': { type: 'number', number: 2 },
   });
   assert.equal(plan.setting, 'grassland');
   assert.equal(plan.lighting.sky.sunset, 0.75);
@@ -477,6 +478,19 @@ test('someone on a travelling thing stays with it instead of walking alongside',
   assert.deepEqual(woman.by, { target: 'casual_man', side: 'left', along: true, toward: false });
   assert.equal(woman.travel, 0, 'she shares his path');
   assert.ok(man.travel > 0.5);
+  const toFox = id => ({ [id + '.interaction']: pick('approach'), [id + '.target']: pick('fox') }),
+    both = interpret({
+      'casual_man.present': noul(1),
+      'casual_woman.present': noul(1),
+      'fox.present': noul(1),
+      'casual_man.travel': noul(1),
+      'casual_woman.travel': noul(1),
+      'casual_woman.by': pick('casual_man'),
+      ...toFox('casual_man'),
+      ...toFox('casual_woman'),
+    }).subjects.find(s => s.id === 'casual_woman');
+  assert.equal(both.interaction.target, 'fox');
+  assert.equal(both.by, undefined, 'each walks up to the fox');
 });
 
 test('a rider sits or stands from what they are on', () => {

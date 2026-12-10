@@ -9,17 +9,11 @@ export function compileTransport(scene, answers, people) {
   const target = scene.subjects.find(p => p.id === targetId),
     seats = byId.get(targetId)?.passengers?.seats;
   const blocked = reason => ({ status: 'blocked', reason });
-  if (!target || target.count !== 1 || !seats?.length)
-    return blocked('Mounting requires one catalog model with passenger seats.');
+  if (!target || !seats?.length) return blocked('Mounting requires one catalog model with passenger seats.');
   if (
-    riders.some(
-      p =>
-        p.count !== 1 ||
-        answers[p.id + '.work'].choice !== action ||
-        answers[p.id + '.work_target']?.choice !== targetId,
-    )
+    riders.some(p => answers[p.id + '.work'].choice !== action || answers[p.id + '.work_target']?.choice !== targetId)
   )
-    return blocked('Mount or dismount one shared carrier at a time, with one instance per rider.');
+    return blocked('Mount or dismount one shared carrier at a time.');
   const occupied = scene.subjects.filter(
     p => byId.get(p.id)?.actions === 'humanoid' && p.on === targetId && !riders.some(r => r.id === p.id),
   );

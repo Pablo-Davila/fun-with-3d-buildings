@@ -7,7 +7,7 @@ import { settings, subjects, byId, UNSTATED, gaitsOf } from './catalog/index.js'
 import {
   CATEGORY_IDS,
   membersOf,
-  COLORS,
+  HOW_MANY,
   SKIES,
   LIGHT_DIRECTIONS,
   PRECIPITATION,
@@ -85,11 +85,13 @@ function distribution(answer, options, fallback) {
   );
 }
 
-// How many different things of a category there are: the count answer's likeliest level (level 0 is one).
+// How many different things of a category there are: the count answer's likeliest level (level 0 is one; the
+// last of HOW_MANY, "or more", sets no limit).
 function howMany(answer) {
   if (!answer) return Infinity;
   const levels = Object.entries(answer.probabilities ?? {});
-  return 1 + (levels.length ? Number(levels.reduce((a, b) => (b[1] > a[1] ? b : a))[0]) : Math.round(answer.score));
+  const level = levels.length ? Number(levels.reduce((a, b) => (b[1] > a[1] ? b : a))[0]) : Math.round(answer.score);
+  return level >= HOW_MANY.length - 1 ? Infinity : level + 1;
 }
 
 /*
@@ -180,11 +182,6 @@ function likeliest(answer, options) {
   );
 }
 
-function argmaxNumber(answer, fallback) {
-  const value = Number(answer?.choice);
-  return Number.isFinite(value) ? value : fallback;
-}
-
 /*
  * Placement among the cast: `on` (on top of another subject) and `by` ({ target, side }: beside it). Each
  * subject hangs off one other at most, `on` before `by`. When links run in a circle, the least certain is
@@ -200,16 +197,18 @@ function place(plans, answers) {
   const links = new Map();
   for (const plan of plans) {
     const def = subjects.find(s => s.id === plan.id);
-    const others = new Set(plans.filter(p => p.id !== plan.id && p.count === 1).map(p => p.id));
+    const others = new Set(plans.filter(p => p.id !== plan.id).map(p => p.id)),
+      // One rests on one of several; several rest together only on one.
+      holders = new Set(plans.filter(p => others.has(p.id) && (plan.count === 1 || p.count === 1)).map(p => p.id));
     // A traveller isn't fixed beside something, but a rider or sailor stays on what carries them.
     if (def.travel === 'circle' || def.place === 'air') continue;
-    const on = sure(plan.id + '.on', others);
+    const on = sure(plan.id + '.on', holders);
     if (on) links.set(plan.id, { ...on, kind: 'on' });
     else {
       const by = sure(plan.id + '.by', others);
       const company = by && plans.find(p => p.id === by.target);
-      // Two travellers the text puts together share one path.
-      const along = Boolean(by && plan.travel > 0.5 && company?.travel > 0.5);
+      // Two travellers the text puts together share one path, unless one is on its own way to someone.
+      const along = Boolean(by && !plan.interaction && plan.travel > 0.5 && company?.travel > 0.5);
       if (by && (plan.travel <= 0.5 || along))
         links.set(plan.id, {
           ...by,
@@ -272,7 +271,7 @@ function subjectPlan(subject, answers, active) {
   const plan = {
     id: subject.id,
     presence: presence(answers, subject.id),
-    count: subject.single ? 1 : argmaxNumber(a('count'), 1),
+    count: a('count')?.number ?? 1,
     side: expectation(a('side'), SIDE_X),
     depth: expectation(a('depth'), DEPTH_Z),
     // Score 0–4 → 0.35×…2.8× the real-world size, 1× at "normal".
@@ -286,8 +285,6 @@ function subjectPlan(subject, answers, active) {
     travel: subject.travel === 'circle' ? 1 : subject.travel === 'line' ? (a('travel')?.noul ?? 0) : 0,
   };
   if (a('gait')) plan.gait = likeliest(a('gait'), gaitsOf(subject));
-  if (subject.colors) plan.color = distribution(a('color'), Object.keys(COLORS), 'original');
-  if (subject.toggle) plan.toggle = a('toggle')?.noul ?? 0;
   plan.focus =
     answers['scene.camera.main']?.probabilities?.[subject.id] ??
     (answers['scene.camera.main']?.choice === subject.id ? 1 : 0);
@@ -316,7 +313,7 @@ export function interpret(answers, previous = {}) {
   const amount = 0.15 + 0.85 * level('precipitation.amount');
   const setting = chooseSetting(answers, previous.setting ?? null);
   const plans = subjects.filter(s => active.has(s.id)).map(s => subjectPlan(s, answers, active));
-  // Only unambiguous single, grounded actors/targets. Ignore stale, self and cyclic links.
+  // Only grounded actors and targets. Ignore stale, self and cyclic links.
   const grounded = id => {
     const def = subjects.find(s => s.id === id);
     return def && def.travel !== 'circle' && !def.elevation && (!def.place || def.place === 'ground');
@@ -332,8 +329,7 @@ export function interpret(answers, previous = {}) {
       grounded(plan.id) &&
       grounded(target) &&
       Object.values(def.clips ?? {}).some(c => c.speed > 0) &&
-      plan.count === 1 &&
-      other?.count === 1 &&
+      other &&
       target !== plan.id
     )
       plan.interaction = { kind, target };
@@ -397,6 +393,7 @@ export const remember = plan => ({
   setting: plan.setting,
   build: plan.build ?? null,
   roles: plan.roles ?? {},
+  counts: Object.fromEntries(plan.subjects.map(s => [s.id, s.count])),
 });
 
 // Who each character on stage plays: the word Jev named them by, or their role from before.

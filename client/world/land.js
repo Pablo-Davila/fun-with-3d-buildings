@@ -108,6 +108,8 @@ export function createLand(scene, { camera, renderer, sun, environment }) {
     });
     // The terrain adds itself to the scene; in `root` it stays hidden until a page is outdoors.
     root.add(terrain.object);
+    // Drawn after what stands on it, which hides much of it.
+    terrain.object.renderOrder = 1;
     await afterFrame();
     // The sea reflects the sky's light, not the scene's at the moment: a change of that would rebuild its
     // material.

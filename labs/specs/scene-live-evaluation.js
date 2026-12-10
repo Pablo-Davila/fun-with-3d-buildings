@@ -8,14 +8,14 @@ export async function evaluateJevScene(c, { request = fetch, isCurrent = () => t
   for (let n = 0; n < c.beats.length; n++) {
     if (!isCurrent()) return { status: 'cancelled', results };
     const b = c.beats[n],
-      draft = c.beats
+      page = c.beats
         .slice(0, n + 1)
         .map(b => b.text)
         .join(' ');
     const response = await request('/api/scene', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ draft, active: [...previous.active], work: true }),
+      body: JSON.stringify({ page, active: [...previous.active], work: true }),
     });
     const body = await response.json();
     if (!isCurrent()) return { status: 'cancelled', results };

@@ -4,6 +4,7 @@ import { Scatter, disposeLayers, fitLodBudget } from 'threejs-scatter';
 import { createVegetationLayers, setTreeEnvironment, species, rocks, triangleCount } from 'threejs-trees';
 import { WIND_DIRECTION } from '../stage/effects.js';
 import { createLand, afterFrame } from './land.js';
+import { createCuller } from './cull.js';
 import { fromView, fromSweep } from './keep-clear.js';
 import { loadLeafLibrary } from './leaf-atlases.js';
 
@@ -287,6 +288,7 @@ export function createPlace(scene, { camera, sun: light, environment, renderer, 
     });
   }
   root.add(scatter.object);
+  const cull = createCuller();
 
   const state = { snow: 0, wet: 0 };
   const makeLand = () => (land ??= createLand(scene, { camera, renderer, sun: light, environment }));
@@ -301,6 +303,11 @@ export function createPlace(scene, { camera, sun: light, environment, renderer, 
     waveAt: (x, z) => (root.visible && land ? land.waveAt(x, z) : 0),
     // Where a model fits nearest local (x, z), or null (land.js `settle`).
     settle: (x, z, options) => (root.visible && land ? land.settle(x, z, options) : null),
+    // Leaves out the plants that neither the picture nor its shadows need (cull.js). Once the camera and lights
+    // are set for the frame.
+    cullPlants(lights) {
+      if (root.visible && scatter.object.visible) cull(scatter.object, { camera, ...lights });
+    },
     // Changes whenever the land moves or changes shape, so placements are redone.
     get version() {
       return root.visible && land ? land.version : -1;

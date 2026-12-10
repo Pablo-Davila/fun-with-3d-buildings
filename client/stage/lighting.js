@@ -15,6 +15,7 @@ const SKY_RAYLEIGH = [0.8e-3, 5e-3, 35e-3];
 // Least distance (metres) the sun's shadows reach each way round the stage, and their map's pixels across.
 const SHADOW_REACH = 50,
   SHADOW_MAP = 2048;
+const DARK = 1e-3; // a sun or moon this dim or dimmer lights nothing
 const EXPOSURE = 0.87; // all light presets' exposure scaled by this
 // Under a fully overcast sky: the share of the sun's light that gets through, and of the sky's own.
 const OVERCAST_SUN = 0.25,
@@ -173,6 +174,11 @@ export function createLighting(renderer, scene) {
     get nightFill() {
       return moonlight.ambient.light;
     },
+    // The lights whose shadows are drawn now: the suns (sun, moon) and lamps that shine.
+    get shadows() {
+      const drawn = lights => lights.filter(light => light.castShadow && light.shadow.autoUpdate);
+      return { suns: drawn([key, moonlight.moon.light]), lamps: drawn(propLights) };
+    },
     // Compiles the stars with the scene's other shaders (`compile`), dark; puts them away unless a page wants
     // them by then.
     async prepareStars(compile) {
@@ -230,6 +236,8 @@ export function createLighting(renderer, scene) {
       setStars(now.stars);
       sky.update(camera);
       if (drawn.disc !== outdoors) sky.setSunDisc((drawn.disc = outdoors));
+      // A light that doesn't shine casts no shadow, so its map isn't drawn.
+      for (const light of [key, moonlight.moon.light]) light.shadow.autoUpdate = light.intensity > DARK;
       // @pmndrs/sky hides its night fill while dark, but the number of lights must stay the same.
       moonlight.ambient.light.visible = true;
     },

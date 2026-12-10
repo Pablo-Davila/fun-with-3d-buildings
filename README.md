@@ -7,7 +7,8 @@ A storybook that draws itself as you write it. Type a page of a children's story
 ```
 page ──► expansion LLM ──► steps ──► Jev answers typed questions ──► plan ──► three.js plays it
          (one action each)           (who, where, doing what,
-                                      light, weather)
+                                      light, weather);
+                                     the LLM counts how many
 ```
 
 Hosted version: https://fun-with-3d-buildings-navigation.vercel.app
@@ -17,13 +18,13 @@ Hosted version: https://fun-with-3d-buildings-navigation.vercel.app
 [Jev](https://typesafe.ai) is a model that answers typed questions (yes/no, pick one, or a score) with probabilities. It makes the choices about what a scene shows; the code turns its answers into 3D.
 
 1. **Split.** A small LLM splits the page into steps, one action each.
-2. **Ask.** For each step, Jev reads the text, the earlier pages and what has happened so far. It is asked in one to four rounds, each building on the last.
+2. **Ask.** For each step, Jev reads the text, the earlier pages and what has happened so far. It is asked in one to four rounds, each building on the last. Meanwhile the LLM counts how many there are of each, since Jev can only pick from a list.
 3. **Plan.** The answers become a plan, which changes only what the step changes.
 4. **Play.** The characters act it out, and the next step starts when they finish.
 
 | Jev decides                                          | Code works out                                      |
 | ---------------------------------------------------- | --------------------------------------------------- |
-| Who and what is in the scene, how many and how big   | Which model files to load, and when                 |
+| Who and what is in the scene, and how big            | Which model files to load, and when                 |
 | What each one does, to whom, with what, held how     | How hands, feet and objects meet                    |
 | Who faces, follows or stands by whom                 | Exact spots, clear of each other                    |
 | How they get there (walk, run, sneak…) and how fast  | The route, round anything in the way                |
@@ -45,12 +46,12 @@ You need Node 22.12 or later.
 
 2. Add your keys to `.env`:
 
-   | Key                                          | For                               | Without it                                   |
-   | -------------------------------------------- | --------------------------------- | -------------------------------------------- |
-   | `TYPESAFE_API_KEY`                           | Jev (paid, about $0.001 a step)   | Nothing is drawn                             |
-   | `EXPANSION_API_KEY`                          | Splitting pages into steps (free) | Each page plays as written, in one step      |
-   | `OPENAI_KEY`                                 | Transcribing voice input          | The browser's own speech recognition, if any |
-   | `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` | Tracing every LLM and Jev call    | No tracing                                   |
+   | Key                                          | For                                                    | Without it                                                      |
+   | -------------------------------------------- | ------------------------------------------------------ | --------------------------------------------------------------- |
+   | `TYPESAFE_API_KEY`                           | Jev (paid, about $0.001 a step)                        | Nothing is drawn                                                |
+   | `EXPANSION_API_KEY`                          | The LLM that splits pages into steps and counts (free) | Each page plays as written, in one step, with one of each thing |
+   | `OPENAI_KEY`                                 | Transcribing voice input                               | The browser's own speech recognition, if any                    |
+   | `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` | A trace of every page drawn, for debugging             | No tracing                                                      |
 
    `.env.example` says where to get them. Only the server reads them. Never commit `.env`.
 
@@ -89,7 +90,8 @@ You need Node 22.12 or later.
 
 - Only the catalog's models can appear. A note says when a page names something it lacks.
 - There are no indoor places: a scene in a room stands on blank paper.
-- One object interaction (chop, give, sit, use…) plays at a time, and a page has at most 12 steps.
+- One object interaction (chop, give, sit, use…) plays at a time, and a page has at most 12 steps. In a group, one takes part and the rest stay as they are.
+- A scene shows at most 40 of one thing.
 - Jev sees the most recent 6,000 characters of earlier pages.
 
 ## Commands
@@ -100,6 +102,8 @@ You need Node 22.12 or later.
 | `npm test`                       | Runs all tests, offline                                                          |
 | `npm run lint`, `npm run format` | ESLint, Prettier                                                                 |
 | `npm run probe -- "a sentence"`  | Prints what Jev decides. `--story "page 1" "page 2"` treats the pages as a story |
+| `npm run traces`                 | Lists the pages traced in Langfuse; `-- <trace>` shows one, step by step         |
+| `npm run lab:pages`              | Draws 43 test pages with the live models and checks them (about $0.05 of Jev)    |
 | `npm run assets`                 | Downloads missing models, then rebuilds leaf textures and docs/ASSETS.md         |
 | `npm run atlases`                | Rebuilds the leaf textures (after updating threejs-trees)                        |
 | `npm run docs`                   | Rebuilds docs/ASSETS.md from the catalog                                         |
@@ -121,7 +125,7 @@ shared/         questions for Jev, answers → plan, interaction plans
   catalog/      every model and place, by category
 server/         API, requests to Jev and the LLMs, tracing
 api/            the same API as Vercel functions
-scripts/        assets, generated docs, probe, build
+scripts/        assets, generated docs, probe, traces, build
 labs/           experiments and evaluations, at /labs
 test/           tests, fixtures and helpers
 assets/         models, textures, credits
@@ -135,5 +139,5 @@ archive/        earlier projects, unused
 - [SCENERY.md](docs/SCENERY.md): place, light, weather and camera questions
 - [ADDING-ASSETS.md](docs/ADDING-ASSETS.md): what a new model must be, and how to add it
 - [ASSETS.md](docs/ASSETS.md): every asset (generated)
-- [labs/README.md](labs/README.md): the interaction experiments
+- [labs/README.md](labs/README.md): the interaction experiments and the evaluations
 - [TODO.md](docs/TODO.md): known bugs and planned work

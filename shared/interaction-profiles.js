@@ -174,7 +174,7 @@ export const INTERACTION_PROFILES = {
     soleOffsetRatio: 0.04,
     groundLimit: 1.5,
     checks: ['Hand aimed at the thing'],
-    limitations: 'The hand reaches it. A model opens only when it has its own open animation.',
+    limitations: 'The hand reaches it. Nothing opens: no model has an opening part.',
   },
 };
 

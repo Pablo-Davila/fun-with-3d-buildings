@@ -1,4 +1,4 @@
-import { passengerSeat, movePassenger, dismountPassengers } from './riding.js';
+import { seatOf, passengerAt, straddle, movePassenger, dismountPassengers } from './riding.js';
 import * as THREE from 'three';
 import { inferSeat } from '../interaction/profile-fit.js';
 import { RIGS } from './retarget.js';
@@ -25,7 +25,7 @@ export function continuingParticipants(subjects, next) {
     if (!current || !relation || current.kind !== relation.kind || current.target !== relation.target) continue;
     const target = subjects.get(relation.target),
       targetPlan = plans.get(relation.target);
-    if (!target || target.leaving || !targetPlan || plan.count !== 1 || targetPlan.count !== 1) continue;
+    if (!target || target.leaving || !targetPlan) continue;
     anchors.add(id); // The movement controller continues to own the actor.
     if (!relocated(target.plan, targetPlan)) anchors.add(relation.target);
   }
@@ -187,25 +187,26 @@ export function layoutSubjects(subjects, order, stage, { room = 16, anchors = ne
         scale,
         group.map(s => s.footprint),
       )[group.indexOf(subject)];
-      // Kept in the holder's own frame, so a boat or a horse carries them as it moves.
       if (subject.plan.passenger && other.def.passengers && !subject.passenger && subject.instances[0])
         subject.passenger = {
           id: other.def.id,
           elapsed: 0,
           from: subject.instances[0].pivot.getWorldPosition(new THREE.Vector3()),
         };
-      subject.passengerSlot = group.indexOf(subject);
-      subject.aboard = (subject.plan.passenger && passengerSeat(subject, other, group.indexOf(subject))) || {
-        x,
-        y: top.y * scale,
-        z,
-      };
-      subject.ridingPose = subject.plan.passenger ? other.def.passengers?.pose : undefined;
-      const at = subject.plan.passenger && other.def.passengers ? subject.aboard : { x, y: top.y * scale, z };
+      // A person on a carrier takes one of its seats; anything else, or anyone left over, shares its surface.
+      const riders = group.filter(s => ridesOn(s, other));
+      subject.seat = riders.includes(subject) ? seatOf(other, riders.indexOf(subject)) : null;
+      subject.astride =
+        subject.seat && other.def.passengers.pose === 'straddle'
+          ? straddle(other.size.x * scale, subject.size.y * subject.plan.scale)
+          : 0;
+      // Kept in the holder's own frame, at its catalog size, so a boat or a horse carries them as it moves or grows.
+      const at = subject.seat ?? { x: x / scale, y: top.y, z: z / scale };
+      subject.aboard = subject.seat && subject.plan.passenger ? passengerAt(subject, other, subject.seat) : at;
       subject.home.set(
-        other.home.x + Math.cos(yaw) * at.x + Math.sin(yaw) * at.z,
-        other.home.y + other.elevation + at.y,
-        other.home.z - Math.sin(yaw) * at.x + Math.cos(yaw) * at.z,
+        other.home.x + (Math.cos(yaw) * at.x + Math.sin(yaw) * at.z) * scale,
+        other.home.y + other.elevation + subject.aboard.y * scale,
+        other.home.z + (Math.cos(yaw) * at.z - Math.sin(yaw) * at.x) * scale,
       );
       subject.heading = yaw;
     } else {
@@ -219,7 +220,8 @@ export function layoutSubjects(subjects, order, stage, { room = 16, anchors = ne
       const distance = (inLine ? theirs.depth : theirs.width) / 2 + 0.1 + before + extent(subject) / 2;
       // In the holder's frame, so someone running with them keeps this side as they move; one already there
       // comes over from where it is.
-      const beside = { x: Math.sin(turn) * distance, y: 0, z: Math.cos(turn) * distance };
+      const reach = distance / other.plan.scale,
+        beside = { x: Math.sin(turn) * reach, y: 0, z: Math.cos(turn) * reach };
       if (along) subject.aboard = { ...((placed && offsetFrom(other, subject)) || beside), to: beside };
       if (placed) return;
       subject.home.set(
@@ -240,11 +242,20 @@ export function layoutSubjects(subjects, order, stage, { room = 16, anchors = ne
 
 const UP = new THREE.Vector3(0, 1, 0);
 
-// Where one is drawn, in another's frame.
+// Whether one on a carrier is in one of its seats: a person, sitting if it is straddled.
+const ridesOn = ({ def, plan }, { def: { passengers } }) =>
+  Boolean(passengers) &&
+  (plan.passenger || (def.actions === 'humanoid' && (passengers.pose !== 'straddle' || (plan.clips?.sit ?? 0) > 0.5)));
+
+// Where one is drawn, in another's frame at its catalog size.
 function offsetFrom(other, subject) {
   const [from, to] = [other, subject].map(s => s.instances[0]?.pivot);
   if (!from || !to) return null;
-  const { x, z } = to.position.clone().sub(from.position).applyAxisAngle(UP, -from.rotation.y);
+  const { x, z } = to.position
+    .clone()
+    .sub(from.position)
+    .applyAxisAngle(UP, -from.rotation.y)
+    .divideScalar(other.plan.scale);
   return { x, y: 0, z };
 }
 
@@ -275,8 +286,7 @@ export function rideAlong(subjects, dt = 1 / 60) {
     const holder = subjects.get(withId(subject)),
       seat = holder?.instances?.[0]?.pivot;
     if (!holder || holder.leaving || !seat) continue;
-    if (subject.plan.passenger && holder.def?.passengers?.pose === 'straddle')
-      subject.aboard = passengerSeat(subject, holder, subject.passengerSlot ?? 0);
+    if (subject.plan.passenger && subject.seat) subject.aboard = passengerAt(subject, holder, subject.seat);
     const { aboard } = subject;
     if (aboard.to)
       for (const axis of ['x', 'z']) aboard[axis] = THREE.MathUtils.damp(aboard[axis], aboard.to[axis], COME_OVER, dt);
@@ -338,6 +348,7 @@ export function shareSurface(top, scale, prints) {
 
 // A subject's broadest upward surface at catalog size, where things rest on it; its bounding box's top if it
 // has none.
+const OWN_FRAME = new THREE.Matrix4(); // the template's world is the subject's own frame
 const surfaces = new WeakMap();
 function surfaceOf(subject) {
   if (!surfaces.has(subject)) {
@@ -351,7 +362,7 @@ function surfaceOf(subject) {
     };
     try {
       // At any height, so a boat's deck counts; sitting searches a narrower range.
-      const seat = inferSeat(subject.template, 1.01, 0);
+      const seat = inferSeat(subject.template, 1.01, 0, OWN_FRAME);
       top = {
         y: seat.point.y,
         left: seat.left,

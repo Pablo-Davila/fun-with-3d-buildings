@@ -6,6 +6,7 @@ import { createLighting } from './lighting.js';
 import { createCameraControl } from './camera-control.js';
 import { createFraming } from './framing.js';
 import { createCast } from './cast.js';
+import { restOf } from './groups.js';
 import { createPost } from './post.js';
 import { createMountedWork } from '../interaction/mounted-work.js';
 import { createParticles } from '../world/particles.js';
@@ -101,8 +102,9 @@ export async function createStage(canvas) {
   };
 
   // `page` identifies what is shown ({ story, index }); the reader's view holds while it stays the same.
-  // preserveLayout: more of the scene shown, so everyone keeps their spot. intent: the fitted action to come.
-  function apply(next, page = null, { preserveLayout = false, intent = null } = {}) {
+  // preserveLayout: more of the scene shown, so everyone keeps their spot. intent: the fitted action to come; takes: the one the step is about,
+  // playing or not (cast.js).
+  function apply(next, page = null, { preserveLayout = false, intent = null, takes = intent } = {}) {
     // A saved page may name models the catalog no longer has; they are left out.
     plan = { ...next, subjects: next.subjects.filter(s => byId.has(s.id)) };
     const samePage = shown?.story === page?.story && shown?.index === page?.index;
@@ -117,7 +119,7 @@ export async function createStage(canvas) {
     // With nobody staying, there is no layout to keep.
     const continues = preserveLayout && plan.subjects.some(s => subjects.has(s.id));
     framing.begin(clock.getElapsed(), { fresh: !continues });
-    cast.show(plan, { samePage, preserveLayout: continues, intent });
+    cast.show(plan, { samePage, preserveLayout: continues, intent, takes });
   }
 
   // Eases the light, weather and effects toward the plan's. Behind a cover they change at once (`ease`).
@@ -277,6 +279,7 @@ export async function createStage(canvas) {
     lighting.lightProps(sources);
     drawWeather(dt, sources, blowing);
     framing.follow(dt, time);
+    place.cullPlants(lighting.shadows);
     drawPicture();
   }
   runFrames(renderer, drawFrame);
@@ -404,7 +407,7 @@ export async function createStage(canvas) {
         carrier: subject.passenger?.id ?? null,
         mounted: Boolean(subject.mounted && subject.plan.on),
         alighting: Boolean(subject.alighting),
-        count: subject.instances.length,
+        count: subject.instances.length + (subjects.get(restOf(id))?.instances.length ?? 0),
         position: node?.getWorldPosition(new THREE.Vector3()).toArray(),
         yaw: direction ? Math.atan2(direction.x, direction.z) : null,
         interaction: subject.interaction,

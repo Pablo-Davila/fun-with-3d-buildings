@@ -1,9 +1,11 @@
 import * as THREE from 'three/webgpu';
 import { arrival, behind, chooseView } from './viewpoint.js';
 import { meetingDistance } from './movement.js';
+import { carried } from './facing.js';
 import { INTRO_VIEW } from '../book/intro.js';
 
 const { lerp, degToRad } = THREE.MathUtils;
+const UP = new THREE.Vector3(0, 1, 0);
 // Share of the composer's height kept clear; framing above all of it would leave the cast too high.
 const CLEAR_OF_COMPOSER = 0.4;
 // The shot:
@@ -118,8 +120,15 @@ export function createFraming({ camera, control, place, intro, subjects, work, c
   }
 
   // Where the step will have a subject ({ x, z, yaw }): where it is, or where its action or its walk to
-  // another brings it.
+  // another brings it. One aboard another is at its place there, and goes the way it goes.
   function settledAt(s) {
+    const carrier = carrierOf(s);
+    if (carrier) {
+      const { x, z, yaw } = settledAt(carrier),
+        { scale } = carrier.plan,
+        turned = new THREE.Vector3(s.aboard.x, 0, s.aboard.z).multiplyScalar(scale).applyAxisAngle(UP, yaw);
+      return { x: x + turned.x, z: z + turned.z, yaw: carried(s) ? yaw : yaw + s.heading - carrier.heading };
+    }
     const { kind, target } = s.plan.interaction ?? {},
       to = kind && subjects.get(target),
       at = work.settledAt(s.def.id);
@@ -127,21 +136,28 @@ export function createFraming({ camera, control, place, intro, subjects, work, c
     const gap = meetingDistance(s, to);
     return kind === 'follow' ? behind(settledAt(to), gap) : arrival(at, work.settledAt(target), gap);
   }
-  // Goes to and fro, by itself or after another.
+  // What one is on, unless an action has them elsewhere.
+  const carrierOf = s => (s.plan.on && s.aboard && !work.plays(s.def.id) && subjects.get(s.plan.on)) || null;
+  // Goes to and fro, by itself, aboard or after another.
   function roams(s) {
+    const carrier = carrierOf(s);
+    if (carrier) return roams(carrier);
     const { kind, target } = s.plan.interaction ?? {},
       leader = kind === 'follow' && subjects.get(target);
     if (leader) return roams(leader);
     return !kind && s.plan.travel > 0.5 && !work.hidden.has(s.def.id);
   }
 
-  // What the side is chosen by, with everyone where the step will have them, not where they are drawn on the way.
-  function viewOf(s, main) {
+  // What the side is chosen by, with everyone where the step will have them, not where they are drawn on the way. A
+  // group is seen copy by copy, and counts for as much as one.
+  function viewsOf(s, main) {
     const at = settledAt(s),
-      { width, height, depth } = s.footprint;
+      group = s.instances.length > 1 && s.def.travel !== 'circle' && !work.hidden.has(s.def.id),
+      { width, depth } = group ? s.body : s.footprint,
+      { height } = s.footprint;
     // One going to and fro faces both ways in turn; one circling, every way.
     const yaws = !roams(s) ? [at.yaw] : s.def.travel === 'circle' ? [] : [at.yaw, at.yaw + Math.PI];
-    return {
+    const view = {
       ...at,
       y: s.root.position.y + s.home.y + height / 2,
       width,
@@ -151,6 +167,9 @@ export function createFraming({ camera, control, place, intro, subjects, work, c
       living: Boolean(s.def.clips),
       weight: s === main ? WORTH.main : related(s, main) ? WORTH.partner : WORTH.other,
     };
+    if (!group) return [view];
+    const { spread } = s;
+    return spread.map(({ x, z }) => ({ ...view, x: at.x + x, z: at.z + z, weight: view.weight / spread.length }));
   }
 
   // Chooses the side when the scene has changed since it last was.
@@ -160,7 +179,7 @@ export function createFraming({ camera, control, place, intro, subjects, work, c
     const scene = [step, cast.loaded, work.rig?.root.id, ...ranked.map(s => s.def.id)].join();
     if (scene === sideFor) return;
     sideFor = scene;
-    const views = ranked.map(s => viewOf(s, main)),
+    const views = ranked.flatMap(s => viewsOf(s, main)),
       { target, weight = 0 } = main.plan.facing ?? {};
     goal.side = chooseView(views, {
       front: cast.ground.front,

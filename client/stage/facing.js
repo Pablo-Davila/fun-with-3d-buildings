@@ -13,8 +13,8 @@ export function standing(subject) {
   const pivot = subject.instances[0]?.pivot;
   if (pivot && (onTrack(subject) || subject.interaction))
     return {
-      x: pivot.position.x,
-      z: pivot.position.z,
+      x: subject.middle.x,
+      z: subject.middle.z,
       yaw: pivot.rotation.y + (subject.def.travel === 'circle' ? 0 : turnBetween(subject.state.yaw, subject.heading)),
     };
   return { x: subject.home.x, z: subject.home.z, yaw: subject.heading };

@@ -329,10 +329,11 @@ test('a sailor stands on the deck of a sailboat, not up the mast', async () => {
   const boat = subjects.get('sailboat'),
     farmer = subjects.get('farmer');
   assert.ok(farmer.home.y > 0.15 && farmer.home.y < 1.2, 'his feet are on the deck');
-  assert.ok(
-    Math.abs(farmer.home.x - boat.home.x) < boat.footprint.width / 2 &&
-      Math.abs(farmer.home.z - boat.home.z) < boat.footprint.depth / 2,
-  );
+  const at = farmer.home
+    .clone()
+    .sub(boat.home)
+    .applyAxisAngle(new THREE.Vector3(0, 1, 0), -boat.heading);
+  assert.ok(Math.abs(at.x) < boat.size.x / 2 && Math.abs(at.z) < boat.size.z / 2, 'within the hull');
   assert.ok(farmer.aboard && farmer.aboard.y < 1.2);
   for (const s of subjects.values()) s.dispose();
 });

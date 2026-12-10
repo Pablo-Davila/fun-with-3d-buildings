@@ -42,16 +42,6 @@ test('capability metadata builds only supported state fields for each asset', ()
   assert.ok(assetStateQuestions(byId.get('oak_tree'), { work: true })['oak_tree.state.posture']);
   assert.ok(!assetStateQuestions(byId.get('oak_tree'))['oak_tree.state.posture']);
   assert.ok(!assetStateQuestions(byId.get('apple'), { work: true })['apple.state.posture']);
-  assert.ok(
-    !assetStateQuestions(byId.get('refrigerator'))['refrigerator.toggle'],
-    'replacement refrigerator has no animated door',
-  );
-  assert.equal(
-    assetStateQuestions({ id: 'toggle_fixture', label: 'door', toggle: { ask: 'Is the door open?' } })[
-      'toggle_fixture.toggle'
-    ].type,
-    'noul',
-  );
   assert.ok(assetStateCapabilities(byId.get('oak_tree')).every(c => c.handler));
   assert.equal(readAssetStates(byId.get('oak_tree'), { 'oak_tree.state.posture': choice('fallen') }).posture, 'fallen');
   assert.equal(
@@ -72,8 +62,9 @@ test('fallen is a desired object state independent of a current chopping action'
     assert.equal(p.worldState, 'fallen');
   }
   assert.equal(
-    compileWorkPlan({ subjects: [{ ...tree, count: 2 }] }, { 'oak_tree.state.posture': choice('fallen') }).status,
-    'blocked',
+    compileWorkPlan({ subjects: [{ ...tree, count: 2 }] }, { 'oak_tree.state.posture': choice('fallen') }).worldState,
+    'fallen',
+    'one of them falls',
   );
   const standing = felled =>
     compileWorkPlan({ subjects: [tree] }, { 'oak_tree.state.posture': choice('standing') }, { felled });

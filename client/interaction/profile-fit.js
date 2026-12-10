@@ -267,13 +267,13 @@ function mirrorReach(clip, rig, scene) {
   return new THREE.AnimationClip('give', clip.duration, tracks);
 }
 // The broadest upward patch between 20% and 98% of the seat's height, which leaves out the top of a chair's
-// back. If there is none (a stool), the top itself.
-export function inferSeat(target, top = 0.98, floor = 0.2) {
+// back. If there is none (a stool), the top itself. Its extent is in the target's own frame, or `frame`.
+export function inferSeat(target, top = 0.98, floor = 0.2, frame) {
   target.updateWorldMatrix(true, true);
   const bounds = new THREE.Box3().setFromObject(target, true),
     height = bounds.max.y - bounds.min.y,
     bins = new Map(),
-    toLocal = target.matrixWorld.clone().invert();
+    toLocal = (frame ?? target.matrixWorld).clone().invert();
   target.traverse(mesh => {
     if (!mesh.isMesh) return;
     const g = mesh.geometry,
@@ -639,7 +639,6 @@ export function fitProfile(rig, method) {
   if (c.profile === 'kick' || c.profile === 'push' || c.profile === 'punch') addShove(rig, phase, path);
   if (c.profile === 'throw') addThrow(rig, phase, path, initial);
   if (c.profile === 'give') addGive(rig, phase, path);
-  if (c.profile === 'open') addOpen(rig);
   if (c.profile === 'hug') addHug(rig);
   rig.pose(phase * rig.duration);
   return rig.result;
@@ -1183,17 +1182,6 @@ function addGive(rig, phase, path) {
     rig.target.position.copy(from).addScaledVector(path.heading(from), 0.35 * u);
     rig.target.position.y -= Math.sin(u * Math.PI) * 0.12;
   };
-}
-
-// An open plays the object's own toggle (a door or lid) over the action.
-function addOpen(rig) {
-  const toggle = rig.prop.instances[0]?.toggle,
-    base = rig.pose;
-  if (toggle)
-    rig.pose = time => {
-      base(time);
-      toggle.time = Math.min(1, Math.max(0, time / rig.duration)) * toggle.openTime;
-    };
 }
 
 // The two turn to each other, a small gap apart, and wrap their arms round; anything but a person is simply

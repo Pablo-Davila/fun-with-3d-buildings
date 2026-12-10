@@ -2,41 +2,44 @@ import * as THREE from 'three';
 import { INTERACTION_PROFILES } from '../../shared/interaction-profiles.js';
 import { RIGS } from './retarget.js';
 const up = new THREE.Vector3(0, 1, 0);
-export function passengerSeat(subject, holder, index) {
-  const seat = holder.def.passengers?.seats[index];
+// Seat `index` of a carrier, on its surface and in its own frame at catalog size; null if it has no such seat.
+export function seatOf(carrier, index) {
+  const { def, form, template } = carrier,
+    seat = (def.forms?.[form]?.seats ?? def.passengers?.seats)?.[index];
   if (!seat) return null;
-  const s = holder.plan.scale;
-  // The rider's root is at its feet, so a seated pose is lowered by its pelvis height.
+  const [x, y, z] = seat;
+  if (def.passengers.pose !== 'straddle') return { x, y, z };
+  template.updateWorldMatrix(true, true);
+  const ray = new THREE.Raycaster(new THREE.Vector3(x, carrier.size.y * 2, z), new THREE.Vector3(0, -1, 0));
+  return { x, y: ray.intersectObject(template, true)[0]?.point.y ?? y, z };
+}
+// Where a passenger's root goes for it to be on `seat`. The root is at its feet, so a seated pose is lowered by
+// its pelvis height.
+export function passengerAt(subject, carrier, seat) {
+  if (carrier.def.passengers.pose !== 'straddle') return seat;
+  const instance = subject.instances[0],
+    { scale } = subject.plan,
+    name = RIGS[subject.def.rig]?.hips,
+    bone = name && instance?.model.getObjectByName(name);
   let hips = 0;
-  if (holder.def.passengers.pose === 'straddle') {
-    const instance = subject.instances[0],
-      name = RIGS[subject.def.rig]?.hips;
-    const bone = name && instance?.model.getObjectByName(name);
-    if (bone) {
-      instance.pivot.updateWorldMatrix(true, true);
-      hips = instance.pivot.worldToLocal(bone.getWorldPosition(new THREE.Vector3())).y * subject.plan.scale;
-    }
+  if (bone) {
+    instance.pivot.updateWorldMatrix(true, true);
+    hips = instance.pivot.worldToLocal(bone.getWorldPosition(new THREE.Vector3())).y * scale;
   }
-  let y = seat[1];
-  if (holder.def.passengers.pose === 'straddle') {
-    holder.template.updateWorldMatrix(true, true);
-    const ray = new THREE.Raycaster(
-      new THREE.Vector3(seat[0], holder.size.y * 2, seat[2]),
-      new THREE.Vector3(0, -1, 0),
-    );
-    const hit = ray.intersectObject(holder.template, true)[0];
-    if (hit) y = hit.point.y;
-    hips -= subject.size.y * subject.plan.scale * INTERACTION_PROFILES.support.pelvisOffsetRatio;
-  }
-  return { x: seat[0], y: y - hips / s, z: seat[2] };
+  hips -= subject.size.y * scale * INTERACTION_PROFILES.support.pelvisOffsetRatio;
+  return { ...seat, y: seat.y - hips / carrier.plan.scale };
 }
 export function restoreRider(instance) {
   for (const [bone, q] of instance.riderPose ?? []) bone.quaternion.copy(q);
   instance.riderPose = [];
 }
-// A stylized straddle using the existing seated clip. No new rig or animation file.
-export function poseRider(instance, def, pose) {
-  if (pose !== 'straddle') return;
+// How far out to the sides a rider's thighs point (0–1) to reach round a back of this `width`, for the rider's
+// `height`.
+export const straddle = (width, height) => THREE.MathUtils.clamp((1.4 * width) / height, 0.2, 0.85);
+// A stylized straddle using the existing seated clip. No new rig or animation file. spread: from straddle(), or 0 for
+// someone who isn't astride.
+export function poseRider(instance, def, spread) {
+  if (!spread) return;
   const names = RIGS[def.rig];
   if (!names) return;
   const at = name => instance.model.getObjectByName(names[name]);
@@ -54,11 +57,12 @@ export function poseRider(instance, def, pose) {
     bone.quaternion.copy(bone.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(q));
     bone.updateWorldMatrix(false, true);
   };
+  const down = Math.sqrt(1 - spread ** 2);
   for (const [side, sign] of [
     ['left', 1],
     ['right', -1],
   ]) {
-    rotate(at(side + 'UpperLeg'), at(side + 'LowerLeg'), new THREE.Vector3(sign * 0.65, -0.65, 0.3));
+    rotate(at(side + 'UpperLeg'), at(side + 'LowerLeg'), new THREE.Vector3(sign * spread, -0.9 * down, 0.4 * down));
     rotate(at(side + 'LowerLeg'), at(side + 'Foot'), new THREE.Vector3(0, -1, -0.12));
   }
 }

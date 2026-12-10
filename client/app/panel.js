@@ -72,7 +72,7 @@ function answerBlock(parent, key, answer) {
   const [title, bars] = block.children;
   const shown = new Set();
   if (!question) {
-    title.textContent = `${name} → ${answer.choice ?? (answer.noul >= 0.5 ? 'yes' : 'no')}`;
+    title.textContent = `${name} → ${answer.number ?? answer.choice ?? (answer.noul >= 0.5 ? 'yes' : 'no')}`;
     block.title = '';
     prune(bars, shown);
     return;

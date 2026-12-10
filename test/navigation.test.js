@@ -29,12 +29,14 @@ test('a free-travelling horse detours while passengers remain owned by rideAlong
       def: { travel: 'line' },
       plan: { travel: 1 },
       footprint: { width: 1, depth: 2, height: 1.5 },
+      body: { width: 1, depth: 2 },
       instances: [{ pivot: new THREE.Group() }],
     },
     tree = {
       def: {},
       plan: {},
       footprint: { width: 1, depth: 1, height: 6 },
+      body: { width: 1, depth: 1 },
       instances: [{ pivot: new THREE.Group() }],
     };
   const map = new Map([

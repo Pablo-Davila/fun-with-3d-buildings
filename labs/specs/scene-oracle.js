@@ -26,7 +26,7 @@ export function goldPlannerInput(c, b) {
     }
     for (const cap of assetStateCapabilities(byId.get(o.asset))) {
       const value = o.fields[cap.field] ?? cap.default;
-      answers[`${o.asset}.${cap.suffix}`] = cap.type === 'choice' ? choice(value) : { noul: value ? 1 : 0 };
+      answers[`${o.asset}.${cap.suffix}`] = choice(value);
     }
   }
   for (const i of b.interactions) {
@@ -111,7 +111,7 @@ export function gradeJevFields(c, b, scene, answers) {
       if (o.fields[cap.field] === undefined) continue;
       const raw = answers[`${o.asset}.${cap.suffix}`],
         expected = o.fields[cap.field];
-      const actual = cap.type === 'choice' ? raw?.choice : Number.isFinite(raw?.noul) ? raw.noul >= 0.5 : undefined;
+      const actual = raw?.choice;
       checks.push({
         field: `${o.id}.${cap.field}`,
         status: actual === undefined ? 'unmeasured' : actual === expected ? 'pass' : 'fail',

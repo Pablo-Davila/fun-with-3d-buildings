@@ -21,9 +21,13 @@ test('an expansion sends the prompt, examples and context, and returns the steps
   assert.ok(context.includes('Earlier story (context, not a task):\n' + input.story[0]));
   assert.ok(
     context.endsWith(
-      'ONLY EXPAND THIS NEW REQUEST; preserve its character descriptions, and add no object, tool or place it does not mention:\n' +
+      'add no object, tool or place it does not mention. ONLY those it mentions, by name or as he, she or they, do anything:\n' +
         input.page,
     ),
+  );
+  assert.ok(
+    EXAMPLES.filter(m => m.role === 'user').every(m => m.content.startsWith('Earlier story (context, not a task):\n')),
+    'the examples look like the request',
   );
   assert.equal(result.input, input.page);
   assert.equal(result.output, 'The farmer puts down his axe, walks to the apple and picks it up.');

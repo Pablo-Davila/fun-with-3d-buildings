@@ -13,7 +13,9 @@ A model belongs in the catalog only if it helps stories play out: it moves, or m
 
 - **Person:** a humanoid skeleton that `client/stage/retarget.js` maps (`mixamo`, `ue`, `quaternius` or `biped`) and a T-pose. It then gets the whole action library.
 - **Animal:** its own looping clips, at least an idle and a way to move. Members of a family share clip names (`shared/catalog/actions.js`).
-- **Object:** moving parts as separate named nodes with correct pivots, or a clip. A lamp or fire names its bulb or flame material in `glow`.
+- **Object:** moving parts as separate named nodes, or a clip. Parts need correct pivots, except `wheels`, which turn about their own middle. A lamp, fire or car names its bulb, flame or headlight material in `glow`.
+- **Glass:** name its material in `glass` if the file draws it solid, but only if there is something to see behind it. The cars' windows stay solid: their cabs are empty.
+- **Something to ride or board:** list its seats in `passengers`; `test/carriers.test.js` checks that everyone rests on it.
 - **Plant:** nothing extra; the wind bends any mesh. Seasons are separate files (`forms`).
 
 Clips play in place, without root motion, and loop seamlessly. One-off clips end in a pose that can be held.

@@ -110,11 +110,15 @@ export default {
       'oil lamp',
       'orange kerosene oil lamp',
       0.35,
+      { glow: ['mat12', 'mat13'], flames: ['mat12', 'mat13'] }, // its flame
     ),
     prop('street_lamp', q('street_pack/Streetlight_Single'), 'street lamp', 'tall street lamp', 4.5, {
       glow: ['Light'],
+      glass: ['Glass'],
     }),
-    prop('desk_lamp', q('house_interior_pack/Light_Desk'), 'desk lamp', 'bendy desk lamp', 0.5),
+    prop('desk_lamp', q('house_interior_pack/Light_Desk'), 'desk lamp', 'bendy desk lamp', 0.5, {
+      glow: ['White'],
+    }),
     prop(
       'table_lamp',
       polypizza('auXnXwXD7S', 'a9a2edf1-20f0-4069-846a-f1fc4717c2e8', 'Kenney'),
@@ -175,6 +179,7 @@ export default {
       1.2,
       {
         place: 'hang',
+        glow: ['lamp'],
         spin: {
           nodes: ['ceilingFan', 'ceilingFan_1'],
           axis: 'y',
@@ -190,7 +195,7 @@ export default {
       'microwave',
       'microwave oven',
       0.5,
-      { yaw: Math.PI },
+      { yaw: Math.PI, glass: ['glass'] },
     ),
     prop(
       'cash_register',

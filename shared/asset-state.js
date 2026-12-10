@@ -12,15 +12,6 @@ export function assetStateCapabilities(def) {
       instructions: `What is the final physical posture of the ${def.label}? Fallen means it fell, was felled, or is lying down. Chopping alone does not imply a fall. Negated falling or later corrections mean standing.`,
       choices: { standing: 'Standing upright; no fall is stated', fallen: 'Has fallen over or is falling down' },
     });
-  if (def.toggle)
-    caps.push({
-      field: 'open',
-      suffix: 'toggle',
-      type: 'noul',
-      default: false,
-      handler: 'catalog_toggle',
-      instructions: def.toggle.ask,
-    });
   if (def.forms)
     caps.push({
       field: 'form',
@@ -37,24 +28,14 @@ export function assetStateQuestions(def, { work = false } = {}) {
   return Object.fromEntries(
     assetStateCapabilities(def)
       .filter(c => !c.workOnly || work)
-      .map(c => [
-        `${def.id}.${c.suffix}`,
-        { type: c.type, instructions: c.instructions, ...(c.choices ? { criteria: c.choices } : {}) },
-      ]),
+      .map(c => [`${def.id}.${c.suffix}`, { type: c.type, instructions: c.instructions, criteria: c.choices }]),
   );
 }
 export function readAssetStates(def, answers) {
   return Object.fromEntries(
     assetStateCapabilities(def).map(c => {
       const answer = answers[`${def.id}.${c.suffix}`];
-      const value =
-        c.type === 'choice'
-          ? Object.hasOwn(c.choices, answer?.choice)
-            ? answer.choice
-            : c.default
-          : Number.isFinite(answer?.noul)
-            ? answer.noul >= 0.5
-            : c.default;
+      const value = Object.hasOwn(c.choices, answer?.choice) ? answer.choice : c.default;
       return [c.field, value];
     }),
   );

@@ -34,6 +34,9 @@ test('shared riding preserves both actors, validates capacity and records their 
     work = compileWorkPlan(scene, a);
   assert.equal(work.status, 'control');
   assert.deepEqual(work.intent.actors, ['princess', 'farmer']);
+  // The other one rides along even when only one of them is said to change.
+  const changes = { 'sequence.change.princess': { noul: 0.8 }, 'sequence.change.farmer': { noul: 0.3 } };
+  assert.equal(currentStepAnswers(scene, { ...answers('ride'), ...changes })['farmer.work'].choice, 'ride');
   const mounted = applyTransport(scene, work);
   assert.ok(mounted.subjects.filter(p => p.on === 'horse').length === 2);
   const state = createSequenceState();
@@ -168,7 +171,7 @@ test('boarding a sailboat stops it, then carries the standing passenger through 
       rideAlong(subjects, 1 / 60);
     }
     assert.equal(person.mounted, true);
-    assert.equal(person.ridingPose, 'stand');
+    assert.equal(person.astride, 0, 'standing, not astride');
     const local = () =>
       boat.instances[0].pivot.worldToLocal(person.instances[0].pivot.getWorldPosition(new THREE.Vector3()));
     const before = local();

@@ -157,14 +157,13 @@ test('planner chooses distinct contact profiles and preserves target form', () =
     'support',
   );
 });
-test('unsupported, missing, incompatible and ambiguous plans are blocked before asset loading', () => {
+test('unsupported, missing and incompatible plans are blocked before asset loading', () => {
   for (const [s, a] of [
     [scene('farmer', 'apple'), answers('insert', 'apple')],
     [scene('farmer', 'apple'), answers('__proto__', 'apple')],
     [scene('farmer', 'oak_tree'), answers('sit', 'oak_tree')],
     [scene('farmer'), answers()],
     [scene('farmer', 'apple'), answers('pick_up', 'missing')],
-    [scene('farmer', entity('apple', { count: 2 })), answers()],
     [scene(entity('farmer', { scale: NaN }), 'apple'), answers()],
     [scene('farmer', entity('oak_tree', { form: 'invented' })), answers('chop', 'oak_tree')],
   ])
@@ -540,11 +539,6 @@ test('two of the same person sitting on one seat plan a shared fit, one sitter e
   assert.equal(p.status, 'ready');
   assert.equal(p.intent.actorId, 'farmer');
   assert.deepEqual(p.intent.companions, [{ actorId: 'farmer', actorScale: 1 }]);
-  assert.equal(
-    compileWorkPlan(scene(entity('farmer', { count: 2 }), 'apple'), answers()).status,
-    'blocked',
-    'other actions still need one instance',
-  );
 });
 test('give, hug and open take whoever or whatever the page names', () => {
   const given = compileWorkPlan(scene('farmer', 'apple', 'witch'), {
@@ -560,6 +554,12 @@ test('give, hug and open take whoever or whatever the page names', () => {
     'apple.on': choice('witch'),
   };
   assert.equal(compileWorkPlan(scene('farmer', 'apple', 'witch'), implied).intent.destination, 'witch');
+  const fed = { ...answers('give', 'fox'), 'farmer.work_motion': choice('plant_seeds') },
+    toFox = compileWorkPlan(scene('farmer', 'fox'), fed).intent;
+  assert.equal(toFox.profile, 'use', 'nothing is handed over: it is done to the fox');
+  assert.equal(toFox.clip, 'plant_seeds');
+  const handed = { ...fed, 'farmer.work_destination': choice('witch') };
+  assert.equal(compileWorkPlan(scene('farmer', 'fox', 'witch'), handed).intent.profile, 'give');
   assert.equal(compileWorkPlan(scene('farmer', 'crate'), answers('hug', 'crate')).intent.profile, 'hug');
   assert.equal(
     compileWorkPlan(scene('farmer', 'dining_table'), answers('open', 'dining_table')).intent.profile,
@@ -594,18 +594,19 @@ test('kick takes any object on the page', () => {
   assert.equal(toward.intent.destination, 'wooden_chair');
   assert.equal(compileWorkPlan(scene('farmer', 'dining_table'), answers('pick_up', 'dining_table')).status, 'ready');
 });
-test('two people sitting on two of a seat plan one seat each; more seats than sitters stays blocked', () => {
-  const p = compileWorkPlan(
-    scene(entity('farmer', { count: 2 }), entity('plain_chair', { count: 2 })),
-    answers('sit', 'plain_chair'),
-  );
-  assert.equal(p.status, 'ready');
-  assert.equal(p.intent.seats, 2);
-  assert.equal(
-    compileWorkPlan(
-      scene(entity('farmer', { count: 2 }), entity('plain_chair', { count: 3 })),
+test('two people sitting on two of a seat plan one seat each, however many seats there are', () => {
+  for (const count of [2, 3]) {
+    const p = compileWorkPlan(
+      scene(entity('farmer', { count: 2 }), entity('plain_chair', { count })),
       answers('sit', 'plain_chair'),
-    ).status,
-    'blocked',
-  );
+    );
+    assert.equal(p.status, 'ready');
+    assert.equal(p.intent.seats, 2);
+  }
+});
+test('an action by or to a group is planned as one to one', () => {
+  const one = compileWorkPlan(scene('farmer', 'apple'), answers()),
+    many = compileWorkPlan(scene(entity('farmer', { count: 3 }), entity('apple', { count: 12 })), answers());
+  assert.equal(many.status, 'ready');
+  assert.equal(many.key, one.key);
 });

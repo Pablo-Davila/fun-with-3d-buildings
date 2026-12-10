@@ -16,17 +16,17 @@ Generic word: "animal (mammal)".
 | `wolf` | grey wolf | Idle Idle_2 Idle_2_HeadLow Eating Walk Gallop Gallop_Jump Jump_ToIdle Attack Idle_HitReact_Left Death; travels | Quaternius (quaternius.com), CC0 1.0 | 0.3 |
 | `husky` | husky dog | Idle Idle_2 Idle_2_HeadLow Eating Walk Gallop Gallop_Jump Jump_ToIdle Attack Idle_HitReact_Left Death; travels | Quaternius (quaternius.com), CC0 1.0 | 0.3 |
 | `shiba` | shiba inu dog | Idle Idle_2 Idle_2_HeadLow Eating Walk Gallop Gallop_Jump Jump_ToIdle Attack Idle_HitReact_Left Death; travels | Quaternius (quaternius.com), CC0 1.0 | 0.3 |
-| `horse` | horse | Idle Idle_2 Idle_Headlow Eating Walk Gallop Gallop_Jump Jump_toIdle Attack_Headbutt Attack_Kick Idle_HitReact_Left Death; travels; forms: brown/light_brown/saddled/saddled_light_brown | Microsoft Rocketbox animals, MIT License; animation from Quaternius (quaternius.com), CC0  | 2.2 |
+| `horse` | horse | Idle Idle_2 Idle_Headlow Eating Walk Gallop Gallop_Jump Jump_toIdle Attack_Headbutt Attack_Kick Idle_HitReact_Left Death; travels; forms: brown/light_brown/saddled/saddled_light_brown; carries 2 riders | Microsoft Rocketbox animals, MIT License; animation from Quaternius (quaternius.com), CC0  | 2.2 |
 | `deer` | roe deer (doe) | Idle Idle_2 Idle_Headlow Eating Walk Gallop Gallop_Jump Jump_toIdle Attack_Headbutt Attack_Kick Idle_HitReact_Left Death; travels | Microsoft Rocketbox animals, MIT License; animation from Quaternius (quaternius.com), CC0  | 0.4 |
 | `stag` | stag with antlers | Idle Idle_2 Idle_Headlow Eating Walk Gallop Gallop_Jump Jump_toIdle Attack_Headbutt Attack_Kick Idle_HitReact_Left Death; travels | Quaternius (quaternius.com), CC0 1.0 | 0.3 |
 | `cow` | cow | Idle Idle_2 Idle_Headlow Eating Walk Gallop Gallop_Jump Jump_toIdle Attack_Headbutt Attack_Kick Idle_HitReact_Left Death; travels; forms: black/brown | Microsoft Rocketbox animals, MIT License; animation from Quaternius (quaternius.com), CC0  | 1.0 |
 | `bull` | brown bull with horns | Idle Idle_2 Idle_Headlow Eating Walk Gallop Gallop_Jump Jump_toIdle Attack_Headbutt Attack_Kick Idle_HitReact_Left Death; travels | Microsoft Rocketbox animals, MIT License; animation from Quaternius (quaternius.com), CC0  | 0.5 |
 | `alpaca` | alpaca | Idle Idle_2 Idle_Headlow Eating Walk Gallop Gallop_Jump Jump_toIdle Attack_Headbutt Attack_Kick Idle_HitReact_Left Death; travels | Quaternius (quaternius.com), CC0 1.0 | 0.3 |
-| `camel` | camel | Idle Idle_2 Idle_Headlow Eating Walk Gallop Gallop_Jump Jump_toIdle Attack_Headbutt Attack_Kick Idle_HitReact_Left Death; travels; forms: one_hump/two_humps | Microsoft Rocketbox animals, MIT License; animation from Quaternius (quaternius.com), CC0  | 1.2 |
+| `camel` | camel | Idle Idle_2 Idle_Headlow Eating Walk Gallop Gallop_Jump Jump_toIdle Attack_Headbutt Attack_Kick Idle_HitReact_Left Death; travels; forms: one_hump/two_humps; carries 2 riders | Microsoft Rocketbox animals, MIT License; animation from Quaternius (quaternius.com), CC0  | 1.2 |
 | `goat` | goat with horns | Idle Idle_2 Idle_Headlow Eating Walk Gallop Gallop_Jump Jump_toIdle Attack_Headbutt Attack_Kick Idle_HitReact_Left Death; travels; forms: brown/white | Microsoft Rocketbox animals, MIT License; animation from Quaternius (quaternius.com), CC0  | 1.0 |
 | `pig` | pink pig | Idle Idle_2 Idle_Headlow Eating Walk Gallop Gallop_Jump Jump_toIdle Attack_Headbutt Attack_Kick Idle_HitReact_Left Death; travels | Microsoft Rocketbox animals, MIT License; animation from Quaternius (quaternius.com), CC0  | 0.5 |
 | `sheep` | white woolly sheep | Idle Idle_2 Idle_Headlow Eating Walk Gallop Gallop_Jump Jump_toIdle Attack_Headbutt Attack_Kick Idle_HitReact_Left Death; travels | Microsoft Rocketbox animals, MIT License; animation from Quaternius (quaternius.com), CC0  | 0.5 |
-| `donkey` | grey donkey | Idle Idle_2 Idle_Headlow Eating Walk Gallop Gallop_Jump Jump_toIdle Attack_Headbutt Attack_Kick Idle_HitReact_Left Death; travels | Microsoft Rocketbox animals, MIT License; animation from Quaternius (quaternius.com), CC0  | 0.5 |
+| `donkey` | grey donkey | Idle Idle_2 Idle_Headlow Eating Walk Gallop Gallop_Jump Jump_toIdle Attack_Headbutt Attack_Kick Idle_HitReact_Left Death; travels; carries 2 riders | Microsoft Rocketbox animals, MIT License; animation from Quaternius (quaternius.com), CC0  | 0.5 |
 | `beagle` | beagle dog | Idle Idle_2 Idle_2_HeadLow Eating Walk Gallop Gallop_Jump Jump_ToIdle Attack Idle_HitReact_Left Death; travels | Microsoft Rocketbox animals, MIT License; animation from Quaternius (quaternius.com), CC0  | 0.6 |
 | `german_shepherd` | german shepherd dog | Idle Idle_2 Idle_2_HeadLow Eating Walk Gallop Gallop_Jump Jump_ToIdle Attack Idle_HitReact_Left Death; travels | Microsoft Rocketbox animals, MIT License; animation from Quaternius (quaternius.com), CC0  | 0.5 |
 
@@ -154,16 +154,16 @@ Generic word: "car or truck".
 
 | id | what | can do | source | MB |
 |---|---|---|---|---|
-| `sports_car` | sports car | travels | Quaternius, CC0 1.0, via Poly Pizza | 0.1 |
+| `sports_car` | sports car | travels; wheels roll; lights up | Quaternius, CC0 1.0, via Poly Pizza | 0.1 |
 | `police_car` | police car | travels; wheels roll | Kay Lousberg (KayKit), CC0 1.0 | 0.0 |
 | `taxi` | yellow taxi cab | travels; wheels roll | Kay Lousberg (KayKit), CC0 1.0 | 0.0 |
-| `ambulance` | ambulance | travels; wheels roll | Kenney (kenney.nl), CC0 1.0, via the pmndrs market | 0.0 |
-| `fire_truck` | red fire truck | travels; wheels roll | Kenney (kenney.nl), CC0 1.0, via the pmndrs market | 0.0 |
-| `delivery_truck` | delivery truck | travels; wheels roll | Kenney (kenney.nl), CC0 1.0, via the pmndrs market | 0.0 |
+| `ambulance` | ambulance | travels; wheels roll; lights up | Kenney (kenney.nl), CC0 1.0, via the pmndrs market | 0.0 |
+| `fire_truck` | red fire truck | travels; wheels roll; lights up | Kenney (kenney.nl), CC0 1.0, via the pmndrs market | 0.0 |
+| `delivery_truck` | delivery truck | travels; wheels roll; lights up | Kenney (kenney.nl), CC0 1.0, via the pmndrs market | 0.0 |
 | `sedan` | family sedan car | travels; wheels roll | Kay Lousberg (KayKit), CC0 1.0 | 0.0 |
-| `suv` | SUV | travels; wheels roll | Kenney (kenney.nl), CC0 1.0, via the pmndrs market | 0.0 |
+| `suv` | SUV | travels; wheels roll; lights up | Kenney (kenney.nl), CC0 1.0, via the pmndrs market | 0.0 |
 | `race_car` | race car | travels; wheels roll | Kenney (kenney.nl), CC0 1.0, via the pmndrs market | 0.0 |
-| `tractor` | farm tractor | travels; wheels roll | Kenney (kenney.nl), CC0 1.0, via the pmndrs market | 0.0 |
+| `tractor` | farm tractor | travels; wheels roll; lights up | Kenney (kenney.nl), CC0 1.0, via the pmndrs market | 0.0 |
 
 ### boats
 
@@ -171,9 +171,9 @@ Generic word: "boat or ship".
 
 | id | what | can do | source | MB |
 |---|---|---|---|---|
-| `sailboat` | small sailboat | travels; floats | Quaternius (quaternius.com), CC0 1.0 | 0.0 |
-| `sailing_ship` | old wooden sailing ship (pirate ship) | travels; floats | "Stylized Pirate Ship" by Maksim Batyrev, CC BY 4.0 | 1.6 |
-| `viking_ship` | viking longship | travels; floats | Quaternius (quaternius.com), CC0 1.0 | 0.0 |
+| `sailboat` | small sailboat | travels; floats; carries 2 riders | Quaternius (quaternius.com), CC0 1.0 | 0.0 |
+| `sailing_ship` | old wooden sailing ship (pirate ship) | travels; floats; carries 7 riders | "Stylized Pirate Ship" by Maksim Batyrev, CC BY 4.0 | 1.6 |
+| `viking_ship` | viking longship | travels; floats; carries 6 riders | Quaternius (quaternius.com), CC0 1.0 | 0.0 |
 | `cruise_ship` | cruise ship | travels; floats | Quaternius (quaternius.com), CC0 1.0 | 0.0 |
 
 ## objects
@@ -236,12 +236,12 @@ Generic word: "lamp or light".
 | id | what | can do | source | MB |
 |---|---|---|---|---|
 | `lantern` | lantern | static | Kay Lousberg, CC0 1.0, via Poly Pizza | 0.0 |
-| `oil_lamp` | oil lamp | static | Bruno Oliveira, CC-BY 3.0, via Poly Pizza | 0.0 |
-| `street_lamp` | street lamp | static | Quaternius (quaternius.com), CC0 1.0 | 0.0 |
-| `desk_lamp` | desk lamp | static | Quaternius (quaternius.com), CC0 1.0 | 0.0 |
-| `table_lamp` | table lamp | static | Kenney, CC0 1.0, via Poly Pizza | 0.0 |
-| `floor_lamp` | floor lamp | static | Quaternius (quaternius.com), CC0 1.0 | 0.0 |
-| `chandelier` | chandelier | static | Quaternius (quaternius.com), CC0 1.0 | 0.0 |
+| `oil_lamp` | oil lamp | lights up; flickering flames | Bruno Oliveira, CC-BY 3.0, via Poly Pizza | 0.0 |
+| `street_lamp` | street lamp | lights up | Quaternius (quaternius.com), CC0 1.0 | 0.0 |
+| `desk_lamp` | desk lamp | lights up | Quaternius (quaternius.com), CC0 1.0 | 0.0 |
+| `table_lamp` | table lamp | lights up | Kenney, CC0 1.0, via Poly Pizza | 0.0 |
+| `floor_lamp` | floor lamp | lights up | Quaternius (quaternius.com), CC0 1.0 | 0.0 |
+| `chandelier` | chandelier | lights up | Quaternius (quaternius.com), CC0 1.0 | 0.0 |
 
 ### timepieces
 
@@ -260,7 +260,7 @@ Generic word: "appliance".
 
 | id | what | can do | source | MB |
 |---|---|---|---|---|
-| `ceiling_fan` | ceiling fan | spins | Kenney, CC0 1.0, via Poly Pizza | 0.0 |
+| `ceiling_fan` | ceiling fan | spins; lights up | Kenney, CC0 1.0, via Poly Pizza | 0.0 |
 | `refrigerator` | refrigerator | static | Kay Lousberg (KayKit), CC0 1.0 | 0.0 |
 | `microwave` | microwave | static | Kenney, CC0 1.0, via Poly Pizza | 0.0 |
 | `cash_register` | cash register | static | Poly by Google, CC-BY 3.0, via Poly Pizza | 0.1 |
@@ -374,7 +374,7 @@ Generic word: "outdoor object".
 | `fire_hydrant` | fire hydrant | static | Quaternius, CC0 1.0, via Poly Pizza | 0.0 |
 | `wet_floor_sign` | wet floor sign | static | J-Toastie, CC-BY 3.0, via Poly Pizza | 0.0 |
 | `utility_box` | utility box | static | J-Toastie, CC-BY 3.0, via Poly Pizza | 0.0 |
-| `campfire` | campfire | flickering flames | "Camp fire" by jhepic, CC BY 4.0 | 0.8 |
+| `campfire` | campfire | lights up; flickering flames | "Camp fire" by jhepic, CC BY 4.0 | 0.8 |
 | `lifebuoy` | lifebuoy | static | Poly by Google, CC-BY 3.0, via Poly Pizza | 0.0 |
 | `tyres` | tyres | static | Quaternius, CC0 1.0, via Poly Pizza | 0.0 |
 | `propane_tank` | gas tank | static | Quaternius (quaternius.com), CC0 1.0 | 0.0 |
@@ -392,7 +392,7 @@ Generic word: "building, castle or tower".
 
 Every character with `actions: 'humanoid'` can do these, retargeted onto its own skeleton (Quaternius Universal Animation Library, CC0; samba from Mixamo):
 
-`idle` standing idle · `look_around` looking around · `talk` talking, gesturing · `phone` talking on the phone · `fold_arms` standing with arms folded · `tired` tired, catching their breath · `walk` walking · `walk_formal` walking upright and elegantly · `carry` walking while carrying something · `jog` jogging · `sprint` sprinting · `sneak` sneaking, crouch-walking · `crawl` crawling on hands and knees · `zombie_walk` shambling like a zombie · `swim` swimming · `jump` jumping up and down · `backflip` doing a backflip · `dance` dancing · `samba` dancing samba · `celebrate` cheering, celebrating · `cry` crying · `surprise` startled, surprised · `nod` nodding yes · `shake_head` shaking head no · `drink` drinking · `eat` eating · `sit` sitting on a chair · `sit_talk` sitting and talking · `sit_ground` sitting on the ground · `punch` punching · `kick` kicking · `fight` brawling, throwing a combo of punches · `spell` casting a magic spell · `throw` throwing something · `give` handing something to someone · `hug` holding someone close · `open` opening or closing something · `push` pushing something heavy · `pick_up` kneeling to pick something up · `fix` kneeling, fixing or repairing something · `mine` digging or mining with a pick · `chop` chopping wood with an axe · `water_plants` watering plants · `plant_seeds` planting seeds · `fish` fishing with a rod · `drive` sitting and steering, driving · `lantern` holding up a lantern · `hit` getting hit, recoiling · `roll` rolling on the ground · `death` collapsing, dying
+`idle` standing idle · `look_around` looking around, arms down · `talk` talking, gesturing · `phone` talking on the phone · `fold_arms` standing with arms folded · `tired` tired, catching their breath · `walk` walking · `walk_formal` walking upright and elegantly · `carry` walking while carrying something · `jog` jogging · `sprint` sprinting · `sneak` sneaking, crouch-walking · `crawl` crawling on hands and knees · `zombie_walk` shambling like a zombie · `swim` swimming · `jump` jumping up and down · `backflip` doing a backflip · `dance` dancing · `samba` dancing samba · `celebrate` cheering, celebrating · `cry` crying · `surprise` startled, surprised · `nod` nodding yes · `shake_head` shaking head no · `drink` drinking · `eat` eating · `sit` sitting on a chair · `sit_talk` sitting and talking · `sit_ground` sitting on the ground · `punch` punching · `kick` kicking · `fight` brawling, throwing a combo of punches · `spell` casting a magic spell · `throw` throwing something · `give` handing something to someone · `hug` holding someone close · `open` opening or closing something · `push` pushing something heavy · `pick_up` kneeling to pick something up · `fix` kneeling, fixing or repairing something · `mine` swinging a tool down hard: digging, mining, smashing · `chop` swinging a tool sideways: chopping wood with an axe · `water_plants` watering plants, sweeping one hand from side to side · `plant_seeds` planting seeds · `fish` fishing with a rod · `drive` sitting and steering, driving · `lantern` holding something up in front of them, to see by it or through it · `hit` getting hit, recoiling · `roll` rolling on the ground · `death` collapsing, dying
 
 ## settings
 

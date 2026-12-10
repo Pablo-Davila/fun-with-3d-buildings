@@ -105,31 +105,8 @@ export const SUBJECT_EMISSIONS = {
   sparkles: 'Magic sparkles',
   bubbles: 'Bubbles',
 };
-// The colors a subject can be tinted (catalog `colors`).
-export const COLORS = {
-  original: 'Its own original color (no color stated for it)',
-  white: 'White',
-  black: 'Black',
-  red: 'Red',
-  orange: 'Orange',
-  yellow: 'Yellow',
-  green: 'Green',
-  blue: 'Blue',
-  purple: 'Purple',
-  pink: 'Pink',
-  brown: 'Brown',
-  gray: 'Grey or silver',
-  gold: 'Gold',
-};
-
-const COUNTS = {
-  1: 'One',
-  2: 'Two',
-  3: 'Three',
-  4: 'Four',
-  6: 'Several (five to seven)',
-  8: 'Many: a group, herd, flock, crowd or field of them',
-};
+// The most of one model a scene shows, each drawn and animated on its own.
+export const MAX_COUNT = 40;
 const SIDES = {
   left: 'On the left side',
   center: 'In the center',
@@ -309,6 +286,15 @@ export function stepQuestions({ pageStart, sceneBreak, before, onStage }) {
         ),
       ]),
     ),
+    // If so, they are counted again (server/count-cast.js).
+    ...Object.fromEntries(
+      onStage.map(id => [
+        'sequence.number.' + id,
+        noul(
+          `Does ONLY the current step change how many of the existing ${byId.get(id).label} there are in the scene: more arrive, or some are gone? One picked up, held, moved or used is still there.`,
+        ),
+      ]),
+    ),
   };
 }
 
@@ -318,7 +304,7 @@ export function actorQuestion(ids) {
   if (!actors.length) return {};
   return {
     'sequence.actor': choice(
-      'Who INITIATES the action in ONLY this step? Choose the giver, thrower, kicker or moving participant, never the recipient or person being hit. Sitting down on furniture is an initiating action: choose its sitter. None only for scenery or an idle stationary introduction.',
+      'Who INITIATES the action in ONLY this step? Choose the giver, thrower, kicker or moving participant, never the recipient or person being hit. Sitting down on furniture is an initiating action: choose its sitter. So is riding or sailing. When several act together, choose any one of them. None only for scenery or an idle stationary introduction.',
       {
         none: 'No initiating participant',
         ...Object.fromEntries(actors.map(id => [id, byId.get(id).label])),
@@ -359,7 +345,7 @@ export function placeQuestions(setting) {
  */
 export const CATEGORY_IDS = Object.keys(CATEGORIES);
 export const membersOf = category => subjects.filter(s => s.category === category);
-const HOW_MANY = ['One', 'Two', 'Three', 'Four', 'Five or more'];
+export const HOW_MANY = ['One', 'Two', 'Three', 'Four', 'Five or more'];
 
 /*
  * Who each character model plays. With "anna" a girl and "elsa" a woman on stage, "the girl" could be either,
@@ -520,14 +506,14 @@ export function workQuestions(subject, cast = subjects.map(s => s.id)) {
     {
       none: 'Not the actor; no current action, or only receiving/being acted on',
       create: 'This step explicitly makes a named object appear; never a spell without a named result',
-      mount: 'Get on a horse or board a carrier',
-      ride: 'Travel while mounted on a carrier',
-      dismount: 'Get off the carrier',
+      mount: 'Get on an animal to ride it, or board a boat',
+      ride: 'Ride an animal, or sail or row a boat they are on: it takes them along',
+      dismount: 'Get off what they ride or sail',
       stop: 'Explicitly stop the current action',
       stand: 'Stop sitting and stand up',
       put_down: 'Put down the tool currently held',
       chop: 'Chop or strike a tree with something in hand',
-      use: 'Do anything else to a thing or with one in hand: water, hit with it, fix, clean, dig, sweep, paint, drink, examine',
+      use: 'Do anything else to someone or something (tend, wash, feed without saying what), or with a thing in hand: water, hit with it, fix, clean, dig, sweep, paint, drink, examine',
       pick_up: 'Pick up an object and keep holding it',
       sit: 'Sit on a seat',
       carry: 'Carry an object to a place the text names, or keep holding it',
@@ -535,7 +521,7 @@ export function workQuestions(subject, cast = subjects.map(s => s.id)) {
       punch: 'Punch someone or something with the fist',
       push: 'Push an object',
       throw: 'Throw an object',
-      give: 'Give an object to someone or something',
+      give: 'Hand or feed someone or something a thing the text names',
       hug: 'Hug someone or hold them close',
       open: 'Open or close something',
     },
@@ -700,11 +686,6 @@ export function detailQuestions(subject, { work = false, cast } = {}) {
     name = 'the ' + labelOf(id, subject.label),
     q = {};
   Object.assign(q, assetStateQuestions(subject, { work }));
-  if (!subject.single)
-    q[id + '.count'] = choice(
-      `How many of ${roles[id] ? name : subject.label} does the scene show? One unless the text says otherwise.`,
-      COUNTS,
-    );
   q[id + '.side'] = choice(`Where is ${name} placed horizontally in the picture?`, SIDES);
   q[id + '.depth'] = choice(`How near or far is ${name}?`, DEPTHS);
   q[id + '.size'] = score(`How big is ${name} compared with its normal real-world size?`, SIZES);
@@ -729,12 +710,6 @@ export function detailQuestions(subject, { work = false, cast } = {}) {
   Object.assign(q, movementQuestions(subject, cast));
   if (work) Object.assign(q, workQuestions(subject, cast));
   Object.assign(q, facingQuestions(subject, cast), cast && placementQuestions(subject, cast));
-  if (subject.colors)
-    q[id + '.color'] = choice(
-      `What color does the text ask for ${name}? Use original when no color is stated for this ${subject.label}, even if other things have colors.`,
-      COLORS,
-    );
-  if (subject.toggle) q[id + '.toggle'] = noul(subject.toggle.ask);
   q[id + '.light'] = choice(`Does ${name} give off light (lit, switched on, burning, glowing)?`, SUBJECT_LIGHTS);
   q[id + '.emit'] = choice(`Does ${name} give anything off?`, SUBJECT_EMISSIONS);
   if (subject.spin) q[id + '.spin'] = noul(subject.spin.ask);
