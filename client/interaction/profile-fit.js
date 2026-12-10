@@ -3,6 +3,7 @@ import { byId, CONTACT_RIGS, HUMANOID_ACTIONS, HUMANOID_SOURCES } from '../../sh
 import { INTERACTION_PROFILES } from '../../shared/interaction-profiles.js';
 import { Subject } from '../stage/subject.js';
 import { describeRig, describeSubject, retarget, RIGS } from '../stage/retarget.js';
+import { bendArm, easeBack, setWorldQuaternion } from '../stage/posture.js';
 import { createContactRig, placeContactRig, contactMetrics, placementPasses } from './contact-fit.js';
 
 const V = () => new THREE.Vector3(),
@@ -27,41 +28,6 @@ function fingerTip(model, rig, side) {
   const along = at.clone().sub(from);
   if (along.lengthSq() > 1e-6) at.add(along);
   return at;
-}
-// Turns a bone so the joint at `tip` points toward `aim`.
-function swing(bone, tip, aim) {
-  const origin = bone.getWorldPosition(new THREE.Vector3());
-  const from = tip.clone().sub(origin),
-    to = aim.clone().sub(origin);
-  if (from.lengthSq() < 1e-8 || to.lengthSq() < 1e-8) return;
-  const delta = new THREE.Quaternion().setFromUnitVectors(from.normalize(), to.normalize());
-  const parentQ = bone.parent.getWorldQuaternion(new THREE.Quaternion());
-  bone.quaternion.premultiply(parentQ.clone().invert().multiply(delta).multiply(parentQ));
-  bone.updateWorldMatrix(true, true);
-}
-// Two-bone arm: the hand goes to `target` and the elbow bends toward `pole`.
-function bendArm(upper, lower, hand, target, pole) {
-  const shoulder = upper.getWorldPosition(new THREE.Vector3());
-  const elbow = lower.getWorldPosition(new THREE.Vector3());
-  const wrist = hand.getWorldPosition(new THREE.Vector3());
-  const a = shoulder.distanceTo(elbow),
-    b = elbow.distanceTo(wrist);
-  if (a < 1e-4 || b < 1e-4) return;
-  const to = target.clone().sub(shoulder);
-  const dist = THREE.MathUtils.clamp(to.length(), Math.abs(a - b) + 1e-4, (a + b) * 0.999);
-  const dir = to.normalize();
-  const bend = pole.clone().sub(shoulder);
-  bend.addScaledVector(dir, -bend.dot(dir));
-  if (bend.lengthSq() < 1e-8) bend.crossVectors(dir, UP);
-  bend.normalize();
-  const cosA = THREE.MathUtils.clamp((a * a + dist * dist - b * b) / (2 * a * dist), -1, 1);
-  const elbowAt = shoulder
-    .clone()
-    .addScaledVector(dir, a * cosA)
-    .addScaledVector(bend, a * Math.sqrt(Math.max(0, 1 - cosA * cosA)));
-  const wristAt = shoulder.clone().addScaledVector(dir, dist);
-  swing(upper, elbow, elbowAt);
-  swing(lower, hand.getWorldPosition(new THREE.Vector3()), wristAt);
 }
 // How far `model` sticks out toward `toward`: the farthest of its chest, waist and toes. Measured on the
 // surface, as the chest bone is inside the body.
@@ -366,11 +332,6 @@ function leanIn(spine, forward, radians) {
   world.premultiply(new THREE.Quaternion().setFromAxisAngle(axis.normalize(), radians));
   setWorldQuaternion(spine, world);
 }
-// Turns a bone so its world rotation becomes `world`, keeping its parent as is.
-function setWorldQuaternion(bone, world) {
-  bone.quaternion.copy(bone.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(world));
-  bone.updateWorldMatrix(false, true);
-}
 // Two-bone leg IK: moves each ankle to `targetOf(ankle)`, keeping the knee's bend plane and the foot's
 // rotation. A foot out of reach stays where the stretched leg ends, so a seat too high still fails its check.
 export function reachGround(bone, targetOf) {
@@ -438,11 +399,12 @@ export function createProfileRig(assets, c) {
   const def = byId.get(c.actorId),
     spec = HUMANOID_ACTIONS[profile.action],
     source = HUMANOID_SOURCES[spec.from];
-  const clip = retarget(
+  let clip = retarget(
     assets.animations.animations.find(a => a.name === spec.clip),
     describeRig(assets.animations, source.rig, source.rest),
     describeSubject(assets.actor, def),
   );
+  if (spec.bend) clip = easeBack(clip, assets.actor.scene, def.rig, spec.bend);
   clip.name = profile.action;
   // The second library (watering) has no standing idle, so that comes from the first.
   const idleFile = assets.idleAnimations ?? assets.animations;
@@ -630,15 +592,11 @@ export function fitProfile(rig, method) {
     rig.held = false;
   };
   const bounds = new THREE.Box3().setFromObject(rig.target, true);
-  const fitsHand =
-    c.profile !== 'grasp' ||
-    Math.max(...rig.prop.size.toArray()) * targetScale <= rig.person.size.y * actorScale * rig.profile.gripSizeRatio;
-  const blocked = c.blocked ?? (c.profile === 'grasp' && !fitsHand ? 'object_too_large' : null);
-  if (blocked) return decline(rig, bounds, blocked, resetProp);
+  if (c.blocked) return decline(rig, bounds, c.blocked, resetProp);
 
   const contact =
     c.profile === 'grasp'
-      ? graspContact(rig, bounds)
+      ? graspContact(rig, bounds, yaw, actorScale)
       : REACHES.includes(c.profile)
         ? reachContact(rig, bounds, yaw)
         : seatContact(rig, actorScale, targetScale);
@@ -684,7 +642,7 @@ function fitStrike(rig, method) {
   });
 }
 
-// An action that can't be done (c.blocked, or an object too big to hold): the actor idles apart.
+// An action that can't be done (c.blocked): the actor idles apart.
 function decline(rig, bounds, reason, resetProp) {
   const c = rig.scenario;
   rig.actor.pivot.position.set((c.x ?? 0) - 2.5, 0, c.z ?? 0);
@@ -710,9 +668,72 @@ function decline(rig, bounds, reason, resetProp) {
   });
 }
 
-// A grasp: the moment the reaching palm, on its way down, is level with the object's centre.
-function graspContact(rig, bounds) {
-  const point = bounds.getCenter(V());
+/*
+ * Moves the held object with the body, as posed now. One a hand closes round turns with the hand (`heldLocal`,
+ * its place relative to it). One too deep for that (rig.bulk) stays upright at the palm's height, its near side
+ * in front of the body, and never below where it rested.
+ */
+export function holdObject(rig, heldLocal) {
+  const { target, bulk } = rig,
+    pivot = rig.actor.pivot;
+  rig.root.updateMatrixWorld(true);
+  const world = new THREE.Matrix4();
+  if (bulk) {
+    const scale = pivot.scale.y,
+      palm = pivot.worldToLocal(rig.palm());
+    const at = new THREE.Vector3(palm.x, palm.y, palm.z + (bulk.depth - gripDepth(rig)) / scale).addScaledVector(
+      bulk.origin,
+      1 / scale,
+    );
+    at.y = Math.max(at.y, bulk.rest / scale);
+    world.compose(at, bulk.turn, bulk.size.clone().divideScalar(scale)).premultiply(pivot.matrixWorld);
+  } else world.multiplyMatrices(rig.bone('rightHand').matrixWorld, heldLocal);
+  world
+    .premultiply(target.parent.matrixWorld.clone().invert())
+    .decompose(target.position, target.quaternion, target.scale);
+  rig.root.updateMatrixWorld(true);
+}
+
+// The place relative to the hand of a loose object whose held point (rig.contactPoint, set while it rested at
+// `rest`) meets the palm as posed now.
+export function meetPalm(rig, rest) {
+  rig.root.updateMatrixWorld(true);
+  rig.target.position.copy(rig.target.parent.worldToLocal(rig.palm().sub(rig.contactPoint).add(rest)));
+  rig.target.quaternion.identity();
+  rig.root.updateMatrixWorld(true);
+  return rig.bone('rightHand').matrixWorld.clone().invert().multiply(rig.target.matrixWorld);
+}
+
+// How far past an object's near side the palm goes, as posed now: as deep as a hand reaches, less (or short of
+// it) where the body leans further forward than the hand.
+const BODY = ['hips', 'spine', 'chest', 'neck', 'head', 'leftLowerLeg', 'rightLowerLeg'];
+function gripDepth(rig) {
+  const pivot = rig.actor.pivot,
+    height = rig.person.size.y;
+  const forward = point => pivot.worldToLocal(point).z;
+  const front = Math.max(
+    ...BODY.map(rig.bone)
+      .filter(Boolean)
+      .map(bone => forward(bone.getWorldPosition(V()))),
+  );
+  const clear = forward(rig.palm()) - front - height * rig.profile.bodyDepthRatio;
+  return Math.min(height * rig.profile.gripDepthRatio, clear) * pivot.scale.y;
+}
+
+// How far an object's centre is behind its near side, seen from an actor facing `yaw`.
+function nearDepth(bounds, yaw) {
+  const center = bounds.getCenter(V()),
+    forward = new THREE.Vector3(0, 0, 1).applyAxisAngle(UP, yaw);
+  let near = Infinity;
+  for (const x of [bounds.min.x, bounds.max.x])
+    for (const z of [bounds.min.z, bounds.max.z]) near = Math.min(near, forward.x * x + forward.z * z);
+  return { center, forward, depth: forward.x * center.x + forward.z * center.z - near };
+}
+
+// A grasp: the moment the reaching palm, on its way down, is level with the object's centre. The palm goes to
+// the centre, or to the near side of an object too deep for a hand to close round (rig.bulk, for holdObject).
+function graspContact(rig, bounds, yaw, actorScale) {
+  const { center: point, forward, depth } = nearDepth(bounds, yaw);
   let best;
   for (let n = 1; n < 120; n++) {
     const phase = n / 120;
@@ -726,6 +747,20 @@ function graspContact(rig, bounds) {
     if (!best || error < best.error) best = { phase, error };
   }
   if (!best) throw Error('No descending reach phase found.');
+  rig.bulk = null;
+  if (depth > rig.person.size.y * actorScale * rig.profile.gripDepthRatio) {
+    const { position, quaternion, scale } = rig.target,
+      unturn = new THREE.Quaternion().setFromAxisAngle(UP, -yaw);
+    rig.bulk = {
+      depth,
+      origin: position.clone().sub(point).applyQuaternion(unturn), // from its centre, as the actor faces it
+      turn: unturn.clone().multiply(quaternion),
+      size: scale.clone(),
+      rest: position.y,
+    };
+    rig.rawPose(rig.duration * best.phase);
+    point.addScaledVector(forward, gripDepth(rig) - depth);
+  }
   return { point, phase: best.phase };
 }
 
@@ -750,16 +785,8 @@ function reachContact(rig, bounds, yaw) {
   }
   if (!best) best = { phase: 0.4, y: 1, z: 0.2, miss: 1, hits: false };
   const y = THREE.MathUtils.clamp(best.y, bounds.min.y, bounds.max.y);
-  const center = bounds.getCenter(V());
-  const forward = new THREE.Vector3(0, 0, 1).applyAxisAngle(UP, yaw);
-  let near = Infinity;
-  for (const x of [bounds.min.x, bounds.max.x])
-    for (const z of [bounds.min.z, bounds.max.z]) near = Math.min(near, forward.x * x + forward.z * z);
-  const point = new THREE.Vector3(center.x, y, center.z).addScaledVector(
-    forward,
-    near - (forward.x * center.x + forward.z * center.z),
-  );
-  return { point, phase: best.phase };
+  const { center, forward, depth } = nearDepth(bounds, yaw);
+  return { point: center.setY(y).addScaledVector(forward, -depth), phase: best.phase };
 }
 
 // The point sat on. Several sitters each take an equal share of the width; a share too narrow declines.
@@ -820,11 +847,7 @@ function placeActor(rig, method, { point, phase, yaw, resetProp }) {
       resetProp();
       rig.rawPose(time);
       rig.held = time >= phase * rig.duration;
-      if (rig.held) {
-        const local = rig.target.parent.matrixWorld.clone().invert().multiply(hand.matrixWorld).multiply(heldLocal);
-        local.decompose(rig.target.position, rig.target.quaternion, rig.target.scale);
-        rig.root.updateMatrixWorld(true);
-      }
+      if (rig.held) holdObject(rig, heldLocal);
     };
   }
   rig.contactPoint = point;
@@ -868,7 +891,7 @@ function measureFit(rig, { gap, hand, heldLocal, allowed, point, phase, yaw, act
         thighDown = Math.max(thighDown, -thigh.y);
       }
     }
-    if (rig.held) {
+    if (rig.held && !rig.bulk) {
       const actual = hand.matrixWorld.clone().invert().multiply(rig.target.matrixWorld);
       drift = Math.max(
         drift,
@@ -895,7 +918,7 @@ function measureFit(rig, { gap, hand, heldLocal, allowed, point, phase, yaw, act
     reason: legPose ? null : chained ? 'leg_pose' : 'leg_rig',
     gapM: maxGap,
     groundErrorM: groundError,
-    attachmentDriftM: c.profile === 'grasp' && allowed ? drift : null,
+    attachmentDriftM: c.profile === 'grasp' && allowed && !rig.bulk ? drift : null,
     cycleDepthM: null,
     eventPhase: phase,
     scope: 'Contact/attachment and ground proxies only. No full-interaction score.',

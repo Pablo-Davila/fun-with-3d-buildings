@@ -9,6 +9,7 @@ import { sure } from '../../shared/interpret.js';
 import { addSway, addFlames, PALETTE, SUBJECT_LIGHT_COLORS } from './effects.js';
 import { restoreRider, poseRider } from './riding.js';
 import { describeRig, describeSubject, retarget } from './retarget.js';
+import { easeBack } from './posture.js';
 
 const damp = (current, target, lambda, dt) => THREE.MathUtils.damp(current, target, lambda, dt);
 const AXES = { x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 1, 0), z: new THREE.Vector3(0, 0, 1) };
@@ -79,7 +80,8 @@ async function libraryClips(def, gltf) {
     library.map(async ([key, spec]) => {
       const source = await librarySource(spec.from);
       const clip = source.gltf.animations.find(a => a.name === spec.clip);
-      return Object.assign(retarget(clip, source.rig, target, Boolean(spec.speed)), { name: key });
+      const fitted = retarget(clip, source.rig, target, Boolean(spec.speed));
+      return Object.assign(spec.bend ? easeBack(fitted, gltf.scene, def.rig, spec.bend) : fitted, { name: key });
     }),
   );
 }

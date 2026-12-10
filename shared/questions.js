@@ -606,7 +606,7 @@ export function workQuestions(subject, cast = subjects.map(s => s.id)) {
   );
   const surfaces = Object.fromEntries(others.map(c => [c, 'On the ' + labelOf(c)]));
   q[id + '.work_target'] = choice(
-    `Which model does ${name} act on: the seat, the plant, the carrier being mounted, ridden or dismounted, the person being hugged, the object picked up, carried, kicked, pushed, thrown, given, or opened, or the object made to appear? For carrying or giving, use the item held by this actor in world.holding. Never the surface or recipient the object is moved to.`,
+    `Which model does ${name} physically interact with: the one the action needs? If the action moves an object, or makes one appear, that object, not where it starts or ends up. Not a tool used on something else.`,
     { none: 'No target', ...named },
   );
   q[id + '.work_support'] = choice(

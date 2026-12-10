@@ -103,9 +103,20 @@ export const RIGS = {
   },
 };
 
+// The height of a model's soles, its lowest point as posed; 0 for a skeleton without a mesh. Measured once per model.
+const soles = new WeakMap();
+function soleOf(scene, posed) {
+  if (!soles.has(scene)) {
+    const { min } = new THREE.Box3().setFromObject(posed, true);
+    soles.set(scene, Number.isFinite(min.y) ? min.y - posed.position.y : 0);
+  }
+  return soles.get(scene);
+}
+
 /*
  * A rig in its rest pose, relative to its root: each canonical bone's node name and rest rotations, the hips'
- * parent matrix and position, and `facing`, which turns the model to face +Z.
+ * parent matrix, position and height above the soles (a model's origin may be anywhere), and `facing`, which
+ * turns the model to face +Z.
  */
 export function describeRig(gltf, rig, restClip) {
   const root = cloneSkinned(gltf.scene);
@@ -129,10 +140,12 @@ export function describeRig(gltf, rig, restClip) {
   }
   const hips = root.getObjectByName(RIGS[rig].hips);
   const position = name => new THREE.Vector3().setFromMatrixPosition(relative(root.getObjectByName(RIGS[rig][name])));
+  const hipsRest = position('hips');
   return {
     bones,
     hipsParent: relative(hips.parent),
-    hipsRest: position('hips'),
+    hipsRest,
+    hipsHeight: hipsRest.y - soleOf(gltf.scene, root),
     facing: facingOf(position('leftUpperArm').sub(position('rightUpperArm'))),
   };
 }
@@ -215,7 +228,7 @@ export function retarget(clip, source, target, travelling = false) {
     turnInverse = turn.clone().invert();
   const q = new THREE.Quaternion(),
     v = new THREE.Vector3();
-  const hipsScale = target.hipsRest.y / source.hipsRest.y,
+  const hipsScale = target.hipsHeight / source.hipsHeight,
     hipsParentInverse = target.hipsParent.clone().invert();
   const byName = Object.fromEntries(Object.entries(source.bones).map(([canonical, bone]) => [bone.name, canonical]));
   for (const track of clip.tracks) {

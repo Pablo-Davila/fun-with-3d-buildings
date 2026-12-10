@@ -26,15 +26,15 @@ test/     tests of the labs, part of npm test
 ## How a fit works
 
 1. **Find the moment of contact** in the clip. For a chop: where the axe reaches farthest forward on its way down.
-2. **Find the contact on the target** from its mesh: the trunk's surface, the fruit's centre, the broadest upward patch of a seat.
+2. **Find the contact on the target** from its mesh: the trunk's surface, an object's centre (or its near side, if too deep for a hand), the broadest upward patch of a seat.
 3. **Move and turn the character** so the two meet. Sitting also bends the legs so the feet reach the floor or a footrest.
-4. **Check it** against the profile's limits (`shared/interaction-profiles.js`). A fit that misses is refused, not played.
+4. **Check it** against the profile's limits (`shared/interaction-profiles.js`). A fit that misses is refused, not played; in the app, a missed pickup plays with the object coming to the hand.
 
-| Profile | Contact            | Limit | Also checked                                                             |
-| ------- | ------------------ | ----- | ------------------------------------------------------------------------ |
-| Strike  | Axe edge to wood   | 5 cm  | Axe at most 3 cm into the trunk over the swing; body at least 4 cm clear |
-| Grasp   | Palm to the object | 3 cm  | Object stays fixed in the hand; feet within 8 cm of the ground           |
-| Support | Pelvis to the seat | 3 cm  | Feet within 8 cm of the floor or footrest; thighs run forward            |
+| Profile | Contact            | Limit | Also checked                                                                |
+| ------- | ------------------ | ----- | --------------------------------------------------------------------------- |
+| Strike  | Axe edge to wood   | 5 cm  | Axe at most 3 cm into the trunk over the swing; body at least 4 cm clear    |
+| Grasp   | Palm to the object | 3 cm  | A hand-sized object stays fixed in the hand; feet within 8 cm of the ground |
+| Support | Pelvis to the seat | 3 cm  | Feet within 8 cm of the floor or footrest; thighs run forward               |
 
 ## Results
 
@@ -42,10 +42,10 @@ test/     tests of the labs, part of npm test
 | ------------------ | ------- | -------------- | ------ |
 | Chopping, 19 cases | 0       | 0              | 19     |
 | Strike profile, 2  | 0       | –              | 2      |
-| Grasp profile, 7   | 0       | –              | 3      |
+| Grasp profile, 8   | 0       | –              | 3      |
 | Support profile, 6 | 0       | –              | 6      |
 
-- **Impossible cases** (a blocked tree, busy hands, an occupied seat, oversized fruit) are all declined, as they should be.
+- **Impossible cases** (a blocked tree, busy hands, an occupied seat) are all declined, as they should be.
 - **Grasp** fails when the object is out of the pickup clip's reach.
 - **Scene evaluation:** of 48 steps, 31 pass, 2 fail and 15 need something not built. The two failures:
   - changing a fallen tree's season stands it up and fells it again;

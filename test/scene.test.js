@@ -339,6 +339,40 @@ test('sequence decisions receive achieved ownership, limited to catalog particip
     });
 });
 
+test('newcomers are asked about in a world that includes them, and those who stayed', async () => {
+  const worlds = async location => {
+    const states = [];
+    const cast = ['cast.people/women.any', 'girl.present', 'cast.objects/furniture/seating.any', 'bench.present'];
+    const request = async (url, options) => {
+      const { state, questions } = JSON.parse(options.body);
+      states.push(state);
+      return Response.json({
+        answers: Object.fromEntries(
+          Object.entries(questions).map(([key, q]) => [
+            key,
+            q.type === 'noul'
+              ? noul(key === 'sequence.location' ? location : cast.includes(key) ? 0.95 : 0.02)
+              : q.type === 'score'
+                ? score(0)
+                : choice({ [Object.keys(q.criteria)[0]]: 1 }),
+          ]),
+        ),
+      });
+    };
+    const [status] = await decideScene(
+      { page: 'The girl sits on the bench.', sequence: true, work: true, active: ['fox'] },
+      'test',
+      request,
+    );
+    assert.equal(status, 200);
+    return states.map(state => state.world.present.sort());
+  };
+  const stayed = await worlds(0.02);
+  assert.deepEqual(stayed[0], ['fox'], 'the first round judges the step against the scene before it');
+  assert.deepEqual(stayed.at(-1), ['bench', 'fox', 'girl']);
+  assert.deepEqual((await worlds(0.95)).at(-1), ['bench', 'girl'], 'a move leaves the old cast behind');
+});
+
 test('an explicit scene cut starts a fresh cast but still asks which old props to leave behind', async () => {
   const requests = [];
   const request = async (url, options) => {

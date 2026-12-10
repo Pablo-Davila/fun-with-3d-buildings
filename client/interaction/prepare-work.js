@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { byId, HUMANOID_ACTIONS, HUMANOID_SOURCES } from '../../shared/catalog/index.js';
 import { profileFiles } from '../../shared/interaction-profiles.js';
-import { createGiveRig, createProfileRig, fitProfile, reachGround } from './profile-fit.js';
+import { createGiveRig, createProfileRig, fitProfile, holdObject, meetPalm, reachGround } from './profile-fit.js';
 import { createCarryRig } from './carry-fit.js';
 import { createTreeFall, treeStateFiles, createTreeStateRig } from './tree-state.js';
 import { describeRig, describeSubject, retarget } from '../stage/retarget.js';
@@ -147,11 +147,10 @@ function deepenPickup(rig) {
   rig.pose(0);
 }
 
-// Plays a pickup that can't work (a miss, a large object, feet on the furniture) anyway: the object meets the
+// Plays a pickup that can't work (a miss, feet on the furniture) anyway: the object meets the
 // hand as it comes down, and goes back when the clip restarts.
 function holdMissedPickup(rig) {
-  const c = rig.scenario,
-    hand = rig.bone('rightHand');
+  const c = rig.scenario;
   const action = rig.actor.actions[rig.profile.action];
   rig.target.position.set(c.x ?? 0, rig.pedestal?.size.y ?? 0, c.z ?? 0);
   rig.target.rotation.set(0, c.yaw ?? 0, 0);
@@ -162,20 +161,14 @@ function holdMissedPickup(rig) {
   action.setEffectiveWeight(1);
   rig.actor.actions.idle.setEffectiveWeight(0);
   rig.rawPose(phase * rig.duration);
-  rig.root.updateMatrixWorld(true);
-  rig.target.position.copy(rig.target.parent.worldToLocal(hand.getWorldPosition(new THREE.Vector3())));
-  rig.target.quaternion.identity();
-  rig.root.updateMatrixWorld(true);
-  const heldLocal = hand.matrixWorld.clone().invert().multiply(rig.target.matrixWorld);
+  const heldLocal = meetPalm(rig, start.p);
   rig.pose = time => {
     action.setEffectiveWeight(1);
     rig.actor.actions.idle.setEffectiveWeight(0);
     rig.rawPose(time);
     rig.held = time + 1e-4 >= phase * rig.duration;
-    if (rig.held) {
-      const local = rig.target.parent.matrixWorld.clone().invert().multiply(hand.matrixWorld).multiply(heldLocal);
-      local.decompose(rig.target.position, rig.target.quaternion, rig.target.scale);
-    } else {
+    if (rig.held) holdObject(rig, heldLocal);
+    else {
       rig.target.position.copy(start.p);
       rig.target.quaternion.copy(start.q);
       rig.target.scale.copy(start.s);
@@ -195,30 +188,18 @@ function holdMissedPickup(rig) {
 // comes lowest, then stays held.
 const RISE = 0.15; // the share of the clip over which the object rises to the hand
 function reachMissedPickup(rig) {
-  const hand = rig.bone('rightHand'),
-    at = rig.eventPhase * rig.duration,
+  const at = rig.eventPhase * rig.duration,
     from = Math.max(0, at - RISE * rig.duration);
   const rest = { p: rig.target.position.clone(), q: rig.target.quaternion.clone(), s: rig.target.scale.clone() };
   rig.rawPose(at);
-  rig.root.updateMatrixWorld(true);
-  rig.target.position.copy(rig.target.parent.worldToLocal(hand.getWorldPosition(new THREE.Vector3())));
-  rig.target.quaternion.identity();
-  rig.root.updateMatrixWorld(true);
-  const heldLocal = hand.matrixWorld.clone().invert().multiply(rig.target.matrixWorld);
-  const held = { p: new THREE.Vector3(), q: new THREE.Quaternion(), s: new THREE.Vector3() };
+  const heldLocal = meetPalm(rig, rest.p);
   rig.pose = time => {
     rig.rawPose(time);
-    rig.root.updateMatrixWorld(true);
     const k = time >= at ? 1 : time <= from ? 0 : THREE.MathUtils.smoothstep(time, from, at);
-    rig.target.parent.matrixWorld
-      .clone()
-      .invert()
-      .multiply(hand.matrixWorld)
-      .multiply(heldLocal)
-      .decompose(held.p, held.q, held.s);
-    rig.target.position.copy(rest.p).lerp(held.p, k);
-    rig.target.quaternion.copy(rest.q).slerp(held.q, k);
-    rig.target.scale.copy(rest.s).lerp(held.s, k);
+    holdObject(rig, heldLocal);
+    rig.target.position.lerpVectors(rest.p, rig.target.position, k);
+    rig.target.quaternion.slerpQuaternions(rest.q, rig.target.quaternion.clone(), k);
+    rig.target.scale.lerpVectors(rest.s, rig.target.scale, k);
     rig.root.updateMatrixWorld(true);
     rig.held = k >= 1;
   };

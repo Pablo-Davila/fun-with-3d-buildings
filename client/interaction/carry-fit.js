@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { byId, HUMANOID_ACTIONS, HUMANOID_SOURCES } from '../../shared/catalog/index.js';
-import { createProfileRig, fitProfile } from './profile-fit.js';
+import { createProfileRig, fitProfile, holdObject, meetPalm } from './profile-fit.js';
 import { describeRig, describeSubject, retarget } from '../stage/retarget.js';
 import { Subject } from '../stage/subject.js';
 
@@ -23,11 +23,11 @@ function feetOnFurniture(rig) {
 }
 
 // Pickup, then the carry walk, setting the object down if there is a place for it. If the pickup can't work
-// (a miss, a large object, a kneel on the furniture), the walk starts with the object in the hand.
+// (a miss, a kneel on the furniture), the walk starts with the object in the hand.
 export function createCarryRig(assets, intent) {
   const rig = createProfileRig(assets, { ...intent, profile: 'grasp' });
   fitProfile(rig, 'fit');
-  if (rig.result?.status === 'declined' && rig.result.reason !== 'object_too_large') return rig;
+  if (rig.result?.status === 'declined') return rig;
   const reached = rig.result?.status === 'pass' && !feetOnFurniture(rig);
 
   const def = byId.get(intent.actorId);
@@ -51,7 +51,8 @@ export function createCarryRig(assets, intent) {
     destPivot = destination.instances[0].pivot;
   }
 
-  const graspPose = rig.pose;
+  const graspPose = rig.pose,
+    rest = new THREE.Vector3(intent.x ?? 0, rig.pedestal?.size.y ?? 0, intent.z ?? 0); // where the object starts
   let pickupDuration = rig.duration;
   let heldLocal;
   const takeInHand = () => {
@@ -60,12 +61,7 @@ export function createCarryRig(assets, intent) {
     walk.setEffectiveWeight(1);
     walk.time = 0;
     rig.actor.mixer.update(0);
-    rig.root.updateMatrixWorld(true);
-    const hand = rig.bone('rightHand');
-    rig.target.position.copy(rig.target.parent.worldToLocal(hand.getWorldPosition(new THREE.Vector3())));
-    rig.target.quaternion.identity();
-    rig.root.updateMatrixWorld(true);
-    heldLocal = hand.matrixWorld.clone().invert().multiply(rig.target.matrixWorld);
+    heldLocal = meetPalm(rig, rest);
     rig.result = { ...rig.result, status: 'pass', scope: 'The object starts in the hand.' };
   };
   if (reached) {
@@ -99,13 +95,7 @@ export function createCarryRig(assets, intent) {
   let parked = null;
 
   const attach = () => {
-    rig.root.updateMatrixWorld(true);
-    const local = rig.target.parent.matrixWorld
-      .clone()
-      .invert()
-      .multiply(rig.bone('rightHand').matrixWorld)
-      .multiply(heldLocal);
-    local.decompose(rig.target.position, rig.target.quaternion, rig.target.scale);
+    holdObject(rig, heldLocal);
     rig.held = true;
   };
   const showWalk = (walked, moving) => {

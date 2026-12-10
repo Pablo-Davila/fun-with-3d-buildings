@@ -2,7 +2,7 @@
  "profile strike-oak default": {
   "result": {
    "status": "fail",
-   "gapM": 3.014559,
+   "gapM": 3.014573,
    "cycleDepthM": 0,
    "groundErrorM": null,
    "attachmentDriftM": null,
@@ -12,14 +12,14 @@
   "duration": 0.966667,
   "eventPhase": 0.275,
   "contact": [
-   -0.12942,
-   1.432437,
+   -0.129418,
+   1.432288,
    0.165805
   ],
   "frames": [
    {
     "time": 0,
-    "world": -50288.48217,
+    "world": -50289.757914,
     "target": [
      0,
      0,
@@ -29,7 +29,7 @@
    },
    {
     "time": 0.193333,
-    "world": -50417.506945,
+    "world": -50418.385313,
     "target": [
      0,
      0,
@@ -39,7 +39,7 @@
    },
    {
     "time": 0.386667,
-    "world": -50017.129737,
+    "world": -50018.119399,
     "target": [
      0,
      0,
@@ -49,7 +49,7 @@
    },
    {
     "time": 0.58,
-    "world": -48937.785697,
+    "world": -48938.895468,
     "target": [
      0,
      0,
@@ -59,7 +59,7 @@
    },
    {
     "time": 0.773333,
-    "world": -49463.055474,
+    "world": -49464.263184,
     "target": [
      0,
      0,
@@ -69,7 +69,7 @@
    },
    {
     "time": 0.966667,
-    "world": -50288.48217,
+    "world": -50289.757914,
     "target": [
      0,
      0,
@@ -92,14 +92,14 @@
   "duration": 0.966667,
   "eventPhase": 0.275,
   "contact": [
-   -0.12942,
-   1.432437,
+   -0.129418,
+   1.432288,
    0.165805
   ],
   "frames": [
    {
     "time": 0,
-    "world": -30471.572247,
+    "world": -30472.717309,
     "target": [
      0,
      0,
@@ -109,7 +109,7 @@
    },
    {
     "time": 0.193333,
-    "world": -30600.597022,
+    "world": -30601.344707,
     "target": [
      0,
      0,
@@ -119,7 +119,7 @@
    },
    {
     "time": 0.386667,
-    "world": -30200.219815,
+    "world": -30201.078793,
     "target": [
      0,
      0,
@@ -129,7 +129,7 @@
    },
    {
     "time": 0.58,
-    "world": -29120.875775,
+    "world": -29121.854862,
     "target": [
      0,
      0,
@@ -139,7 +139,7 @@
    },
    {
     "time": 0.773333,
-    "world": -29646.145552,
+    "world": -29647.222578,
     "target": [
      0,
      0,
@@ -149,7 +149,7 @@
    },
    {
     "time": 0.966667,
-    "world": -30471.572247,
+    "world": -30472.717309,
     "target": [
      0,
      0,
@@ -162,7 +162,7 @@
  "profile strike-combined default": {
   "result": {
    "status": "fail",
-   "gapM": 2.642925,
+   "gapM": 2.642923,
    "cycleDepthM": 0,
    "groundErrorM": null,
    "attachmentDriftM": null,
@@ -172,14 +172,14 @@
   "duration": 0.966667,
   "eventPhase": 0.275,
   "contact": [
-   -1.483395,
-   0.948678,
-   2.159096
+   -1.483402,
+   0.948516,
+   2.159084
   ],
   "frames": [
    {
     "time": 0,
-    "world": 36409.020469,
+    "world": 36408.355154,
     "target": [
      -1.5,
      0,
@@ -189,7 +189,7 @@
    },
    {
     "time": 0.193333,
-    "world": 122776.994956,
+    "world": 122776.390735,
     "target": [
      -1.5,
      0,
@@ -199,7 +199,7 @@
    },
    {
     "time": 0.386667,
-    "world": 126732.766404,
+    "world": 126732.167111,
     "target": [
      -1.5,
      0,
@@ -209,7 +209,7 @@
    },
    {
     "time": 0.58,
-    "world": 151197.4001,
+    "world": 151196.758445,
     "target": [
      -1.5,
      0,
@@ -219,7 +219,7 @@
    },
    {
     "time": 0.773333,
-    "world": 60598.490722,
+    "world": 60597.828078,
     "target": [
      -1.5,
      0,
@@ -229,7 +229,7 @@
    },
    {
     "time": 0.966667,
-    "world": 36409.020469,
+    "world": 36408.355154,
     "target": [
      -1.5,
      0,
@@ -252,14 +252,14 @@
   "duration": 0.966667,
   "eventPhase": 0.275,
   "contact": [
-   -1.483395,
-   0.948678,
-   2.159096
+   -1.483402,
+   0.948516,
+   2.159084
   ],
   "frames": [
    {
     "time": 0,
-    "world": 55451.856624,
+    "world": 55451.170865,
     "target": [
      -1.5,
      0,
@@ -269,7 +269,7 @@
    },
    {
     "time": 0.193333,
-    "world": 141819.831111,
+    "world": 141819.206446,
     "target": [
      -1.5,
      0,
@@ -279,7 +279,7 @@
    },
    {
     "time": 0.386667,
-    "world": 145775.602559,
+    "world": 145774.982821,
     "target": [
      -1.5,
      0,
@@ -289,7 +289,7 @@
    },
    {
     "time": 0.58,
-    "world": 170240.236256,
+    "world": 170239.574156,
     "target": [
      -1.5,
      0,
@@ -299,7 +299,7 @@
    },
    {
     "time": 0.773333,
-    "world": 79641.326878,
+    "world": 79640.643789,
     "target": [
      -1.5,
      0,
@@ -309,7 +309,7 @@
    },
    {
     "time": 0.966667,
-    "world": 55451.856624,
+    "world": 55451.170865,
     "target": [
      -1.5,
      0,
@@ -323,8 +323,8 @@
   "result": {
    "status": "fail",
    "reason": null,
-   "gapM": 2.776473,
-   "groundErrorM": 0.056881,
+   "gapM": 2.783595,
+   "groundErrorM": 0.056719,
    "attachmentDriftM": null,
    "cycleDepthM": null,
    "eventPhase": 0.516667,
@@ -340,7 +340,7 @@
   "frames": [
    {
     "time": 0,
-    "world": -1089.206364,
+    "world": -1089.549242,
     "target": [
      0,
      0,
@@ -350,7 +350,7 @@
    },
    {
     "time": 0.386667,
-    "world": -1666.827439,
+    "world": -1544.241978,
     "target": [
      0,
      0,
@@ -360,7 +360,7 @@
    },
    {
     "time": 0.773333,
-    "world": -1559.358937,
+    "world": -1097.845004,
     "target": [
      0,
      0,
@@ -370,7 +370,7 @@
    },
    {
     "time": 1.16,
-    "world": -1294.269301,
+    "world": -965.263541,
     "target": [
      0,
      0,
@@ -380,7 +380,7 @@
    },
    {
     "time": 1.546667,
-    "world": -218.826487,
+    "world": -218.134201,
     "target": [
      0,
      0,
@@ -390,7 +390,7 @@
    },
    {
     "time": 1.933333,
-    "world": -1089.205971,
+    "world": -1089.548769,
     "target": [
      0,
      0,
@@ -404,8 +404,8 @@
   "result": {
    "status": "fail",
    "reason": null,
-   "gapM": 0.295127,
-   "groundErrorM": 0.056881,
+   "gapM": 0.275697,
+   "groundErrorM": 0.056719,
    "attachmentDriftM": null,
    "cycleDepthM": null,
    "eventPhase": 0.516667,
@@ -421,7 +421,7 @@
   "frames": [
    {
     "time": 0,
-    "world": 10315.764875,
+    "world": 10519.199018,
     "target": [
      0,
      0,
@@ -431,7 +431,7 @@
    },
    {
     "time": 0.386667,
-    "world": 9738.1438,
+    "world": 10064.506282,
     "target": [
      0,
      0,
@@ -441,7 +441,7 @@
    },
    {
     "time": 0.773333,
-    "world": 9845.612302,
+    "world": 10510.903256,
     "target": [
      0,
      0,
@@ -451,7 +451,7 @@
    },
    {
     "time": 1.16,
-    "world": 10110.701938,
+    "world": 10643.484719,
     "target": [
      0,
      0,
@@ -461,7 +461,7 @@
    },
    {
     "time": 1.546667,
-    "world": 11186.144752,
+    "world": 11390.614059,
     "target": [
      0,
      0,
@@ -471,7 +471,7 @@
    },
    {
     "time": 1.933333,
-    "world": 10315.765268,
+    "world": 10519.199491,
     "target": [
      0,
      0,
@@ -485,15 +485,15 @@
   "result": {
    "status": "fail",
    "reason": null,
-   "gapM": 3.094039,
-   "groundErrorM": 0.056881,
+   "gapM": 3.113459,
+   "groundErrorM": 0.056719,
    "attachmentDriftM": null,
    "cycleDepthM": null,
-   "eventPhase": 0.216667,
+   "eventPhase": 0.2,
    "scope": "Contact/attachment and ground proxies only. No full-interaction score."
   },
   "duration": 1.933333,
-  "eventPhase": 0.216667,
+  "eventPhase": 0.2,
   "contact": [
    0,
    0.738787,
@@ -502,7 +502,7 @@
   "frames": [
    {
     "time": 0,
-    "world": 2324.087216,
+    "world": 2323.744338,
     "target": [
      0,
      0.699915,
@@ -512,7 +512,7 @@
    },
    {
     "time": 0.386667,
-    "world": 1746.466141,
+    "world": 1869.051601,
     "target": [
      0,
      0.699915,
@@ -522,7 +522,7 @@
    },
    {
     "time": 0.773333,
-    "world": 1853.934643,
+    "world": 2315.448575,
     "target": [
      0,
      0.699915,
@@ -532,7 +532,7 @@
    },
    {
     "time": 1.16,
-    "world": 2119.024279,
+    "world": 2448.030038,
     "target": [
      0,
      0.699915,
@@ -542,7 +542,7 @@
    },
    {
     "time": 1.546667,
-    "world": 3194.467092,
+    "world": 3195.159378,
     "target": [
      0,
      0.699915,
@@ -552,7 +552,7 @@
    },
    {
     "time": 1.933333,
-    "world": 2324.087608,
+    "world": 2323.74481,
     "target": [
      0,
      0.699915,
@@ -566,15 +566,15 @@
   "result": {
    "status": "pass",
    "reason": null,
-   "gapM": 0.002904,
-   "groundErrorM": 0.056881,
+   "gapM": 0.005519,
+   "groundErrorM": 0.056719,
    "attachmentDriftM": 0,
    "cycleDepthM": null,
-   "eventPhase": 0.216667,
+   "eventPhase": 0.2,
    "scope": "Contact/attachment and ground proxies only. No full-interaction score."
   },
   "duration": 1.933333,
-  "eventPhase": 0.216667,
+  "eventPhase": 0.2,
   "contact": [
    0,
    0.738787,
@@ -583,7 +583,7 @@
   "frames": [
    {
     "time": 0,
-    "world": 17019.116167,
+    "world": 18140.710413,
     "target": [
      0,
      0.699915,
@@ -593,51 +593,51 @@
    },
    {
     "time": 0.386667,
-    "world": 16441.495092,
+    "world": 17686.017677,
     "target": [
      0,
      0.699915,
      0
     ],
-    "held": false
+    "held": true
    },
    {
     "time": 0.773333,
-    "world": 16727.726672,
+    "world": 18388.409081,
     "target": [
-     0.571431,
-     0.458446,
-     0.278178
+     0.604952,
+     0.427137,
+     0.403171
     ],
     "held": true
    },
    {
     "time": 1.16,
-    "world": 16813.692737,
+    "world": 18333.71535,
     "target": [
-     0.289724,
-     0.494958,
-     -0.059765
+     0.325337,
+     0.474888,
+     0.046356
     ],
     "held": true
    },
    {
     "time": 1.546667,
-    "world": 17923.479524,
+    "world": 19155.73444,
     "target": [
-     0.234095,
-     0.876971,
-     -0.293828
+     0.277154,
+     0.864118,
+     -0.134244
     ],
     "held": true
    },
    {
     "time": 1.933333,
-    "world": 16918.281843,
+    "world": 18160.591608,
     "target": [
-     0.230102,
-     0.859515,
-     -0.509876
+     0.272572,
+     0.846447,
+     -0.350833
     ],
     "held": true
    }
@@ -647,15 +647,15 @@
   "result": {
    "status": "fail",
    "reason": null,
-   "gapM": 2.626554,
-   "groundErrorM": 0.056881,
+   "gapM": 2.797492,
+   "groundErrorM": 0.056719,
    "attachmentDriftM": null,
    "cycleDepthM": null,
-   "eventPhase": 0.4,
+   "eventPhase": 0.333333,
    "scope": "Contact/attachment and ground proxies only. No full-interaction score."
   },
   "duration": 1.933333,
-  "eventPhase": 0.4,
+  "eventPhase": 0.333333,
   "contact": [
    0,
    0.488941,
@@ -664,7 +664,7 @@
   "frames": [
    {
     "time": 0,
-    "world": 364.711038,
+    "world": 364.36816,
     "target": [
      0,
      0.450069,
@@ -674,7 +674,7 @@
    },
    {
     "time": 0.386667,
-    "world": -212.910037,
+    "world": -90.324576,
     "target": [
      0,
      0.450069,
@@ -684,7 +684,7 @@
    },
    {
     "time": 0.773333,
-    "world": -105.441535,
+    "world": 356.072398,
     "target": [
      0,
      0.450069,
@@ -694,7 +694,7 @@
    },
    {
     "time": 1.16,
-    "world": 159.648101,
+    "world": 488.653861,
     "target": [
      0,
      0.450069,
@@ -704,7 +704,7 @@
    },
    {
     "time": 1.546667,
-    "world": 1235.090915,
+    "world": 1235.7832,
     "target": [
      0,
      0.450069,
@@ -714,7 +714,7 @@
    },
    {
     "time": 1.933333,
-    "world": 364.711431,
+    "world": 364.368633,
     "target": [
      0,
      0.450069,
@@ -728,15 +728,15 @@
   "result": {
    "status": "pass",
    "reason": null,
-   "gapM": 0.001723,
-   "groundErrorM": 0.056881,
+   "gapM": 0.003284,
+   "groundErrorM": 0.056719,
    "attachmentDriftM": 0,
    "cycleDepthM": null,
-   "eventPhase": 0.4,
+   "eventPhase": 0.333333,
    "scope": "Contact/attachment and ground proxies only. No full-interaction score."
   },
   "duration": 1.933333,
-  "eventPhase": 0.4,
+  "eventPhase": 0.333333,
   "contact": [
    0,
    0.488941,
@@ -745,7 +745,7 @@
   "frames": [
    {
     "time": 0,
-    "world": 10126.548118,
+    "world": 11719.094464,
     "target": [
      0,
      0.450069,
@@ -755,7 +755,7 @@
    },
    {
     "time": 0.386667,
-    "world": 9548.927043,
+    "world": 11264.401727,
     "target": [
      0,
      0.450069,
@@ -765,41 +765,41 @@
    },
    {
     "time": 0.773333,
-    "world": 9656.395545,
+    "world": 11802.501353,
     "target": [
-     0,
-     0.450069,
-     0
+     0.191815,
+     0.427777,
+     0.051233
     ],
     "held": true
    },
    {
     "time": 1.16,
-    "world": 9418.260285,
+    "world": 11597.672563,
     "target": [
-     -0.282062,
-     0.501531,
-     -0.344401
+     -0.086118,
+     0.483219,
+     -0.305676
     ],
     "held": true
    },
    {
     "time": 1.546667,
-    "world": 10480.63622,
+    "world": 12449.024619,
     "target": [
-     -0.335439,
-     0.886155,
-     -0.582647
+     -0.133419,
+     0.874863,
+     -0.491683
     ],
     "held": true
    },
    {
     "time": 1.933333,
-    "world": 9458.666268,
+    "world": 11449.311145,
     "target": [
-     -0.339039,
-     0.868064,
-     -0.800157
+     -0.138238,
+     0.856468,
+     -0.709648
     ],
     "held": true
    }
@@ -809,8 +809,8 @@
   "result": {
    "status": "fail",
    "reason": null,
-   "gapM": 2.897829,
-   "groundErrorM": 0.073178,
+   "gapM": 2.874976,
+   "groundErrorM": 0.073156,
    "attachmentDriftM": null,
    "cycleDepthM": null,
    "eventPhase": 0.2,
@@ -826,7 +826,7 @@
   "frames": [
    {
     "time": 0,
-    "world": 122287.220829,
+    "world": 122287.25128,
     "target": [
      0,
      0.699915,
@@ -836,7 +836,7 @@
    },
    {
     "time": 0.386667,
-    "world": 73722.737811,
+    "world": 74722.001353,
     "target": [
      0,
      0.699915,
@@ -846,7 +846,7 @@
    },
    {
     "time": 0.773333,
-    "world": 98609.338661,
+    "world": 29636.18506,
     "target": [
      0,
      0.699915,
@@ -856,7 +856,7 @@
    },
    {
     "time": 1.16,
-    "world": -36941.332499,
+    "world": -27047.211533,
     "target": [
      0,
      0.699915,
@@ -866,7 +866,7 @@
    },
    {
     "time": 1.546667,
-    "world": 122366.386284,
+    "world": 122398.052507,
     "target": [
      0,
      0.699915,
@@ -876,7 +876,7 @@
    },
    {
     "time": 1.933333,
-    "world": 122287.230618,
+    "world": 122287.262089,
     "target": [
      0,
      0.699915,
@@ -890,8 +890,8 @@
   "result": {
    "status": "fail",
    "reason": null,
-   "gapM": 0.216869,
-   "groundErrorM": 0.073178,
+   "gapM": 0.22122,
+   "groundErrorM": 0.073156,
    "attachmentDriftM": null,
    "cycleDepthM": null,
    "eventPhase": 0.2,
@@ -907,7 +907,7 @@
   "frames": [
    {
     "time": 0,
-    "world": 133831.456278,
+    "world": 134057.44243,
     "target": [
      0,
      0.699915,
@@ -917,7 +917,7 @@
    },
    {
     "time": 0.386667,
-    "world": 85266.97326,
+    "world": 86492.192503,
     "target": [
      0,
      0.699915,
@@ -927,7 +927,7 @@
    },
    {
     "time": 0.773333,
-    "world": 110153.57411,
+    "world": 41406.37621,
     "target": [
      0,
      0.699915,
@@ -937,7 +937,7 @@
    },
    {
     "time": 1.16,
-    "world": -25397.09705,
+    "world": -15277.020383,
     "target": [
      0,
      0.699915,
@@ -947,7 +947,7 @@
    },
    {
     "time": 1.546667,
-    "world": 133910.621734,
+    "world": 134168.243656,
     "target": [
      0,
      0.699915,
@@ -957,7 +957,7 @@
    },
    {
     "time": 1.933333,
-    "world": 133831.466067,
+    "world": 134057.453239,
     "target": [
      0,
      0.699915,
@@ -971,15 +971,15 @@
   "result": {
    "status": "fail",
    "reason": null,
-   "gapM": 2.968578,
-   "groundErrorM": 0.053363,
+   "gapM": 2.940613,
+   "groundErrorM": 0.054635,
    "attachmentDriftM": null,
    "cycleDepthM": null,
-   "eventPhase": 0.2,
+   "eventPhase": 0.208333,
    "scope": "Contact/attachment and ground proxies only. No full-interaction score."
   },
   "duration": 1.933333,
-  "eventPhase": 0.2,
+  "eventPhase": 0.208333,
   "contact": [
    0,
    0.738787,
@@ -988,7 +988,7 @@
   "frames": [
    {
     "time": 0,
-    "world": 1991.729512,
+    "world": 1990.805528,
     "target": [
      0,
      0.699915,
@@ -998,7 +998,7 @@
    },
    {
     "time": 0.386667,
-    "world": 872.190426,
+    "world": 794.541227,
     "target": [
      0,
      0.699915,
@@ -1008,7 +1008,7 @@
    },
    {
     "time": 0.773333,
-    "world": 880.248927,
+    "world": 498.264332,
     "target": [
      0,
      0.699915,
@@ -1018,7 +1018,7 @@
    },
    {
     "time": 1.16,
-    "world": 1325.798779,
+    "world": 1317.467831,
     "target": [
      0,
      0.699915,
@@ -1028,7 +1028,7 @@
    },
    {
     "time": 1.546667,
-    "world": 2617.921698,
+    "world": 2618.965036,
     "target": [
      0,
      0.699915,
@@ -1038,7 +1038,7 @@
    },
    {
     "time": 1.933333,
-    "world": 1991.729893,
+    "world": 1990.805936,
     "target": [
      0,
      0.699915,
@@ -1052,15 +1052,15 @@
   "result": {
    "status": "fail",
    "reason": null,
-   "gapM": 0.152202,
-   "groundErrorM": 0.053363,
+   "gapM": 0.185392,
+   "groundErrorM": 0.054635,
    "attachmentDriftM": null,
    "cycleDepthM": null,
-   "eventPhase": 0.2,
+   "eventPhase": 0.208333,
    "scope": "Contact/attachment and ground proxies only. No full-interaction score."
   },
   "duration": 1.933333,
-  "eventPhase": 0.2,
+  "eventPhase": 0.208333,
   "contact": [
    0,
    0.738787,
@@ -1069,7 +1069,7 @@
   "frames": [
    {
     "time": 0,
-    "world": 14011.500362,
+    "world": 14027.253678,
     "target": [
      0,
      0.699915,
@@ -1079,7 +1079,7 @@
    },
    {
     "time": 0.386667,
-    "world": 12891.961275,
+    "world": 12830.989377,
     "target": [
      0,
      0.699915,
@@ -1089,7 +1089,7 @@
    },
    {
     "time": 0.773333,
-    "world": 12900.019776,
+    "world": 12534.712482,
     "target": [
      0,
      0.699915,
@@ -1099,7 +1099,7 @@
    },
    {
     "time": 1.16,
-    "world": 13345.569628,
+    "world": 13353.915981,
     "target": [
      0,
      0.699915,
@@ -1109,7 +1109,7 @@
    },
    {
     "time": 1.546667,
-    "world": 14637.692548,
+    "world": 14655.413185,
     "target": [
      0,
      0.699915,
@@ -1119,7 +1119,7 @@
    },
    {
     "time": 1.933333,
-    "world": 14011.500742,
+    "world": 14027.254086,
     "target": [
      0,
      0.699915,
@@ -1133,8 +1133,8 @@
   "result": {
    "status": "fail",
    "reason": null,
-   "gapM": 2.961771,
-   "groundErrorM": 0.042661,
+   "gapM": 2.961807,
+   "groundErrorM": 0.042539,
    "attachmentDriftM": null,
    "cycleDepthM": null,
    "eventPhase": 0.2,
@@ -1150,7 +1150,7 @@
   "frames": [
    {
     "time": 0,
-    "world": 819.372538,
+    "world": 819.11538,
     "target": [
      0,
      0.699915,
@@ -1160,7 +1160,7 @@
    },
    {
     "time": 0.386667,
-    "world": 386.156732,
+    "world": 478.095828,
     "target": [
      0,
      0.699915,
@@ -1170,7 +1170,7 @@
    },
    {
     "time": 0.773333,
-    "world": 466.758109,
+    "world": 812.893558,
     "target": [
      0,
      0.699915,
@@ -1180,7 +1180,7 @@
    },
    {
     "time": 1.16,
-    "world": 665.575336,
+    "world": 912.329655,
     "target": [
      0,
      0.699915,
@@ -1190,7 +1190,7 @@
    },
    {
     "time": 1.546667,
-    "world": 1472.157446,
+    "world": 1472.67666,
     "target": [
      0,
      0.699915,
@@ -1200,7 +1200,7 @@
    },
    {
     "time": 1.933333,
-    "world": 819.372833,
+    "world": 819.115734,
     "target": [
      0,
      0.699915,
@@ -1214,8 +1214,8 @@
   "result": {
    "status": "fail",
    "reason": null,
-   "gapM": 0.167299,
-   "groundErrorM": 0.042661,
+   "gapM": 0.180557,
+   "groundErrorM": 0.042539,
    "attachmentDriftM": null,
    "cycleDepthM": null,
    "eventPhase": 0.2,
@@ -1231,7 +1231,7 @@
   "frames": [
    {
     "time": 0,
-    "world": 15977.477148,
+    "world": 16354.339937,
     "target": [
      0,
      0.699915,
@@ -1241,7 +1241,7 @@
    },
    {
     "time": 0.386667,
-    "world": 15544.261342,
+    "world": 16013.320384,
     "target": [
      0,
      0.699915,
@@ -1251,7 +1251,7 @@
    },
    {
     "time": 0.773333,
-    "world": 15624.862718,
+    "world": 16348.118115,
     "target": [
      0,
      0.699915,
@@ -1261,7 +1261,7 @@
    },
    {
     "time": 1.16,
-    "world": 15823.679945,
+    "world": 16447.554212,
     "target": [
      0,
      0.699915,
@@ -1271,7 +1271,7 @@
    },
    {
     "time": 1.546667,
-    "world": 16630.262056,
+    "world": 17007.901217,
     "target": [
      0,
      0.699915,
@@ -1281,7 +1281,7 @@
    },
    {
     "time": 1.933333,
-    "world": 15977.477443,
+    "world": 16354.340291,
     "target": [
      0,
      0.699915,
@@ -1295,15 +1295,15 @@
   "result": {
    "status": "fail",
    "reason": null,
-   "gapM": 2.430295,
-   "groundErrorM": 0.056881,
+   "gapM": 2.559595,
+   "groundErrorM": 0.056719,
    "attachmentDriftM": null,
    "cycleDepthM": null,
-   "eventPhase": 0.216667,
+   "eventPhase": 0.2,
    "scope": "Contact/attachment and ground proxies only. No full-interaction score."
   },
   "duration": 1.933333,
-  "eventPhase": 0.216667,
+  "eventPhase": 0.2,
   "contact": [
    2,
    0.738787,
@@ -1312,7 +1312,7 @@
   "frames": [
    {
     "time": 0,
-    "world": 8393.932383,
+    "world": 8393.493291,
     "target": [
      2,
      0.699915,
@@ -1322,7 +1322,7 @@
    },
    {
     "time": 0.386667,
-    "world": 8700.782652,
+    "world": 8756.498206,
     "target": [
      2,
      0.699915,
@@ -1332,7 +1332,7 @@
    },
    {
     "time": 0.773333,
-    "world": 7770.850861,
+    "world": 8314.485086,
     "target": [
      2,
      0.699915,
@@ -1342,7 +1342,7 @@
    },
    {
     "time": 1.16,
-    "world": 8454.185815,
+    "world": 8829.86984,
     "target": [
      2,
      0.699915,
@@ -1352,7 +1352,7 @@
    },
    {
     "time": 1.546667,
-    "world": 9526.333131,
+    "world": 9528.244688,
     "target": [
      2,
      0.699915,
@@ -1362,7 +1362,7 @@
    },
    {
     "time": 1.933333,
-    "world": 8393.932875,
+    "world": 8393.493918,
     "target": [
      2,
      0.699915,
@@ -1376,15 +1376,15 @@
   "result": {
    "status": "pass",
    "reason": null,
-   "gapM": 0.002904,
-   "groundErrorM": 0.056881,
+   "gapM": 0.005519,
+   "groundErrorM": 0.056719,
    "attachmentDriftM": 0,
    "cycleDepthM": null,
-   "eventPhase": 0.216667,
+   "eventPhase": 0.2,
    "scope": "Contact/attachment and ground proxies only. No full-interaction score."
   },
   "duration": 1.933333,
-  "eventPhase": 0.216667,
+  "eventPhase": 0.2,
   "contact": [
    2,
    0.738787,
@@ -1393,7 +1393,7 @@
   "frames": [
    {
     "time": 0,
-    "world": 17507.896094,
+    "world": 18589.44857,
     "target": [
      2,
      0.699915,
@@ -1403,51 +1403,51 @@
    },
    {
     "time": 0.386667,
-    "world": 17814.746362,
+    "world": 18952.453485,
     "target": [
      2,
      0.699915,
      -1
     ],
-    "held": false
+    "held": true
    },
    {
     "time": 0.773333,
-    "world": 16715.259677,
+    "world": 18416.792438,
     "target": [
-     2.526625,
-     0.458446,
-     -1.355785
+     2.651633,
+     0.427137,
+     -1.322318
     ],
     "held": true
    },
    {
     "time": 1.16,
-    "world": 17269.525174,
+    "world": 18784.236918,
     "target": [
-     2.093104,
-     0.494958,
-     -1.280791
+     2.202814,
+     0.474888,
+     -1.258573
     ],
     "held": true
    },
    {
     "time": 1.546667,
-    "world": 18429.334092,
+    "world": 19551.426336,
     "target": [
-     1.862585,
-     0.876971,
-     -1.349646
+     2.022318,
+     0.864118,
+     -1.307145
     ],
     "held": true
    },
    {
     "time": 1.933333,
-    "world": 17166.413208,
+    "world": 18291.97429,
     "target": [
-     1.673485,
-     0.859515,
-     -1.454212
+     1.832456,
+     0.846447,
+     -1.411471
     ],
     "held": true
    }
@@ -1455,26 +1455,26 @@
  },
  "profile grasp-large default": {
   "result": {
-   "status": "declined",
-   "reason": "object_too_large",
-   "gapM": null,
-   "groundErrorM": null,
+   "status": "fail",
+   "reason": null,
+   "gapM": 3.148522,
+   "groundErrorM": 0.056719,
    "attachmentDriftM": null,
    "cycleDepthM": null,
-   "eventPhase": 0,
-   "scope": "Explicit fixture-state feasibility policy; no target or ownership change."
+   "eventPhase": 0.2,
+   "scope": "Contact/attachment and ground proxies only. No full-interaction score."
   },
   "duration": 1.933333,
-  "eventPhase": 0,
+  "eventPhase": 0.2,
   "contact": [
    0,
    0.816531,
-   0
+   -0.217068
   ],
   "frames": [
    {
     "time": 0,
-    "world": 3398.919872,
+    "world": 3397.614192,
     "target": [
      0,
      0.699915,
@@ -1484,7 +1484,7 @@
    },
    {
     "time": 0.386667,
-    "world": 3398.919872,
+    "world": 2942.921456,
     "target": [
      0,
      0.699915,
@@ -1494,7 +1494,7 @@
    },
    {
     "time": 0.773333,
-    "world": 3398.919872,
+    "world": 3389.31843,
     "target": [
      0,
      0.699915,
@@ -1504,7 +1504,7 @@
    },
    {
     "time": 1.16,
-    "world": 3398.919872,
+    "world": 3521.899893,
     "target": [
      0,
      0.699915,
@@ -1514,7 +1514,7 @@
    },
    {
     "time": 1.546667,
-    "world": 3398.919872,
+    "world": 4269.029232,
     "target": [
      0,
      0.699915,
@@ -1524,7 +1524,7 @@
    },
    {
     "time": 1.933333,
-    "world": 3398.919872,
+    "world": 3397.614665,
     "target": [
      0,
      0.699915,
@@ -1536,26 +1536,26 @@
  },
  "profile grasp-large fit": {
   "result": {
-   "status": "declined",
-   "reason": "object_too_large",
-   "gapM": null,
-   "groundErrorM": null,
+   "status": "fail",
+   "reason": null,
+   "gapM": 0.072225,
+   "groundErrorM": 0.056719,
    "attachmentDriftM": null,
    "cycleDepthM": null,
-   "eventPhase": 0,
-   "scope": "Explicit fixture-state feasibility policy; no target or ownership change."
+   "eventPhase": 0.2,
+   "scope": "Contact/attachment and ground proxies only. No full-interaction score."
   },
   "duration": 1.933333,
-  "eventPhase": 0,
+  "eventPhase": 0.2,
   "contact": [
    0,
    0.816531,
-   0
+   -0.217068
   ],
   "frames": [
    {
     "time": 0,
-    "world": 3398.919872,
+    "world": 17897.844551,
     "target": [
      0,
      0.699915,
@@ -1565,7 +1565,7 @@
    },
    {
     "time": 0.386667,
-    "world": 3398.919872,
+    "world": 17443.151815,
     "target": [
      0,
      0.699915,
@@ -1575,7 +1575,7 @@
    },
    {
     "time": 0.773333,
-    "world": 3398.919872,
+    "world": 17889.548789,
     "target": [
      0,
      0.699915,
@@ -1585,7 +1585,7 @@
    },
    {
     "time": 1.16,
-    "world": 3398.919872,
+    "world": 18022.130252,
     "target": [
      0,
      0.699915,
@@ -1595,7 +1595,7 @@
    },
    {
     "time": 1.546667,
-    "world": 3398.919872,
+    "world": 18769.259591,
     "target": [
      0,
      0.699915,
@@ -1605,7 +1605,7 @@
    },
    {
     "time": 1.933333,
-    "world": 3398.919872,
+    "world": 17897.845024,
     "target": [
      0,
      0.699915,
@@ -1636,7 +1636,7 @@
   "frames": [
    {
     "time": 0,
-    "world": 2325.050018,
+    "world": 2324.707332,
     "target": [
      0,
      0.699915,
@@ -1646,7 +1646,7 @@
    },
    {
     "time": 0.386667,
-    "world": 2325.050018,
+    "world": 2324.707332,
     "target": [
      0,
      0.699915,
@@ -1656,7 +1656,7 @@
    },
    {
     "time": 0.773333,
-    "world": 2325.050018,
+    "world": 2324.707332,
     "target": [
      0,
      0.699915,
@@ -1666,7 +1666,7 @@
    },
    {
     "time": 1.16,
-    "world": 2325.050018,
+    "world": 2324.707332,
     "target": [
      0,
      0.699915,
@@ -1676,7 +1676,7 @@
    },
    {
     "time": 1.546667,
-    "world": 2325.050018,
+    "world": 2324.707332,
     "target": [
      0,
      0.699915,
@@ -1686,7 +1686,7 @@
    },
    {
     "time": 1.933333,
-    "world": 2325.050018,
+    "world": 2324.707332,
     "target": [
      0,
      0.699915,
@@ -1717,7 +1717,7 @@
   "frames": [
    {
     "time": 0,
-    "world": 2325.050018,
+    "world": 2324.707332,
     "target": [
      0,
      0.699915,
@@ -1727,7 +1727,7 @@
    },
    {
     "time": 0.386667,
-    "world": 2325.050018,
+    "world": 2324.707332,
     "target": [
      0,
      0.699915,
@@ -1737,7 +1737,7 @@
    },
    {
     "time": 0.773333,
-    "world": 2325.050018,
+    "world": 2324.707332,
     "target": [
      0,
      0.699915,
@@ -1747,7 +1747,7 @@
    },
    {
     "time": 1.16,
-    "world": 2325.050018,
+    "world": 2324.707332,
     "target": [
      0,
      0.699915,
@@ -1757,7 +1757,7 @@
    },
    {
     "time": 1.546667,
-    "world": 2325.050018,
+    "world": 2324.707332,
     "target": [
      0,
      0.699915,
@@ -1767,7 +1767,7 @@
    },
    {
     "time": 1.933333,
-    "world": 2325.050018,
+    "world": 2324.707332,
     "target": [
      0,
      0.699915,
@@ -1781,7 +1781,7 @@
   "result": {
    "status": "fail",
    "reason": null,
-   "gapM": 2.51899,
+   "gapM": 2.519018,
    "groundErrorM": 0,
    "attachmentDriftM": null,
    "cycleDepthM": null,
@@ -1798,7 +1798,7 @@
   "frames": [
    {
     "time": 0,
-    "world": -2541.545976,
+    "world": -2544.566453,
     "target": [
      0,
      0,
@@ -1808,7 +1808,7 @@
    },
    {
     "time": 0.333333,
-    "world": -2526.80632,
+    "world": -2529.826798,
     "target": [
      0,
      0,
@@ -1818,7 +1818,7 @@
    },
    {
     "time": 0.666667,
-    "world": -2512.703156,
+    "world": -2515.723634,
     "target": [
      0,
      0,
@@ -1828,7 +1828,7 @@
    },
    {
     "time": 1,
-    "world": -2511.152378,
+    "world": -2514.172855,
     "target": [
      0,
      0,
@@ -1838,7 +1838,7 @@
    },
    {
     "time": 1.333333,
-    "world": -2528.107476,
+    "world": -2531.127954,
     "target": [
      0,
      0,
@@ -1848,7 +1848,7 @@
    },
    {
     "time": 1.666667,
-    "world": -2541.54596,
+    "world": -2544.566437,
     "target": [
      0,
      0,
@@ -1879,7 +1879,7 @@
   "frames": [
    {
     "time": 0,
-    "world": 13913.085999,
+    "world": 13913.820452,
     "target": [
      0,
      0,
@@ -1889,7 +1889,7 @@
    },
    {
     "time": 0.333333,
-    "world": 13927.825654,
+    "world": 13928.560107,
     "target": [
      0,
      0,
@@ -1899,7 +1899,7 @@
    },
    {
     "time": 0.666667,
-    "world": 13941.928818,
+    "world": 13942.663272,
     "target": [
      0,
      0,
@@ -1909,7 +1909,7 @@
    },
    {
     "time": 1,
-    "world": 13943.479597,
+    "world": 13944.21405,
     "target": [
      0,
      0,
@@ -1919,7 +1919,7 @@
    },
    {
     "time": 1.333333,
-    "world": 13926.524498,
+    "world": 13927.258952,
     "target": [
      0,
      0,
@@ -1929,7 +1929,7 @@
    },
    {
     "time": 1.666667,
-    "world": 13913.086015,
+    "world": 13913.820468,
     "target": [
      0,
      0,
@@ -1943,7 +1943,7 @@
   "result": {
    "status": "fail",
    "reason": null,
-   "gapM": 2.509918,
+   "gapM": 2.509915,
    "groundErrorM": 0,
    "attachmentDriftM": null,
    "cycleDepthM": null,
@@ -1960,7 +1960,7 @@
   "frames": [
    {
     "time": 0,
-    "world": 396538.714085,
+    "world": 396537.41275,
     "target": [
      0,
      0,
@@ -1970,7 +1970,7 @@
    },
    {
     "time": 0.333333,
-    "world": 396758.90322,
+    "world": 396757.601884,
     "target": [
      0,
      0,
@@ -1980,7 +1980,7 @@
    },
    {
     "time": 0.666667,
-    "world": 396980.723527,
+    "world": 396979.422192,
     "target": [
      0,
      0,
@@ -1990,7 +1990,7 @@
    },
    {
     "time": 1,
-    "world": 395838.588174,
+    "world": 395837.286839,
     "target": [
      0,
      0,
@@ -2000,7 +2000,7 @@
    },
    {
     "time": 1.333333,
-    "world": 395517.034553,
+    "world": 395515.733217,
     "target": [
      0,
      0,
@@ -2010,7 +2010,7 @@
    },
    {
     "time": 1.666667,
-    "world": 396538.718748,
+    "world": 396537.417413,
     "target": [
      0,
      0,
@@ -2041,7 +2041,7 @@
   "frames": [
    {
     "time": 0,
-    "world": 404838.495193,
+    "world": 404838.424294,
     "target": [
      0,
      0,
@@ -2051,7 +2051,7 @@
    },
    {
     "time": 0.333333,
-    "world": 405058.684328,
+    "world": 405058.613428,
     "target": [
      0,
      0,
@@ -2061,7 +2061,7 @@
    },
    {
     "time": 0.666667,
-    "world": 405280.504635,
+    "world": 405280.433735,
     "target": [
      0,
      0,
@@ -2071,7 +2071,7 @@
    },
    {
     "time": 1,
-    "world": 404138.369282,
+    "world": 404138.298382,
     "target": [
      0,
      0,
@@ -2081,7 +2081,7 @@
    },
    {
     "time": 1.333333,
-    "world": 403816.815661,
+    "world": 403816.744761,
     "target": [
      0,
      0,
@@ -2091,7 +2091,7 @@
    },
    {
     "time": 1.666667,
-    "world": 404838.499857,
+    "world": 404838.428957,
     "target": [
      0,
      0,
@@ -2105,7 +2105,7 @@
   "result": {
    "status": "fail",
    "reason": null,
-   "gapM": 2.518677,
+   "gapM": 2.518764,
    "groundErrorM": 0,
    "attachmentDriftM": null,
    "cycleDepthM": null,
@@ -2122,7 +2122,7 @@
   "frames": [
    {
     "time": 0,
-    "world": -2969.956836,
+    "world": -2984.604439,
     "target": [
      0,
      0,
@@ -2132,7 +2132,7 @@
    },
    {
     "time": 0.333333,
-    "world": -2952.201811,
+    "world": -2966.849414,
     "target": [
      0,
      0,
@@ -2142,7 +2142,7 @@
    },
    {
     "time": 0.666667,
-    "world": -2934.989215,
+    "world": -2949.636818,
     "target": [
      0,
      0,
@@ -2152,7 +2152,7 @@
    },
    {
     "time": 1,
-    "world": -2929.663128,
+    "world": -2944.310731,
     "target": [
      0,
      0,
@@ -2162,7 +2162,7 @@
    },
    {
     "time": 1.333333,
-    "world": -2949.298747,
+    "world": -2963.94635,
     "target": [
      0,
      0,
@@ -2172,7 +2172,7 @@
    },
    {
     "time": 1.666667,
-    "world": -2969.956797,
+    "world": -2984.6044,
     "target": [
      0,
      0,
@@ -2203,7 +2203,7 @@
   "frames": [
    {
     "time": 0,
-    "world": 14063.694062,
+    "world": 14068.434244,
     "target": [
      0,
      0,
@@ -2213,7 +2213,7 @@
    },
    {
     "time": 0.333333,
-    "world": 14081.449088,
+    "world": 14086.18927,
     "target": [
      0,
      0,
@@ -2223,7 +2223,7 @@
    },
    {
     "time": 0.666667,
-    "world": 14098.661683,
+    "world": 14103.401865,
     "target": [
      0,
      0,
@@ -2233,7 +2233,7 @@
    },
    {
     "time": 1,
-    "world": 14103.98777,
+    "world": 14108.727952,
     "target": [
      0,
      0,
@@ -2243,7 +2243,7 @@
    },
    {
     "time": 1.333333,
-    "world": 14084.352151,
+    "world": 14089.092333,
     "target": [
      0,
      0,
@@ -2253,7 +2253,7 @@
    },
    {
     "time": 1.666667,
-    "world": 14063.694101,
+    "world": 14068.434284,
     "target": [
      0,
      0,
@@ -2267,7 +2267,7 @@
   "result": {
    "status": "fail",
    "reason": null,
-   "gapM": 2.528496,
+   "gapM": 2.528565,
    "groundErrorM": 0,
    "attachmentDriftM": null,
    "cycleDepthM": null,
@@ -2284,7 +2284,7 @@
   "frames": [
    {
     "time": 0,
-    "world": -1124.043145,
+    "world": -1127.01729,
     "target": [
      0,
      0,
@@ -2294,7 +2294,7 @@
    },
    {
     "time": 0.333333,
-    "world": -1109.30349,
+    "world": -1112.277635,
     "target": [
      0,
      0,
@@ -2304,7 +2304,7 @@
    },
    {
     "time": 0.666667,
-    "world": -1095.200326,
+    "world": -1098.174471,
     "target": [
      0,
      0,
@@ -2314,7 +2314,7 @@
    },
    {
     "time": 1,
-    "world": -1093.649548,
+    "world": -1096.623693,
     "target": [
      0,
      0,
@@ -2324,7 +2324,7 @@
    },
    {
     "time": 1.333333,
-    "world": -1110.604646,
+    "world": -1113.578791,
     "target": [
      0,
      0,
@@ -2334,7 +2334,7 @@
    },
    {
     "time": 1.666667,
-    "world": -1124.043129,
+    "world": -1127.017275,
     "target": [
      0,
      0,
@@ -2365,7 +2365,7 @@
   "frames": [
    {
     "time": 0,
-    "world": 16733.324586,
+    "world": 16734.059039,
     "target": [
      0,
      0,
@@ -2375,7 +2375,7 @@
    },
    {
     "time": 0.333333,
-    "world": 16748.064241,
+    "world": 16748.798694,
     "target": [
      0,
      0,
@@ -2385,7 +2385,7 @@
    },
    {
     "time": 0.666667,
-    "world": 16762.167405,
+    "world": 16762.901858,
     "target": [
      0,
      0,
@@ -2395,7 +2395,7 @@
    },
    {
     "time": 1,
-    "world": 16763.718183,
+    "world": 16764.452637,
     "target": [
      0,
      0,
@@ -2405,7 +2405,7 @@
    },
    {
     "time": 1.333333,
-    "world": 16746.763085,
+    "world": 16747.497538,
     "target": [
      0,
      0,
@@ -2415,7 +2415,7 @@
    },
    {
     "time": 1.666667,
-    "world": 16733.324602,
+    "world": 16734.059055,
     "target": [
      0,
      0,
@@ -2429,7 +2429,7 @@
   "result": {
    "status": "fail",
    "reason": null,
-   "gapM": 2.528516,
+   "gapM": 2.528573,
    "groundErrorM": 0,
    "attachmentDriftM": null,
    "cycleDepthM": null,
@@ -2446,7 +2446,7 @@
   "frames": [
    {
     "time": 0,
-    "world": -2221.629674,
+    "world": -2229.542451,
     "target": [
      0,
      0,
@@ -2456,7 +2456,7 @@
    },
    {
     "time": 0.333333,
-    "world": -2223.788493,
+    "world": -2231.70127,
     "target": [
      0,
      0,
@@ -2466,7 +2466,7 @@
    },
    {
     "time": 0.666667,
-    "world": -2226.115702,
+    "world": -2234.028479,
     "target": [
      0,
      0,
@@ -2476,7 +2476,7 @@
    },
    {
     "time": 1,
-    "world": -2233.737323,
+    "world": -2241.6501,
     "target": [
      0,
      0,
@@ -2486,7 +2486,7 @@
    },
    {
     "time": 1.333333,
-    "world": -2237.628419,
+    "world": -2245.541196,
     "target": [
      0,
      0,
@@ -2496,7 +2496,7 @@
    },
    {
     "time": 1.666667,
-    "world": -2221.629753,
+    "world": -2229.54253,
     "target": [
      0,
      0,
@@ -2527,7 +2527,7 @@
   "frames": [
    {
     "time": 0,
-    "world": 9433.216547,
+    "world": 9434.072029,
     "target": [
      0,
      0,
@@ -2537,7 +2537,7 @@
    },
    {
     "time": 0.333333,
-    "world": 9431.057729,
+    "world": 9431.913211,
     "target": [
      0,
      0,
@@ -2547,7 +2547,7 @@
    },
    {
     "time": 0.666667,
-    "world": 9428.73052,
+    "world": 9429.586002,
     "target": [
      0,
      0,
@@ -2557,7 +2557,7 @@
    },
    {
     "time": 1,
-    "world": 9421.108899,
+    "world": 9421.96438,
     "target": [
      0,
      0,
@@ -2567,7 +2567,7 @@
    },
    {
     "time": 1.333333,
-    "world": 9417.217803,
+    "world": 9418.073284,
     "target": [
      0,
      0,
@@ -2577,7 +2577,7 @@
    },
    {
     "time": 1.666667,
-    "world": 9433.216469,
+    "world": 9434.071951,
     "target": [
      0,
      0,
@@ -2591,7 +2591,7 @@
   "result": {
    "status": "fail",
    "reason": null,
-   "gapM": 2.253582,
+   "gapM": 2.253439,
    "groundErrorM": 0,
    "attachmentDriftM": null,
    "cycleDepthM": null,
@@ -2608,7 +2608,7 @@
   "frames": [
    {
     "time": 0,
-    "world": 15637.798749,
+    "world": 15636.377981,
     "target": [
      2,
      0,
@@ -2618,7 +2618,7 @@
    },
    {
     "time": 0.333333,
-    "world": 15638.623286,
+    "world": 15637.202518,
     "target": [
      2,
      0,
@@ -2628,7 +2628,7 @@
    },
    {
     "time": 0.666667,
-    "world": 15639.184249,
+    "world": 15637.763481,
     "target": [
      2,
      0,
@@ -2638,7 +2638,7 @@
    },
    {
     "time": 1,
-    "world": 15627.954175,
+    "world": 15626.533407,
     "target": [
      2,
      0,
@@ -2648,7 +2648,7 @@
    },
    {
     "time": 1.333333,
-    "world": 15627.665534,
+    "world": 15626.244766,
     "target": [
      2,
      0,
@@ -2658,7 +2658,7 @@
    },
    {
     "time": 1.666667,
-    "world": 15637.798703,
+    "world": 15636.377935,
     "target": [
      2,
      0,
@@ -2689,7 +2689,7 @@
   "frames": [
    {
     "time": 0,
-    "world": 30626.215835,
+    "world": 30626.576703,
     "target": [
      2,
      0,
@@ -2699,7 +2699,7 @@
    },
    {
     "time": 0.333333,
-    "world": 30627.040372,
+    "world": 30627.40124,
     "target": [
      2,
      0,
@@ -2709,7 +2709,7 @@
    },
    {
     "time": 0.666667,
-    "world": 30627.601335,
+    "world": 30627.962203,
     "target": [
      2,
      0,
@@ -2719,7 +2719,7 @@
    },
    {
     "time": 1,
-    "world": 30616.371261,
+    "world": 30616.732129,
     "target": [
      2,
      0,
@@ -2729,7 +2729,7 @@
    },
    {
     "time": 1.333333,
-    "world": 30616.082621,
+    "world": 30616.443488,
     "target": [
      2,
      0,
@@ -2739,7 +2739,7 @@
    },
    {
     "time": 1.666667,
-    "world": 30626.215789,
+    "world": 30626.576657,
     "target": [
      2,
      0,
@@ -2770,7 +2770,7 @@
   "frames": [
    {
     "time": 0,
-    "world": -1054.885658,
+    "world": -1055.228184,
     "target": [
      0,
      0,
@@ -2780,7 +2780,7 @@
    },
    {
     "time": 0.333333,
-    "world": -1054.885658,
+    "world": -1055.228184,
     "target": [
      0,
      0,
@@ -2790,7 +2790,7 @@
    },
    {
     "time": 0.666667,
-    "world": -1054.885658,
+    "world": -1055.228184,
     "target": [
      0,
      0,
@@ -2800,7 +2800,7 @@
    },
    {
     "time": 1,
-    "world": -1054.885658,
+    "world": -1055.228184,
     "target": [
      0,
      0,
@@ -2810,7 +2810,7 @@
    },
    {
     "time": 1.333333,
-    "world": -1054.885658,
+    "world": -1055.228184,
     "target": [
      0,
      0,
@@ -2820,7 +2820,7 @@
    },
    {
     "time": 1.666667,
-    "world": -1054.885658,
+    "world": -1055.228184,
     "target": [
      0,
      0,
@@ -2851,7 +2851,7 @@
   "frames": [
    {
     "time": 0,
-    "world": -1054.885658,
+    "world": -1055.228184,
     "target": [
      0,
      0,
@@ -2861,7 +2861,7 @@
    },
    {
     "time": 0.333333,
-    "world": -1054.885658,
+    "world": -1055.228184,
     "target": [
      0,
      0,
@@ -2871,7 +2871,7 @@
    },
    {
     "time": 0.666667,
-    "world": -1054.885658,
+    "world": -1055.228184,
     "target": [
      0,
      0,
@@ -2881,7 +2881,7 @@
    },
    {
     "time": 1,
-    "world": -1054.885658,
+    "world": -1055.228184,
     "target": [
      0,
      0,
@@ -2891,7 +2891,7 @@
    },
    {
     "time": 1.333333,
-    "world": -1054.885658,
+    "world": -1055.228184,
     "target": [
      0,
      0,
@@ -2901,7 +2901,7 @@
    },
    {
     "time": 1.666667,
-    "world": -1054.885658,
+    "world": -1055.228184,
     "target": [
      0,
      0,
@@ -2924,14 +2924,14 @@
   "duration": 0.966667,
   "eventPhase": 0.275,
   "contact": [
-   -0.12942,
-   1.432437,
+   -0.129418,
+   1.432288,
    0.165805
   ],
   "frames": [
    {
     "time": 0,
-    "world": -30471.572247,
+    "world": -30472.717309,
     "target": [
      0,
      0,
@@ -2941,7 +2941,7 @@
    },
    {
     "time": 0.193333,
-    "world": -30600.597022,
+    "world": -30601.344707,
     "target": [
      0,
      0,
@@ -2951,7 +2951,7 @@
    },
    {
     "time": 0.386667,
-    "world": -30200.219815,
+    "world": -30201.078793,
     "target": [
      0,
      0,
@@ -2961,7 +2961,7 @@
    },
    {
     "time": 0.58,
-    "world": -29120.875775,
+    "world": -29121.854862,
     "target": [
      0,
      0,
@@ -2971,7 +2971,7 @@
    },
    {
     "time": 0.773333,
-    "world": -29646.145552,
+    "world": -29647.222578,
     "target": [
      0,
      0,
@@ -2981,7 +2981,7 @@
    },
    {
     "time": 0.966667,
-    "world": -30471.572247,
+    "world": -30472.717309,
     "target": [
      0,
      0,
@@ -2995,15 +2995,15 @@
   "result": {
    "status": "pass",
    "reason": null,
-   "gapM": 0.001723,
-   "groundErrorM": 0.056881,
+   "gapM": 0.003284,
+   "groundErrorM": 0.056719,
    "attachmentDriftM": 0,
    "cycleDepthM": null,
-   "eventPhase": 0.4,
+   "eventPhase": 0.333333,
    "scope": "Contact/attachment and ground proxies only. No full-interaction score."
   },
   "duration": 1.933333,
-  "eventPhase": 0.4,
+  "eventPhase": 0.333333,
   "contact": [
    0,
    0.488941,
@@ -3012,7 +3012,7 @@
   "frames": [
    {
     "time": 0,
-    "world": 10126.548118,
+    "world": 11719.094464,
     "target": [
      0,
      0.450069,
@@ -3022,7 +3022,7 @@
    },
    {
     "time": 0.386667,
-    "world": 9548.927043,
+    "world": 11264.401727,
     "target": [
      0,
      0.450069,
@@ -3032,41 +3032,41 @@
    },
    {
     "time": 0.773333,
-    "world": 9656.395545,
+    "world": 11802.501353,
     "target": [
-     0,
-     0.450069,
-     0
+     0.191815,
+     0.427777,
+     0.051233
     ],
     "held": true
    },
    {
     "time": 1.16,
-    "world": 9418.260285,
+    "world": 11597.672563,
     "target": [
-     -0.282062,
-     0.501531,
-     -0.344401
+     -0.086118,
+     0.483219,
+     -0.305676
     ],
     "held": true
    },
    {
     "time": 1.546667,
-    "world": 10480.63622,
+    "world": 12449.024619,
     "target": [
-     -0.335439,
-     0.886155,
-     -0.582647
+     -0.133419,
+     0.874863,
+     -0.491683
     ],
     "held": true
    },
    {
     "time": 1.933333,
-    "world": 9458.666268,
+    "world": 11449.311145,
     "target": [
-     -0.339039,
-     0.868064,
-     -0.800157
+     -0.138238,
+     0.856468,
+     -0.709648
     ],
     "held": true
    }
@@ -3093,7 +3093,7 @@
   "frames": [
    {
     "time": 0,
-    "world": 9433.216547,
+    "world": 9434.072029,
     "target": [
      0,
      0,
@@ -3103,7 +3103,7 @@
    },
    {
     "time": 0.333333,
-    "world": 9431.057729,
+    "world": 9431.913211,
     "target": [
      0,
      0,
@@ -3113,7 +3113,7 @@
    },
    {
     "time": 0.666667,
-    "world": 9428.73052,
+    "world": 9429.586002,
     "target": [
      0,
      0,
@@ -3123,7 +3123,7 @@
    },
    {
     "time": 1,
-    "world": 9421.108899,
+    "world": 9421.96438,
     "target": [
      0,
      0,
@@ -3133,7 +3133,7 @@
    },
    {
     "time": 1.333333,
-    "world": 9417.217803,
+    "world": 9418.073284,
     "target": [
      0,
      0,
@@ -3143,7 +3143,7 @@
    },
    {
     "time": 1.666667,
-    "world": 9433.216469,
+    "world": 9434.071951,
     "target": [
      0,
      0,
@@ -3157,15 +3157,15 @@
   "result": {
    "status": "pass",
    "reason": null,
-   "gapM": 0.001723,
-   "groundErrorM": 0.056881,
+   "gapM": 0.003284,
+   "groundErrorM": 0.056719,
    "attachmentDriftM": 0,
    "cycleDepthM": null,
-   "eventPhase": 0.4,
+   "eventPhase": 0.333333,
    "scope": "Contact/attachment and ground proxies only. No full-interaction score."
   },
   "duration": 4.565151,
-  "eventPhase": 0.4,
+  "eventPhase": 0.333333,
   "contact": [
    0,
    0.488941,
@@ -3174,7 +3174,7 @@
   "frames": [
    {
     "time": 0,
-    "world": 11039.070307,
+    "world": 13221.582815,
     "target": [
      0,
      0.450069,
@@ -3184,7 +3184,7 @@
    },
    {
     "time": 0.91303,
-    "world": 10272.043796,
+    "world": 12962.242206,
     "target": [
      0,
      0.450069,
@@ -3194,41 +3194,41 @@
    },
    {
     "time": 1.826061,
-    "world": 10470.665188,
+    "world": 13048.73789,
     "target": [
-     -0.342123,
-     0.871945,
-     -0.775378
+     -0.14133,
+     0.860477,
+     -0.684698
     ],
     "held": true
    },
    {
     "time": 2.739091,
-    "world": 4249.735347,
+    "world": 8857.578356,
     "target": [
-     0.205782,
-     1.263703,
-     -1.996897
+     0.703396,
+     1.277565,
+     -1.852217
     ],
     "held": true
    },
    {
     "time": 3.652121,
-    "world": -2298.285797,
+    "world": 4262.515639,
     "target": [
-     0.239587,
-     1.265679,
-     -3.021975
+     1.001509,
+     1.278488,
+     -2.834008
     ],
     "held": true
    },
    {
     "time": 4.565151,
-    "world": -6770.272222,
+    "world": 378.045038,
     "target": [
-     -0.008257,
+     0.995815,
      0.699915,
-     -3.910759
+     -3.736617
     ],
     "held": false
    }
@@ -3238,8 +3238,8 @@
   "result": {
    "status": "pass",
    "reason": null,
-   "gapM": 0.119451,
-   "groundErrorM": 0.047399,
+   "gapM": 0.119455,
+   "groundErrorM": 0.047376,
    "attachmentDriftM": null,
    "cycleDepthM": null,
    "eventPhase": 0.525,
@@ -3255,7 +3255,7 @@
   "frames": [
    {
     "time": 0,
-    "world": 12277.142415,
+    "world": 12274.711928,
     "target": [
      0,
      0,
@@ -3265,7 +3265,7 @@
    },
    {
     "time": 0.22,
-    "world": 13462.747864,
+    "world": 13461.943485,
     "target": [
      0,
      0,
@@ -3275,7 +3275,7 @@
    },
    {
     "time": 0.44,
-    "world": 13654.159568,
+    "world": 13653.883908,
     "target": [
      0,
      0,
@@ -3285,7 +3285,7 @@
    },
    {
     "time": 0.66,
-    "world": 14209.997039,
+    "world": 14209.30671,
     "target": [
      0,
      0.261771,
@@ -3295,7 +3295,7 @@
    },
    {
     "time": 0.88,
-    "world": 14311.796905,
+    "world": 14309.792866,
     "target": [
      0,
      0.53317,
@@ -3305,7 +3305,7 @@
    },
    {
     "time": 1.1,
-    "world": 13701.942258,
+    "world": 13699.51177,
     "target": [
      0,
      0,
@@ -3319,8 +3319,8 @@
   "result": {
    "status": "pass",
    "reason": null,
-   "gapM": 0.119451,
-   "groundErrorM": 0.047399,
+   "gapM": 0.119455,
+   "groundErrorM": 0.047376,
    "attachmentDriftM": null,
    "cycleDepthM": null,
    "eventPhase": 0.525,
@@ -3336,7 +3336,7 @@
   "frames": [
    {
     "time": 0,
-    "world": 12277.142415,
+    "world": 12274.711928,
     "target": [
      0,
      0,
@@ -3346,7 +3346,7 @@
    },
    {
     "time": 0.22,
-    "world": 13462.747864,
+    "world": 13461.943485,
     "target": [
      0,
      0,
@@ -3356,7 +3356,7 @@
    },
    {
     "time": 0.44,
-    "world": 13654.159568,
+    "world": 13653.883908,
     "target": [
      0,
      0,
@@ -3366,7 +3366,7 @@
    },
    {
     "time": 0.66,
-    "world": 14547.256171,
+    "world": 14546.565843,
     "target": [
      0,
      0.388269,
@@ -3376,7 +3376,7 @@
    },
    {
     "time": 0.88,
-    "world": 15438.727215,
+    "world": 15436.723176,
     "target": [
      0,
      0.790819,
@@ -3386,7 +3386,7 @@
    },
    {
     "time": 1.1,
-    "world": 15411.702258,
+    "world": 15409.27177,
     "target": [
      0,
      0,
@@ -3400,8 +3400,8 @@
   "result": {
    "status": "pass",
    "reason": null,
-   "gapM": 0.635604,
-   "groundErrorM": 0.06494,
+   "gapM": 0.635316,
+   "groundErrorM": 0.064705,
    "attachmentDriftM": null,
    "cycleDepthM": null,
    "eventPhase": 0.325,
@@ -3417,61 +3417,61 @@
   "frames": [
    {
     "time": 0,
-    "world": 4073.98819,
+    "world": 4071.927338,
     "target": [
-     -0.604936,
-     0.915712,
-     -1.203662
+     -0.604904,
+     0.915673,
+     -1.203977
     ],
     "held": true
    },
    {
     "time": 0.266667,
-    "world": 5148.181784,
+    "world": 5146.044662,
     "target": [
-     -0.454062,
-     1.486152,
-     -1.631142
+     -0.454039,
+     1.485976,
+     -1.631329
     ],
     "held": true
    },
    {
     "time": 0.533333,
-    "world": 6342.690777,
+    "world": 6340.839034,
     "target": [
-     -0.454062,
-     2.13846,
-     -1.214476
+     -0.454039,
+     2.138313,
+     -1.214662
     ],
     "held": true
    },
    {
     "time": 0.8,
-    "world": 6761.106397,
+    "world": 6759.356042,
     "target": [
-     -0.454062,
-     2.269395,
-     -0.103365
+     -0.454039,
+     2.269326,
+     -0.103551
     ],
     "held": true
    },
    {
     "time": 1.066667,
-    "world": 4713.265012,
+    "world": 4711.103164,
     "target": [
-     -0.454062,
+     -0.454039,
      0,
-     0.868858
+     0.868671
     ],
     "held": false
    },
    {
     "time": 1.333333,
-    "world": 4770.892991,
+    "world": 4768.919422,
     "target": [
-     -0.454062,
+     -0.454039,
      0,
-     0.868858
+     0.868671
     ],
     "held": false
    }
@@ -3481,8 +3481,8 @@
   "result": {
    "status": "pass",
    "reason": null,
-   "gapM": 0.475081,
-   "groundErrorM": 0.097904,
+   "gapM": 0.474872,
+   "groundErrorM": 0.097694,
    "attachmentDriftM": null,
    "cycleDepthM": null,
    "eventPhase": 0.466667,
@@ -3498,7 +3498,7 @@
   "frames": [
    {
     "time": 0,
-    "world": 12936.892099,
+    "world": 12936.410119,
     "target": [
      0,
      0,
@@ -3508,7 +3508,7 @@
    },
    {
     "time": 0.533333,
-    "world": 13037.258897,
+    "world": 13036.443203,
     "target": [
      0.32,
      0.264965,
@@ -3518,7 +3518,7 @@
    },
    {
     "time": 1.066667,
-    "world": 13591.182772,
+    "world": 13590.418521,
     "target": [
      1.12,
      0.540258,
@@ -3528,7 +3528,7 @@
    },
    {
     "time": 1.6,
-    "world": 13830.102958,
+    "world": 13829.334549,
     "target": [
      1.92,
      0.068933,
@@ -3538,7 +3538,7 @@
    },
    {
     "time": 2.133333,
-    "world": 13770.998878,
+    "world": 13770.195035,
     "target": [
      2,
      0,
@@ -3548,7 +3548,7 @@
    },
    {
     "time": 2.666667,
-    "world": 13968.891973,
+    "world": 13968.409993,
     "target": [
      2,
      0,
@@ -3562,8 +3562,8 @@
   "result": {
    "status": "pass",
    "reason": null,
-   "gapM": 0.119451,
-   "groundErrorM": 0.047399,
+   "gapM": 0.119455,
+   "groundErrorM": 0.047376,
    "attachmentDriftM": null,
    "cycleDepthM": null,
    "eventPhase": 0.525,
@@ -3579,7 +3579,7 @@
   "frames": [
    {
     "time": 0,
-    "world": 12277.142415,
+    "world": 12274.711928,
     "target": [
      0,
      0,
@@ -3589,7 +3589,7 @@
    },
    {
     "time": 0.22,
-    "world": 13462.747864,
+    "world": 13461.943485,
     "target": [
      0,
      0,
@@ -3599,7 +3599,7 @@
    },
    {
     "time": 0.44,
-    "world": 13654.159568,
+    "world": 13653.883908,
     "target": [
      0,
      0,
@@ -3609,7 +3609,7 @@
    },
    {
     "time": 0.66,
-    "world": 14209.997039,
+    "world": 14209.30671,
     "target": [
      0,
      0.261771,
@@ -3619,7 +3619,7 @@
    },
    {
     "time": 0.88,
-    "world": 14311.796905,
+    "world": 14309.792866,
     "target": [
      0,
      0.53317,
@@ -3629,7 +3629,7 @@
    },
    {
     "time": 1.1,
-    "world": 13701.942258,
+    "world": 13699.51177,
     "target": [
      0,
      0,
@@ -3643,8 +3643,8 @@
   "result": {
    "status": "pass",
    "reason": null,
-   "gapM": 0.266407,
-   "groundErrorM": 0.041013,
+   "gapM": 0.26636,
+   "groundErrorM": 0.040968,
    "attachmentDriftM": null,
    "cycleDepthM": null,
    "eventPhase": 0.258333,
@@ -3660,7 +3660,7 @@
   "frames": [
    {
     "time": 0,
-    "world": 11658.636653,
+    "world": 11658.494906,
     "target": [
      0,
      0,
@@ -3670,7 +3670,7 @@
    },
    {
     "time": 0.76,
-    "world": 12399.797074,
+    "world": 12399.587592,
     "target": [
      0,
      0,
@@ -3680,7 +3680,7 @@
    },
    {
     "time": 1.52,
-    "world": 12814.127179,
+    "world": 12814.049023,
     "target": [
      0,
      0,
@@ -3690,7 +3690,7 @@
    },
    {
     "time": 2.28,
-    "world": 12318.234762,
+    "world": 12318.005751,
     "target": [
      0,
      0,
@@ -3700,7 +3700,7 @@
    },
    {
     "time": 3.04,
-    "world": 12795.47504,
+    "world": 12795.407497,
     "target": [
      0,
      0,
@@ -3710,7 +3710,7 @@
    },
    {
     "time": 3.8,
-    "world": 11658.636729,
+    "world": 11658.494982,
     "target": [
      0,
      0,
@@ -3724,8 +3724,8 @@
   "result": {
    "status": "pass",
    "reason": null,
-   "gapM": 1.353887,
-   "groundErrorM": 0.031209,
+   "gapM": 1.353844,
+   "groundErrorM": 0.031161,
    "attachmentDriftM": null,
    "cycleDepthM": null,
    "eventPhase": 0.383333,
@@ -3741,61 +3741,61 @@
   "frames": [
    {
     "time": 0,
-    "world": -139500.68968,
+    "world": -139500.772144,
     "target": [
-     0.280756,
-     0.747545,
-     -2.2753
+     0.280738,
+     0.7475,
+     -2.275263
     ],
     "held": true
    },
    {
     "time": 0.676923,
-    "world": -133542.386579,
+    "world": -133542.246451,
     "target": [
-     0.234533,
-     1.006597,
-     -1.090088
+     0.234558,
+     1.00655,
+     -1.090051
     ],
     "held": true
    },
    {
     "time": 1.353846,
-    "world": -127852.365554,
+    "world": -127852.44628,
     "target": [
-     0.283402,
-     0.74172,
-     -0.518975
+     0.283387,
+     0.741672,
+     -0.518937
     ],
     "held": true
    },
    {
     "time": 2.030769,
-    "world": -124885.379926,
+    "world": -124885.572269,
     "target": [
-     0.02259,
-     1.457853,
-     -0.062717
+     0.022592,
+     1.457807,
+     -0.062718
     ],
     "held": true
    },
    {
     "time": 2.707692,
-    "world": -201049.910382,
+    "world": -201050.044229,
     "target": [
-     0.03904,
-     0.823088,
-     -0.212566
+     0.039042,
+     0.823091,
+     -0.212569
     ],
     "held": false
    },
    {
     "time": 3.384615,
-    "world": -207543.411573,
+    "world": -207543.517371,
     "target": [
      0.127264,
-     0.6064,
-     0.115166
+     0.606403,
+     0.115163
     ],
     "held": false
    }
@@ -3806,7 +3806,7 @@
    "status": "pass",
    "reason": null,
    "gapM": 0,
-   "groundErrorM": 0.035829,
+   "groundErrorM": 0.035789,
    "attachmentDriftM": null,
    "cycleDepthM": null,
    "eventPhase": 0.775,
@@ -3816,67 +3816,67 @@
   "eventPhase": 0.775,
   "contact": [
    0,
-   0.893943,
+   0.893904,
    -0.181191
   ],
   "frames": [
    {
     "time": 0,
-    "world": 23798.533858,
+    "world": 23798.60418,
     "target": [
-     -0.082882,
+     -0.082883,
      0,
-     0.069742
+     0.069735
     ],
     "held": false
    },
    {
     "time": 0.92,
-    "world": 23871.349957,
+    "world": 23871.391052,
     "target": [
-     -0.082882,
+     -0.082883,
      0,
-     0.069742
+     0.069735
     ],
     "held": false
    },
    {
     "time": 1.84,
-    "world": 24256.55836,
+    "world": 24256.602851,
     "target": [
-     -0.082882,
+     -0.082883,
      0,
-     0.069742
+     0.069735
     ],
     "held": false
    },
    {
     "time": 2.76,
-    "world": 24247.553449,
+    "world": 24247.598939,
     "target": [
-     -0.082882,
+     -0.082883,
      0,
-     0.069742
+     0.069735
     ],
     "held": false
    },
    {
     "time": 3.68,
-    "world": 24247.553449,
+    "world": 24247.598939,
     "target": [
-     -0.082882,
+     -0.082883,
      0,
-     0.069742
+     0.069735
     ],
     "held": false
    },
    {
     "time": 4.6,
-    "world": 24247.553449,
+    "world": 24247.598939,
     "target": [
-     -0.082882,
+     -0.082883,
      0,
-     0.069742
+     0.069735
     ],
     "held": false
    }
@@ -3886,8 +3886,8 @@
   "result": {
    "status": "pass",
    "reason": null,
-   "gapM": 0.475081,
-   "groundErrorM": 0.097904,
+   "gapM": 0.474872,
+   "groundErrorM": 0.097694,
    "attachmentDriftM": null,
    "cycleDepthM": null,
    "eventPhase": 0.466667,
@@ -3903,7 +3903,7 @@
   "frames": [
    {
     "time": 0,
-    "world": 12936.892099,
+    "world": 12936.410119,
     "target": [
      0,
      0,
@@ -3913,7 +3913,7 @@
    },
    {
     "time": 0.533333,
-    "world": 12731.177772,
+    "world": 12730.362078,
     "target": [
      0,
      0,
@@ -3923,7 +3923,7 @@
    },
    {
     "time": 1.066667,
-    "world": 12725.845522,
+    "world": 12725.081271,
     "target": [
      0,
      0,
@@ -3933,7 +3933,7 @@
    },
    {
     "time": 1.6,
-    "world": 12802.710454,
+    "world": 12801.942045,
     "target": [
      0,
      0,
@@ -3943,7 +3943,7 @@
    },
    {
     "time": 2.133333,
-    "world": 12738.998878,
+    "world": 12738.195035,
     "target": [
      0,
      0,
@@ -3953,7 +3953,7 @@
    },
    {
     "time": 2.666667,
-    "world": 12936.891973,
+    "world": 12936.409993,
     "target": [
      0,
      0,
@@ -3968,7 +3968,7 @@
    "status": "pass",
    "reason": null,
    "gapM": 0,
-   "groundErrorM": 0.027057,
+   "groundErrorM": 0.026992,
    "attachmentDriftM": null,
    "cycleDepthM": null,
    "eventPhase": 0.3,
@@ -3978,13 +3978,13 @@
   "eventPhase": 0.3,
   "contact": [
    0,
-   1.376051,
+   1.375986,
    -0.221112
   ],
   "frames": [
    {
     "time": 0,
-    "world": 345416.220132,
+    "world": 345415.838771,
     "target": [
      0,
      0,
@@ -3994,7 +3994,7 @@
    },
    {
     "time": 0.2,
-    "world": 236294.282822,
+    "world": 236293.936473,
     "target": [
      0,
      0.264965,
@@ -4004,7 +4004,7 @@
    },
    {
     "time": 0.4,
-    "world": 204925.653994,
+    "world": 204925.326499,
     "target": [
      0,
      0.540258,
@@ -4014,7 +4014,7 @@
    },
    {
     "time": 0.6,
-    "world": 138477.574592,
+    "world": 138477.247188,
     "target": [
      0,
      0.068933,
@@ -4024,7 +4024,7 @@
    },
    {
     "time": 0.8,
-    "world": 135480.946002,
+    "world": 135480.598347,
     "target": [
      0,
      0,
@@ -4034,7 +4034,7 @@
    },
    {
     "time": 1,
-    "world": 135081.306858,
+    "world": 135080.943515,
     "target": [
      0,
      0,

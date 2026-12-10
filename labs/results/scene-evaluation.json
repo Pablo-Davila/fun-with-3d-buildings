@@ -2893,8 +2893,8 @@
             "holding": null,
             "geometry": {
               "status": "pass",
-              "gapM": 1.1457372517703787e-15,
-              "cycleDepthM": 3.3306690738754696e-15,
+              "gapM": 7.027150473277823e-16,
+              "cycleDepthM": 2.220446049250313e-16,
               "groundErrorM": null,
               "attachmentDriftM": null,
               "eventPhase": 0.275,
@@ -2961,7 +2961,7 @@
               },
               "tree": {
                 "rendered": true,
-                "scale": 0.9999999999999999,
+                "scale": 1.0000000000000002,
                 "form": "summer",
                 "posture": "fallen"
               },
@@ -2972,8 +2972,8 @@
             "holding": null,
             "geometry": {
               "status": "pass",
-              "gapM": 1.1457372517703787e-15,
-              "cycleDepthM": 3.3306690738754696e-15,
+              "gapM": 7.027150473277823e-16,
+              "cycleDepthM": 2.220446049250313e-16,
               "groundErrorM": null,
               "attachmentDriftM": null,
               "eventPhase": 0.275,
@@ -3034,7 +3034,7 @@
               },
               "tree": {
                 "rendered": true,
-                "scale": 0.9999999999999999,
+                "scale": 1.0000000000000002,
                 "form": "summer",
                 "posture": "fallen"
               },
@@ -3045,8 +3045,8 @@
             "holding": null,
             "geometry": {
               "status": "pass",
-              "gapM": 1.1457372517703787e-15,
-              "cycleDepthM": 3.3306690738754696e-15,
+              "gapM": 7.027150473277823e-16,
+              "cycleDepthM": 2.220446049250313e-16,
               "groundErrorM": null,
               "attachmentDriftM": null,
               "eventPhase": 0.275,
@@ -3391,7 +3391,7 @@
             "holding": null,
             "geometry": {
               "status": "pass",
-              "gapM": 2.3714374201337736e-16,
+              "gapM": 2.2371922695391967e-16,
               "cycleDepthM": 0,
               "groundErrorM": null,
               "attachmentDriftM": null,
@@ -3466,7 +3466,7 @@
             "holding": null,
             "geometry": {
               "status": "pass",
-              "gapM": 2.3714374201337736e-16,
+              "gapM": 2.2371922695391967e-16,
               "cycleDepthM": 0,
               "groundErrorM": null,
               "attachmentDriftM": null,
@@ -3552,8 +3552,8 @@
             "holding": null,
             "geometry": {
               "status": "pass",
-              "gapM": 3.065703529144609e-16,
-              "cycleDepthM": 3.3306690738754696e-15,
+              "gapM": 2.633125101432526e-16,
+              "cycleDepthM": 5.551115123125783e-17,
               "groundErrorM": null,
               "attachmentDriftM": null,
               "eventPhase": 0.16666666666666669,
@@ -3617,8 +3617,8 @@
             "holding": null,
             "geometry": {
               "status": "pass",
-              "gapM": 3.065703529144609e-16,
-              "cycleDepthM": 3.3306690738754696e-15,
+              "gapM": 2.633125101432526e-16,
+              "cycleDepthM": 5.551115123125783e-17,
               "groundErrorM": null,
               "attachmentDriftM": null,
               "eventPhase": 0.16666666666666669,
@@ -3697,8 +3697,8 @@
             "holding": null,
             "geometry": {
               "status": "pass",
-              "gapM": 1.1457372517703787e-15,
-              "cycleDepthM": 3.3306690738754696e-15,
+              "gapM": 7.027150473277823e-16,
+              "cycleDepthM": 2.220446049250313e-16,
               "groundErrorM": null,
               "attachmentDriftM": null,
               "eventPhase": 0.275,
@@ -3779,8 +3779,8 @@
             "holding": null,
             "geometry": {
               "status": "pass",
-              "gapM": 1.1457372517703787e-15,
-              "cycleDepthM": 3.3306690738754696e-15,
+              "gapM": 7.027150473277823e-16,
+              "cycleDepthM": 2.220446049250313e-16,
               "groundErrorM": null,
               "attachmentDriftM": null,
               "eventPhase": 0.275,
@@ -3859,8 +3859,8 @@
             "holding": null,
             "geometry": {
               "status": "pass",
-              "gapM": 1.1457372517703787e-15,
-              "cycleDepthM": 3.3306690738754696e-15,
+              "gapM": 7.027150473277823e-16,
+              "cycleDepthM": 2.220446049250313e-16,
               "groundErrorM": null,
               "attachmentDriftM": null,
               "eventPhase": 0.275,
@@ -3946,8 +3946,8 @@
             "holding": null,
             "geometry": {
               "status": "pass",
-              "gapM": 1.1457372517703787e-15,
-              "cycleDepthM": 3.3306690738754696e-15,
+              "gapM": 7.027150473277823e-16,
+              "cycleDepthM": 2.220446049250313e-16,
               "groundErrorM": null,
               "attachmentDriftM": null,
               "eventPhase": 0.275,
@@ -4028,8 +4028,8 @@
             "holding": null,
             "geometry": {
               "status": "pass",
-              "gapM": 1.1457372517703787e-15,
-              "cycleDepthM": 3.3306690738754696e-15,
+              "gapM": 7.027150473277823e-16,
+              "cycleDepthM": 2.220446049250313e-16,
               "groundErrorM": null,
               "attachmentDriftM": null,
               "eventPhase": 0.275,
@@ -4090,7 +4090,7 @@
               },
               "tree": {
                 "rendered": true,
-                "scale": 0.9999999999999999,
+                "scale": 1.0000000000000002,
                 "form": "summer",
                 "posture": "fallen"
               },
@@ -4101,8 +4101,8 @@
             "holding": null,
             "geometry": {
               "status": "pass",
-              "gapM": 1.1457372517703787e-15,
-              "cycleDepthM": 3.3306690738754696e-15,
+              "gapM": 7.027150473277823e-16,
+              "cycleDepthM": 2.220446049250313e-16,
               "groundErrorM": null,
               "attachmentDriftM": null,
               "eventPhase": 0.275,
@@ -4194,7 +4194,7 @@
               },
               "fruit": {
                 "rendered": true,
-                "scale": 0.9999998995928793
+                "scale": 0.9999999334442358
               },
               "crate": {
                 "rendered": true
@@ -4207,11 +4207,11 @@
             "geometry": {
               "status": "pass",
               "reason": null,
-              "gapM": 0.0029040443785434134,
-              "groundErrorM": 0.05688129059986434,
-              "attachmentDriftM": 3.733784185985892e-14,
+              "gapM": 0.005519059833019813,
+              "groundErrorM": 0.05671925189246428,
+              "attachmentDriftM": 3.6067043581494844e-14,
               "cycleDepthM": null,
-              "eventPhase": 0.21666666666666667,
+              "eventPhase": 0.2,
               "scope": "Contact/attachment and ground proxies only. No full-interaction score."
             },
             "pace": 0.33333277702330966,
@@ -4276,7 +4276,7 @@
               },
               "fruit": {
                 "rendered": true,
-                "scale": 0.9999998995928793
+                "scale": 0.9999999334442358
               },
               "crate": {
                 "rendered": true
@@ -4289,11 +4289,11 @@
             "geometry": {
               "status": "pass",
               "reason": null,
-              "gapM": 0.0029040443785434134,
-              "groundErrorM": 0.05688129059986434,
-              "attachmentDriftM": 3.733784185985892e-14,
+              "gapM": 0.005519059833019813,
+              "groundErrorM": 0.05671925189246428,
+              "attachmentDriftM": 3.6067043581494844e-14,
               "cycleDepthM": null,
-              "eventPhase": 0.21666666666666667,
+              "eventPhase": 0.2,
               "scope": "Contact/attachment and ground proxies only. No full-interaction score."
             },
             "pace": 0.33333277702330966,
@@ -4367,7 +4367,7 @@
               },
               "fruit": {
                 "rendered": true,
-                "scale": 0.9999998856338862
+                "scale": 0.999999993961624
               }
             },
             "holding": {
@@ -4377,9 +4377,9 @@
             "geometry": {
               "status": "pass",
               "reason": null,
-              "gapM": 2.2858890350070845e-16,
-              "groundErrorM": 0.023852119599237123,
-              "attachmentDriftM": 3.284038252441222e-14,
+              "gapM": 1.5142854222490728e-16,
+              "groundErrorM": 0.02428670913161242,
+              "attachmentDriftM": 3.411801564768158e-14,
               "cycleDepthM": null,
               "eventPhase": 0.5166666666666667,
               "scope": "Contact/attachment and ground proxies only. No full-interaction score."
@@ -4456,7 +4456,7 @@
               },
               "fruit": {
                 "rendered": true,
-                "scale": 0.9999999781855468
+                "scale": 1.0000000000639293
               },
               "crate": {
                 "rendered": true
@@ -4469,11 +4469,11 @@
             "geometry": {
               "status": "pass",
               "reason": null,
-              "gapM": 0.15220173011591187,
-              "groundErrorM": 0.05336276851552253,
+              "gapM": 0.18539180517580245,
+              "groundErrorM": 0.05463507602023146,
               "attachmentDriftM": null,
               "cycleDepthM": null,
-              "eventPhase": 0.2,
+              "eventPhase": 0.20833333333333334,
               "scope": "The kneel could not reach the object, so it meets the hand as the hand comes down, and the pickup plays again."
             },
             "pace": 0.33333277702330966,
@@ -4550,7 +4550,7 @@
               },
               "fruit": {
                 "rendered": true,
-                "scale": 0.9999998922958689
+                "scale": 0.999999933444236
               },
               "crate": {
                 "rendered": true
@@ -4563,8 +4563,8 @@
             "geometry": {
               "status": "pass",
               "reason": null,
-              "gapM": 0.16729885822299384,
-              "groundErrorM": 0.04266096794989829,
+              "gapM": 0.18055735114678406,
+              "groundErrorM": 0.04253943891934822,
               "attachmentDriftM": null,
               "cycleDepthM": null,
               "eventPhase": 0.2,
@@ -4754,7 +4754,7 @@
               "status": "pass",
               "reason": null,
               "gapM": 1.2412670766236366e-16,
-              "groundErrorM": 3.297040908623039e-7,
+              "groundErrorM": 3.2970409069577045e-7,
               "attachmentDriftM": null,
               "cycleDepthM": null,
               "eventPhase": 0,
@@ -5190,7 +5190,7 @@
               },
               "fruit": {
                 "rendered": true,
-                "scale": 0.9999998995928793
+                "scale": 0.9999999334442358
               },
               "crate": {
                 "rendered": true
@@ -5203,11 +5203,11 @@
             "geometry": {
               "status": "pass",
               "reason": null,
-              "gapM": 0.0029040443785434134,
-              "groundErrorM": 0.05688129059986434,
-              "attachmentDriftM": 3.733784185985892e-14,
+              "gapM": 0.005519059833019813,
+              "groundErrorM": 0.05671925189246428,
+              "attachmentDriftM": 3.6067043581494844e-14,
               "cycleDepthM": null,
-              "eventPhase": 0.21666666666666667,
+              "eventPhase": 0.2,
               "scope": "Contact/attachment and ground proxies only. No full-interaction score."
             },
             "pace": 0.33333277702330966,
@@ -5465,7 +5465,7 @@
               },
               "fruit": {
                 "rendered": true,
-                "scale": 0.9999998995928793
+                "scale": 0.9999999334442358
               },
               "crate": {
                 "rendered": true
@@ -5478,11 +5478,11 @@
             "geometry": {
               "status": "pass",
               "reason": null,
-              "gapM": 0.0029040443785434134,
-              "groundErrorM": 0.05688129059986434,
-              "attachmentDriftM": 3.733784185985892e-14,
+              "gapM": 0.005519059833019813,
+              "groundErrorM": 0.05671925189246428,
+              "attachmentDriftM": 3.6067043581494844e-14,
               "cycleDepthM": null,
-              "eventPhase": 0.21666666666666667,
+              "eventPhase": 0.2,
               "scope": "Contact/attachment and ground proxies only. No full-interaction score."
             },
             "pace": 0.33333277702330966,
@@ -5900,8 +5900,8 @@
             "holding": null,
             "geometry": {
               "status": "pass",
-              "gapM": 1.1457372517703787e-15,
-              "cycleDepthM": 3.3306690738754696e-15,
+              "gapM": 7.027150473277823e-16,
+              "cycleDepthM": 2.220446049250313e-16,
               "groundErrorM": null,
               "attachmentDriftM": null,
               "eventPhase": 0.275,
@@ -5954,8 +5954,8 @@
             "holding": null,
             "geometry": {
               "status": "pass",
-              "gapM": 1.1457372517703787e-15,
-              "cycleDepthM": 3.3306690738754696e-15,
+              "gapM": 7.027150473277823e-16,
+              "cycleDepthM": 2.220446049250313e-16,
               "groundErrorM": null,
               "attachmentDriftM": null,
               "eventPhase": 0.275,

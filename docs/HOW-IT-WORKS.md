@@ -90,6 +90,7 @@ The scene's own questions are in [SCENERY.md](SCENERY.md). Some things need no q
 **Animation**
 
 - Every human character shares one library of actions, retargeted to its skeleton when it loads (`client/stage/retarget.js`).
+- An action's `bend` keeps only a share of its clip's back bend (`client/stage/posture.js`): the library's pickup hunches too far.
 - Animals of a family share clip names (`shared/catalog/actions.js`).
 
 ## From answers to a plan
@@ -113,6 +114,7 @@ Jev: work, work_target, …  ──►  compileWorkPlan  ──►  prepareWork 
 - **Fitted:** chop, pick up, sit, carry, kick, punch, water, push, throw, give, hug, open.
 - **Not fitted:** stop, stand, put down, create, mount, ride, dismount.
 - `shared/interaction-profiles.js` sets how close each contact must be. A fit that misses is refused; a refused sit has the character stand beside the seat.
+- **Picking up** works for any person and any object. A hand-sized object turns with the hand; a deeper one is held by its near side, upright and in front of the body. If the hand can't reach it, the object comes to the hand.
 - While a fitted rig plays, it stands in for the ordinary models of those taking part (`client/interaction/mounted-work.js`).
 - If a step can't be played, the page stops there and the status line says why.
 

@@ -15,14 +15,16 @@ export const INTERACTION_PROFILES = {
     label: 'Grasp · pick up fruit',
     action: 'pick_up',
     phase: 'Descending palm nearest prop height, between 20% and 60% of pickup clip.',
-    contact: 'Palm anchor proxy → prop centre',
+    contact: 'Palm anchor proxy → prop centre, or the near side of a deep prop',
     rootAxes: ['x', 'z', 'yaw'],
     gapLimit: 0.03,
     phaseRange: [0.2, 0.6],
+    // Shares of the actor's height: how far past an object's near side a hand reaches, and from the spine to the body's front.
+    gripDepthRatio: 0.06,
+    bodyDepthRatio: 0.08,
     palmBlend: 0.5,
     soleOffsetRatio: 0.04,
     groundLimit: 0.08,
-    gripSizeRatio: 0.12,
     checks: ['Grasp gap', 'Hand-relative attachment drift', 'Foot/ground proxy'],
     limitations:
       'Palm anchor is a bone midpoint; fingers, whole-body collision and approach are not solved. Ground height is fixed.',
@@ -228,12 +230,11 @@ export const PROFILE_CASES = [
   {
     id: 'grasp-large',
     profile: 'grasp',
-    label: 'Oversized apple exceeds one-hand grip proxy',
+    label: 'Farmer picks up an oversized apple',
     actorId: 'farmer',
     targetId: 'apple',
     pedestal: 'crate',
     targetScale: 3,
-    expected: 'declined',
   },
   {
     id: 'grasp-busy',

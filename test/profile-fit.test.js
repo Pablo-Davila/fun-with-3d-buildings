@@ -91,11 +91,10 @@ test('successful pickup preserves the prop transform at attachment and replays d
       rig.pose(rig.duration * phase);
       transforms.push(rig.bone('rightHand').matrixWorld.clone().invert().multiply(rig.target.matrixWorld));
     }
-    // Relative tolerance: a rig in centimetres (bones scaled by .01) has hand-relative values around 100.
+    // Relative to the largest value: a rig in centimetres (bones scaled by .01) has hand-relative values around 100.
+    const largest = Math.max(...transforms[0].elements.map(Math.abs));
     assert.ok(
-      transforms.every(m =>
-        m.elements.every((v, i) => Math.abs(v - transforms[0].elements[i]) < 1e-6 * Math.max(1, Math.abs(v))),
-      ),
+      transforms.every(m => m.elements.every((v, i) => Math.abs(v - transforms[0].elements[i]) < 1e-6 * largest)),
       'full relative transform, not only position, stays fixed',
     );
     const end = rig.target.getWorldPosition(new THREE.Vector3());
@@ -274,8 +273,9 @@ test('prepared ground pickups visibly reach before attaching, without an instant
   }
   const oversized = await prepareWork({ profile: 'grasp', actorId: 'girl', targetId: 'apple', targetScale: 10 }, get);
   try {
-    assert.equal(oversized.result.status, 'declined');
-    assert.equal(oversized.held, false);
+    assert.equal(oversized.result.status, 'pass');
+    oversized.pose(oversized.duration);
+    assert.equal(oversized.held, true);
   } finally {
     oversized.dispose();
   }

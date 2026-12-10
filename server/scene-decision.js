@@ -113,6 +113,9 @@ export async function decideScene(input = {}, key, request = fetch) {
   // 3. The details of newcomers. Those on stage are asked again about the main subject, targets and
   // placements, as their first answers couldn't name the newcomers.
   if (arriving.length) {
+    // The world now includes the newcomers; after a move, only those who came along.
+    if (state.world)
+      state.world.present = [...new Set([...(moved ? [] : onStage.filter(id => !aliases[id])), ...cast])];
     const third = await ask(
       'newcomers',
       withRoles(roles, () => {

@@ -90,7 +90,7 @@ test('watering aims the hand at whatever plant the page drew', async () => {
   }
 });
 
-test('a raised pickup still plays the kneel, and a table is still too large to hold', async () => {
+test('a raised pickup still plays the kneel, and an object of any size can be picked up', async () => {
   const raised = compileWorkPlan(scene('farmer', 'apple', 'coffee_table'), {
     ...answers('pick_up', 'apple'),
     'farmer.work_support': choice('coffee_table'),
@@ -105,15 +105,51 @@ test('a raised pickup still plays the kneel, and a table is still too large to h
     kneel.dispose();
   }
 
-  const table = compileWorkPlan(scene('farmer', 'dining_table'), answers('pick_up', 'dining_table'));
-  assert.equal(table.status, 'ready');
-  const held = await prepareWork(table.intent, get);
-  try {
-    assert.equal(held.result.status, 'declined');
-    assert.equal(held.result.reason, 'object_too_large');
-    assert.equal(held.held, false);
-  } finally {
-    held.dispose();
+  for (const id of ['axe', 'lantern', 'dining_table']) {
+    const work = compileWorkPlan(scene('farmer', id), answers('pick_up', id));
+    assert.equal(work.status, 'ready');
+    const rig = await prepareWork(work.intent, get);
+    try {
+      assert.equal(rig.result.status, 'pass', id);
+      rig.pose(rig.duration);
+      assert.equal(rig.held, true, id);
+    } finally {
+      rig.dispose();
+    }
+  }
+});
+
+test('whatever is picked up, the feet end on the ground and the object stays out of the body', async () => {
+  for (const [actorId, targetId] of [
+    ['farmer', 'axe'],
+    ['princess', 'books'],
+    ['king', 'treasure_chest'],
+    ['explorer', 'ladder'],
+    ['girl', 'refrigerator'],
+  ]) {
+    const name = `${actorId} and ${targetId}`;
+    const rig = await prepareWork({ profile: 'grasp', actorId, targetId }, get);
+    try {
+      assert.equal(rig.result.status, 'pass', name);
+      const at = bone => rig.bone(bone).getWorldPosition(new THREE.Vector3());
+      for (const phase of [rig.eventPhase, 0.7, 0.999]) {
+        rig.pose(phase * rig.duration);
+        rig.root.updateMatrixWorld(true);
+        assert.ok(Math.min(at('leftFoot').y, at('rightFoot').y) < 0.15, `${name}: a foot is on the ground`);
+        // Seen by the object, whose box turns with it.
+        const toObject = rig.target.matrixWorld.clone().invert(),
+          box = new THREE.Box3();
+        rig.target.traverse(mesh => {
+          if (!mesh.isMesh) return;
+          mesh.geometry.computeBoundingBox();
+          box.union(mesh.geometry.boundingBox.clone().applyMatrix4(toObject.clone().multiply(mesh.matrixWorld)));
+        });
+        for (const bone of ['hips', 'spine', 'chest', 'neck', 'head'])
+          assert.ok(!box.containsPoint(at(bone).applyMatrix4(toObject)), `${name}: the ${bone} is inside it`);
+      }
+    } finally {
+      rig.dispose();
+    }
   }
 });
 

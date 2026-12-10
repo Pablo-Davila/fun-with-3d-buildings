@@ -74,7 +74,7 @@ export const critterClips = (name, actions, size) =>
 
 /*
  * The humanoid library: every human character can do all of these, retargeted at load. The files in
- * assets/animations/ keep only the clips used here.
+ * assets/animations/ keep only the clips used here. `bend`: the share (0–1) of a clip's back bend kept.
  */
 export const HUMANOID_SOURCES = {
   ual1: {
@@ -131,7 +131,7 @@ export const HUMANOID_ACTIONS = {
   hug: a('ual1', 'Idle_Loop', 'holding someone close'),
   open: a('ual1', 'Push_Loop', 'opening or closing something'),
   push: a('ual1', 'Push_Loop', 'pushing something heavy'),
-  pick_up: a('ual1', 'PickUp_Kneeling', 'kneeling to pick something up'),
+  pick_up: a('ual1', 'PickUp_Kneeling', 'kneeling to pick something up', { bend: 0.35 }),
   fix: a('ual1', 'Fixing_Kneeling', 'kneeling, fixing or repairing something'),
   mine: a('ual2', 'Mining_Loop', 'digging or mining with a pick'),
   chop: a('ual2', 'TreeChopping_Loop', 'chopping wood with an axe'),
