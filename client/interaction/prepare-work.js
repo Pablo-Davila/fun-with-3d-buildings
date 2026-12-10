@@ -1,7 +1,15 @@
 import * as THREE from 'three';
 import { byId, HUMANOID_ACTIONS, HUMANOID_SOURCES } from '../../shared/catalog/index.js';
 import { profileFiles } from '../../shared/interaction-profiles.js';
-import { createGiveRig, createProfileRig, fitProfile, holdObject, meetPalm, reachGround } from './profile-fit.js';
+import {
+  createGiveRig,
+  createProfileRig,
+  fitProfile,
+  holdObject,
+  meetPalm,
+  reachGround,
+  restYaw,
+} from './profile-fit.js';
 import { createCarryRig } from './carry-fit.js';
 import { createTreeFall, treeStateFiles, createTreeStateRig } from './tree-state.js';
 import { describeRig, describeSubject, retarget } from '../stage/retarget.js';
@@ -32,7 +40,7 @@ function addKickReaction(rig, assets) {
     pose(time);
     const shove = rig.target.position.clone().sub(home);
     if (shove.length() > 0.45) rig.target.position.copy(home).add(shove.setLength(0.45));
-    rig.target.rotation.y = Math.PI;
+    rig.target.rotation.y = restYaw(rig.scenario);
     const elapsed = time - event,
       reacting = elapsed >= 0 && elapsed < hitDuration;
     for (const [name, action] of Object.entries(actions))
@@ -153,7 +161,7 @@ function holdMissedPickup(rig) {
   const c = rig.scenario;
   const action = rig.actor.actions[rig.profile.action];
   rig.target.position.set(c.x ?? 0, rig.pedestal?.size.y ?? 0, c.z ?? 0);
-  rig.target.rotation.set(0, c.yaw ?? 0, 0);
+  rig.target.rotation.set(0, restYaw(c), 0);
   rig.target.scale.setScalar(c.targetScale ?? 1);
   const start = { p: rig.target.position.clone(), q: rig.target.quaternion.clone(), s: rig.target.scale.clone() };
   const phase = rig.eventPhase > 0 ? rig.eventPhase : 0.4;

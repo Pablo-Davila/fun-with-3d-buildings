@@ -5,6 +5,9 @@ const angle = delta => Math.atan2(Math.sin(delta), Math.cos(delta));
 const position = subject => subject.instances[0]?.pivot.position ?? subject.home;
 const radius = subject => Math.hypot(subject.footprint.width, subject.footprint.depth) / 2;
 
+// How far apart their middles are once one has walked up to the other.
+export const meetingDistance = (subject, target) => radius(subject) + radius(target) + 0.25;
+
 export function updateInteractions(subjects, dt, stage) {
   const live = new Map([...subjects].filter(([, s]) => s && !s.leaving));
   // Contact rigs replace the ordinary catalog copies. Approach the participant
@@ -29,6 +32,7 @@ export function updateInteractions(subjects, dt, stage) {
       }
       continue;
     }
+    if (!subject.interaction && !live.has(relation.target)) continue; // it starts once the other has loaded
     if (subject.interaction?.kind !== relation.kind || subject.interaction?.target !== relation.target)
       subject.interaction = { ...relation, arrived: false, moving: false };
     const control = subject.interaction,
@@ -49,7 +53,7 @@ export function updateInteractions(subjects, dt, stage) {
       const dx = q.x - p.x,
         dz = q.z - p.z,
         distance = Math.hypot(dx, dz);
-      const safe = radius(subject) + radius(target) + 0.25;
+      const safe = meetingDistance(subject, target);
       const stop = safe + (relation.kind === 'follow' ? 0.5 : 0);
       const remaining = distance - stop;
       const tooClose = distance < safe - 0.03;

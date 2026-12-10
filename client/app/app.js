@@ -6,7 +6,6 @@ import {
   playSentences,
   waitForStep,
   continueScene,
-  rerunsCamera,
   currentStepAnswers,
   settleReactions,
   castReady,
@@ -89,14 +88,10 @@ const sequenceState = createSequenceState(),
   pageProgress = createPageProgress();
 let pendingIntent = null;
 const workAgent = createStoryAgent({
-  prepare: intent => prepareWork(intent, loadFile),
+  prepare: intent => prepareWork({ ...intent, stance: stage.stanceOf(intent) ?? undefined }, loadFile),
   loop: true,
   mount(rig) {
-    const held = pendingIntent && sequenceState.holding[pendingIntent.targetId] === pendingIntent.actorId;
-    workShown = stage.mountWork(rig, {
-      hide: workParticipants(pendingIntent),
-      anchor: held ? pendingIntent.actorId : (pendingIntent?.targetId ?? null),
-    });
+    workShown = stage.mountWork(rig, { hide: workParticipants(pendingIntent) });
   },
   // A sit the seat cannot hold (too narrow for them all, or a failed fit): they stand beside it.
   onState(state) {
@@ -206,11 +201,13 @@ const pageCount = n => (n === 1 ? '1 page' : n + ' pages');
 const pending = j => sameJob(running, j) || queue.some(q => sameJob(q, j));
 
 // Shows a scene on the reader's page, turning the book to it first if need be; resolves true once it shows.
-function show(saved, preserveLayout = false, preserveCamera = preserveLayout) {
+let staged = null; // the page last shown: { story, index }
+function show(saved, preserveLayout = false) {
   const plan = upgradePlan(saved),
     index = current;
+  staged = { story, index };
   missing.hidden = plan.unlisted < UNLISTED;
-  return pager.show(index, () => stage.apply(plan, { story, index }, { preserveLayout, preserveCamera }));
+  return pager.show(index, () => stage.apply(plan, { story, index }, { preserveLayout }));
 }
 
 // The opening: a line in the text bar fills as the models (half) and the stage (half) load. It then runs on
@@ -485,7 +482,6 @@ async function decideStep(run, progress, sentence, index) {
   const stepAnswers = currentStepAnswers(run.plan, body.answers);
   const locationChange = sceneCut(body.answers);
   const stepPlan = interpret(body.answers, locationChange ? { ...previous, setting: null } : previous);
-  const keepCamera = !locationChange && !rerunsCamera(run.plan, stepPlan, body.answers);
   const plan = continueScene(run.plan, stepPlan, body.answers, {
     holding: sequenceState.holding,
     aliases: body.aliases,
@@ -507,13 +503,13 @@ async function decideStep(run, progress, sentence, index) {
     panel.render({ ...body, expansion: run.expansion, sequence }, run.plan, performance.now() - run.started);
     throw Error(`${sentence} ${work.reason}`);
   }
-  return { sentence, body, stepAnswers, locationChange, keepCamera, work };
+  return { sentence, body, stepAnswers, locationChange, work };
 }
 
 // Puts a decided step on stage and starts its interaction; resolves once it shows.
 async function stageStep(run, step) {
   const { next, signal, plan } = run;
-  const { sentence, body, stepAnswers, locationChange, keepCamera, work } = step;
+  const { sentence, body, stepAnswers, locationChange, work } = step;
   step.holdingBefore = { ...sequenceState.holding };
   sequenceState.validate(work);
   sequenceState.establishHolding(plan, stepAnswers, work);
@@ -525,7 +521,7 @@ async function stageStep(run, step) {
   step.entry = { sentence, action: work.intent?.action ?? 'scene', status: 'playing', started: performance.now() };
   run.trace.push(step.entry);
   drawn = { ...next, plan, work, beats: run.beats };
-  await show(plan, !locationChange, keepCamera);
+  await show(plan, !locationChange);
   run.report = { ...body, expansion: run.expansion, sequence: run.trace };
   panel.render(run.report, plan, performance.now() - run.started);
   // Newly cast objects must exist before the controller can approach or release them.
@@ -576,14 +572,14 @@ async function waitForPlayed(run, { body, work, visibleAt }) {
 // Records the step as done, and saves the page's plan and steps so far.
 function recordStep(run, step) {
   const { next } = run;
-  const { sentence, work, retained, holdingBefore, locationChange, keepCamera, entry } = step;
+  const { sentence, work, retained, holdingBefore, locationChange, entry } = step;
   sequenceState.complete(work, sentence, run.plan);
   let plan = { ...run.plan, worldFacts: sequenceState.snapshot(run.plan), completedSteps: sequenceState.completed };
   const settled = settleReactions(plan);
   if (settled !== plan) {
     plan = settled;
     drawn = { ...drawn, plan };
-    show(plan, true, true);
+    show(plan, true);
   }
   run.plan = plan;
   stage.setHolding(sequenceState.holding);
@@ -603,7 +599,6 @@ function recordStep(run, step) {
     work: retained,
     holding: holdingBefore,
     preserveLayout: !locationChange,
-    preserveCamera: keepCamera,
   });
   drawn = { ...drawn, work: retained ?? work, beats: run.beats };
   const page = pages()[next.index];
@@ -729,7 +724,10 @@ function step(run) {
   if (run.at > 0) return void crossFade(run, beat);
   // Its hold starts once it shows (after the page turns to it).
   stage.setHolding(beat.holding ?? {});
-  show(beat.plan, Boolean(beat.preserveLayout), Boolean(beat.preserveCamera)).then(async shown => {
+  // It goes on from the page before only if that is what is on stage; otherwise (going back, or jumping
+  // ahead) everyone is placed afresh.
+  const follows = staged?.story === story && staged.index === run.index - 1;
+  show(beat.plan, follows && Boolean(beat.preserveLayout)).then(async shown => {
     if (!shown || playback !== run) return;
     await showWork(beat.work, workAgent.revision);
     await workShown;
@@ -777,7 +775,7 @@ async function crossFade(run, beat) {
     stage.setPaused(false);
     const framed = stage.cutToCast();
     stage.setHolding(beat.holding ?? {});
-    await show(beat.plan, Boolean(beat.preserveLayout), Boolean(beat.preserveCamera));
+    await show(beat.plan, Boolean(beat.preserveLayout));
     await Promise.race([
       (async () => {
         await showWork(beat.work, workAgent.revision);
@@ -927,7 +925,7 @@ function drawDraft() {
   // Same text, but a failed edit cleared its action.
   const replay = sameJob(drawn, drafted) && drawn.work?.status === 'ready' && workAgent.state.phase === 'idle';
   if (sameJob(drawn, drafted) && !replay) {
-    show(drawn.plan, true, true);
+    show(drawn.plan, true);
     setStatus('done', 'draft · page ' + (drafted.index + 1));
     return;
   }

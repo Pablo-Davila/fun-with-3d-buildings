@@ -71,7 +71,7 @@ function createScene() {
     work,
     cast,
     async show(plan, page) {
-      framing.direct(plan.camera, time, { keepAngle: page.samePage });
+      framing.direct(plan.camera, time, { fresh: !page.samePage });
       cast.show(plan, { samePage: false, preserveLayout: false, ...page });
       while (!cast.loaded) await new Promise(resolve => setTimeout(resolve, 5));
     },
@@ -102,11 +102,11 @@ async function playInteraction(text, { held } = {}) {
     scene = createScene();
   await scene.show(plan, {});
   const before = scene.play(1);
-  const rig = await prepareWork(intent, loadModel);
+  if (held) scene.work.hold({ [held]: intent.actorId });
+  const rig = await prepareWork({ ...intent, stance: scene.work.stanceOf(intent) }, loadModel);
   let at = 0;
   scene.work.setTick(dt => rig.pose((at = Math.min(rig.duration, at + dt))));
-  if (held) scene.work.hold({ [held]: intent.actorId });
-  await scene.work.mount(rig, { hide: workParticipants(intent), anchor: intent.targetId });
+  await scene.work.mount(rig, { hide: workParticipants(intent) });
   const during = scene.play(2);
   if (held) {
     scene.work.release(held);

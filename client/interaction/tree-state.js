@@ -86,6 +86,7 @@ export function createTreeStateRig(assets, intent) {
   root.add(tree.root);
   const target = tree.instances[0].pivot;
   target.scale.setScalar(intent.targetScale);
+  target.rotation.y = intent.stance?.turn ?? 0;
   root.updateMatrixWorld(true);
   let person,
     actor,
@@ -106,7 +107,7 @@ export function createTreeStateRig(assets, intent) {
     actor.actions.idle.setEffectiveWeight(1);
     actor.pivot.scale.setScalar(intent.actorScale);
     const trunk = inferTrunk(target);
-    actor.pivot.position.set(trunk.center.x - trunk.radius - person.size.y * 0.4 - 0.5, 0, trunk.center.z);
+    actor.pivot.position.set(trunk.center.x, 0, trunk.center.z - trunk.radius - person.size.y * 0.4 - 0.5);
     root.add(person.root);
     duration = idle.duration;
   }

@@ -72,7 +72,7 @@ export const LIGHT_DIRECTIONS = {
   top: 'From straight overhead: harsh midday light',
 };
 // Off: Jev isn't asked about the camera, and camera answers saved in a plan are ignored. The stage keeps one
-// plain framing of the whole cast, from the main subject's front (framing.js PLAIN_CAMERA).
+// plain framing of the whole cast, from the side that shows it best (viewpoint.js).
 export const CAMERA_DIRECTED = false;
 export const SHOTS = {
   wide: 'Wide shot showing the whole scene with space around it',
@@ -171,11 +171,17 @@ const DEPTHS = {
   unspecified: 'No near or far position is stated',
 };
 const FACINGS = {
-  viewer: 'Facing the viewer',
-  left: 'Facing or heading to the left',
-  right: 'Facing or heading to the right',
-  away: 'Facing away from the viewer',
-  unspecified: 'No direction is stated',
+  viewer: 'The viewer',
+  left: 'The left of the picture',
+  right: 'The right of the picture',
+  away: 'Away from the viewer',
+  unspecified: 'Nothing suggests a direction',
+};
+// How it faces another model (facing.js).
+const FACING_WAYS = {
+  toward: 'Turned toward it: looking at it, talking to it, greeting it, acting on it or going to it',
+  with: 'The same way it faces: side by side, following it, or sitting or riding on it',
+  away: 'Turned away from it: fleeing, leaving or ignoring it',
 };
 const SIZES = [
   'Tiny, toy-sized',
@@ -648,7 +654,7 @@ export function workQuestions(subject, cast = subjects.map(s => s.id)) {
   return q;
 }
 
-// Where a subject stands relative to another: on it, beside it, turned toward it.
+// Where a subject stands relative to another: on it or beside it.
 const BESIDE = {
   front: 'At its front: the side it faces or is used from',
   back: 'At its back',
@@ -673,10 +679,24 @@ export function placementQuestions(subject, cast = []) {
       { none: 'None', ...Object.fromEntries(others) },
     ),
     [id + '.by_side']: choice(`On which side of that model is ${name}?`, BESIDE),
-    [id + '.faces']: choice(
-      `Which model does ${name} face or turn toward? None unless the text or the action says so.`,
-      { none: 'None', ...Object.fromEntries(others) },
+    ...facingQuestions(subject, cast),
+  };
+}
+
+// Which way a subject faces: one of the cast, or a direction in the picture.
+export function facingQuestions(subject, cast = []) {
+  const id = subject.id,
+    name = 'the ' + labelOf(id, subject.label);
+  const others = Object.fromEntries(cast.filter(c => c !== id && byId.has(c)).map(c => [c, 'The ' + labelOf(c)]));
+  const asked = Object.keys(others).length > 0;
+  return {
+    [id + '.facing']: choice(
+      asked
+        ? `What is ${name} facing or heading for in this moment? Whatever it looks at, acts on or moves with. When the text does not say, infer the most likely.`
+        : `Which way is ${name} facing or heading?`,
+      { ...others, ...FACINGS },
     ),
+    ...(asked && { [id + '.facing_how']: choice(`If that is another model, how does ${name} face it?`, FACING_WAYS) }),
   };
 }
 
@@ -717,7 +737,6 @@ export function detailQuestions(subject, { work = false, cast } = {}) {
   q[id + '.side'] = choice(`Where is ${name} placed horizontally in the picture?`, SIDES);
   q[id + '.depth'] = choice(`How near or far is ${name}?`, DEPTHS);
   q[id + '.size'] = score(`How big is ${name} compared with its normal real-world size?`, SIZES);
-  q[id + '.facing'] = choice(`Which way is ${name} facing or heading?`, FACINGS);
   if (clipNames(subject).length > 1)
     q[id + '.motion'] = choice(
       `What is ${name} doing?`,
@@ -738,7 +757,7 @@ export function detailQuestions(subject, { work = false, cast } = {}) {
     );
   Object.assign(q, movementQuestions(subject, cast));
   if (work) Object.assign(q, workQuestions(subject, cast));
-  if (cast) Object.assign(q, placementQuestions(subject, cast));
+  Object.assign(q, facingQuestions(subject, cast), cast && placementQuestions(subject, cast));
   if (subject.colors)
     q[id + '.color'] = choice(
       `What color does the text ask for ${name}? Use original when no color is stated for this ${subject.label}, even if other things have colors.`,

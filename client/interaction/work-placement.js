@@ -1,52 +1,71 @@
 import * as THREE from 'three';
+import { facingYaw } from '../../shared/facing.js';
+import { INTERACTION_PROFILES } from '../../shared/interaction-profiles.js';
 
-// Places a fitted rig where its participants already are: at the actor if it holds the item, else at the
-// target.
-export function placeWorkRig(rig, { actor, target, destination, held = false }) {
-  rig.root.position.set(0, 0, 0);
-  rig.root.rotation.set(0, 0, 0);
-  rig.root.updateMatrixWorld(true);
-  const anchor = held ? actor : target,
-    local = held ? rig.actor?.pivot : rig.target;
-  if (!anchor || !local) return;
-  const at = anchor.getWorldPosition(new THREE.Vector3());
-  const other = rig.scenario.profile === 'give' ? destination : !held ? target : null;
-  const from = actor?.getWorldPosition(new THREE.Vector3()),
-    to = other?.getWorldPosition(new THREE.Vector3());
-  const direction = actor?.getWorldDirection(new THREE.Vector3());
-  const worldYaw =
-    from && to && from.distanceTo(to) > 0.01
-      ? Math.atan2(to.x - from.x, to.z - from.z)
-      : direction
-        ? Math.atan2(direction.x, direction.z)
-        : 0;
-  const facing = rig.actor?.pivot.getWorldDirection(new THREE.Vector3());
-  const yaw = worldYaw - (facing ? Math.atan2(facing.x, facing.z) : 0);
-  const offset = local.getWorldPosition(new THREE.Vector3()).applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
-  rig.root.rotation.y = yaw;
-  rig.root.position.copy(at).sub(offset);
-  rig.root.updateMatrixWorld(true);
+const V = () => new THREE.Vector3();
+
+/*
+ * How an actor takes up an action among what is already on stage, so that nothing else has to move for it. The
+ * profile says how the actor faces the target; without a word on it, they face it from where they are. With no
+ * actor (a tree that falls by itself), the rig simply faces as the target does.
+ * `at(id)` gives where a subject stands ({ x, z, yaw }).
+ *   yaw            the way the actor faces
+ *   turn           the target's own direction, relative to that; the fit meets the side turned to the actor
+ *   pedestalTurn   the same for what the target rests on
+ *   inHand         the actor already has the object, and stays where they are
+ */
+export function stanceFor(intent, at, { held = false } = {}) {
+  const profile = INTERACTION_PROFILES[intent.profile] ?? {},
+    actor = at(intent.actorId),
+    target = at(intent.targetId),
+    destination = at(intent.destination),
+    pedestal = at(intent.pedestal);
+  if (!target) return null;
+  if (!actor) return { yaw: target.yaw, turn: 0, pedestalTurn: 0, inHand: false };
+  const inHand = held || Boolean(profile.inHand);
+  const yaw =
+    destination && (profile.sends || inHand)
+      ? facingYaw('toward', inHand ? actor : { ...target, yaw: actor.yaw }, destination)
+      : inHand
+        ? actor.yaw
+        : facingYaw(profile.facing ?? 'toward', actor, target);
+  return { yaw, turn: inHand ? 0 : target.yaw - yaw, pedestalTurn: pedestal ? pedestal.yaw - yaw : 0, inHand };
+}
+
+// Puts a rig fitted for `stance` on stage: turned to it, at the target, or at the actor who holds the object.
+// actor, target, destination: the world positions they have now.
+export function placeWorkRig(rig, stance, { actor, target, destination }) {
+  const { root, scenario } = rig,
+    local = stance.inHand ? rig.actor.pivot : (rig.target ?? root); // several on one seat share the rig's own origin
+  root.position.set(0, 0, 0);
+  root.rotation.set(0, stance.yaw - (scenario.yaw ?? 0), 0);
+  root.updateMatrixWorld(true);
+  const offset = local.getWorldPosition(V());
+  root.position.copy(stance.inHand ? actor : target).sub(offset);
+  root.updateMatrixWorld(true);
   if (destination && rig.placeDestination) {
-    const spot = rig.root.worldToLocal(destination.getWorldPosition(new THREE.Vector3()));
+    const spot = root.worldToLocal(destination.clone());
     rig.placeDestination(spot.x, spot.z);
-    if (rig.placeActor && from) {
-      const start = rig.root.worldToLocal(from.clone());
+    if (rig.placeActor) {
+      const start = root.worldToLocal(actor.clone());
       rig.placeActor(start.x, start.z);
     }
   }
-  if (!held && rig.scenario.profile === 'kick' && from) {
-    const start = rig.root.worldToLocal(from.clone()),
-      end = rig.actor.pivot.position.clone();
-    const pose = rig.pose,
-      settle = rig.eventPhase * rig.duration * 0.8;
-    rig.pose = time => {
-      rig.actor.pivot.position.copy(end);
-      pose(time);
-      rig.actor.pivot.position.lerpVectors(start, end, THREE.MathUtils.smoothstep(time, 0, settle));
-      rig.root.updateMatrixWorld(true);
-    };
-    rig.pose(0);
-  }
+  if (rig.profile?.stepIn && !stance.inHand) stepIn(rig, root.worldToLocal(actor.clone()));
+}
+
+// The actor moves from `start` to the fitted spot as the clip winds up.
+function stepIn(rig, start) {
+  const end = rig.actor.pivot.position.clone(),
+    pose = rig.pose,
+    settle = rig.eventPhase * rig.duration * 0.8;
+  rig.pose = time => {
+    rig.actor.pivot.position.copy(end);
+    pose(time);
+    rig.actor.pivot.position.lerpVectors(start, end, THREE.MathUtils.smoothstep(time, 0, settle));
+    rig.root.updateMatrixWorld(true);
+  };
+  rig.pose(0);
 }
 
 // A seated receiver keeps the achieved pose when the giver's rig replaces its copy.
@@ -62,14 +81,4 @@ export function copyBonePose(source, target) {
     }
   });
   target.updateWorldMatrix(true, true);
-}
-
-// Turns a view along a pair's shared line, where one hides the other, to the nearest side view.
-export function pairView(preferred, a, b) {
-  const axis = Math.atan2(b.x - a.x, b.z - a.z);
-  if (Math.abs(Math.sin(preferred - axis)) >= Math.SQRT1_2) return preferred;
-  const angle = x => Math.atan2(Math.sin(x), Math.cos(x));
-  const left = axis + Math.PI / 2,
-    right = axis - Math.PI / 2;
-  return preferred + [left, right].map(x => angle(x - preferred)).sort((x, y) => Math.abs(x) - Math.abs(y))[0];
 }

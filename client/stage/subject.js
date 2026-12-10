@@ -382,15 +382,35 @@ export class Subject {
       if (total > 0) this.lightColor.add(new THREE.Color(SUBJECT_LIGHT_COLORS[kind]).multiplyScalar(w / total));
   }
 
-  // One copy's box in the world, from the subject's measured size: three.js's is wrong for a skinned model
-  // whose file scales its meshes. full: as if done growing in.
-  instanceBox({ pivot, grow }, box = new THREE.Box3(), { full = false } = {}) {
-    const at = pivot.getWorldPosition(new THREE.Vector3()),
-      scale = pivot.getWorldScale(new THREE.Vector3()).y / (full ? grow : 1);
-    const body = this.def.actions ? Math.min(this.size.x, this.size.y * 0.35) : this.size.x;
-    const half = (Math.max(body, this.size.z) * scale) / 2;
-    box.min.set(at.x - half, at.y, at.z - half);
-    box.max.set(at.x + half, at.y + this.size.y * scale, at.z + half);
+  // A humanoid is measured in a T-pose; its body, not its arm span, is its width.
+  get bodyWidth() {
+    return this.def.actions ? Math.min(this.size.x, this.size.y * 0.35) : this.size.x;
+  }
+
+  // One copy's box, turned with it: where it stands (`at`), its `yaw`, and its size (`box`, in its own frame).
+  // It comes from the subject's measured size: three.js's is wrong for a skinned model whose file scales its
+  // meshes. full: as if done growing in.
+  turnedBox({ pivot, grow }, { full = false } = {}) {
+    const scale = pivot.getWorldScale(new THREE.Vector3()).y / (full ? grow : 1),
+      direction = pivot.getWorldDirection(new THREE.Vector3()),
+      across = (this.bodyWidth * scale) / 2,
+      along = (this.size.z * scale) / 2;
+    return {
+      at: pivot.getWorldPosition(new THREE.Vector3()),
+      yaw: Math.atan2(direction.x, direction.z),
+      box: new THREE.Box3(new THREE.Vector3(-across, 0, -along), new THREE.Vector3(across, this.size.y * scale, along)),
+    };
+  }
+
+  // The world's box round that.
+  instanceBox(instance, box = new THREE.Box3(), options) {
+    const { at, yaw, box: own } = this.turnedBox(instance, options),
+      cos = Math.abs(Math.cos(yaw)),
+      sin = Math.abs(Math.sin(yaw)),
+      x = own.max.x * cos + own.max.z * sin,
+      z = own.max.x * sin + own.max.z * cos;
+    box.min.set(at.x - x, at.y, at.z - z);
+    box.max.set(at.x + x, at.y + own.max.y, at.z + z);
     return box;
   }
 
@@ -413,10 +433,8 @@ export class Subject {
     const count = this.instanceCount,
       columns = Math.ceil(Math.sqrt(count)),
       rows = Math.ceil(count / columns);
-    // Humanoids are measured in a T-pose; their body, not their arm span, sets the spacing.
-    const body = this.def.actions ? Math.min(this.size.x, this.size.y * 0.35) : this.size.x;
     const scale = this.plan.scale,
-      width = body * scale,
+      width = this.bodyWidth * scale,
       depth = this.size.z * scale;
     const step = Math.max(width, depth) * (this.def.patch ? 0.7 : SPACING);
     const spread = this.def.patch ? 2 * step * Math.sqrt(count) * 0.6 : 0;
@@ -449,6 +467,29 @@ export class Subject {
   }
   get elevation() {
     return this.def.elevation ?? ELEVATION[this.def.place] ?? 0;
+  }
+
+  // Makes where it is now ({ x, z, yaw }) its place, so a traveller's path goes on from there.
+  goOnFrom({ x, z, yaw }) {
+    const { home, state } = this;
+    if (x === home.x && z === home.z) return;
+    // What it was still easing through goes on.
+    state.x += x - home.x;
+    state.z += z - home.z;
+    state.yaw += yaw - this.heading;
+    home.set(x, home.y, z);
+    this.heading = yaw;
+    this.travelled = 0;
+  }
+
+  // Puts it at its place at once, rather than easing there.
+  arrive() {
+    const { x, y, z } = this.home;
+    Object.assign(this.state, { x, y, z, yaw: this.heading });
+    for (const { pivot } of this.instances) {
+      pivot.position.set(x, y, z);
+      pivot.rotation.y = this.heading;
+    }
   }
 
   // One frame: the subject's state eases toward its plan, then each copy is placed and animated.

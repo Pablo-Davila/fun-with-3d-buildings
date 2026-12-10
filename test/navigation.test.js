@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { routeWaypoint, avoidFreeTravel, approachGoal } from '../client/stage/navigation.js';
-import { pairView } from '../client/interaction/work-placement.js';
 import * as THREE from 'three';
 
 test('a walker routes around an intervening trunk and reaches the target with clearance', () => {
@@ -54,13 +53,10 @@ test('a free-travelling horse detours while passengers remain owned by rideAlong
   assert.ok(horse.instances[0].pivot.position.x > 5);
 });
 
-test('unobstructed paths stay direct, and a side camera separates a contact pair', () => {
+test('unobstructed paths stay direct', () => {
   const from = { x: 0, z: 0 },
     end = { x: 3, z: 0 };
   assert.deepEqual(routeWaypoint(from, end, [], 0.4), end);
-  const side = pairView(0, { x: 0, z: 0 }, { x: 0, z: 1 });
-  assert.ok(Math.abs(Math.sin(side)) > 0.99);
-  assert.equal(pairView(Math.PI / 2, { x: 0, z: 0 }, { x: 0, z: 1 }), Math.PI / 2);
 });
 
 test('a person wedged beside a seated target and campfire escapes to a clear stopping point', () => {

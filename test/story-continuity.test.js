@@ -6,13 +6,25 @@ import { createSequenceState } from '../shared/sequence-state.js';
 import { compileWorkPlan } from '../shared/work-plan.js';
 import { currentStepAnswers, continueScene, rerunsCamera, settleReactions } from '../client/app/sentence-loop.js';
 import { layoutSubjects } from '../client/stage/layout.js';
-import { placeWorkRig } from '../client/interaction/work-placement.js';
+import { placeWorkRig, stanceFor } from '../client/interaction/work-placement.js';
 import { prepareWork } from '../client/interaction/prepare-work.js';
 import { createStoryAgent } from '../client/interaction/story-agent.js';
 import { loadModel } from './helpers/load-model.js';
+import { Subject } from '../client/stage/subject.js';
 
 const choice = choice => ({ choice, probabilities: { [choice]: 1 } });
 const entity = id => ({ id, count: 1, scale: 1, pace: 1, clips: { idle: 1 } });
+// Puts a rig among participants standing where these nodes are.
+const place = (rig, nodes) => {
+  const { actorId, targetId, destination } = rig.scenario,
+    at = id => nodes[id] && { x: nodes[id].position.x, z: nodes[id].position.z, yaw: nodes[id].rotation.y },
+    spot = id => nodes[id]?.position;
+  placeWorkRig(rig, stanceFor(rig.scenario, at), {
+    actor: spot(actorId),
+    target: spot(targetId),
+    destination: spot(destination),
+  });
+};
 const cache = new Map(),
   load = file => {
     if (!cache.has(file)) cache.set(file, loadModel(file));
@@ -75,12 +87,13 @@ test('anchored participants retain both their world position and heading on refl
           side: { value: 0, weight: 0 },
           depth: { value: 0, weight: 0 },
           facing: { yaw: -2, weight: 1 },
-          faces: 'campfire',
         },
         home: new THREE.Vector3(i * 2, 0, i),
-        heading: 0.75,
+        heading: 0.75, // turned by an action since they were placed
+        stated: -2,
         footprint: { width: 0.6, depth: 0.4 },
         instances: [],
+        goOnFrom: Subject.prototype.goOnFrom,
       },
     ]),
   );
@@ -90,6 +103,10 @@ test('anchored participants retain both their world position and heading on refl
     assert.ok(subjects.get(id).home.distanceTo(before.get(id)) < 1e-9);
     assert.equal(subjects.get(id).heading, 0.75);
   }
+  subjects.get('girl').plan.facing = { yaw: 1, weight: 1 };
+  layoutSubjects(subjects, [...subjects.keys()], { pathLength: 6 }, { anchors: new Set(['girl', 'noblewoman']) });
+  assert.notEqual(subjects.get('girl').heading, 0.75, 'a new direction turns them');
+  assert.ok(subjects.get('girl').home.distanceTo(before.get('girl')) < 1e-9, 'where they stand');
 });
 
 test('real give keeps actor and receiver at their achieved positions, faces the receiver and ends at their hand', async () => {
@@ -108,7 +125,7 @@ test('real give keeps actor and receiver at their achieved positions, faces the 
   target.position.set(2, 1, -3);
   scene.updateMatrixWorld(true);
   try {
-    placeWorkRig(rig, { actor, target, destination: receiver, held: true });
+    place(rig, { girl: actor, apple: target, noblewoman: receiver });
     rig.pose(0);
     assert.ok(rig.actor.pivot.getWorldPosition(new THREE.Vector3()).distanceTo(actor.position) < 1e-7);
     assert.ok(
@@ -270,7 +287,7 @@ test('the princess and ice queen hold a finite face-to-face embrace instead of r
     actor.rotation.y = -2;
     actor.updateMatrixWorld(true);
     target.updateMatrixWorld(true);
-    placeWorkRig(rig, { actor, target });
+    place(rig, { princess: actor, ice_queen: target });
     for (let n = 0; n < 200; n++) agent.tick(0.1);
     assert.equal(agent.progress.completed, true);
     assert.equal(rig.once, true);

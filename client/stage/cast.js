@@ -3,11 +3,15 @@ import { byId } from '../../shared/catalog/index.js';
 import { Subject, trackRadius } from './subject.js';
 import { avoidFreeTravel } from './navigation.js';
 import { updateInteractions } from './movement.js';
+import { keepFacing } from './facing.js';
 import { continuingParticipants, layoutSubjects, rideAlong } from './layout.js';
 
 // How deep water a floating model needs: this share of its height, within these metres.
 const DRAFT = [0.1, 0.3, 2];
 const draft = height => THREE.MathUtils.clamp(DRAFT[0] * height, DRAFT[1], DRAFT[2]);
+
+const UP = new THREE.Vector3(0, 1, 0);
+const NOWHERE = { yaw: 0, weight: 0 }; // no facing of its own
 
 // Who travels on the ground along a line.
 const travels = s => s.def.travel === 'line' && !s.interaction && s.plan.travel > 0.1;
@@ -23,15 +27,20 @@ export function createCast({ scene, place, subjects, work, compile }) {
     circleRadius: 4,
     extent: 4,
     lanes: [],
+    front: 0, // the azimuth the picture is seen from now (framing.js)
+    // Where a subject is drawn, a fitted rig's copy included.
+    positionOf: id => (work.hidden.has(id) ? work.nodeOf(id)?.getWorldPosition(new THREE.Vector3()) : null),
     heightAt: (x, z) => place.heightAt(x, z),
     waveAt: (x, z) => place.waveAt(x, z),
   };
   let plan = null,
     order = [],
     anchors = new Set(), // who keeps their spot
+    front = 0, // the azimuth this step was laid out for
     aside = null, // who stands aside rather than doing an interaction that failed, and beside what
     placedFor = -1; // the place's version when the cast was last laid out
-  const retiring = [], // old forms shrinking away
+  const joining = new Set(), // newcomers, who appear at their place rather than easing to it, until all have loaded
+    retiring = [], // old forms shrinking away
     loading = new Set(); // stops a second load of the same thing
 
   // The plan of one standing aside: idle, beside the target rather than on it.
@@ -44,7 +53,7 @@ export function createCast({ scene, place, subjects, work, compile }) {
       return subjectPlan;
     const clips = Object.fromEntries(Object.keys(subjectPlan.clips ?? {}).map(name => [name, name === 'idle' ? 1 : 0]));
     const { on, ...rest } = subjectPlan;
-    return { ...rest, clips, by: { target: aside.target, side: 'right', toward: false }, faces: undefined, travel: 0 };
+    return { ...rest, clips, by: { target: aside.target, side: 'right', toward: false }, facing: NOWHERE, travel: 0 };
   }
 
   // Loads a subject, or a new form of one on stage, which then replaces the old form as it shrinks away.
@@ -82,6 +91,7 @@ export function createCast({ scene, place, subjects, work, compile }) {
       }
       subject.setPlan(asideOf(current));
       subjects.set(def.id, subject);
+      joining.add(subject);
       subject.root.visible = !work.hidden.has(def.id);
       scene.add(subject.root);
       layout();
@@ -95,7 +105,7 @@ export function createCast({ scene, place, subjects, work, compile }) {
 
   // Places everyone where they fit on the land (land.js `settle`), except those an interaction or rig holds.
   function layout() {
-    layoutSubjects(subjects, order, ground, { anchors });
+    layoutSubjects(subjects, order, ground, { anchors, front });
     placedFor = place.version;
     for (const subject of subjects.values()) {
       if (!subject || subject.leaving) continue;
@@ -110,6 +120,12 @@ export function createCast({ scene, place, subjects, work, compile }) {
       subject.onSea = subject.onWater && place.seaAt(spot.x, spot.z);
     }
     const present = [...subjects.values()].filter(s => s && !s.leaving);
+    for (const subject of joining) subject.arrive();
+    if (order.every(id => subjects.get(id) !== null)) {
+      // Placed among those who were there and may since move on, they keep that spot too.
+      if (anchors.size) for (const subject of joining) anchors.add(subject.def.id);
+      joining.clear();
+    }
     ground.extent = Math.max(
       4,
       ...present.map(s => s.home.length() + Math.max(s.footprint.width, s.footprint.depth) / 2),
@@ -166,6 +182,8 @@ export function createCast({ scene, place, subjects, work, compile }) {
         )
           anchors.delete(p.id);
       }
+      // Newcomers are placed as the scene is seen now; a new scene has its own front.
+      front = ground.front = preserveLayout ? ground.front : 0;
       plan = next;
       aside = null;
       order = next.subjects.map(s => s.id);
@@ -210,6 +228,7 @@ export function createCast({ scene, place, subjects, work, compile }) {
     interact(dt) {
       ground.navigationIgnore = new Set([...work.hidden, ...Object.keys(work.holding)]);
       updateInteractions(subjects, dt, ground);
+      keepFacing(subjects, work.hidden);
     },
     // Moves everyone else, on the land as it now is. Returns what gives light or particles.
     update(dt, time) {
@@ -250,22 +269,28 @@ export function createCast({ scene, place, subjects, work, compile }) {
         const middle = own.getCenter(new THREE.Vector3());
         return [middle, middle.clone().setY(own.max.y * 0.9)];
       });
-      const rays = points.map(point => ({
-        ray: new THREE.Ray(camera.position, point.clone().sub(camera.position).normalize()),
-        far: camera.position.distanceTo(point),
-        point,
-      }));
-      const hit = new THREE.Vector3(),
-        bounds = new THREE.Box3();
-      const blocks = ({ ray, far, point }) =>
-        !bounds.containsPoint(point) && ray.intersectBox(bounds, hit) && camera.position.distanceTo(hit) < far;
+      // Judged in each copy's own frame, so a long one seen from the side blocks only what is behind it.
+      const eye = new THREE.Vector3(),
+        toward = new THREE.Vector3(),
+        ray = new THREE.Ray(),
+        hit = new THREE.Vector3();
+      const inFrame = (point, { at, yaw }, out) => out.copy(point).sub(at).applyAxisAngle(UP, -yaw);
       for (const subject of subjects.values()) {
         if (!subject || subject === main) continue;
         const fades = subject.instances.map(instance => {
-          subject.instanceBox(instance, bounds);
-          if (bounds.isEmpty()) return 0;
-          if (bounds.containsPoint(camera.position)) return 1;
-          return subject !== shoulder && rays.some(blocks) ? 0.8 : 0;
+          if (instance.grow < 0.01) return 0;
+          const turned = subject.turnedBox(instance),
+            { box } = turned;
+          inFrame(camera.position, turned, eye);
+          if (box.containsPoint(eye)) return 1;
+          const blocks = point => {
+            inFrame(point, turned, toward);
+            if (box.containsPoint(toward)) return false;
+            const far = eye.distanceTo(toward);
+            ray.set(eye, toward.clone().sub(eye).normalize());
+            return Boolean(ray.intersectBox(box, hit)) && eye.distanceTo(hit) < far;
+          };
+          return subject !== shoulder && points.some(blocks) ? 0.8 : 0;
         });
         subject.updateFade(fades, dt);
       }

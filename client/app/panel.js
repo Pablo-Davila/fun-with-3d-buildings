@@ -65,10 +65,8 @@ function answerBlock(parent, key, answer) {
   // The main-subject and placement choices' options are the page's cast.
   const cast = Object.keys(answer.probabilities ?? {}).filter(id => byId.has(id)),
     owner = byId.get(key.split('.')[0]);
-  const question =
-    QUESTIONS[key] ??
-    mainQuestion(cast)[key] ??
-    (owner && placementQuestions(owner, key.endsWith('.by_side') ? subjects.slice(0, 2).map(s => s.id) : cast)[key]);
+  const anyone = /\.(by_side|facing_how)$/.test(key) ? subjects.slice(0, 2).map(s => s.id) : cast;
+  const question = (owner && placementQuestions(owner, anyone)[key]) ?? QUESTIONS[key] ?? mainQuestion(cast)[key];
   const name = key.split('.').at(-1);
   const block = keyed(parent, key, () => collapsible('answer', 'bars', false));
   const [title, bars] = block.children;

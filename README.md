@@ -76,7 +76,7 @@ You need Node 22.12 or later.
 
 ## Turned off
 
-- **Camera direction.** Jev is not asked for the shot, side, lens or movement; the camera keeps one plain framing of the cast. To turn it on, set `CAMERA_DIRECTED = true` in [shared/questions.js](shared/questions.js).
+- **Camera direction.** Jev is not asked for the shot, side, lens or movement; the camera keeps a plain medium shot, from the side that shows the cast best. To turn it on, set `CAMERA_DIRECTED = true` in [shared/questions.js](shared/questions.js).
 
 ## Commands
 

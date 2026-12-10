@@ -191,7 +191,15 @@ function surfaceContact(target, trunk, height, normal) {
 export function placeContactRig(
   rig,
   method,
-  { treeScale = 1, actorScale = 1, treeYaw = 0, treeX = 0, treeZ = 0, obstacles = [] } = {},
+  {
+    treeScale = 1,
+    actorScale = 1,
+    treeYaw = 0,
+    approach = treeYaw + Math.PI / 2,
+    treeX = 0,
+    treeZ = 0,
+    obstacles = [],
+  } = {},
 ) {
   if (![treeScale, actorScale, treeYaw, treeX, treeZ].every(Number.isFinite) || !(treeScale > 0 && actorScale > 0))
     throw new Error('Transforms must be finite and scales positive.');
@@ -203,7 +211,8 @@ export function placeContactRig(
   const trunk = inferTrunk(rig.target),
     swing = sampleSwing(rig);
   const strike = findStrike(swing, rig.farmer.size.y * actorScale);
-  let normal = new THREE.Vector3(-1, 0, 0).applyAxisAngle(UP, treeYaw);
+  // First the side of someone who comes facing `approach`.
+  let normal = new THREE.Vector3(0, 0, -1).applyAxisAngle(UP, approach);
   let yaw = Math.atan2(-normal.x, -normal.z);
   let contact = surfaceContact(rig.target, trunk, strike.tip.y, normal);
   if (!contact && method !== 'fit') throw new Error('The swing height has no reachable wood surface.');

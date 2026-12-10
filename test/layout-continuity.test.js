@@ -209,7 +209,7 @@ test('a subject on top of another rests on its top; one beside it stands at its 
     'laptop.on': pick('desk'),
     'wooden_chair.by': pick('desk'),
     'wooden_chair.by_side': pick('front'),
-    'laptop.faces': pick('wooden_chair'),
+    'laptop.facing': pick('wooden_chair'),
   });
   const subjects = new Map(
     next.subjects.map(p => {

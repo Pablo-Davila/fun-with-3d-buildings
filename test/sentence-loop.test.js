@@ -213,7 +213,7 @@ test('a spell stays unchanged while its result appears, and unrelated work does 
   const next = { setting: 'grassland', subjects: [{ ...elsa, clips: { idle: 1 } }, { id: 'snowman' }] };
   const result = continueScene(old, next, { 'sequence.change.noblewoman': { noul: 0 } });
   assert.equal(result.setting, 'taiga');
-  assert.equal(result.subjects[0], elsa);
+  assert.deepEqual(result.subjects[0].clips, elsa.clips);
   assert.equal(result.subjects[1].id, 'snowman');
   const answers = currentStepAnswers(old, {
     'sequence.change.noblewoman': { noul: 0 },

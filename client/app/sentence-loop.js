@@ -37,7 +37,12 @@ export async function waitForStep(
 export const rerunsCamera = (old, next, answers) =>
   (answers['sequence.camera']?.noul ?? 0) >= 0.5 || next.subjects.some(p => !old?.subjects.some(o => o.id === p.id));
 
-// Jev explicitly decides changes; unrelated participants and scenery keep their plans.
+/*
+ * The scene after a step. What a subject is like and does is its own, and stays until Jev says the step changes
+ * it. Which way it faces belongs to the moment, so it is taken from every step for everyone: what one does
+ * moves where the others look. Those who move together do so as one: what changes one changes the other.
+ * Scenery keeps its plan unless the step changes it.
+ */
 export function continueScene(old, next, answers, { holding = {}, aliases = {} } = {}) {
   if (!old) return next;
   if (Object.keys(aliases).length) old = { ...old, subjects: old.subjects.filter(p => !aliases[p.id]) };
@@ -54,13 +59,23 @@ export function continueScene(old, next, answers, { holding = {}, aliases = {} }
     }
     return { ...next, subjects };
   }
+  const changed = new Set(
+    next.subjects
+      .map(p => p.id)
+      .filter(id => answers['sequence.actor']?.choice === id || (answers['sequence.change.' + id]?.noul ?? 0) >= 0.5),
+  );
+  const pairs = next.subjects.filter(p => p.by?.along).map(p => [p.id, p.by.target]);
+  for (let size = -1; size !== changed.size;) {
+    size = changed.size;
+    for (const pair of pairs) if (pair.some(id => changed.has(id))) pair.forEach(id => changed.add(id));
+  }
   const incoming = new Map(next.subjects.map(p => [p.id, p]));
   const subjects = old.subjects.map(p => {
     const n = incoming.get(p.id);
     incoming.delete(p.id);
-    return n && (answers['sequence.actor']?.choice === p.id || (answers['sequence.change.' + p.id]?.noul ?? 0) >= 0.5)
-      ? { ...n, count: p.count, scale: p.scale, side: p.side, depth: p.depth }
-      : p;
+    if (!n) return p;
+    const own = changed.has(p.id) ? { ...n, count: p.count, scale: p.scale, side: p.side, depth: p.depth } : p;
+    return { ...own, facing: n.facing };
   });
   subjects.push(...incoming.values());
   const environment = (answers['sequence.environment']?.noul ?? 0) >= 0.5 ? next : old;
@@ -118,13 +133,8 @@ export function placeObject(subject, node) {
     .invert()
     .multiply(node.getWorldQuaternion(node.quaternion.clone()));
   subject.home.copy(point);
-  Object.assign(subject.state, {
-    x: point.x,
-    y: point.y,
-    z: point.z,
-    yaw: Math.atan2(2 * (q.w * q.y + q.x * q.z), 1 - 2 * (q.y * q.y + q.z * q.z)),
-    travel: 0,
-  });
+  subject.heading = Math.atan2(2 * (q.w * q.y + q.x * q.z), 1 - 2 * (q.y * q.y + q.z * q.z));
+  Object.assign(subject.state, { x: point.x, y: point.y, z: point.z, yaw: subject.heading, travel: 0 });
   subject.travelled = 0;
   subject.interaction = null;
   for (const instance of subject.instances) {

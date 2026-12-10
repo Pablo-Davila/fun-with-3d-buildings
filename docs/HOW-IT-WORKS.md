@@ -76,8 +76,9 @@ Asked of each subject on stage, where it applies:
 | Questions                                 | Control                                                                  |
 | ----------------------------------------- | ------------------------------------------------------------------------ |
 | `count`, `size`, `form`                   | How many, how big (0.35–2.8× real size), which version (summer, autumn…) |
-| `side`, `depth`, `facing`                 | Where in the picture, and which way it faces                             |
-| `on`, `by`, `by_side`, `faces`            | Its place relative to another subject; answers under 0.5 place nothing   |
+| `side`, `depth`                           | Where in the picture                                                     |
+| `on`, `by`, `by_side`                     | Its place relative to another subject; answers under 0.5 place nothing   |
+| `facing`, `facing_how`                    | What it faces: another subject (toward, with, away) or a direction       |
 | `motion`, `posture`                       | The clip played, sitting or standing on something                        |
 | `pace`, `travel`                          | Speed (0.4–1.6×), and whether it moves through the scene                 |
 | `interaction`, `target`                   | Walking up to someone, or following them                                 |
@@ -99,7 +100,18 @@ The scene's own questions are in [SCENERY.md](SCENERY.md). Some things need no q
 
 - Numbers and directions are averaged by probability, so the scene glides as the text changes. Discrete choices take the likeliest answer.
 - Weather, particles and similar extras show from a 35% chance and reach full strength at 75%.
-- Between steps, `continueScene` (`client/app/sentence-loop.js`) changes only what Jev says the step changes. A cut to a new scene replaces the cast and layout.
+- Between steps, `continueScene` (`client/app/sentence-loop.js`) changes only what Jev says the step changes; those who move together change together, and which way everyone faces is decided at every step. A cut to a new scene replaces the cast and layout.
+
+## Who stands where, and which way they face
+
+One set of relations (`shared/facing.js`) covers every sentence: _toward_ something, _with_ it (the same way it faces), _away_ from it, or at its _front_.
+
+- **Contact actions** take theirs from the action's profile: toward the target unless it says otherwise (sitting is _with_ the seat). The actor is placed at the target, on the side they come from; the target keeps its place and direction (`client/interaction/work-placement.js`). Only a giver is shown walking over: they stop within reach of the receiver, then hand the object across.
+- **Everything else** (looks at, talks to, walks beside) takes Jev's `facing` answer, at any distance (`client/stage/facing.js`).
+- **As the story grows,** those on stage keep their place, or go on from where they are if they are moving. Newcomers appear on free ground near them, in the picture as it is seen now, and anyone can turn to them.
+- **Going to another,** they start a short walk apart. Those who move together stay side by side.
+
+The camera frames the main subject with everyone it has to do with. Its side is chosen last (`client/stage/viewpoint.js`), for where the step takes them: every angle is scored by whose faces show, who hides whom, and how near it is to the picture's front. It is chosen again only when a step, the cast or an interaction changes, and moves only for a clearly better view.
 
 ## Object interactions
 
@@ -131,7 +143,8 @@ Jev: work, work_target, …  ──►  compileWorkPlan  ──►  prepareWork 
 | `layout.js`                                 | Where everyone stands                                   |
 | `movement.js`, `navigation.js`, `riding.js` | Approach and follow, walking round things, riding       |
 | `lighting.js`                               | Sky, sun, moon, stars, fog, and light from props        |
-| `framing.js`                                | The automatic camera                                    |
+| `facing.js`                                 | Turns subjects to what they face                        |
+| `framing.js`, `viewpoint.js`                | The automatic camera, and the side it stands on         |
 | `camera-control.js`                         | The reader's mouse, touch and keys                      |
 | `effects.js`                                | What each answer looks like: light presets, shots, wind |
 | `post.js`, `pencil.js`                      | Fog, glow, tone mapping, then the pencil drawing        |

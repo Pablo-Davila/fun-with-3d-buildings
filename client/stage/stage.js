@@ -101,7 +101,8 @@ export async function createStage(canvas) {
   };
 
   // `page` identifies what is shown ({ story, index }); the reader's view holds while it stays the same.
-  function apply(next, page = null, { preserveLayout = false, preserveCamera = preserveLayout } = {}) {
+  // preserveLayout: more of the scene shown, so everyone keeps their spot.
+  function apply(next, page = null, { preserveLayout = false } = {}) {
     // A saved page may name models the catalog no longer has; they are left out.
     plan = { ...next, subjects: next.subjects.filter(s => byId.has(s.id)) };
     const samePage = shown?.story === page?.story && shown?.index === page?.index;
@@ -113,8 +114,10 @@ export async function createStage(canvas) {
     const skies = plan.lighting.sky,
       likeliest = Object.keys(skies).reduce((a, b) => (skies[b] > skies[a] ? b : a));
     targetLight = blendPresets(LIGHT_PRESETS, { [likeliest]: 1 });
-    framing.direct(plan.camera, clock.getElapsed(), { keepAngle: preserveCamera });
-    cast.show(plan, { samePage, preserveLayout });
+    // With nobody staying, there is no layout to keep.
+    const continues = preserveLayout && plan.subjects.some(s => subjects.has(s.id));
+    framing.direct(plan.camera, clock.getElapsed(), { fresh: !continues });
+    cast.show(plan, { samePage, preserveLayout: continues });
   }
 
   // Eases the light, weather and effects toward the plan's. Behind a cover they change at once (`ease`).
@@ -311,6 +314,7 @@ export async function createStage(canvas) {
     standAside: cast.standAside,
 
     // The fitted interaction rig and held props (mounted-work.js).
+    stanceOf: work.stanceOf,
     mountWork: work.mount,
     setWorkTick: work.setTick,
     get workVisible() {

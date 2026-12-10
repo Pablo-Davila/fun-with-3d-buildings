@@ -2,7 +2,8 @@ import * as THREE from 'three/webgpu';
 import { placeParticipant, placeObject, releaseTool } from '../app/sentence-loop.js';
 import { RIGS } from '../stage/retarget.js';
 import { createPropAttachments } from './prop-attachments.js';
-import { placeWorkRig, copyBonePose } from './work-placement.js';
+import { standing } from '../stage/facing.js';
+import { placeWorkRig, stanceFor, copyBonePose } from './work-placement.js';
 
 /*
  * The fitted interaction rig on stage. While one is mounted it stands in for the catalog models
@@ -11,19 +12,20 @@ import { placeWorkRig, copyBonePose } from './work-placement.js';
 export function createMountedWork({ scene, subjects, compile }) {
   const hidden = new Set();
   let root = null,
-    anchor = null, // the subject whose place the rig takes
     rig = null,
-    actorOffset = null,
-    placed = false, // placed from its participants' own positions, so it no longer follows the anchor
+    anchor = null, // the subject whose place the rig took, and where that was
+    anchoredAt = null,
     holding = {},
     tick = () => {};
 
   // The node that draws a subject now: its part of the rig, or its own first copy.
   function nodeOf(id) {
     if (hidden.has(id)) {
-      if (id === rig?.scenario.actorId) return rig.actor?.pivot;
-      if (id === rig?.scenario.targetId) return rig.target;
+      if (id === rig?.scenario.actorId && rig.actor) return rig.actor.pivot;
+      if (id === rig?.scenario.targetId && rig.target) return rig.target;
       if (id === rig?.scenario.destination) return rig.receiver?.instances[0]?.pivot ?? rig.destination;
+      const sharing = rig?.rigs?.find(r => r.scenario.actorId === id); // several on one seat
+      if (sharing) return sharing.actor.pivot;
     }
     return subjects.get(id)?.instances[0]?.pivot;
   }
@@ -47,23 +49,34 @@ export function createMountedWork({ scene, subjects, compile }) {
     attachments.sync();
   }
 
-  // Shows either the rig or the models it stands in for, the rig where its anchor (the seat sat on) would be.
+  // Where a subject stands ({ x, z, yaw }): in the rig, or at its own place.
+  function at(id) {
+    const subject = subjects.get(id);
+    if (!subject) return null;
+    const node = (hidden.has(id) || subject.aboard) && nodeOf(id);
+    if (!node) return standing(subject);
+    const { x, z } = node.getWorldPosition(new THREE.Vector3()),
+      direction = node.getWorldDirection(new THREE.Vector3());
+    return { x, z, yaw: Math.atan2(direction.x, direction.z) };
+  }
+  // Its own place in the world, and the height it rests at there.
+  function spot(id) {
+    const subject = subjects.get(id);
+    if (!subject) return null;
+    const { x, z } = subject.aboard ? at(id) : standing(subject);
+    return new THREE.Vector3(x, subject.root.position.y + subject.elevation + subject.home.y, z);
+  }
+  // How an intent's actor takes it up here (work-placement.js); prepareWork fits the rig for it.
+  const stanceOf = intent => stanceFor(intent, at, { held: holding[intent.targetId] === intent.actorId });
+
+  // Shows either the rig or the models it stands in for. The rig moves with its anchor's place, as when the land
+  // under it is built.
   function sync() {
     for (const [id, subject] of subjects) if (subject?.root) subject.root.visible = !hidden.has(id);
-    const at = anchor && subjects.get(anchor);
-    if (!root || !at?.home || placed) return;
-    // Standing fits keep their feet on the ground (the rig raises an object onto its own pedestal). Sitting
-    // uses the seat's height, including what the seat itself rests on.
-    const seated = rig?.scenario?.profile === 'support';
-    root.position.set(at.state.x, (at.root?.position.y ?? 0) + (seated ? at.state.y : 0), at.state.z);
-    root.rotation.y = at.state.yaw;
-    if (actorOffset) root.position.sub(actorOffset.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), root.rotation.y));
-    const destination = rig?.scenario?.destination && subjects.get(rig.scenario.destination);
-    if (destination?.home && rig.placeDestination) {
-      root.updateMatrixWorld(true);
-      const local = root.worldToLocal(new THREE.Vector3(destination.state.x, root.position.y, destination.state.z));
-      rig.placeDestination(local.x, local.z);
-    }
+    const now = root && anchor && spot(anchor);
+    if (!now) return;
+    root.position.add(now).sub(anchoredAt);
+    anchoredAt = now;
   }
 
   // Leaves the rig's participants standing where it brought them.
@@ -80,6 +93,8 @@ export function createMountedWork({ scene, subjects, compile }) {
   return {
     hidden,
     nodeOf,
+    at,
+    stanceOf,
     sync,
     syncHeld,
     get rig() {
@@ -98,29 +113,26 @@ export function createMountedWork({ scene, subjects, compile }) {
     tick: dt => tick(dt),
     // Shows a fitted rig (null removes it) and hides the models it stands in for. Resolves once it is
     // compiled and shown; until then those models stay in view.
-    mount(next, { hide = [], anchor: nextAnchor = null } = {}) {
+    mount(next, { hide = [] } = {}) {
       handBack();
       root?.removeFromParent();
-      const own = id => next && subjects.get(id)?.instances[0]?.pivot;
-      const actor = own(next?.scenario.actorId),
-        target = own(next?.scenario.targetId),
-        destination = own(next?.scenario.destination);
       const mounted = (root = next?.root ?? null);
       rig = next ?? null;
-      anchor = nextAnchor;
-      placed = false;
-      const held = Boolean(next) && anchor === next.scenario.actorId;
-      actorOffset = held ? next.actor.pivot.position.clone().setY(0) : null;
+      anchor = null;
       hidden.clear();
       sync();
       if (!mounted) return Promise.resolve();
-      if (next.actor?.pivot && actor && target) {
-        placeWorkRig(next, { actor, target, destination, held });
-        placed = true;
-        if (next.receiver && destination) {
-          copyBonePose(destination.children[0], next.receiver.instances[0].model);
-          next.receiver.instances[0].pivot.scale.copy(destination.scale);
-        }
+      const { actorId, targetId, destination } = next.scenario,
+        stance = next.scenario.stance ?? stanceOf(next.scenario);
+      if (stance) {
+        placeWorkRig(next, stance, { actor: spot(actorId), target: spot(targetId), destination: spot(destination) });
+        anchor = stance.inHand ? actorId : targetId;
+        anchoredAt = spot(anchor);
+      }
+      const receiver = next.receiver && subjects.get(destination)?.instances[0]?.pivot;
+      if (receiver) {
+        copyBonePose(receiver.children[0], next.receiver.instances[0].model);
+        next.receiver.instances[0].pivot.scale.copy(receiver.scale);
       }
       const show = () => {
         if (root !== mounted) return;

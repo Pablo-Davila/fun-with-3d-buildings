@@ -2,6 +2,9 @@ import { passengerSeat, movePassenger, dismountPassengers } from './riding.js';
 import * as THREE from 'three';
 import { inferSeat } from '../interaction/profile-fit.js';
 import { RIGS } from './retarget.js';
+import { turnBetween } from '../../shared/facing.js';
+import { carried, faceOthers, standing } from './facing.js';
+import { meetingDistance } from './movement.js';
 import { INTERACTION_PROFILES } from '../../shared/interaction-profiles.js';
 
 // Those who keep their spot on an edit: a clear new side or depth moves someone, a small change in doubt
@@ -29,8 +32,17 @@ export function continuingParticipants(subjects, next) {
   return anchors;
 }
 
-// Shared by the live stage and real-asset regression tests.
-export function layoutSubjects(subjects, order, stage, { room = 16, anchors = new Set() } = {}) {
+// How sure Jev must be of a new direction in the picture for someone already placed to turn to it.
+const TURN = 0.5;
+// The least walk (metres) left to someone going to another, so it is seen.
+const WALK = 1;
+
+/*
+ * Gives everyone a place (`home`) and a direction (`heading`). Those in `anchors` keep their place. `front`:
+ * the azimuth the picture is seen from, which left, right, near and far are told by. Shared by the live stage
+ * and real-asset regression tests.
+ */
+export function layoutSubjects(subjects, order, stage, { room = 16, anchors = new Set(), front = 0 } = {}) {
   // Growing the scene must not resize an established participant's travel loop.
   for (const [id, subject] of subjects)
     if (subject) {
@@ -38,11 +50,14 @@ export function layoutSubjects(subjects, order, stage, { room = 16, anchors = ne
       else delete subject.layoutPathLength;
     }
   const present = order.map(id => subjects.get(id)).filter(s => s && !s.leaving && s.def.travel !== 'circle');
-  // Subjects placed on or beside another one go where that one is, not in the row.
+  // Subjects placed on or beside another one go where that one is, not in the row. When one of the two is still
+  // on its way to the other, beside is where that ends, not where they start.
+  const goesTo = (a, b) => a.plan.interaction?.target === b.def.id;
   const holder = s => {
     const id = s.plan.on ?? s.plan.by?.target,
       other = id && subjects.get(id);
-    return other && other !== s && present.includes(other) ? other : null;
+    if (!other || other === s || !present.includes(other)) return null;
+    return !s.plan.on && (goesTo(s, other) || goesTo(other, s)) ? null : other;
   };
   const row = present.filter(s => !holder(s));
   row.sort(
@@ -62,6 +77,17 @@ export function layoutSubjects(subjects, order, stage, { room = 16, anchors = ne
   });
   const widthOf = r => r.reduce((sum, j) => sum + prints[j].width, 0) + gap * Math.max(0, r.length - 1);
   const half = Math.max(...rows.map(widthOf), 3) / 2;
+  // The picture's own axes, round the middle of those who stay.
+  const across = new THREE.Vector3(Math.cos(front), 0, -Math.sin(front)),
+    near = new THREE.Vector3(Math.sin(front), 0, Math.cos(front)),
+    staying = present.filter(s => anchors.has(s.def.id) || s.interaction),
+    // Where each is now: one on the move has left its home behind.
+    now = new Map(staying.map(s => [s, new THREE.Vector3(standing(s).x, 0, standing(s).z)])),
+    at = s => now.get(s) ?? s.home,
+    middle = staying
+      .reduce((sum, s) => sum.add(at(s)), new THREE.Vector3())
+      .divideScalar(staying.length || 1)
+      .setY(0);
   let back = 0;
   rows.forEach((r, k) => {
     let x = -widthOf(r) / 2;
@@ -71,25 +97,31 @@ export function layoutSubjects(subjects, order, stage, { room = 16, anchors = ne
         { side, depth, facing } = subject.plan;
       const auto = x + prints[i].width / 2;
       x += prints[i].width + gap;
-      if (!subject.interaction && !anchors.has(subject.def.id))
-        subject.home.set(
-          THREE.MathUtils.lerp(auto, side.value * half * 1.15, side.weight),
-          0,
-          -back + depth.value * Math.max(1.5, half * 0.6) * depth.weight,
-        );
-      const rest = 0.35 * Math.sign(-subject.home.x || 1);
-      if (!anchors.has(subject.def.id))
-        subject.heading =
-          subject.def.travel === 'line' && subject.plan.travel > 0.5
-            ? facing.weight > 0.3
-              ? facing.yaw
-              : Math.PI / 2
-            : rest + angleBetween(rest, facing.yaw) * facing.weight;
+      const placed = anchors.has(subject.def.id);
+      if (!subject.interaction && !placed)
+        subject.home
+          .copy(middle)
+          .addScaledVector(across, THREE.MathUtils.lerp(auto, side.value * half * 1.15, side.weight))
+          .addScaledVector(near, -back + depth.value * Math.max(1.5, half * 0.6) * depth.weight);
+      // Someone already placed turns only to a new direction.
+      const stated = facing.target || facing.weight < TURN ? null : facing.yaw;
+      if (placed && (stated === null || stated === subject.stated)) continue;
+      subject.stated = stated;
+      if (placed) subject.goOnFrom(standing(subject));
+      const rest = 0.35 * Math.sign(middle.clone().sub(at(subject)).dot(across) || 1);
+      subject.heading =
+        front +
+        (subject.def.travel === 'line' && subject.plan.travel > 0.5
+          ? facing.weight > 0.3
+            ? facing.yaw
+            : Math.PI / 2
+          : rest + turnBetween(rest, facing.yaw) * facing.weight);
     }
     back += rowDepth + gap;
   });
   // Travellers crossing sideways go in front of everything else, so they don't pass through it.
-  const front = Math.max(0, ...row.filter(s => s.def.travel !== 'line').map(s => s.home.z + s.footprint.depth / 2));
+  const toViewer = s => at(s).dot(near);
+  const clear = Math.max(0, ...row.filter(s => s.def.travel !== 'line').map(s => toViewer(s) + s.footprint.depth / 2));
   for (const subject of row) {
     if (
       !anchors.has(subject.def.id) &&
@@ -97,28 +129,37 @@ export function layoutSubjects(subjects, order, stage, { room = 16, anchors = ne
       !subject.interaction &&
       subject.def.travel === 'line' &&
       subject.plan.travel > 0.5 &&
-      Math.abs(Math.sin(subject.heading)) > 0.7
+      Math.abs(Math.sin(subject.heading - front)) > 0.7
     )
-      subject.home.z = Math.max(subject.home.z, front + subject.footprint.depth / 2 + 0.5);
+      subject.home.addScaledVector(near, Math.max(0, clear + subject.footprint.depth / 2 + 0.5 - toViewer(subject)));
   }
-  // A newcomer moves aside to the nearest free ground (0, -.25, .25, -.5 … metres across the picture).
-  const staying = present.filter(s => anchors.has(s.def.id));
+  // Each not yet placed moves aside to the nearest free ground (0, -.25, .25, -.5 … metres across the picture):
+  // clear of everyone, and a walk away from one they go to or who comes to them.
+  const spread = ({ heading, footprint: { width, depth } }) => {
+    const cos = Math.abs(Math.cos(heading)),
+      sin = Math.abs(Math.sin(heading));
+    return { x: width * cos + depth * sin, z: width * sin + depth * cos };
+  };
   const clearOf = (s, x, z) =>
-    staying.every(
-      o =>
-        o === s ||
-        Math.abs(x - o.home.x) >= (s.footprint.width + o.footprint.width) / 2 + 0.3 ||
-        Math.abs(z - o.home.z) >= (s.footprint.depth + o.footprint.depth) / 2 + 0.3,
-    );
+    staying.every(o => {
+      if (o === s) return true;
+      if ((goesTo(s, o) || goesTo(o, s)) && Math.hypot(x - at(o).x, z - at(o).z) < meetingDistance(s, o) + WALK)
+        return false;
+      const a = spread(s),
+        b = spread(o);
+      return Math.abs(x - at(o).x) >= (a.x + b.x) / 2 + 0.3 || Math.abs(z - at(o).z) >= (a.z + b.z) / 2 + 0.3;
+    });
   for (const subject of row) {
-    if (anchors.has(subject.def.id) || subject.interaction || !staying.length) continue;
+    if (staying.includes(subject)) continue;
     const { x, z } = subject.home;
     const dx = Array.from({ length: 121 }, (_, i) => (i % 2 ? -1 : 1) * Math.ceil(i / 2) * 0.25).find(d =>
-      clearOf(subject, x + d, z),
+      clearOf(subject, x + d * across.x, z + d * across.z),
     );
-    subject.home.x = x + (dx ?? 0);
+    subject.home.addScaledVector(across, dx ?? 0);
     staying.push(subject);
   }
+  // A holder turns before those beside it are placed by its sides.
+  faceOthers(new Map(row.map(s => [s.def.id, s])));
   // Then those placed relative to another, holders first.
   for (const subject of present) delete subject.aboard;
   const done = new Set(row),
@@ -128,7 +169,10 @@ export function layoutSubjects(subjects, order, stage, { room = 16, anchors = ne
     const other = holder(subject);
     if (other && depth < present.length) relate(other, depth + 1);
     done.add(subject);
-    if (!other || (!subject.plan.on && (anchors.has(subject.def.id) || subject.interaction))) return;
+    const placed = anchors.has(subject.def.id),
+      along = subject.plan.by?.along,
+      walking = subject.interaction && subject.plan.interaction; // one whose walk is over is free again
+    if (!other || (!subject.plan.on && (walking || (placed && !along)))) return;
     const yaw = other.heading,
       theirs = other.footprint;
     if (subject.plan.on) {
@@ -168,45 +212,44 @@ export function layoutSubjects(subjects, order, stage, { room = 16, anchors = ne
       // Beside: off one of the holder's sides, turned toward it; several on one side stand further out each.
       const side = subject.plan.by.side,
         turn = { front: 0, back: Math.PI, left: Math.PI / 2, right: -Math.PI / 2 }[side] ?? 0;
-      const along = turn === 0 || turn === Math.PI,
-        extent = s => (along ? s.footprint.depth : s.footprint.width);
+      const inLine = turn === 0 || turn === Math.PI,
+        extent = s => (inLine ? s.footprint.depth : s.footprint.width);
       const queue = present.filter(s => holder(s) === other && !s.plan.on && s.plan.by?.side === side);
       const before = queue.slice(0, queue.indexOf(subject)).reduce((sum, s) => sum + extent(s) + 0.1, 0);
-      const distance = (along ? theirs.depth : theirs.width) / 2 + 0.1 + before + extent(subject) / 2;
+      const distance = (inLine ? theirs.depth : theirs.width) / 2 + 0.1 + before + extent(subject) / 2;
+      // In the holder's frame, so someone running with them keeps this side as they move; one already there
+      // comes over from where it is.
+      const beside = { x: Math.sin(turn) * distance, y: 0, z: Math.cos(turn) * distance };
+      if (along) subject.aboard = { ...((placed && offsetFrom(other, subject)) || beside), to: beside };
+      if (placed) return;
       subject.home.set(
         other.home.x + Math.sin(yaw + turn) * distance,
         other.home.y,
         other.home.z + Math.cos(yaw + turn) * distance,
       );
       subject.heading = subject.plan.by.toward === false ? yaw : yaw + turn + Math.PI; // or facing the way it does
-      // In the holder's frame, so someone running with them keeps this side as they move.
-      if (subject.plan.by.along) subject.aboard = { x: Math.sin(turn) * distance, y: 0, z: Math.cos(turn) * distance };
     }
   };
   for (const subject of present) relate(subject);
-  // Turned toward the subject Jev says it faces.
-  for (const subject of present) {
-    const other = subject.plan.faces && subjects.get(subject.plan.faces);
-    if (
-      !other ||
-      other === subject ||
-      other.leaving ||
-      anchors.has(subject.def.id) ||
-      subject.interaction ||
-      (subject.def.travel === 'line' && subject.plan.travel > 0.5)
-    )
-      continue;
-    const dx = other.home.x - subject.home.x,
-      dz = other.home.z - subject.home.z;
-    if (Math.hypot(dx, dz) > 1e-3) subject.heading = Math.atan2(dx, dz);
-  }
+  faceOthers(new Map(present.map(s => [s.def.id, s])));
   // A traveller's loop: this far either side of where it stands, long enough to be a journey.
   stage.pathLength = 25 * Math.max(half + 4, 7);
   // Fliers loop round the subjects on the ground, or by their own size (subject.js).
   stage.circleRadius = present.length ? half + 1 : 0;
 }
 
-const angleBetween = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
+const UP = new THREE.Vector3(0, 1, 0);
+
+// Where one is drawn, in another's frame.
+function offsetFrom(other, subject) {
+  const [from, to] = [other, subject].map(s => s.instances[0]?.pivot);
+  if (!from || !to) return null;
+  const { x, z } = to.position.clone().sub(from.position).applyAxisAngle(UP, -from.rotation.y);
+  return { x, y: 0, z };
+}
+
+// How fast one who joins another on the move comes to its side (per second).
+const COME_OVER = 1.2;
 
 // Keeps those on or in another subject on it as it moves. Holders are moved first.
 export function rideAlong(subjects, dt = 1 / 60) {
@@ -226,6 +269,7 @@ export function rideAlong(subjects, dt = 1 / 60) {
   const local = new THREE.Vector3(),
     seatAt = new THREE.Vector3(),
     world = new THREE.Quaternion(),
+    turned = new THREE.Quaternion(),
     parent = new THREE.Quaternion();
   for (const subject of riding) {
     const holder = subjects.get(withId(subject)),
@@ -233,7 +277,10 @@ export function rideAlong(subjects, dt = 1 / 60) {
     if (!holder || holder.leaving || !seat) continue;
     if (subject.plan.passenger && holder.def?.passengers?.pose === 'straddle')
       subject.aboard = passengerSeat(subject, holder, subject.passengerSlot ?? 0);
-    local.set(subject.aboard.x, subject.aboard.y, subject.aboard.z);
+    const { aboard } = subject;
+    if (aboard.to)
+      for (const axis of ['x', 'z']) aboard[axis] = THREE.MathUtils.damp(aboard[axis], aboard.to[axis], COME_OVER, dt);
+    local.set(aboard.x, aboard.y, aboard.z);
     seat.updateWorldMatrix(true, false);
     seat.localToWorld(local);
     seat.getWorldQuaternion(world);
@@ -241,6 +288,9 @@ export function rideAlong(subjects, dt = 1 / 60) {
       movePassenger(subject, local, world, dt);
       continue;
     }
+    // Something set on another may face its own way on it.
+    if (subject.plan.on && !carried(subject) && Number.isFinite(subject.heading))
+      world.multiply(turned.setFromAxisAngle(UP, subject.heading - holder.heading));
     const sitting = subject.state?.clips?.sit ?? 0,
       hipsName = RIGS[subject.def?.rig]?.hips;
     for (const instance of subject.instances) {

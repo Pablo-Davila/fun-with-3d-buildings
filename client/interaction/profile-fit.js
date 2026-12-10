@@ -553,6 +553,10 @@ export function createProfileRig(assets, c) {
 // goes as near as the motion allows.
 const REACHES = ['kick', 'water', 'push', 'throw', 'hug', 'open', 'give', 'punch'];
 
+// The target's direction in the rig before anything moves it. The actor faces `yaw`; without a stance
+// (work-placement.js), so does the target.
+export const restYaw = c => (c.yaw ?? 0) + (c.stance?.turn ?? 0);
+
 /*
  * Places the actor so its contact lands on the target (method 'fit') or beside it ('default', for
  * comparison), measures how well it lands (rig.result), and sets rig.pose(time), which plays the action and
@@ -573,11 +577,11 @@ export function fitProfile(rig, method) {
   rig.actor.actions[rig.profile.action].setEffectiveWeight(1);
   rig.actor.actions.idle.setEffectiveWeight(0);
   rig.target.position.set(c.x ?? 0, rig.pedestal?.size.y ?? 0, c.z ?? 0);
-  rig.target.rotation.y = yaw;
+  rig.target.rotation.set(0, restYaw(c), 0);
   rig.target.scale.setScalar(targetScale);
   if (rig.pedestal) {
     rig.pedestal.instances[0].pivot.position.set(c.x ?? 0, 0, c.z ?? 0);
-    rig.pedestal.instances[0].pivot.rotation.y = yaw;
+    rig.pedestal.instances[0].pivot.rotation.y = yaw + (c.stance?.pedestalTurn ?? 0);
   }
   rig.rawPose(0);
   const initial = { p: rig.target.position.clone(), q: rig.target.quaternion.clone(), s: rig.target.scale.clone() };
@@ -621,7 +625,8 @@ function fitStrike(rig, method) {
   const placement = placeContactRig(rig.contactRig, method, {
     actorScale: c.actorScale ?? 1,
     treeScale: c.targetScale ?? 1,
-    treeYaw: c.yaw ?? 0,
+    treeYaw: restYaw(c),
+    ...(c.stance && { approach: c.yaw ?? 0 }),
     treeX: c.x ?? 0,
     treeZ: c.z ?? 0,
   });
@@ -699,7 +704,7 @@ export function holdObject(rig, heldLocal) {
 export function meetPalm(rig, rest) {
   rig.root.updateMatrixWorld(true);
   rig.target.position.copy(rig.target.parent.worldToLocal(rig.palm().sub(rig.contactPoint).add(rest)));
-  rig.target.quaternion.identity();
+  rig.target.rotation.set(0, restYaw(rig.scenario), 0);
   rig.root.updateMatrixWorld(true);
   return rig.bone('rightHand').matrixWorld.clone().invert().multiply(rig.target.matrixWorld);
 }
@@ -1049,22 +1054,29 @@ function addGive(rig, phase, path) {
   const scale = c.actorScale ?? 1,
     stride = 1.8 * Math.max(scale, 0.5);
   const walkSpeed = Math.max(0.4, (rig.person.def.clips?.walk?.speed ?? HUMANOID_ACTIONS.walk.speed) * scale);
-  const destination = () => {
-    const aim = path.aim();
-    return aim ? new THREE.Vector3(aim.x, 0, aim.z) : meet.clone().addScaledVector(facing, gap);
+  let achievedStart = null;
+  // The walk: from the giver's place (or a stride off) straight toward the receiver, to arm's length of them.
+  const walk = () => {
+    const aim = path.aim(),
+      dest = aim ? new THREE.Vector3(aim.x, 0, aim.z) : meet.clone().addScaledVector(facing, gap),
+      line = dest
+        .clone()
+        .sub(achievedStart ?? meet)
+        .setY(0);
+    if (line.lengthSq() < 1e-6) line.copy(facing);
+    else line.normalize();
+    const stop = dest.clone().addScaledVector(line, -gap);
+    return { dest, line, stop, start: achievedStart ?? stop.clone().addScaledVector(line, -stride) };
   };
   let walkTime = walkAction ? stride / walkSpeed : 0;
   rig.approach = walkTime;
   rig.handoff = walkTime + release;
   rig.duration = walkTime + clipDuration;
-  let releaseFrom = null,
-    achievedStart = null;
+  let releaseFrom = null;
   rig.placeActor = (x, z) => {
     achievedStart = new THREE.Vector3(x, 0, z);
-    const dest = destination();
-    const line = dest.clone().sub(achievedStart).normalize();
-    const stop = dest.clone().addScaledVector(line, -gap);
-    walkTime = walkAction ? achievedStart.distanceTo(stop) / walkSpeed : 0;
+    const { start, stop } = walk();
+    walkTime = walkAction ? start.distanceTo(stop) / walkSpeed : 0;
     rig.approach = walkTime;
     rig.handoff = walkTime + release;
     rig.duration = walkTime + clipDuration;
@@ -1098,13 +1110,7 @@ function addGive(rig, phase, path) {
     rig.root.updateMatrixWorld(true);
   };
   rig.pose = time => {
-    const dest = destination();
-    const line = dest.clone().sub(meet);
-    line.y = 0;
-    if (line.lengthSq() < 1e-6) line.copy(facing);
-    else line.normalize();
-    const stop = dest.clone().addScaledVector(line, -gap),
-      start = achievedStart ?? stop.clone().addScaledVector(line, -stride);
+    const { dest, line, stop, start } = walk();
     const walked = walkTime <= 0 ? 1 : Math.min(1, Math.max(0, time) / walkTime);
     actorPivot.position.copy(start).lerp(stop, walked);
     actorPivot.rotation.y = Math.atan2(line.x, line.z);
@@ -1152,7 +1158,7 @@ function addOpen(rig) {
 }
 
 // The two turn to each other, close to a small gap and wrap their arms round; anything but a person is simply
-// held close.
+// held close, and what can't move doesn't turn.
 function addHug(rig) {
   const base = rig.pose;
   const otherPerson = rig.prop.def.actions === 'humanoid' && RIGS[rig.prop.def.rig] ? rig.prop.instances[0] : null;
@@ -1200,7 +1206,7 @@ function addHug(rig) {
       targetP.position.copy(targetPlace);
     }
     look(actorP, targetP.position);
-    look(targetP, actorP.position);
+    if (rig.prop.def.clips) look(targetP, actorP.position);
     rig.root.updateMatrixWorld(true);
     embrace(rig.actor.model, rig.person.def.rig, targetP.getWorldPosition(new THREE.Vector3()), u);
     if (otherPerson) embrace(otherPerson.model, rig.prop.def.rig, actorP.getWorldPosition(new THREE.Vector3()), u);

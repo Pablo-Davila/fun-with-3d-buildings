@@ -150,7 +150,18 @@ const SIDE_X = { left: -1, center: 0, right: 1 };
 const DEPTH_Z = { front: 1, middle: 0, back: -1 };
 const FACING_YAW = { viewer: 0, right: Math.PI / 2, left: -Math.PI / 2, away: Math.PI };
 
-function facing(answer) {
+// Which way a subject faces: `target` and `how` (facing.js) when Jev is sure of another subject, and its
+// direction in the picture, for when there is none.
+function facing(answers, id, others) {
+  const answer = answers[id + '.facing'],
+    target = answer?.choice;
+  const direction = pictureFacing(answer);
+  return others.has(target) && (answer.probabilities?.[target] ?? 1) >= 0.5
+    ? { ...direction, target, how: likeliest(answers[id + '.facing_how'], ['toward', 'with', 'away']) }
+    : direction;
+}
+
+function pictureFacing(answer) {
   let x = 0,
     z = 0,
     weight = 0;
@@ -177,9 +188,9 @@ function argmaxNumber(answer, fallback) {
 }
 
 /*
- * Placement among the cast: `on` (on top of another subject), `by` ({ target, side }: beside it) and `faces`
- * (turned toward it). Each subject hangs off one other at most, `on` before `by`. When links run in a circle,
- * the least certain is dropped.
+ * Placement among the cast: `on` (on top of another subject) and `by` ({ target, side }: beside it). Each
+ * subject hangs off one other at most, `on` before `by`. When links run in a circle, the least certain is
+ * dropped.
  */
 function place(plans, answers) {
   const sure = (key, ids) => {
@@ -192,8 +203,6 @@ function place(plans, answers) {
   for (const plan of plans) {
     const def = subjects.find(s => s.id === plan.id);
     const others = new Set(plans.filter(p => p.id !== plan.id && p.count === 1).map(p => p.id));
-    const faces = sure(plan.id + '.faces', others);
-    if (faces) plan.faces = faces.target;
     // A traveller isn't fixed beside something, but a rider or sailor stays on what carries them.
     if (def.travel === 'circle' || def.place === 'air') continue;
     const on = sure(plan.id + '.on', others);
@@ -259,7 +268,7 @@ function place(plans, answers) {
   }
 }
 
-function subjectPlan(subject, answers) {
+function subjectPlan(subject, answers, active) {
   const a = control => answers[subject.id + '.' + control];
   const clips = Object.keys(subject.clips ?? {});
   const plan = {
@@ -270,7 +279,7 @@ function subjectPlan(subject, answers) {
     depth: expectation(a('depth'), DEPTH_Z),
     // Score 0–4 → 0.35×…2.8× the real-world size, 1× at "normal".
     scale: 2 ** (((a('size')?.score ?? 2) - 2) * 0.75),
-    facing: facing(a('facing')),
+    facing: facing(answers, subject.id, new Set([...active].filter(id => id !== subject.id))),
     // Score 0–4 → playback and travel speed 0.4×…1.6×.
     pace: 0.4 + 0.3 * (a('pace')?.score ?? 2),
     // One action at a time: a blend of standing and sitting sinks half into the ground. Clips crossfade on a
@@ -302,7 +311,7 @@ export function interpret(answers, previous = {}) {
   const level = (key, fallback = 0) => (scene(key)?.score ?? fallback) / 4;
   const amount = 0.15 + 0.85 * level('precipitation.amount');
   const setting = chooseSetting(answers, previous.setting ?? null);
-  const plans = subjects.filter(s => active.has(s.id)).map(s => subjectPlan(s, answers));
+  const plans = subjects.filter(s => active.has(s.id)).map(s => subjectPlan(s, answers, active));
   // Only unambiguous single, grounded actors/targets. Ignore stale, self and cyclic links.
   const grounded = id => {
     const def = subjects.find(s => s.id === id);
@@ -461,6 +470,13 @@ export function upgradePlan(plan) {
     const { mood, time, rim, ...lighting } = plan.lighting;
     plan = { ...plan, lighting: { ...lighting, sky: skyOf(time ?? mood) } };
   }
+  if (plan.subjects?.some(s => s.faces))
+    plan = {
+      ...plan,
+      subjects: plan.subjects.map(({ faces, ...s }) =>
+        faces ? { ...s, facing: { yaw: 0, weight: 0, ...s.facing, target: faces, how: 'toward' } } : s,
+      ),
+    };
   if (plan.lighting) return plan;
   const base = interpret({});
   return {

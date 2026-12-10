@@ -398,7 +398,8 @@ test('give, hug and open work on a person and on something that is not one', asy
       const facing = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
       const toward = rig.actor.pivot.position.clone().sub(rig.target.position);
       toward.y = 0;
-      assert.ok(facing.dot(toward.normalize()) > 0.8);
+      if (rig.prop.def.clips) assert.ok(facing.dot(toward.normalize()) > 0.8, 'one that can move turns to the hug');
+      else assert.equal(yaw, 0, 'one that cannot stays as it stood');
       rig.pose(rig.duration - 0.05);
       const stayed = arm();
       assert.ok(Math.abs(stayed.bend - folded.bend) < 2, 'the arms stay folded before the replay');

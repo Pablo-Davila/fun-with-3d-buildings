@@ -1,15 +1,16 @@
 import * as THREE from 'three/webgpu';
 import { CAMERA_DIRECTED } from '../../shared/questions.js';
 import { sure } from '../../shared/interpret.js';
-import { pairView } from '../interaction/work-placement.js';
+import { arrival, behind, chooseView } from './viewpoint.js';
+import { meetingDistance } from './movement.js';
 import { SHOT_PRESETS, SHOT_FLOOR, LENS_FOV } from './effects.js';
 import { INTRO_VIEW } from '../book/intro.js';
 
 const { damp, lerp, degToRad, smoothstep } = THREE.MathUtils;
 // Share of the composer's height kept clear; framing above all of it would leave the cast too high.
 const CLEAR_OF_COMPOSER = 0.4;
-// Camera azimuth for each side, turned from the way the main subject faces (0 looks at its front).
-const CAMERA_AZIMUTH = { front: 0.18, left: -Math.PI / 2, right: Math.PI / 2, behind: Math.PI, over_shoulder: Math.PI };
+// Where Jev's side answer (CAMERA_DIRECTED) puts the camera, turned from the way the main subject faces.
+const CAMERA_AZIMUTH = { front: 0, left: -Math.PI / 2, right: Math.PI / 2, behind: Math.PI, over_shoulder: Math.PI };
 // MAIN_MARGIN: how far another subject must outrank the main one to replace it. CUT: a framing change in one
 // frame larger than this share of the viewing distance is a cut, taken once it has held for SETTLE seconds.
 // CAST_WAIT: longest wait (seconds) for a new page's cast to load.
@@ -19,6 +20,8 @@ const MAIN_MARGIN = 0.15,
   CAST_WAIT = 6;
 // The camera eases toward a change of framing at this rate (per second).
 const CAMERA_EASE = 2;
+// What each subject counts for when the side is chosen: the main one, those it has to do with, and the rest.
+const WORTH = { main: 1, partner: 0.8, other: 0.25 };
 // The least size (metres) a shot frames, so a tiny subject isn't filled edge to edge.
 const LEAST_FRAMED = 0.6;
 // An orbit turns this far round the scene (radians, about 70°), easing in and out like the push-in.
@@ -30,7 +33,8 @@ const PLAIN_CAMERA = { shot: { medium: 1 }, side: { front: 1 }, lens: 0.5, move:
  * The automatic camera. Each shot measures what it frames as drawn now and stands where that fills its share
  * of the picture (effects.js SHOT_PRESETS), so it keeps up with whatever moves. Shots are blended by their
  * chances; moves (push in, orbit…) play on top. Each frame, `frame` sets the `goal` and `follow` moves the
- * camera toward it.
+ * camera toward it. The side it stands on is chosen again (viewpoint.js) only when the scene changes: a step
+ * is shown, someone arrives or leaves, an interaction starts or ends.
  */
 export function createFraming({ camera, control, place, intro, subjects, work, cast }) {
   const { orbit, cameraFloor } = control;
@@ -42,8 +46,8 @@ export function createFraming({ camera, control, place, intro, subjects, work, c
     position: new THREE.Vector3(0, 1.6, 7),
     target: new THREE.Vector3(0, 0.9, 0),
     anchor: new THREE.Vector3(),
-    azimuth: 0.18,
-    side: 0.18,
+    azimuth: 0,
+    side: 0,
     main: null,
     shoulder: null,
     spot: new THREE.Vector3(0, 1.6, 7),
@@ -54,7 +58,9 @@ export function createFraming({ camera, control, place, intro, subjects, work, c
     moveStarted = 0,
     easeUntil = 0, // changes of framing ease, rather than cut, until then
     castFrom = 0, // when the page was shown
-    fixedAzimuth = null, // the side the page is seen from, once chosen
+    step = 0, // counts the steps shown
+    sideFor = null, // the scene the side was last chosen for
+    settled = false, // whether a side was chosen with everyone there; another must then be clearly better
     targetFov = 38,
     fov = 38;
   let introPage = null, // the start screen's close view of its page (intro.closeView), as last framed
@@ -93,7 +99,7 @@ export function createFraming({ camera, control, place, intro, subjects, work, c
     return ranked;
   }
 
-  // The box round everyone, and the main subject's (both of a hugging pair).
+  // The box round everyone, and round the main subject with whoever it has to do with.
   function measure(ranked) {
     const castBox = new THREE.Box3();
     for (const s of ranked) {
@@ -101,29 +107,80 @@ export function createFraming({ camera, control, place, intro, subjects, work, c
       if (box) castBox.union(box);
     }
     if (castBox.isEmpty()) castBox.set(new THREE.Vector3(-1.5, 0, -1), new THREE.Vector3(1.5, 1.8, 1));
-    const mainBox = (ranked[0] && work.boundsOf(ranked[0])) ?? castBox.clone();
-    if (work.rig?.scenario.profile === 'hug')
-      for (const id of [work.rig.scenario.actorId, work.rig.scenario.targetId]) {
-        const s = subjects.get(id),
-          box = s && work.boundsOf(s);
-        if (box) mainBox.union(box);
-      }
+    const main = ranked[0],
+      mainBox = (main && work.boundsOf(main)) ?? castBox.clone();
+    for (const s of ranked) {
+      const box = s !== main && s.def.clips && related(s, main) && work.boundsOf(s);
+      if (box) mainBox.union(box);
+    }
     return { castBox, mainBox };
   }
 
-  // The likeliest side, round the way the main subject faces (a mean of left and right would cancel out).
-  function chooseSide(main) {
-    const [side] = Object.entries(shots.side).reduce((a, b) => (b[1] > a[1] ? b : a), ['front', 0]);
-    const fitted = main && work.hidden.has(main.def.id) ? work.nodeOf(main.def.id) : null;
-    const facing = fitted?.getWorldDirection(new THREE.Vector3());
-    const requested = (facing ? Math.atan2(facing.x, facing.z) : (main?.heading ?? 0)) + CAMERA_AZIMUTH[side];
-    if (main && fixedAzimuth == null) fixedAzimuth = requested;
-    goal.side = fixedAzimuth ?? requested;
-    if (CAMERA_DIRECTED && work.rig?.scenario.profile === 'hug') {
-      const a = work.rig.actor.pivot.getWorldPosition(new THREE.Vector3()),
-        b = work.rig.target.getWorldPosition(new THREE.Vector3());
-      goal.side = fixedAzimuth = pairView(goal.side, a, b);
-    }
+  // Whether two have to do with each other: one faces, stands by, sits on or goes to the other, or they share
+  // the interaction.
+  function related(a, b) {
+    const linked = ({ plan }, { def }) =>
+      [plan.facing?.target, plan.on, plan.by?.target, plan.interaction?.target].includes(def.id);
+    const { actorId, targetId, destination } = work.rig?.scenario ?? {},
+      together = [actorId, targetId, destination];
+    return linked(a, b) || linked(b, a) || (together.includes(a.def.id) && together.includes(b.def.id));
+  }
+
+  // Where the step will have a subject ({ x, z, yaw }): where it is, or where its walk to another brings it.
+  function settledAt(s) {
+    const { kind, target } = s.plan.interaction ?? {},
+      to = kind && subjects.get(target),
+      at = work.at(s.def.id);
+    if (!to) return at;
+    const gap = meetingDistance(s, to);
+    return kind === 'follow' ? behind(settledAt(to), gap) : arrival(at, work.at(target), gap);
+  }
+  // Goes to and fro, by itself or after another.
+  function roams(s) {
+    const { kind, target } = s.plan.interaction ?? {},
+      leader = kind === 'follow' && subjects.get(target);
+    if (leader) return roams(leader);
+    return !kind && s.plan.travel > 0.5 && !work.hidden.has(s.def.id);
+  }
+
+  // What the side is chosen by, with everyone where the step will have them, not where they are drawn on the way.
+  function viewOf(s, main) {
+    const at = settledAt(s),
+      { width, height, depth } = s.footprint;
+    // One going to and fro faces both ways in turn; one circling, every way.
+    const yaws = !roams(s) ? [at.yaw] : s.def.travel === 'circle' ? [] : [at.yaw, at.yaw + Math.PI];
+    return {
+      ...at,
+      y: s.root.position.y + s.home.y + height / 2,
+      width,
+      height: height || 1e-3,
+      depth,
+      yaws,
+      living: Boolean(s.def.clips),
+      weight: s === main ? WORTH.main : related(s, main) ? WORTH.partner : WORTH.other,
+    };
+  }
+
+  // Chooses the side when the scene has changed since it last was.
+  function chooseSide(ranked) {
+    const main = ranked[0];
+    if (!main) return;
+    const scene = [step, cast.loaded, work.hidden.size, work.rig?.root.id, ...ranked.map(s => s.def.id)].join();
+    if (scene === sideFor) return;
+    sideFor = scene;
+    const views = ranked.map(s => viewOf(s, main)),
+      { target, weight = 0 } = main.plan.facing ?? {};
+    const [asked] = Object.entries(shots.side).reduce((a, b) => (b[1] > a[1] ? b : a), ['front', 0]);
+    goal.side = CAMERA_DIRECTED
+      ? work.at(main.def.id).yaw + CAMERA_AZIMUTH[asked]
+      : chooseView(views, {
+          front: cast.ground.front,
+          stated: target ? 0 : weight,
+          present: settled ? goal.side : null,
+        });
+    if (!cast.loaded) return;
+    settled = true;
+    cast.ground.front = goal.side;
   }
 
   // How far off a box fills `share` of the visible picture (its height or width, whichever is larger on screen).
@@ -208,7 +265,7 @@ export function createFraming({ camera, control, place, intro, subjects, work, c
       main = ranked[0] ?? null,
       boxes = measure(ranked),
       middle = boxes.mainBox.getCenter(new THREE.Vector3());
-    chooseSide(main);
+    chooseSide(ranked);
     // A move plays only as far as Jev is sure of it; otherwise the camera holds still.
     const t = time - moveStarted,
       ease = smoothstep(t, 0, 12);
@@ -279,9 +336,10 @@ export function createFraming({ camera, control, place, intro, subjects, work, c
     goal,
     offsetView,
     frame,
-    // Takes a page's camera answers. keepAngle: goes on seeing it from the same side.
-    direct(answers, time, { keepAngle }) {
-      if (!keepAngle) fixedAzimuth = null;
+    // Takes a step's camera answers. fresh: a new scene, rather than more of the one shown.
+    direct(answers, time, { fresh }) {
+      step++;
+      if (fresh) settled = false;
       shots = CAMERA_DIRECTED ? answers : PLAIN_CAMERA;
       // Lens: the score (0–1) steps through the field-of-view table.
       const lens = shots.lens * (LENS_FOV.length - 1),
@@ -312,7 +370,8 @@ export function createFraming({ camera, control, place, intro, subjects, work, c
     },
     // Chooses the side afresh, and eases back to the automatic framing.
     reset() {
-      fixedAzimuth = null;
+      settled = false;
+      sideFor = null;
       control.release();
     },
     cutNow() {

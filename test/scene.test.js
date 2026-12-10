@@ -419,7 +419,9 @@ test('placement: on top of, beside and facing another cast member; circular link
     'laptop.present': noul(1),
     'casual_man.present': noul(1),
     'laptop.on': pick('desk'),
-    'laptop.faces': pick('casual_man', 0.9),
+    'laptop.facing': pick('casual_man', 0.9),
+    'laptop.facing_how': pick('toward'),
+    'casual_man.facing': pick('desk', 0.4),
     'wooden_chair.by': pick('desk', 0.98),
     'wooden_chair.by_side': pick('front', 0.6),
     'desk.by': pick('wooden_chair', 0.89),
@@ -428,7 +430,8 @@ test('placement: on top of, beside and facing another cast member; circular link
   });
   const of = id => plan.subjects.find(s => s.id === id);
   assert.equal(of('laptop').on, 'desk');
-  assert.equal(of('laptop').faces, 'casual_man');
+  assert.deepEqual([of('laptop').facing.target, of('laptop').facing.how], ['casual_man', 'toward']);
+  assert.equal(of('casual_man').facing.target, undefined, 'an unsure answer turns nobody');
   assert.deepEqual(of('wooden_chair').by, { target: 'desk', side: 'front' });
   assert.equal(of('desk').by, undefined, 'the less certain half of a circle is dropped');
   assert.equal(of('casual_man').on, undefined, 'an unsure answer places nothing');

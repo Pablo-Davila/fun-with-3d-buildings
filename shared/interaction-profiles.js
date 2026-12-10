@@ -1,4 +1,10 @@
-// How each kind of contact is made and how close it must be (tolerances in metres).
+/*
+ * How each kind of contact is made and how close it must be (tolerances in metres).
+ *   facing   how the actor faces the target (facing.js); toward it, from wherever the actor is, if left out
+ *   inHand   the object starts in the actor's hand, so the actor stays where they are
+ *   sends    the object goes off the way the actor faces, so they face where it is to go
+ *   stepIn   the actor moves in from where they stand as the clip winds up
+ */
 export const INTERACTION_PROFILES = {
   strike: {
     label: 'Strike · axe meets wood',
@@ -32,6 +38,7 @@ export const INTERACTION_PROFILES = {
   support: {
     label: 'Support · sit with feet on the ground',
     action: 'sit',
+    facing: 'with',
     phase: 'Stable seated loop, sampled over its full duration.',
     contact: 'Pelvis underside proxy → upward seat patch',
     rootAxes: ['x', 'y', 'z', 'yaw'],
@@ -50,6 +57,8 @@ export const INTERACTION_PROFILES = {
   kick: {
     label: 'Kick · foot meets an object',
     action: 'kick',
+    sends: true,
+    stepIn: true,
     phase: 'The most extended frame whose foot is within reach of the object.',
     contact: 'Right foot → a point on the object at that height',
     rootAxes: ['x', 'z', 'yaw'],
@@ -88,6 +97,7 @@ export const INTERACTION_PROFILES = {
   push: {
     label: 'Push · hand meets an object and it slides',
     action: 'push',
+    sends: true,
     phase: 'The most extended frame of the push.',
     contact: 'Palm → the near face, then the object slides',
     rootAxes: ['x', 'z', 'yaw'],
@@ -101,6 +111,8 @@ export const INTERACTION_PROFILES = {
   throw: {
     label: 'Throw · object leaves the hand',
     action: 'throw',
+    inHand: true,
+    sends: true,
     phase: 'The frame where the throwing hand reaches farthest forward.',
     contact: 'Hand holds, then releases along the throw',
     rootAxes: ['x', 'z', 'yaw'],
@@ -114,6 +126,8 @@ export const INTERACTION_PROFILES = {
   give: {
     label: 'Give · object changes hands',
     action: 'give',
+    inHand: true,
+    sends: true,
     phase: "The giver walks to arm's length, the hands meet, and the receiver lowers the hand that took the object.",
     contact: "Left hand holds, then the object stays on the receiver's fingertips",
     rootAxes: ['x', 'z', 'yaw'],
@@ -142,6 +156,7 @@ export const INTERACTION_PROFILES = {
   open: {
     label: 'Open · hand meets a thing',
     action: 'open',
+    facing: 'front',
     phase: 'The most extended frame of the reach.',
     contact: 'Palm → the thing being opened or closed',
     rootAxes: ['x', 'z', 'yaw'],
