@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { byId } from '../shared/catalog/index.js';
 import { createSequenceState } from '../shared/sequence-state.js';
 import { compileWorkPlan } from '../shared/work-plan.js';
-import { currentStepAnswers, continueScene, rerunsCamera, settleReactions } from '../client/app/sentence-loop.js';
+import { currentStepAnswers, continueScene, settleReactions } from '../client/app/sentence-loop.js';
 import { layoutSubjects } from '../client/stage/layout.js';
 import { placeWorkRig, stanceFor } from '../client/interaction/work-placement.js';
 import { prepareWork } from '../client/interaction/prepare-work.js';
@@ -51,13 +51,6 @@ test('one initiating actor wins over contradictory change flags and receiver act
     answers,
   );
   assert.equal(next.subjects[1].clips.kick, 1);
-});
-
-test('weather changes preserve camera, and only an explicit camera request replaces it', () => {
-  const old = { subjects: [entity('girl')], camera: { side: 'front' }, setting: 'mountainPeaks' };
-  const next = { subjects: [entity('girl')], camera: { side: 'behind' }, setting: 'mountainPeaks', snow: 1 };
-  assert.equal(continueScene(old, next, { 'sequence.environment': { noul: 1 } }).camera, old.camera);
-  assert.equal(continueScene(old, next, { 'sequence.camera': { noul: 1 } }).camera, next.camera);
 });
 
 test('a holding assertion binds an initial prop; it cannot steal a known held object', () => {
@@ -109,7 +102,7 @@ test('anchored participants retain both their world position and heading on refl
   assert.ok(subjects.get('girl').home.distanceTo(before.get('girl')) < 1e-9, 'where they stand');
 });
 
-test('real give keeps actor and receiver at their achieved positions, faces the receiver and ends at their hand', async () => {
+test('real give leaves the receiver where they are, faces them and ends at their hand', async () => {
   const rig = await prepareWork(
     { profile: 'give', actorId: 'girl', targetId: 'apple', destination: 'noblewoman', actorScale: 1, targetScale: 1 },
     load,
@@ -127,12 +120,13 @@ test('real give keeps actor and receiver at their achieved positions, faces the 
   try {
     place(rig, { girl: actor, apple: target, noblewoman: receiver });
     rig.pose(0);
-    assert.ok(rig.actor.pivot.getWorldPosition(new THREE.Vector3()).distanceTo(actor.position) < 1e-7);
     assert.ok(
       rig.receiver.instances[0].pivot.getWorldPosition(new THREE.Vector3()).distanceTo(receiver.position) < 1e-7,
     );
-    const facing = rig.actor.pivot.getWorldDirection(new THREE.Vector3()),
+    const giver = rig.actor.pivot.getWorldPosition(new THREE.Vector3()),
+      facing = rig.actor.pivot.getWorldDirection(new THREE.Vector3()),
       toward = receiver.position.clone().sub(actor.position).normalize();
+    assert.ok(receiver.position.clone().sub(giver).normalize().dot(toward) > 0.99, 'on the side they came from');
     assert.ok(facing.dot(toward) > 0.99, 'the handoff faces Elsa, independent of old heading');
     const { RIGS } = await import('../client/stage/retarget.js');
     rig.pose(rig.duration);
@@ -308,18 +302,4 @@ test('the princess and ice queen hold a finite face-to-face embrace instead of r
   } finally {
     agent.clear();
   }
-});
-
-test('a step bringing in someone new decides the camera again; one with the same cast keeps it', () => {
-  const old = { subjects: [entity('girl')], camera: { side: 'front', shot: { close: 1 } }, setting: 'mountainPeaks' };
-  const same = { subjects: [entity('girl')], camera: { side: 'left', shot: { wide: 1 } }, setting: 'mountainPeaks' };
-  const joined = {
-    subjects: [entity('girl'), entity('fox')],
-    camera: { side: 'left', shot: { wide: 1 } },
-    setting: 'mountainPeaks',
-  };
-  assert.equal(continueScene(old, same, {}).camera, old.camera);
-  assert.equal(rerunsCamera(old, same, {}), false);
-  assert.equal(continueScene(old, joined, {}).camera, joined.camera);
-  assert.equal(rerunsCamera(old, joined, {}), true);
 });

@@ -1,9 +1,9 @@
 import * as THREE from 'three/webgpu';
-import { byId } from '../../shared/catalog/index.js';
+import { byId, gaitsOf, idleOf } from '../../shared/catalog/index.js';
 import { Subject, trackRadius } from './subject.js';
 import { avoidFreeTravel } from './navigation.js';
 import { updateInteractions } from './movement.js';
-import { keepFacing } from './facing.js';
+import { keepFacing, standing } from './facing.js';
 import { continuingParticipants, layoutSubjects, rideAlong } from './layout.js';
 
 // How deep water a floating model needs: this share of its height, within these metres.
@@ -12,6 +12,12 @@ const draft = height => THREE.MathUtils.clamp(DRAFT[0] * height, DRAFT[1], DRAFT
 
 const UP = new THREE.Vector3(0, 1, 0);
 const NOWHERE = { yaw: 0, weight: 0 }; // no facing of its own
+
+// Who does a fitted action, and who and what else is in it.
+const castOf = ({ actorId, targetId, destination, pedestal, companions = [] }) => ({
+  actors: [actorId, ...companions.map(c => c.actorId)],
+  others: [targetId, destination, pedestal].filter(Boolean),
+});
 
 // Who travels on the ground along a line.
 const travels = s => s.def.travel === 'line' && !s.interaction && s.plan.travel > 0.1;
@@ -37,11 +43,35 @@ export function createCast({ scene, place, subjects, work, compile }) {
     order = [],
     anchors = new Set(), // who keeps their spot
     front = 0, // the azimuth this step was laid out for
+    action = null, // the fitted action still to come ({ actors, others })
     aside = null, // who stands aside rather than doing an interaction that failed, and beside what
     placedFor = -1; // the place's version when the cast was last laid out
   const joining = new Set(), // newcomers, who appear at their place rather than easing to it, until all have loaded
     retiring = [], // old forms shrinking away
     loading = new Set(); // stops a second load of the same thing
+
+  // The plan a subject follows now.
+  const planOf = subjectPlan => awaiting(asideOf(subjectPlan));
+
+  // The plan of one whose action has not begun. Its actors stand where they are, not yet on or by what they go to,
+  // until they are there (mounted-work.js bring); anyone else in it waits for them.
+  function awaiting(p) {
+    const acts = action?.actors.includes(p.id);
+    if (!acts && !action?.others.includes(p.id)) return p;
+    const def = byId.get(p.id),
+      idle = idleOf(def),
+      { interaction, on, by, ...rest } = p,
+      rises = on && !p.passenger && (action.others.includes(on) || p.clips?.sit > 0.5),
+      joins = by?.along || action.others.includes(by?.target);
+    const still = idle && (acts || gaitsOf(def).some(clip => p.clips[clip] > 0.5));
+    return {
+      ...rest,
+      ...(on && !(acts && rises) && { on }),
+      ...(by && !(acts ? joins : by.along) && { by }),
+      ...(still && { clips: Object.fromEntries(Object.keys(p.clips).map(name => [name, name === idle ? 1 : 0])) }),
+      travel: 0,
+    };
+  }
 
   // The plan of one standing aside: idle, beside the target rather than on it.
   function asideOf(subjectPlan) {
@@ -89,7 +119,7 @@ export function createCast({ scene, place, subjects, work, compile }) {
         subject.state.scale = old.state.scale;
         subject.home.copy(old.home);
       }
-      subject.setPlan(asideOf(current));
+      subject.setPlan(planOf(current));
       subjects.set(def.id, subject);
       joining.add(subject);
       subject.root.visible = !work.hidden.has(def.id);
@@ -158,14 +188,21 @@ export function createCast({ scene, place, subjects, work, compile }) {
     return null;
   }
 
+  // Gives everyone their plan again, once what it depends on has changed.
+  function follow() {
+    for (const p of plan?.subjects ?? []) subjects.get(p.id)?.setPlan(planOf(p));
+    layout();
+  }
+
   return {
     ground,
     // Everyone has loaded.
     get loaded() {
       return order.every(id => subjects.get(id) !== null);
     },
-    // Takes a page's plan. samePage: a later moment of the page shown; preserveLayout: everyone keeps their spot.
-    show(next, { samePage, preserveLayout }) {
+    // Takes a page's plan. samePage: a later moment of the page shown; preserveLayout: everyone keeps their spot;
+    // intent: the fitted action about to be mounted, if any.
+    show(next, { samePage, preserveLayout, intent = null }) {
       if (!samePage) for (const subject of subjects.values()) if (subject) subject.interaction = null;
       anchors = preserveLayout
         ? new Set(subjects.keys())
@@ -186,13 +223,17 @@ export function createCast({ scene, place, subjects, work, compile }) {
       front = ground.front = preserveLayout ? ground.front : 0;
       plan = next;
       aside = null;
+      action = intent && castOf(intent);
       order = next.subjects.map(s => s.id);
       for (const subjectPlan of next.subjects) {
         const subject = subjects.get(subjectPlan.id);
         if (subject === undefined) add(subjectPlan);
         if (!subject) continue;
         subject.leaving = false;
-        subject.setPlan(subjectPlan);
+        // One the action stops on its way stays where it is now.
+        if (preserveLayout && action && [...action.actors, ...action.others].includes(subjectPlan.id))
+          subject.goOnFrom(standing(subject));
+        subject.setPlan(planOf(subjectPlan));
         if (!preserveLayout) {
           subject.navigation = null;
           // A scene cut places this cast afresh; it is not an in-world dismount
@@ -211,8 +252,15 @@ export function createCast({ scene, place, subjects, work, compile }) {
     // Those who could not do the interaction (a seat too narrow for them all) stand beside its target.
     standAside(ids, target) {
       aside = { ids, target };
-      for (const subjectPlan of plan?.subjects ?? []) subjects.get(subjectPlan.id)?.setPlan(asideOf(subjectPlan));
-      layout();
+      action = null;
+      follow();
+    },
+    // The action has begun: those in it are as the step has them from here on, and everyone keeps their place.
+    begin() {
+      if (!action) return;
+      action = null;
+      for (const id of order) anchors.add(id);
+      follow();
     },
     // Keeps a subject where it is when the cast is next laid out.
     pin(id) {
@@ -226,7 +274,7 @@ export function createCast({ scene, place, subjects, work, compile }) {
     },
     // Moves those in an interaction, before the frame is framed.
     interact(dt) {
-      ground.navigationIgnore = new Set([...work.hidden, ...Object.keys(work.holding)]);
+      ground.navigationIgnore = new Set([...work.hidden, ...Object.keys(work.carried)]);
       updateInteractions(subjects, dt, ground);
       keepFacing(subjects, work.hidden);
     },
@@ -258,9 +306,9 @@ export function createCast({ scene, place, subjects, work, compile }) {
         }
       }
     },
-    // Turns see-through what stands between the camera and the main subject (except the shoulder looked
-    // past), and hides what the camera is inside.
-    clearView(dt, { main, shoulder, camera }) {
+    // Turns see-through what stands between the camera and the main subject, and hides what the camera is
+    // inside.
+    clearView(dt, { main, camera }) {
       if (!main?.instances.length) return;
       // Rays to the middle and near the top of each of its first few copies.
       const points = main.instances.slice(0, 3).flatMap(instance => {
@@ -290,7 +338,7 @@ export function createCast({ scene, place, subjects, work, compile }) {
             ray.set(eye, toward.clone().sub(eye).normalize());
             return Boolean(ray.intersectBox(box, hit)) && eye.distanceTo(hit) < far;
           };
-          return subject !== shoulder && points.some(blocks) ? 0.8 : 0;
+          return points.some(blocks) ? 0.8 : 0;
         });
         subject.updateFade(fades, dt);
       }

@@ -8,11 +8,13 @@ import {
   placeContactRig,
   contactMetrics,
   placementPasses,
+  inferTool,
   inferTrunk,
   sampleSwing,
   findStrike,
   MANUAL_STAND,
 } from '../client/interaction/contact-fit.js';
+import { Subject } from '../client/stage/subject.js';
 import { loadModel } from './helpers/load-model.js';
 
 const loaded = new Map();
@@ -23,6 +25,7 @@ const get = file => {
 async function rigFor(scenario = {}) {
   const actorId = scenario.actorId ?? 'farmer',
     targetId = scenario.targetId ?? 'oak_tree',
+    toolId = scenario.toolId ?? 'axe',
     form = scenario.form ?? 'summer';
   const def = byId.get(targetId);
   const assets = Object.fromEntries(
@@ -30,12 +33,12 @@ async function rigFor(scenario = {}) {
       Object.entries({
         farmer: byId.get(actorId).file,
         tree: def.forms ? def.forms[form].file : def.file,
-        axe: byId.get('axe').file,
+        tool: byId.get(toolId).file,
         animations: 'animations/humanoid_ual2.glb',
       }).map(async ([key, file]) => [key, await get(file)]),
     ),
   );
-  return createContactRig(assets, { actorId, targetId, form });
+  return createContactRig(assets, { actorId, targetId, toolId, form });
 }
 before(async () => {
   const rig = await rigFor();
@@ -106,12 +109,41 @@ test('trunk inference excludes foliage, detects the offset trunk and follows tar
   }
 });
 
+test('the handle and the striking end are found however a model lies in its file', async () => {
+  const shapes = { axe: [0, 1, 0], broom: [0, -1, 0], sledgehammer: [0, 0, -1], frying_pan: [0, 0, -1] };
+  for (const [id, shaft] of Object.entries(shapes)) {
+    const tool = inferTool(new Subject(byId.get(id), await get(byId.get(id).file)).template);
+    assert.ok(tool.shaft.distanceTo(new THREE.Vector3(...shaft)) < 1e-9, `${id}: ${tool.shaft.toArray()}`);
+    assert.ok(Math.abs(tool.front.dot(tool.shaft)) < 1e-9 && Math.abs(tool.length - byId.get(id).size) < 0.01);
+    assert.ok(tool.tip.clone().sub(tool.butt).dot(tool.shaft) > tool.length * 0.7, id + ' strikes with its far end');
+  }
+});
+
+test('whatever is swung is held by its handle, keeps its own size and meets the wood', async () => {
+  const tools = ['axe', 'hammer', 'sledgehammer', 'broom', 'wrench', 'frying_pan', 'bottle', 'flashlight'];
+  for (const actorId of ['farmer', 'girl'])
+    for (const toolId of tools) {
+      const rig = await rigFor({ actorId, toolId });
+      try {
+        const placement = placeContactRig(rig, 'fit', { actorScale: 0.8 }),
+          metrics = contactMetrics(rig, placement),
+          hand = rig.grip.parent.getWorldPosition(new THREE.Vector3()),
+          length = byId.get(toolId).size;
+        assert.ok(placementPasses(metrics), `${actorId} with ${toolId}: ${JSON.stringify(metrics)}`);
+        assert.ok(Math.abs(rig.tool.getWorldScale(new THREE.Vector3()).x - 1) < 1e-6, toolId + ' keeps its size');
+        assert.ok(rig.tip.getWorldPosition(new THREE.Vector3()).distanceTo(hand) < length, toolId + ' is in the hand');
+      } finally {
+        rig.dispose();
+      }
+    }
+});
+
 test('real retargeted swings and the rigid tool attachment work on both skeleton conventions', async () => {
   for (const actorId of ['farmer', 'casual_woman', 'dancer']) {
     const rig = await rigFor({ actorId }),
       swing = sampleSwing(rig);
     const hand = rig.grip.parent;
-    assert.ok(hand?.isBone, 'axe is attached to a real hand bone');
+    assert.ok(hand?.isBone, 'the tool is attached to a real hand bone');
     const localPositions = [];
     for (const sample of swing) {
       assert.ok([...sample.tip.toArray(), ...sample.feet.flatMap(p => p.toArray())].every(Number.isFinite));

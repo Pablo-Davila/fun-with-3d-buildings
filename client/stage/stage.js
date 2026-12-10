@@ -69,7 +69,7 @@ export async function createStage(canvas) {
     inTurn: post.inTurn,
   });
   const subjects = new Map(); // by id; null while a model loads
-  const work = createMountedWork({ scene, subjects, compile: post.compile });
+  const work = createMountedWork({ scene, subjects, compile: post.compile, onBegin: () => cast.begin() });
   const cast = createCast({ scene, place, subjects, work, compile: post.compile });
   const control = createCameraControl(camera, canvas, { place, intro });
   const framing = createFraming({ camera, control, place, intro, subjects, work, cast });
@@ -101,8 +101,8 @@ export async function createStage(canvas) {
   };
 
   // `page` identifies what is shown ({ story, index }); the reader's view holds while it stays the same.
-  // preserveLayout: more of the scene shown, so everyone keeps their spot.
-  function apply(next, page = null, { preserveLayout = false } = {}) {
+  // preserveLayout: more of the scene shown, so everyone keeps their spot. intent: the fitted action to come.
+  function apply(next, page = null, { preserveLayout = false, intent = null } = {}) {
     // A saved page may name models the catalog no longer has; they are left out.
     plan = { ...next, subjects: next.subjects.filter(s => byId.has(s.id)) };
     const samePage = shown?.story === page?.story && shown?.index === page?.index;
@@ -116,8 +116,8 @@ export async function createStage(canvas) {
     targetLight = blendPresets(LIGHT_PRESETS, { [likeliest]: 1 });
     // With nobody staying, there is no layout to keep.
     const continues = preserveLayout && plan.subjects.some(s => subjects.has(s.id));
-    framing.direct(plan.camera, clock.getElapsed(), { fresh: !continues });
-    cast.show(plan, { samePage, preserveLayout: continues });
+    framing.begin(clock.getElapsed(), { fresh: !continues });
+    cast.show(plan, { samePage, preserveLayout: continues, intent });
   }
 
   // Eases the light, weather and effects toward the plan's. Behind a cover they change at once (`ease`).
@@ -157,7 +157,7 @@ export async function createStage(canvas) {
     const skyLight = lighting.aim({
       now,
       direction: plan?.lighting.direction ?? { front: 1 },
-      azimuth: goal.azimuth,
+      azimuth: goal.side,
       center,
       size: Math.max(8, castBox.getSize(new THREE.Vector3()).length()),
       focus: goal.main && work.boundsOf(goal.main),
@@ -264,7 +264,7 @@ export async function createStage(canvas) {
     cast.interact(dt);
     work.tick(dt);
     work.sync();
-    const castBox = framing.frame(time);
+    const castBox = framing.frame();
     const outdoors = drawWorld(dt, castBox, { gust, blowing });
     // The start screen's sky sits in front of the backdrop; the floating book casts no ground shadow.
     intro.update(dt, time, camera, view);
@@ -272,11 +272,11 @@ export async function createStage(canvas) {
 
     const sources = cast.update(dt, time);
     work.syncHeld();
-    cast.clearView(dt, { main: goal.main, shoulder: goal.shoulder, camera });
+    cast.clearView(dt, { main: goal.main, camera });
     cast.retire(dt, time);
     lighting.lightProps(sources);
     drawWeather(dt, sources, blowing);
-    framing.follow(dt, time, ease);
+    framing.follow(dt, time);
     drawPicture();
   }
   runFrames(renderer, drawFrame);
@@ -317,8 +317,9 @@ export async function createStage(canvas) {
     stanceOf: work.stanceOf,
     mountWork: work.mount,
     setWorkTick: work.setTick,
-    get workVisible() {
-      return work.visible;
+    bringToWork: work.bring,
+    get workReady() {
+      return work.ready;
     },
     setHolding: work.hold,
     releaseTool(id) {

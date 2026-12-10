@@ -47,7 +47,7 @@ function createScene() {
     finish() {},
     release() {},
   };
-  const work = createMountedWork({ scene, subjects, compile });
+  const work = createMountedWork({ scene, subjects, compile, onBegin: () => cast.begin() });
   const cast = createCast({ scene, place, subjects, work, compile });
   const framing = createFraming({ camera, control, place, intro: { active: false }, subjects, work, cast });
   Object.assign(framing.view, { width: 1280, height: 800, right: 0, bottom: 160 });
@@ -59,19 +59,19 @@ function createScene() {
     cast.interact(DT);
     work.tick(DT);
     work.sync();
-    framing.frame(time);
+    framing.frame();
     cast.update(DT, time);
     work.syncHeld();
     cast.clearView(DT, { ...framing.goal, camera });
     cast.retire(DT, time);
-    framing.follow(DT, time, DT);
+    framing.follow(DT, time);
     scene.updateMatrixWorld(true);
   }
   return {
     work,
     cast,
     async show(plan, page) {
-      framing.direct(plan.camera, time, { fresh: !page.samePage });
+      framing.begin(time, { fresh: !page.samePage });
       cast.show(plan, { samePage: false, preserveLayout: false, ...page });
       while (!cast.loaded) await new Promise(resolve => setTimeout(resolve, 5));
     },
@@ -100,14 +100,16 @@ async function playInteraction(text, { held } = {}) {
     plan = interpret(answers),
     { intent } = compileWorkPlan(plan, answers),
     scene = createScene();
-  await scene.show(plan, {});
+  await scene.show(plan, { intent });
   const before = scene.play(1);
   if (held) scene.work.hold({ [held]: intent.actorId });
   const rig = await prepareWork({ ...intent, stance: scene.work.stanceOf(intent) }, loadModel);
   let at = 0;
-  scene.work.setTick(dt => rig.pose((at = Math.min(rig.duration, at + dt))));
+  scene.work.setTick(dt => {
+    if (scene.work.bring()) rig.pose((at = Math.min(rig.duration, at + dt)));
+  });
   await scene.work.mount(rig, { hide: workParticipants(intent) });
-  const during = scene.play(2);
+  const during = scene.play(5);
   if (held) {
     scene.work.release(held);
     scene.cast.pin(held);

@@ -55,9 +55,10 @@ export function createSequenceState() {
         }
         return;
       }
-      if (work.status !== 'ready') return;
+      if (work.status !== 'ready' || i.profile === 'world') return;
       if (i.profile === 'support') seated.set(i.actorId, i.targetId);
       else if (i.actorId) seated.delete(i.actorId);
+      if (i.tool && scene?.subjects.some(p => p.id === i.tool)) items.set(i.tool, { holder: i.actorId });
       if (i.profile === 'grasp') items.set(i.targetId, { holder: i.actorId });
       if (i.profile === 'carry')
         items.set(i.targetId, i.destination ? { holder: null, support: i.destination } : { holder: i.actorId });

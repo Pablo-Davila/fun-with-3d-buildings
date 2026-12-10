@@ -1,6 +1,7 @@
-// Walking round standing objects. Not used for fitted rigs, passengers or boats; plants keep off travellers'
+// Walking round standing objects. Not used for passengers or boats; plants keep off travellers'
 // lanes by themselves (place.js).
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+const MARGIN = 0.12; // kept between a walker and what it passes
 export const bodyRadius = s => Math.max(0.1, Math.min(s.footprint.width, s.footprint.depth) / 2);
 // Where to stop: a clear place beside the target, not its centre.
 export function approachGoal(from, target, stop, obstacles, radius) {
@@ -28,9 +29,25 @@ export function navigationObstacles(subjects, id, target, ignore = new Set()) {
         s.footprint.height > 0.35,
     )
     .flatMap(([other, s]) =>
-      s.instances.map(i => ({ id: other, x: i.pivot.position.x, z: i.pivot.position.z, r: bodyRadius(s) })),
+      s.instances.flatMap(i => bodyCircles(s, i.pivot).map(circle => ({ id: other, ...circle }))),
     );
 }
+// The ground a body covers: a circle, or a row of them along a long one (a bench, a horse).
+function bodyCircles(s, { position: { x, z }, rotation }) {
+  const { width, depth } = s.footprint,
+    r = bodyRadius(s),
+    spare = s.instances.length > 1 ? 0 : Math.max(width, depth) / 2 - r,
+    n = Math.min(5, Math.ceil(spare / r)),
+    yaw = rotation.y + (width > depth ? Math.PI / 2 : 0);
+  return Array.from({ length: n + 1 }, (_, i) => {
+    const along = n && spare * ((2 * i) / n - 1);
+    return { x: x + Math.sin(yaw) * along, z: z + Math.cos(yaw) * along, r };
+  });
+}
+// Obstacles for one going to an exact spot. What it goes to act on stands right by that spot, so each keeps only
+// the room that leaves it free.
+export const clearOfSpot = (obstacles, to, radius) =>
+  obstacles.map(o => ({ ...o, r: Math.min(o.r, Math.max(0, distance(o, to) - 0.01) - radius - MARGIN) }));
 function clear(a, b, circles) {
   const dx = b.x - a.x,
     dz = b.z - a.z,
@@ -43,7 +60,7 @@ function clear(a, b, circles) {
 // The next point of a route round obstacles (a visibility graph of octagons), cached until something moves. A
 // clear path goes straight.
 export function routeWaypoint(from, goal, obstacles, radius, cache = {}) {
-  const circles = obstacles.map(o => ({ ...o, r: o.r + radius + 0.12 }));
+  const circles = obstacles.map(o => ({ ...o, r: o.r + radius + MARGIN }));
   let end = { ...goal };
   for (const o of circles)
     if (distance(end, o) < o.r) {

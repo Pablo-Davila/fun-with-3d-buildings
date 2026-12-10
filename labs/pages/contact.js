@@ -141,7 +141,7 @@ async function loadScenario() {
     const files = {
       farmer: byId.get(actorId).file,
       tree: targetDef.forms ? targetDef.forms[form].file : targetDef.file,
-      axe: byId.get('axe').file,
+      tool: byId.get('axe').file,
       animations: 'animations/humanoid_ual2.glb',
     };
     const assets = Object.fromEntries(
@@ -151,7 +151,7 @@ async function loadScenario() {
     currentScenario = scenario;
     for (const panel of panels) {
       clear(panel);
-      panel.rig = createContactRig(assets, { actorId, targetId, form });
+      panel.rig = createContactRig(assets, { actorId, targetId, toolId: 'axe', form });
       panel.obstacles = (scenario.obstacles ?? []).map(createObstacle);
       panel.scene.add(panel.rig.root, ...panel.obstacles);
     }

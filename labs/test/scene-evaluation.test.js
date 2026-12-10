@@ -69,13 +69,13 @@ test('gold bridge distinguishes state, work, support, pace and form inputs', () 
     ['person'],
   );
 });
-test('a valid action name cannot silently ignore an unsupported hand or tool parameter', () => {
+test('a valid action name cannot silently ignore an unsupported hand parameter, and the tool is whatever the case names', () => {
   const c = fixture('pickup-persist');
   c.beats[0].interactions[0].parameters.hand = 'left';
   assert.ok(missingAdapters(c.beats[0]).some(s => s.includes('hand=left')));
   const strike = fixture('chop-fall-persist');
-  strike.objects.find(o => o.id === 'axe').asset = 'apple';
-  assert.ok(missingAdapters(strike.beats[0], strike.objects).includes('chop.tool:only_axe'));
+  strike.objects.find(o => o.id === 'axe').asset = 'hammer';
+  assert.deepEqual(missingAdapters(strike.beats[0], strike.objects), []);
 });
 test('missing adapters do not load assets or receive fabricated success checks', async () => {
   const c = fixture('fridge-story');

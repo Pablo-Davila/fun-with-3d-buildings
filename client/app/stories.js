@@ -3,13 +3,25 @@
  * work, beats }] }. A page keeps its plan, so showing it again needs no Jev request. A page of several
  * moments also keeps beats: [{ text, plan, work }], and its plan is the last one's.
  */
+import { upgradeWork } from '../../shared/work-plan.js';
 
 const KEY = 'jev-and-3d.stories';
+
+// A saved page with its actions in the current shape.
+const upgradePage = page => ({
+  ...page,
+  ...(page.work ? { work: upgradeWork(page.work) } : {}),
+  ...(Array.isArray(page.beats)
+    ? { beats: page.beats.map(b => (b?.work ? { ...b, work: upgradeWork(b.work) } : b)) }
+    : {}),
+});
 
 export function loadStories() {
   try {
     const stories = JSON.parse(localStorage.getItem(KEY));
-    return Array.isArray(stories) ? stories.filter(s => s?.id && Array.isArray(s.pages)) : [];
+    return Array.isArray(stories)
+      ? stories.filter(s => s?.id && Array.isArray(s.pages)).map(s => ({ ...s, pages: s.pages.map(upgradePage) }))
+      : [];
   } catch {
     return [];
   }

@@ -39,27 +39,9 @@ export const LIGHT_PRESETS = {
   sunset: light(0xffffff, 2.8, 1.05, 1, 5, 1.5, 0.8, 0xf2e2d4),
   dark: light(0x8aa4ff, 0.35, 0.75, 0.3, -20, 1, 0.5, 0x8592a6),
 };
-// Camera shots. Each frames the box of the whole cast, or of its main subject (`main`).
-//   fill       share of the visible picture the box fills (its height or width, whichever is larger)
-//   elevation  degrees above the point aimed at
-//   aim        that point, as a share of the way up the box
-//   least      a cast shot comes closer if the main subject would fill less than this
-//   floor      lowest camera height above the ground, metres (default SHOT_FLOOR)
-export const SHOT_FLOOR = 1;
-export const SHOT_PRESETS = {
-  wide: { fill: 0.24, least: 0.15, elevation: 12, aim: 0.7 },
-  medium: { fill: 0.31, least: 0.27, elevation: 9, aim: 0.75 },
-  close: { fill: 0.42, main: true, elevation: 6, aim: 0.7 },
-  extreme_close: { fill: 0.85, main: true, elevation: 3, aim: 0.95 },
-  low: { fill: 0.35, least: 0.27, elevation: -2, aim: 0.75, floor: 0.25 },
-  high: { fill: 0.26, least: 0.13, elevation: 50, aim: 0.6 },
-  ground: { fill: 0.38, least: 0.17, elevation: 1, aim: 0.15, floor: 0.1 },
-};
 // @pmndrs/sky's sunlight at a high sun and its default exposure, in three.js light units: keyIntensity is
 // relative to it.
 export const SUN_LUX = 35;
-// Lens score 0–4 → vertical field of view in degrees.
-export const LENS_FOV = [70, 52, 38, 24, 15];
 // Subjects' light colours.
 export const SUBJECT_LIGHT_COLORS = {
   fire: 0xff8a3a,

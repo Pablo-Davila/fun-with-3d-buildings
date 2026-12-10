@@ -14,7 +14,7 @@
  *   a subject's details         while it is on stage or just cast
  *   the place's land            when the place changes
  */
-import { settings, subjects, byId, CATEGORIES, UNSTATED, CONTACT_RIGS } from './catalog/index.js';
+import { settings, subjects, byId, CATEGORIES, UNSTATED, CONTACT_RIGS, gaitsOf } from './catalog/index.js';
 import { assetStateQuestions } from './asset-state.js';
 
 const noul = (instructions, criteria) => ({ type: 'noul', instructions, ...(criteria && { criteria }) });
@@ -32,7 +32,7 @@ export const STATE_TASK =
   'When asked whether the scene includes a model, answer no if it is absent, removed, negated, only a metaphor, or a different kind of thing was asked for. ' +
   "Models are cast only for who and what the page is about: characters, and things they use or touch or that the text singles out. Whatever only makes up the place (a forest's trees, plants on the ground, rocks, the sea) is scenery, drawn from the questions about the place: answer no for it in cast and presence questions. " +
   'Words about how the scene is filmed (the camera, lens, shot, angle, zoom) describe the view, not an object in the scene. ' +
-  'For the camera, lighting, atmosphere and scenery of the place, choose what a film director would to make this moment look its best and most lively: infer from the tone, setting and action, and follow the text wherever it states them. ' +
+  'For the lighting, atmosphere and scenery of the place, choose what a film director would to make this moment look its best and most lively: infer from the tone, setting and action, and follow the text wherever it states them. ' +
   'Everything chosen must be believable for this place, time of day and weather; a good director adds atmosphere, not clutter. ' +
   'When the text does not state the place, time or weather, infer the most likely ones from who is there and what they are doing, and fill the scene in as that place would look (weather, particles, things in the sky), keeping only what is believable there. ' +
   'How far an action sends an object is separate from how near or far that object stands in the picture. ' +
@@ -70,34 +70,6 @@ export const LIGHT_DIRECTIONS = {
   side: 'From one side: shape and long shadows',
   back: 'From behind: glowing outlines and silhouettes',
   top: 'From straight overhead: harsh midday light',
-};
-// Off: Jev isn't asked about the camera, and camera answers saved in a plan are ignored. The stage keeps one
-// plain framing of the whole cast, from the side that shows it best (viewpoint.js).
-export const CAMERA_DIRECTED = false;
-export const SHOTS = {
-  wide: 'Wide shot showing the whole scene with space around it',
-  medium: 'Medium shot of the subjects',
-  close: 'Close-up on the main subject',
-  extreme_close: 'Extreme close-up on a face or small detail',
-  low: 'Low angle looking up, making the subjects grand or threatening',
-  high: "High angle or bird's-eye view looking down, making them small or showing the layout",
-  ground: 'At ground level, as a small creature would see it',
-};
-export const CAMERA_SIDES = {
-  front: 'From the front',
-  left: 'From the left side',
-  right: 'From the right side',
-  behind: 'From behind the subjects',
-  over_shoulder: "Over one character's shoulder, looking at another",
-};
-export const CAMERA_MOVES = {
-  still: 'Still: most moments, unless one below clearly fits',
-  follow: 'Follows a moving character: chases, journeys',
-  push_in: 'Slowly pushes in: tension, emotion, discovery',
-  pull_back: 'Slowly pulls back to reveal the scene: endings, scale, loneliness',
-  orbit: 'Circles around the scene: celebration, wonder',
-  pan: 'Pans slowly across the scene: calm, establishing a place',
-  handheld: 'Shaky and handheld: chaos, panic, action',
 };
 // Each its own yes/no, asking what is happening, not what would look good.
 export const PRECIPITATION = { rain: 'Is it raining?', snow: 'Is it snowing?', hail: 'Is it hailing?' };
@@ -192,26 +164,6 @@ const SIZES = [
 ];
 const PACES = ['Very slow, sluggish', 'Slow and relaxed', 'Normal speed', 'Fast and energetic', 'Very fast, frantic'];
 
-// The camera's own questions, asked only when CAMERA_DIRECTED.
-const cameraQuestions = () => ({
-  'scene.camera.shot': choice(
-    'Which shot best tells this moment? Choose the most dramatic one: when something is powerful, huge, fast or dangerous (a storm, a giant, a chase), film it from low. Go wide only when the place itself has much to show (a forest, mountains, a beach, snowy land, a town); in an open, empty place frame the subjects closer.',
-    SHOTS,
-  ),
-  'scene.camera.side': choice('From which side would a director film this moment?', CAMERA_SIDES),
-  'scene.camera.lens': score('Which lens suits this moment?', [
-    'Very wide angle, distorted',
-    'Wide angle',
-    'Normal lens',
-    'Zoomed in, telephoto',
-    'Strongly zoomed in, flattened',
-  ]),
-  'scene.camera.move': choice(
-    'How does the camera move? Keep it still unless the moment needs movement.',
-    CAMERA_MOVES,
-  ),
-});
-
 // Asked on every request.
 export function sceneQuestions() {
   return {
@@ -224,7 +176,6 @@ export function sceneQuestions() {
     'scene.lighting.spotlight': noul(
       'Should a theatre-style spotlight pick out the main subject, with the rest darker? Only for a stage, a show or a dramatic reveal; sunlight, moonlight and lamps are not spotlights.',
     ),
-    ...(CAMERA_DIRECTED && cameraQuestions()),
     'scene.look.glow': score('How much should lights and bright things glow?', [
       'No glow',
       'Subtle',
@@ -332,7 +283,7 @@ export function stepQuestions({ pageStart, sceneBreak, before, onStage }) {
       'Compared with world.setting, does ONLY this step request a different physical location? A new named setting counts even without a travel verb. A new beach, city, room or forest means yes. Weather, time, camera, a new object, or movement within the current place means no. Earlier story locations are context, not current locations.',
     ),
     'sequence.environment': noul(
-      'Does this current step explicitly change the existing background, weather, lighting, camera or atmospheric particles (petals, fireflies, sparkles)? A participant action alone means no.',
+      'Does this current step explicitly change the existing background, weather, lighting or atmospheric particles (petals, fireflies, sparkles)? A participant action alone means no.',
     ),
     'sequence.lighting': noul(
       'Does ONLY this step explicitly change time of day, sky lighting, light direction or a light source? Adding fireflies, petals or another object alone does not change the established time or lighting.',
@@ -347,11 +298,6 @@ export function stepQuestions({ pageStart, sceneBreak, before, onStage }) {
         ),
       ]),
     ),
-    ...(CAMERA_DIRECTED && {
-      'sequence.camera': noul(
-        'Does ONLY this step explicitly request a different camera position, angle, lens or camera movement? Character actions, introductions, scenery and weather alone mean no.',
-      ),
-    }),
     ...Object.fromEntries(before.map(id => ['sequence.keep.' + id, noul(keep(id))])),
     ...Object.fromEntries(
       onStage.map(id => [
@@ -580,7 +526,7 @@ export function workQuestions(subject, cast = subjects.map(s => s.id)) {
       stop: 'Explicitly stop the current action',
       stand: 'Stop sitting and stand up',
       put_down: 'Put down the tool currently held',
-      chop: 'Chop a tree with an axe',
+      chop: 'Chop or strike a tree with something in hand',
       pick_up: 'Pick up an object and keep holding it',
       sit: 'Sit on a seat',
       carry: 'Carry an object to a place the text names, or keep holding it',
@@ -597,18 +543,22 @@ export function workQuestions(subject, cast = subjects.map(s => s.id)) {
   );
   const others = cast.filter(c => c !== id && byId.has(c));
   const named = Object.fromEntries(others.map(c => [c, labelOf(c)]));
+  const inHand = others.filter(
+    c => byId.get(c).category.startsWith('objects/') && !byId.get(c).category.startsWith('objects/furniture/'),
+  );
   q[id + '.holding'] = choice(
     `Which object is in ${name}'s hand NOW in the current step? If page explicitly says holding an object, choose it even when world.holding is empty: an empty world is unknown, not a denial. Otherwise keep achieved world.holding. Do not choose an item only approached or held by someone else.`,
     {
       none: 'No held object',
-      ...Object.fromEntries(
-        others
-          .filter(
-            c => byId.get(c).category.startsWith('objects/') && !byId.get(c).category.startsWith('objects/furniture/'),
-          )
-          .map(c => [c, labelOf(c)]),
-      ),
+      ...Object.fromEntries(inHand.map(c => [c, labelOf(c)])),
     },
+  );
+  // What the page has, or any of the catalog's tools when the text names none.
+  q[id + '.work_tool'] = choice(
+    `If ${name} does it with something in hand, with what? What the text says they use or hold; otherwise what someone would most likely use for it.`,
+    Object.fromEntries(
+      [...new Set([...inHand, ...membersOf('objects/tools').map(s => s.id)])].map(c => [c, labelOf(c)]),
+    ),
   );
   const surfaces = Object.fromEntries(others.map(c => [c, 'On the ' + labelOf(c)]));
   q[id + '.work_target'] = choice(
@@ -707,7 +657,7 @@ export function movementQuestions(subject, cast = subjects.map(s => s.id)) {
     q = {};
   if (subject.travel === 'line' && Object.values(subject.clips ?? {}).some(c => c.speed > 0)) {
     q[id + '.interaction'] = choice(
-      `What is the current movement instruction for ${name}? Walking or running to, toward or up to a named object is approach: go to it, then stop. The motion questions choose the speed. Following a moving target is follow. Use none if absent, negated or later cancelled.`,
+      `What is the current movement instruction for ${name}? Walking or running to, toward or up to a named object is approach: go to it, then stop. Following a moving target is follow. Use none if absent, negated or later cancelled.`,
       {
         none: 'No approach or follow instruction',
         approach: 'Walk up to another object, then stop beside it',
@@ -718,6 +668,12 @@ export function movementQuestions(subject, cast = subjects.map(s => s.id)) {
       none: 'No target',
       ...Object.fromEntries(subjects.filter(s => s.id !== id && cast.includes(s.id)).map(s => [s.id, s.label])),
     });
+    const gaits = gaitsOf(subject);
+    if (gaits.length > 1)
+      q[id + '.gait'] = choice(
+        `When ${name} goes over to someone or something in this step, to meet it or to act on it, how do they get there? Walking unless the text or the moment calls for another.`,
+        Object.fromEntries(gaits.map(clip => [clip, subject.clips[clip].describe])),
+      );
   }
   return q;
 }

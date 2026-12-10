@@ -187,7 +187,7 @@ test('interpret blends distributions into continuous targets', () => {
   assert.equal(plan.wind, 0.5);
   assert.equal(plan.precipitation.rain, 1, 'a likely rain falls in full');
   assert.equal(plan.precipitation.snow, 0, 'a slight chance of snow shows no flakes');
-  assert.equal(plan.camera.side.front, 1, 'unanswered choices fall back to their default');
+  assert.equal(plan.lighting.direction.front, 1, 'unanswered choices fall back to their default');
   const fox = plan.subjects[0];
   assert.equal(fox.count, 2);
   assert.ok(Math.abs(fox.side.value - -0.5 / 0.75) < 1e-9 && Math.abs(fox.side.weight - 0.75) < 1e-9);

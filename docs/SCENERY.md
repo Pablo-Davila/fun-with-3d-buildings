@@ -39,12 +39,7 @@ Each question's key is `scene.<section>.<control>`. They are written in [shared/
 
 ## Camera
 
-`camera.main` (the main subject) is asked when two or more subjects are cast. The other camera questions are **turned off** (`CAMERA_DIRECTED` in `shared/questions.js`), and the camera keeps a plain medium shot from the side that shows the cast best ([how](HOW-IT-WORKS.md#who-stands-where-and-which-way-they-face)):
-
-- `camera.shot`: wide, medium, close, extreme close, low, high, ground
-- `camera.side`: front, left, right, behind, over the shoulder
-- `camera.lens`: wide angle to telephoto
-- `camera.move`: still, follow, push in, pull back, orbit, pan, handheld
+`camera.main` (the main subject) is asked when two or more subjects are cast. Jev is asked nothing else about the camera: it keeps one medium shot, from the side that shows the cast best ([how](HOW-IT-WORKS.md#who-stands-where-and-which-way-they-face)).
 
 ## Not built yet
 

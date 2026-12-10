@@ -148,6 +148,14 @@ export const subjects = [animals, people, plants, vehicles, objects].flatMap(mod
   ),
 );
 
+// The clips a model can go somewhere with, and the one it stands still in.
+export const gaitsOf = def => Object.keys(def.clips ?? {}).filter(c => def.clips[c].speed > 0 && !def.clips[c].once);
+export const idleOf = def =>
+  Object.keys(def.clips ?? {}).find(c => {
+    const { speed, once, describe } = def.clips[c];
+    return !speed && !once && /standing|idle|still/i.test(describe);
+  });
+
 // The file of a subject's form (its first form when none or an unknown one is named).
 export const fileOf = (def, form) => (def.forms ? (def.forms[form] ?? Object.values(def.forms)[0]).file : def.file);
 

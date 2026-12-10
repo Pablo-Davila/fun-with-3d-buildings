@@ -1,12 +1,43 @@
-import { navigationObstacles, routeWaypoint, bodyRadius, approachGoal } from './navigation.js';
-// Targeted ground movement. Read all rendered positions before moving anything,
-// so following does not depend on the order models finished loading.
+import { gaitsOf, idleOf } from '../../shared/catalog/index.js';
+import { navigationObstacles, routeWaypoint, bodyRadius, approachGoal, clearOfSpot } from './navigation.js';
+/*
+ * Targeted ground movement: up to another subject or after it (plan.interaction), or to an exact spot and
+ * direction (subject.errand, { x, z, yaw }), as before an action. Jev's gait and pace say how they go. Reads all
+ * rendered positions before moving anything, so following does not depend on the order models finished loading.
+ */
+// How much of a turn is made in `dt`, and how fast one goes: slower at the end, and not before it faces the way.
+const turnShare = dt => 1 - Math.exp(-8 * dt);
+const paceToward = (maximum, left, turn) =>
+  maximum * Math.min(1, Math.max(0.3, left / 0.6)) * Math.max(0, Math.cos(turn));
 const angle = delta => Math.atan2(Math.sin(delta), Math.cos(delta));
 const position = subject => subject.instances[0]?.pivot.position ?? subject.home;
 const radius = subject => Math.hypot(subject.footprint.width, subject.footprint.depth) / 2;
 
 // How far apart their middles are once one has walked up to the other.
 export const meetingDistance = (subject, target) => radius(subject) + radius(target) + 0.25;
+
+// Within this of its spot (metres, radians), an errand is done. One that can't get nearer for STUCK seconds (moving
+// slower than CRAWL, metres a second) is done where it is.
+const THERE = 0.03,
+  TURNED = 0.05,
+  STUCK = 1.5,
+  CRAWL = 0.05;
+
+// Whether a subject can go somewhere by itself: not a thing, one on a loop in the air, or one something carries.
+export const canGo = s =>
+  s.def.travel === 'line' &&
+  !s.def.bob &&
+  !s.aboard &&
+  !s.passenger &&
+  gaitsOf(s.def).length > 0 &&
+  Boolean(idleOf(s.def));
+
+// The clip they go with: Jev's gait, or in plans from before it was asked, the motion if it goes anywhere, else the
+// model's ordinary one (listed first).
+function gaitOf({ def, plan }) {
+  const gaits = gaitsOf(def);
+  return gaits.find(clip => clip === plan.gait) ?? gaits.find(clip => plan.clips[clip] > 0.5) ?? gaits[0];
+}
 
 export function updateInteractions(subjects, dt, stage) {
   const live = new Map([...subjects].filter(([, s]) => s && !s.leaving));
@@ -20,7 +51,8 @@ export function updateInteractions(subjects, dt, stage) {
   );
   dt = Math.max(0, Math.min(dt, 0.1));
   for (const [id, subject] of live) {
-    const relation = subject.plan.interaction,
+    const { errand } = subject,
+      relation = errand ? { kind: 'errand' } : subject.plan.interaction,
       p = positions.get(id);
     if (!relation) {
       if (subject.interaction) {
@@ -32,24 +64,39 @@ export function updateInteractions(subjects, dt, stage) {
       }
       continue;
     }
-    if (!subject.interaction && !live.has(relation.target)) continue; // it starts once the other has loaded
+    if (!errand && !subject.interaction && !live.has(relation.target)) continue; // it starts once the other has loaded
     if (subject.interaction?.kind !== relation.kind || subject.interaction?.target !== relation.target)
       subject.interaction = { ...relation, arrived: false, moving: false };
     const control = subject.interaction,
       target = live.get(relation.target),
       q = positions.get(relation.target);
-    const clips = Object.entries(subject.def.clips);
-    const moving = clips.filter(([, spec]) => spec.speed > 0 && !spec.once);
-    const walk = moving.reduce((best, clip) => (!best || clip[1].speed < best[1].speed ? clip : best), null);
-    // Respect a clearly requested running clip; otherwise use the existing walk.
-    const requested = moving.find(([name]) => subject.plan.clips[name] > 0.5);
-    const motion = requested ?? walk;
-    const idle = clips.find(([, spec]) => !spec.speed && !spec.once && /standing|idle|still/i.test(spec.describe));
+    const gait = gaitOf(subject),
+      idle = idleOf(subject.def),
+      maximum = gait ? subject.def.clips[gait].speed * subject.plan.pace * subject.plan.scale : 0;
     let yaw = subject.state.yaw,
       speed = 0,
       x = p.x,
       z = p.z;
-    if (q && target && motion && idle) {
+    if (errand && gait && idle) {
+      const radius = bodyRadius(subject),
+        error = Math.hypot(errand.x - p.x, errand.z - p.z);
+      control.moving = error > THERE;
+      let heading = errand.yaw;
+      if (control.moving) {
+        const obstacles = clearOfSpot(navigationObstacles(live, id, null, stage.navigationIgnore), errand, radius),
+          to = routeWaypoint(p, errand, obstacles, radius, (control.route ??= {})),
+          way = Math.hypot(to.x - p.x, to.z - p.z);
+        if (way > 1e-6) heading = Math.atan2(to.x - p.x, to.z - p.z);
+        speed = paceToward(maximum, error, angle(heading - yaw));
+        const step = Math.min(way, speed * dt) / (way || 1);
+        x += (to.x - p.x) * step;
+        z += (to.z - p.z) * step;
+      }
+      const left = Math.abs(angle(heading - yaw));
+      yaw += angle(heading - yaw) * turnShare(dt);
+      control.stuck = control.moving && speed < CRAWL && left < TURNED ? (control.stuck ?? 0) + dt : 0;
+      control.arrived = control.stuck > STUCK || (!control.moving && left < TURNED);
+    } else if (q && target && gait && idle) {
       const dx = q.x - p.x,
         dz = q.z - p.z,
         distance = Math.hypot(dx, dz);
@@ -110,18 +157,16 @@ export function updateInteractions(subjects, dt, stage) {
       const length = Math.hypot(mx, mz);
       const desiredYaw =
         !control.moving && distance > 1e-6 ? Math.atan2(dx, dz) : length > 1e-6 ? Math.atan2(mx, mz) : yaw;
-      yaw += angle(desiredYaw - yaw) * (1 - Math.exp(-8 * dt));
+      yaw += angle(desiredYaw - yaw) * turnShare(dt);
       if (control.moving) {
-        const maximum = motion[1].speed * subject.plan.pace * subject.plan.scale;
-        speed = maximum * Math.min(1, error / 0.6) * Math.max(0, Math.cos(angle(desiredYaw - yaw)));
+        speed = paceToward(maximum, error, angle(desiredYaw - yaw));
         const step = Math.min(error, speed * dt, length);
         x += (length > 1e-6 ? mx / length : Math.sin(yaw)) * step;
         z += (length > 1e-6 ? mz / length : Math.cos(yaw)) * step;
       }
     }
-    const maximum = motion ? motion[1].speed * subject.plan.pace * subject.plan.scale : 0;
     const weight = maximum > 0 ? speed / maximum : 0;
-    Object.assign(control, { x, z, yaw, clips: idle && motion ? { [idle[0]]: 1 - weight, [motion[0]]: weight } : {} });
+    Object.assign(control, { x, z, yaw, clips: idle && gait ? { [idle]: 1 - weight, [gait]: weight } : {} });
     subject.home.set(x, 0, z);
     subject.heading = yaw;
   }

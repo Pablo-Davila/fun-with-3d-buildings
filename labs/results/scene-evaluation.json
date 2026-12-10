@@ -922,7 +922,7 @@
           "checks": [
             {
               "kind": "phase",
-              "equals": "completed"
+              "equals": "idle"
             },
             {
               "kind": "field",
@@ -1536,7 +1536,7 @@
           "checks": [
             {
               "kind": "phase",
-              "equals": "completed"
+              "equals": "idle"
             },
             {
               "kind": "field",
@@ -1552,7 +1552,7 @@
             }
           ],
           "settleS": 2.4,
-          "expectPlanner": "ready"
+          "expectPlanner": "none"
         }
       ],
       "mode": "negative"
@@ -2821,7 +2821,7 @@
           "planner": "ready",
           "resolvedPlan": {
             "status": "ready",
-            "key": "{\"action\":\"chop\",\"profile\":\"strike\",\"actorId\":\"farmer\",\"targetId\":\"oak_tree\",\"actorScale\":1,\"targetScale\":1,\"form\":\"summer\"}",
+            "key": "{\"action\":\"chop\",\"profile\":\"strike\",\"actorId\":\"farmer\",\"targetId\":\"oak_tree\",\"actorScale\":1,\"targetScale\":1,\"form\":\"summer\",\"tool\":\"axe\"}",
             "intent": {
               "action": "chop",
               "profile": "strike",
@@ -2829,7 +2829,8 @@
               "targetId": "oak_tree",
               "actorScale": 1,
               "targetScale": 1,
-              "form": "summer"
+              "form": "summer",
+              "tool": "axe"
             },
             "pace": 1
           },
@@ -2893,7 +2894,7 @@
             "holding": null,
             "geometry": {
               "status": "pass",
-              "gapM": 8.741904837807691e-16,
+              "gapM": 8.015548823677527e-16,
               "cycleDepthM": 0,
               "groundErrorM": null,
               "attachmentDriftM": null,
@@ -2961,7 +2962,7 @@
               },
               "tree": {
                 "rendered": true,
-                "scale": 1.0000000000000002,
+                "scale": 1,
                 "form": "summer",
                 "posture": "fallen"
               },
@@ -2972,7 +2973,7 @@
             "holding": null,
             "geometry": {
               "status": "pass",
-              "gapM": 8.741904837807691e-16,
+              "gapM": 8.015548823677527e-16,
               "cycleDepthM": 0,
               "groundErrorM": null,
               "attachmentDriftM": null,
@@ -3034,7 +3035,7 @@
               },
               "tree": {
                 "rendered": true,
-                "scale": 1.0000000000000002,
+                "scale": 1,
                 "form": "summer",
                 "posture": "fallen"
               },
@@ -3045,7 +3046,7 @@
             "holding": null,
             "geometry": {
               "status": "pass",
-              "gapM": 8.741904837807691e-16,
+              "gapM": 8.015548823677527e-16,
               "cycleDepthM": 0,
               "groundErrorM": null,
               "attachmentDriftM": null,
@@ -3244,6 +3245,10 @@
                 "scale": 1,
                 "form": "summer",
                 "posture": "fallen"
+              },
+              "axe": {
+                "rendered": true,
+                "scale": 1
               }
             },
             "holding": null,
@@ -3309,6 +3314,10 @@
                 "scale": 1,
                 "form": "summer",
                 "posture": "standing"
+              },
+              "axe": {
+                "rendered": true,
+                "scale": 1
               }
             },
             "holding": null,
@@ -3339,7 +3348,7 @@
           "planner": "ready",
           "resolvedPlan": {
             "status": "ready",
-            "key": "{\"action\":\"chop\",\"profile\":\"strike\",\"actorId\":\"farmer\",\"targetId\":\"oak_tree\",\"actorScale\":1,\"targetScale\":1,\"form\":\"autumn\"}",
+            "key": "{\"action\":\"chop\",\"profile\":\"strike\",\"actorId\":\"farmer\",\"targetId\":\"oak_tree\",\"actorScale\":1,\"targetScale\":1,\"form\":\"autumn\",\"tool\":\"axe\"}",
             "intent": {
               "action": "chop",
               "profile": "strike",
@@ -3347,7 +3356,8 @@
               "targetId": "oak_tree",
               "actorScale": 1,
               "targetScale": 1,
-              "form": "autumn"
+              "form": "autumn",
+              "tool": "axe"
             },
             "pace": 1
           },
@@ -3391,8 +3401,8 @@
             "holding": null,
             "geometry": {
               "status": "pass",
-              "gapM": 7.23381899483381e-16,
-              "cycleDepthM": 0,
+              "gapM": 4.2489394844777044e-16,
+              "cycleDepthM": 2.220446049250313e-16,
               "groundErrorM": null,
               "attachmentDriftM": null,
               "eventPhase": 0.275,
@@ -3466,8 +3476,8 @@
             "holding": null,
             "geometry": {
               "status": "pass",
-              "gapM": 7.23381899483381e-16,
-              "cycleDepthM": 0,
+              "gapM": 4.2489394844777044e-16,
+              "cycleDepthM": 2.220446049250313e-16,
               "groundErrorM": null,
               "attachmentDriftM": null,
               "eventPhase": 0.275,
@@ -3496,14 +3506,15 @@
           "planner": "ready",
           "resolvedPlan": {
             "status": "ready",
-            "key": "{\"action\":\"chop\",\"profile\":\"strike\",\"actorId\":\"dancer\",\"targetId\":\"birch_tree\",\"actorScale\":1,\"targetScale\":1.3}",
+            "key": "{\"action\":\"chop\",\"profile\":\"strike\",\"actorId\":\"dancer\",\"targetId\":\"birch_tree\",\"actorScale\":1,\"targetScale\":1.3,\"tool\":\"axe\"}",
             "intent": {
               "action": "chop",
               "profile": "strike",
               "actorId": "dancer",
               "targetId": "birch_tree",
               "actorScale": 1,
-              "targetScale": 1.3
+              "targetScale": 1.3,
+              "tool": "axe"
             },
             "pace": 1
           },
@@ -3552,8 +3563,8 @@
             "holding": null,
             "geometry": {
               "status": "pass",
-              "gapM": 2.3055512673781017e-16,
-              "cycleDepthM": 3.164135620181696e-15,
+              "gapM": 3.925231146709438e-17,
+              "cycleDepthM": 0,
               "groundErrorM": null,
               "attachmentDriftM": null,
               "eventPhase": 0.16666666666666669,
@@ -3617,8 +3628,8 @@
             "holding": null,
             "geometry": {
               "status": "pass",
-              "gapM": 2.3055512673781017e-16,
-              "cycleDepthM": 3.164135620181696e-15,
+              "gapM": 3.925231146709438e-17,
+              "cycleDepthM": 0,
               "groundErrorM": null,
               "attachmentDriftM": null,
               "eventPhase": 0.16666666666666669,
@@ -3647,7 +3658,7 @@
           "planner": "ready",
           "resolvedPlan": {
             "status": "ready",
-            "key": "{\"action\":\"chop\",\"profile\":\"strike\",\"actorId\":\"farmer\",\"targetId\":\"oak_tree\",\"actorScale\":1,\"targetScale\":1,\"form\":\"summer\"}",
+            "key": "{\"action\":\"chop\",\"profile\":\"strike\",\"actorId\":\"farmer\",\"targetId\":\"oak_tree\",\"actorScale\":1,\"targetScale\":1,\"form\":\"summer\",\"tool\":\"axe\"}",
             "intent": {
               "action": "chop",
               "profile": "strike",
@@ -3655,7 +3666,8 @@
               "targetId": "oak_tree",
               "actorScale": 1,
               "targetScale": 1,
-              "form": "summer"
+              "form": "summer",
+              "tool": "axe"
             },
             "pace": 0.7
           },
@@ -3697,7 +3709,7 @@
             "holding": null,
             "geometry": {
               "status": "pass",
-              "gapM": 8.741904837807691e-16,
+              "gapM": 8.015548823677527e-16,
               "cycleDepthM": 0,
               "groundErrorM": null,
               "attachmentDriftM": null,
@@ -3717,7 +3729,7 @@
           "planner": "ready",
           "resolvedPlan": {
             "status": "ready",
-            "key": "{\"action\":\"chop\",\"profile\":\"strike\",\"actorId\":\"farmer\",\"targetId\":\"oak_tree\",\"actorScale\":1,\"targetScale\":1,\"form\":\"summer\"}",
+            "key": "{\"action\":\"chop\",\"profile\":\"strike\",\"actorId\":\"farmer\",\"targetId\":\"oak_tree\",\"actorScale\":1,\"targetScale\":1,\"form\":\"summer\",\"tool\":\"axe\"}",
             "intent": {
               "action": "chop",
               "profile": "strike",
@@ -3725,7 +3737,8 @@
               "targetId": "oak_tree",
               "actorScale": 1,
               "targetScale": 1,
-              "form": "summer"
+              "form": "summer",
+              "tool": "axe"
             },
             "pace": 1.6
           },
@@ -3779,7 +3792,7 @@
             "holding": null,
             "geometry": {
               "status": "pass",
-              "gapM": 8.741904837807691e-16,
+              "gapM": 8.015548823677527e-16,
               "cycleDepthM": 0,
               "groundErrorM": null,
               "attachmentDriftM": null,
@@ -3809,7 +3822,7 @@
           "planner": "ready",
           "resolvedPlan": {
             "status": "ready",
-            "key": "{\"action\":\"chop\",\"profile\":\"strike\",\"actorId\":\"farmer\",\"targetId\":\"oak_tree\",\"actorScale\":1,\"targetScale\":1,\"form\":\"summer\"}",
+            "key": "{\"action\":\"chop\",\"profile\":\"strike\",\"actorId\":\"farmer\",\"targetId\":\"oak_tree\",\"actorScale\":1,\"targetScale\":1,\"form\":\"summer\",\"tool\":\"axe\"}",
             "intent": {
               "action": "chop",
               "profile": "strike",
@@ -3817,7 +3830,8 @@
               "targetId": "oak_tree",
               "actorScale": 1,
               "targetScale": 1,
-              "form": "summer"
+              "form": "summer",
+              "tool": "axe"
             },
             "pace": 1
           },
@@ -3859,7 +3873,7 @@
             "holding": null,
             "geometry": {
               "status": "pass",
-              "gapM": 8.741904837807691e-16,
+              "gapM": 8.015548823677527e-16,
               "cycleDepthM": 0,
               "groundErrorM": null,
               "attachmentDriftM": null,
@@ -3876,29 +3890,18 @@
         {
           "beatId": "stop",
           "text": "The farmer no longer chops the oak tree.",
-          "planner": "ready",
+          "planner": "none",
           "resolvedPlan": {
-            "status": "ready",
-            "key": "{\"action\":\"tree_state\",\"profile\":\"world\",\"targetId\":\"oak_tree\",\"targetScale\":1,\"form\":\"summer\",\"actorId\":\"farmer\",\"actorScale\":1}",
-            "intent": {
-              "action": "tree_state",
-              "profile": "world",
-              "targetId": "oak_tree",
-              "targetScale": 1,
-              "form": "summer",
-              "actorId": "farmer",
-              "actorScale": 1
-            },
-            "pace": 1,
-            "worldState": "standing"
+            "status": "none",
+            "reason": "No supported current object interaction was requested."
           },
           "execution": "pass",
           "semantic": "unmeasured",
           "checks": [
             {
               "kind": "phase",
-              "equals": "completed",
-              "actual": "completed",
+              "equals": "idle",
+              "actual": "idle",
               "pass": true
             },
             {
@@ -3925,7 +3928,7 @@
             }
           ],
           "actual": {
-            "phase": "completed",
+            "phase": "idle",
             "preparations": 1,
             "objects": {
               "person": {
@@ -3940,20 +3943,13 @@
                 "posture": "standing"
               },
               "axe": {
-                "rendered": true
+                "rendered": true,
+                "scale": 1
               }
             },
             "holding": null,
-            "geometry": {
-              "status": "pass",
-              "gapM": 8.741904837807691e-16,
-              "cycleDepthM": 0,
-              "groundErrorM": null,
-              "attachmentDriftM": null,
-              "eventPhase": 0.275,
-              "scope": "Strike placement and penetration proxies only."
-            },
-            "pace": 1.0000000000000009,
+            "geometry": null,
+            "pace": null,
             "replayedFall": false
           },
           "goalAchieved": true,
@@ -3976,7 +3972,7 @@
           "planner": "ready",
           "resolvedPlan": {
             "status": "ready",
-            "key": "{\"action\":\"chop\",\"profile\":\"strike\",\"actorId\":\"farmer\",\"targetId\":\"oak_tree\",\"actorScale\":1,\"targetScale\":1,\"form\":\"summer\"}",
+            "key": "{\"action\":\"chop\",\"profile\":\"strike\",\"actorId\":\"farmer\",\"targetId\":\"oak_tree\",\"actorScale\":1,\"targetScale\":1,\"form\":\"summer\",\"tool\":\"axe\"}",
             "intent": {
               "action": "chop",
               "profile": "strike",
@@ -3984,7 +3980,8 @@
               "targetId": "oak_tree",
               "actorScale": 1,
               "targetScale": 1,
-              "form": "summer"
+              "form": "summer",
+              "tool": "axe"
             },
             "pace": 1
           },
@@ -4028,7 +4025,7 @@
             "holding": null,
             "geometry": {
               "status": "pass",
-              "gapM": 8.741904837807691e-16,
+              "gapM": 8.015548823677527e-16,
               "cycleDepthM": 0,
               "groundErrorM": null,
               "attachmentDriftM": null,
@@ -4090,7 +4087,7 @@
               },
               "tree": {
                 "rendered": true,
-                "scale": 1.0000000000000002,
+                "scale": 1,
                 "form": "summer",
                 "posture": "fallen"
               },
@@ -4101,7 +4098,7 @@
             "holding": null,
             "geometry": {
               "status": "pass",
-              "gapM": 8.741904837807691e-16,
+              "gapM": 8.015548823677527e-16,
               "cycleDepthM": 0,
               "groundErrorM": null,
               "attachmentDriftM": null,
@@ -4804,7 +4801,21 @@
           "actual": {
             "phase": "blocked",
             "preparations": 0,
-            "objects": {},
+            "objects": {
+              "person": {
+                "rendered": true,
+                "scale": 1,
+                "pose": "standing"
+              },
+              "fruit": {
+                "rendered": true,
+                "scale": 1
+              },
+              "axe": {
+                "rendered": true,
+                "scale": 1
+              }
+            },
             "holding": null,
             "geometry": null,
             "pace": null,
@@ -4827,35 +4838,24 @@
         {
           "beatId": "none",
           "text": "A farmer does not chop the oak tree.",
-          "planner": "ready",
+          "planner": "none",
           "resolvedPlan": {
-            "status": "ready",
-            "key": "{\"action\":\"tree_state\",\"profile\":\"world\",\"targetId\":\"oak_tree\",\"targetScale\":1,\"form\":\"summer\",\"actorId\":\"farmer\",\"actorScale\":1}",
-            "intent": {
-              "action": "tree_state",
-              "profile": "world",
-              "targetId": "oak_tree",
-              "targetScale": 1,
-              "form": "summer",
-              "actorId": "farmer",
-              "actorScale": 1
-            },
-            "pace": 1,
-            "worldState": "standing"
+            "status": "none",
+            "reason": "No supported current object interaction was requested."
           },
           "execution": "pass",
           "semantic": "unmeasured",
           "checks": [
             {
               "kind": "planner",
-              "expected": "ready",
-              "actual": "ready",
+              "expected": "none",
+              "actual": "none",
               "pass": true
             },
             {
               "kind": "phase",
-              "equals": "completed",
-              "actual": "completed",
+              "equals": "idle",
+              "actual": "idle",
               "pass": true
             },
             {
@@ -4876,8 +4876,8 @@
             }
           ],
           "actual": {
-            "phase": "completed",
-            "preparations": 1,
+            "phase": "idle",
+            "preparations": 0,
             "objects": {
               "person": {
                 "rendered": true,
@@ -4889,13 +4889,14 @@
                 "scale": 1,
                 "form": "summer",
                 "posture": "standing"
+              },
+              "axe": {
+                "rendered": true,
+                "scale": 1
               }
             },
             "holding": null,
-            "geometry": {
-              "status": "pass",
-              "scope": "Procedural tree posture, not contact, fracture or physics validation."
-            },
+            "geometry": null,
             "pace": null,
             "replayedFall": false
           },
@@ -5034,7 +5035,7 @@
           "planner": "ready",
           "resolvedPlan": {
             "status": "ready",
-            "key": "{\"action\":\"chop\",\"profile\":\"strike\",\"actorId\":\"farmer\",\"targetId\":\"oak_tree\",\"actorScale\":1,\"targetScale\":1,\"form\":\"summer\"}",
+            "key": "{\"action\":\"chop\",\"profile\":\"strike\",\"actorId\":\"farmer\",\"targetId\":\"oak_tree\",\"actorScale\":1,\"targetScale\":1,\"form\":\"summer\",\"tool\":\"axe\"}",
             "intent": {
               "action": "chop",
               "profile": "strike",
@@ -5042,7 +5043,8 @@
               "targetId": "oak_tree",
               "actorScale": 1,
               "targetScale": 1,
-              "form": "summer"
+              "form": "summer",
+              "tool": "axe"
             },
             "pace": 1
           },
@@ -5752,6 +5754,10 @@
                 "scale": 1,
                 "form": "summer",
                 "posture": "fallen"
+              },
+              "axe": {
+                "rendered": true,
+                "scale": 1
               }
             },
             "holding": null,
@@ -5816,6 +5822,10 @@
                 "scale": 1,
                 "form": "dead",
                 "posture": "fallen"
+              },
+              "axe": {
+                "rendered": true,
+                "scale": 1
               }
             },
             "holding": null,
@@ -5846,7 +5856,7 @@
           "planner": "ready",
           "resolvedPlan": {
             "status": "ready",
-            "key": "{\"action\":\"chop\",\"profile\":\"strike\",\"actorId\":\"farmer\",\"targetId\":\"oak_tree\",\"actorScale\":1,\"targetScale\":1,\"form\":\"summer\"}",
+            "key": "{\"action\":\"chop\",\"profile\":\"strike\",\"actorId\":\"farmer\",\"targetId\":\"oak_tree\",\"actorScale\":1,\"targetScale\":1,\"form\":\"summer\",\"tool\":\"axe\"}",
             "intent": {
               "action": "chop",
               "profile": "strike",
@@ -5854,7 +5864,8 @@
               "targetId": "oak_tree",
               "actorScale": 1,
               "targetScale": 1,
-              "form": "summer"
+              "form": "summer",
+              "tool": "axe"
             },
             "pace": 1
           },
@@ -5900,7 +5911,7 @@
             "holding": null,
             "geometry": {
               "status": "pass",
-              "gapM": 8.741904837807691e-16,
+              "gapM": 8.015548823677527e-16,
               "cycleDepthM": 0,
               "groundErrorM": null,
               "attachmentDriftM": null,
@@ -5933,13 +5944,13 @@
             }
           ],
           "actual": {
-            "phase": "cancelled",
+            "phase": "idle",
             "preparations": 1,
             "objects": {
               "person": {
                 "rendered": true,
                 "scale": 1,
-                "pose": "chopping"
+                "pose": "standing"
               },
               "tree": {
                 "rendered": true,
@@ -5948,20 +5959,13 @@
                 "posture": "standing"
               },
               "axe": {
-                "rendered": true
+                "rendered": true,
+                "scale": 1
               }
             },
             "holding": null,
-            "geometry": {
-              "status": "pass",
-              "gapM": 8.741904837807691e-16,
-              "cycleDepthM": 0,
-              "groundErrorM": null,
-              "attachmentDriftM": null,
-              "eventPhase": 0.275,
-              "scope": "Strike placement and penetration proxies only."
-            },
-            "pace": 1.0000000000000009,
+            "geometry": null,
+            "pace": null,
             "replayedFall": false
           },
           "goalAchieved": false,

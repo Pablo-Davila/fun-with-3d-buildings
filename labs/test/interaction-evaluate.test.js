@@ -47,6 +47,7 @@ test('combined actual assets match the measured report and cycle-depth rejection
   const c = buildInteractionSuite().find(c => c.id === 'chop/combined');
   const actor = c.entities[0],
     target = c.entities[1],
+    tool = c.entities.find(e => e.id === 'tool'),
     def = byId.get(target.asset),
     form = 'summer';
   const assets = Object.fromEntries(
@@ -54,12 +55,12 @@ test('combined actual assets match the measured report and cycle-depth rejection
       Object.entries({
         farmer: byId.get(actor.asset).file,
         tree: def.forms ? def.forms[form].file : def.file,
-        axe: byId.get('axe').file,
+        tool: byId.get(tool.asset).file,
         animations: 'animations/humanoid_ual2.glb',
       }).map(async ([key, file]) => [key, await loadModel(file)]),
     ),
   );
-  const rig = createContactRig(assets, { actorId: actor.asset, targetId: target.asset, form });
+  const rig = createContactRig(assets, { actorId: actor.asset, targetId: target.asset, toolId: tool.asset, form });
   try {
     const placement = placeContactRig(rig, 'fit', {
       actorScale: actor.scale,

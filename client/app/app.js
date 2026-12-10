@@ -14,7 +14,7 @@ import {
 } from './sentence-loop.js';
 import { createSequenceState, createPageProgress, extendsSource, sameStoryRevision } from '/shared/sequence-state.js';
 import { recentPages } from '/shared/questions.js';
-import { compileWorkPlan } from '/shared/work-plan.js';
+import { applyAction, compileWorkPlan } from '/shared/work-plan.js';
 import { pageBeats, holdMs } from '/shared/beats.js';
 import Stats from 'three/addons/libs/stats.module.js';
 import { createStage } from '../stage/stage.js';
@@ -90,6 +90,7 @@ let pendingIntent = null;
 const workAgent = createStoryAgent({
   prepare: intent => prepareWork({ ...intent, stance: stage.stanceOf(intent) ?? undefined }, loadFile),
   loop: true,
+  bring: () => stage.bringToWork(),
   mount(rig) {
     workShown = stage.mountWork(rig, { hide: workParticipants(pendingIntent) });
   },
@@ -100,12 +101,11 @@ const workAgent = createStoryAgent({
       stage.standAside([intent.actorId, ...(intent.companions ?? []).map(c => c.actorId)], intent.targetId);
   },
 });
-// workShown: resolves once the interaction is compiled and on stage. actionHeld: it waits at its first pose
-// while covered, rather than playing unseen.
+// workShown: resolves once the interaction is compiled and can begin. actionHeld: it waits while covered, rather than playing unseen.
 let workShown = Promise.resolve(),
   actionHeld = false;
 stage.setWorkTick(dt => {
-  if (!actionHeld && stage.workVisible && !document.body.classList.contains('veiled')) workAgent.tick(dt);
+  if (!actionHeld && stage.workReady && !document.body.classList.contains('veiled')) workAgent.tick(dt);
 });
 
 function showWork(work, revision, preserve = false) {
@@ -202,12 +202,17 @@ const pending = j => sameJob(running, j) || queue.some(q => sameJob(q, j));
 
 // Shows a scene on the reader's page, turning the book to it first if need be; resolves true once it shows.
 let staged = null; // the page last shown: { story, index }
-function show(saved, preserveLayout = false) {
+// work: the step's interaction. One not playing yet has its participants wait for it (cast.js).
+function show(saved, preserveLayout = false, work = null) {
   const plan = upgradePlan(saved),
     index = current;
   staged = { story, index };
   missing.hidden = plan.unlisted < UNLISTED;
-  return pager.show(index, () => stage.apply(plan, { story, index }, { preserveLayout }));
+  return pager.show(index, () => {
+    const begun = work?.key === workAgent.plan?.key && workAgent.progress?.begun,
+      waits = work?.status === 'ready' && work.intent.profile !== 'world' && !begun;
+    stage.apply(plan, { story, index }, { preserveLayout, intent: waits ? work.intent : null });
+  });
 }
 
 // The opening: a line in the text bar fills as the models (half) and the stage (half) load. It then runs on
@@ -488,7 +493,8 @@ async function decideStep(run, progress, sentence, index) {
   });
   plan.roles = body.roles ?? plan.roles;
   previous = remember(plan);
-  let work = { ...compileWorkPlan(plan, stepAnswers, { holding: sequenceState.holding }), repeat: false };
+  const { felled } = workAgent;
+  let work = { ...compileWorkPlan(plan, stepAnswers, { holding: sequenceState.holding, felled }), repeat: false };
   // An item already held, carried nowhere in particular: the movement controller carries it.
   if (
     work.intent?.profile === 'carry' &&
@@ -497,7 +503,7 @@ async function decideStep(run, progress, sentence, index) {
     sequenceState.holding[work.intent.targetId] === work.intent.actorId
   )
     work = { status: 'none', reason: 'The movement controller carries the already-held item.' };
-  run.plan = applyTransport(plan, work);
+  run.plan = applyAction(applyTransport(plan, work), work);
   if (work.status === 'blocked') {
     const sequence = [...run.trace, { sentence, status: 'blocked', work }];
     panel.render({ ...body, expansion: run.expansion, sequence }, run.plan, performance.now() - run.started);
@@ -521,7 +527,7 @@ async function stageStep(run, step) {
   step.entry = { sentence, action: work.intent?.action ?? 'scene', status: 'playing', started: performance.now() };
   run.trace.push(step.entry);
   drawn = { ...next, plan, work, beats: run.beats };
-  await show(plan, !locationChange);
+  await show(plan, !locationChange, work);
   run.report = { ...body, expansion: run.expansion, sequence: run.trace };
   panel.render(run.report, plan, performance.now() - run.started);
   // Newly cast objects must exist before the controller can approach or release them.
@@ -537,7 +543,7 @@ async function stageStep(run, step) {
     await showWork(work, version, work.status === 'none' && Boolean(step.retained));
   }
   if (workAgent.state.phase === 'blocked') throw Error(workAgent.state.message);
-  await waitForStep(() => stage.workVisible, signal);
+  await waitForStep(() => stage.workReady, signal);
   await waitForStep(() => !document.body.classList.contains('veiled'), signal);
   step.visibleAt = performance.now();
   if (isTransport(work)) {
@@ -697,6 +703,12 @@ function setAutoplay(on) {
   renderPlay();
 }
 // Once the moment on stage has been held, the next moment, else the next page (while playing).
+const ACTION_WAIT = 20000; // longest wait for a moment's action past its hold, in milliseconds
+// Whether the action on stage has played through once.
+const played = () => {
+  const { completed, elapsed, duration } = workAgent.progress ?? { completed: true };
+  return completed || elapsed >= duration;
+};
 function holdThenAdvance(run, ms) {
   clearTimeout(run.timer);
   run.timer = null;
@@ -705,6 +717,8 @@ function holdThenAdvance(run, ms) {
     () => {
       run.timer = null;
       if (playback !== run || !autoplay) return;
+      // Its action is seen through first.
+      if (run.acting && !played() && performance.now() < run.until + ACTION_WAIT) return holdThenAdvance(run, 200);
       if (run.at + 1 < momentsOf(run.index).total) {
         run.at++;
         step(run);
@@ -727,7 +741,7 @@ function step(run) {
   // It goes on from the page before only if that is what is on stage; otherwise (going back, or jumping
   // ahead) everyone is placed afresh.
   const follows = staged?.story === story && staged.index === run.index - 1;
-  show(beat.plan, follows && Boolean(beat.preserveLayout)).then(async shown => {
+  show(beat.plan, follows && Boolean(beat.preserveLayout), beat.work).then(async shown => {
     if (!shown || playback !== run) return;
     await showWork(beat.work, workAgent.revision);
     await workShown;
@@ -747,6 +761,7 @@ function playing(run, beat, total) {
   // The last moment stays; its run is kept (ended), so playing can go on to the next page.
   run.ended = run.at + 1 >= total;
   run.until = performance.now() + holdMs(beat.text);
+  run.acting = beat.work?.status === 'ready' && workAgent.plan?.key === beat.work.key;
   holdThenAdvance(run, run.until - performance.now());
   renderPlay();
 }
@@ -775,7 +790,7 @@ async function crossFade(run, beat) {
     stage.setPaused(false);
     const framed = stage.cutToCast();
     stage.setHolding(beat.holding ?? {});
-    await show(beat.plan, Boolean(beat.preserveLayout));
+    await show(beat.plan, Boolean(beat.preserveLayout), beat.work);
     await Promise.race([
       (async () => {
         await showWork(beat.work, workAgent.revision);
@@ -925,12 +940,12 @@ function drawDraft() {
   // Same text, but a failed edit cleared its action.
   const replay = sameJob(drawn, drafted) && drawn.work?.status === 'ready' && workAgent.state.phase === 'idle';
   if (sameJob(drawn, drafted) && !replay) {
-    show(drawn.plan, true);
+    show(drawn.plan, true, drawn.work);
     setStatus('done', 'draft · page ' + (drafted.index + 1));
     return;
   }
   if (replay) {
-    show(drawn.plan);
+    show(drawn.plan, false, drawn.work);
     setStatus('pending', 'Jev is deciding…');
     Promise.resolve(showWork(drawn.work, workAgent.revision)).then(() => {
       if (draft() !== drafted.text) return;

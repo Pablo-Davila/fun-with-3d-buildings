@@ -12,16 +12,17 @@ const V = () => new THREE.Vector3();
  *   yaw            the way the actor faces
  *   turn           the target's own direction, relative to that; the fit meets the side turned to the actor
  *   pedestalTurn   the same for what the target rests on
- *   inHand         the actor already has the object, and stays where they are
+ *   destinationTurn  the same for someone the object goes to; they turn to the actor if they can (`turns(id)`)
+ *   meets          whose place the rig is put at: the 'target', the 'destination', or the 'actor' who stays put
  */
-export function stanceFor(intent, at, { held = false } = {}) {
+export function stanceFor(intent, at, { held = false, turns = () => true } = {}) {
   const profile = INTERACTION_PROFILES[intent.profile] ?? {},
     actor = at(intent.actorId),
     target = at(intent.targetId),
     destination = at(intent.destination),
     pedestal = at(intent.pedestal);
   if (!target) return null;
-  if (!actor) return { yaw: target.yaw, turn: 0, pedestalTurn: 0, inHand: false };
+  if (!actor) return { yaw: target.yaw, turn: 0, pedestalTurn: 0, meets: 'target' };
   const inHand = held || Boolean(profile.inHand);
   const yaw =
     destination && (profile.sends || inHand)
@@ -29,43 +30,34 @@ export function stanceFor(intent, at, { held = false } = {}) {
       : inHand
         ? actor.yaw
         : facingYaw(profile.facing ?? 'toward', actor, target);
-  return { yaw, turn: inHand ? 0 : target.yaw - yaw, pedestalTurn: pedestal ? pedestal.yaw - yaw : 0, inHand };
+  return {
+    yaw,
+    turn: inHand ? 0 : target.yaw - yaw,
+    pedestalTurn: pedestal ? pedestal.yaw - yaw : 0,
+    ...(destination && !turns(intent.destination) && { destinationTurn: destination.yaw - yaw }),
+    meets: !inHand ? 'target' : destination && profile.meets === 'destination' ? 'destination' : 'actor',
+  };
 }
 
-// Puts a rig fitted for `stance` on stage: turned to it, at the target, or at the actor who holds the object.
-// actor, target, destination: the world positions they have now.
-export function placeWorkRig(rig, stance, { actor, target, destination }) {
+// Puts a rig fitted for `stance` on stage: turned to it, at the place of whom the actor meets.
+// spots: the world positions { actor, target, destination } have now.
+export function placeWorkRig(rig, stance, spots) {
   const { root, scenario } = rig,
-    local = stance.inHand ? rig.actor.pivot : (rig.target ?? root); // several on one seat share the rig's own origin
+    part = {
+      actor: rig.actor?.pivot,
+      target: rig.target ?? root, // several on one seat share the rig's own origin
+      destination: rig.receiver?.instances[0].pivot,
+    }[stance.meets];
   root.position.set(0, 0, 0);
   root.rotation.set(0, stance.yaw - (scenario.yaw ?? 0), 0);
   root.updateMatrixWorld(true);
-  const offset = local.getWorldPosition(V());
-  root.position.copy(stance.inHand ? actor : target).sub(offset);
+  const offset = part.getWorldPosition(V());
+  root.position.copy(spots[stance.meets]).sub(offset);
   root.updateMatrixWorld(true);
-  if (destination && rig.placeDestination) {
-    const spot = root.worldToLocal(destination.clone());
-    rig.placeDestination(spot.x, spot.z);
-    if (rig.placeActor) {
-      const start = root.worldToLocal(actor.clone());
-      rig.placeActor(start.x, start.z);
-    }
+  if (spots.destination && stance.meets !== 'destination' && rig.placeDestination) {
+    const { x, z } = root.worldToLocal(spots.destination.clone());
+    rig.placeDestination(x, z);
   }
-  if (rig.profile?.stepIn && !stance.inHand) stepIn(rig, root.worldToLocal(actor.clone()));
-}
-
-// The actor moves from `start` to the fitted spot as the clip winds up.
-function stepIn(rig, start) {
-  const end = rig.actor.pivot.position.clone(),
-    pose = rig.pose,
-    settle = rig.eventPhase * rig.duration * 0.8;
-  rig.pose = time => {
-    rig.actor.pivot.position.copy(end);
-    pose(time);
-    rig.actor.pivot.position.lerpVectors(start, end, THREE.MathUtils.smoothstep(time, 0, settle));
-    rig.root.updateMatrixWorld(true);
-  };
-  rig.pose(0);
 }
 
 // A seated receiver keeps the achieved pose when the giver's rig replaces its copy.

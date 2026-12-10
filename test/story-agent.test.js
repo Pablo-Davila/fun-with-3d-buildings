@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { compileWorkPlan } from '../shared/work-plan.js';
+import { compileWorkPlan, upgradeWork } from '../shared/work-plan.js';
 import { createStoryAgent } from '../client/interaction/story-agent.js';
 import { detailQuestions } from '../shared/questions.js';
 import { byId } from '../shared/catalog/index.js';
@@ -14,6 +14,7 @@ const answers = (action = 'pick_up', target = 'apple', support = 'ground') => ({
   'farmer.work': choice(action),
   'farmer.work_target': choice(target),
   'farmer.work_support': choice(support),
+  'farmer.work_tool': choice('hammer'),
 });
 const plan = (key = 'one', profile = 'grasp') => ({
   status: 'ready',
@@ -149,6 +150,7 @@ test('a carried object starts on its support, not on the place it is carried to'
 test('planner chooses distinct contact profiles and preserves target form', () => {
   const p = compileWorkPlan(scene('farmer', entity('oak_tree', { form: 'autumn' })), answers('chop', 'oak_tree'));
   assert.equal(p.intent.profile, 'strike');
+  assert.equal(p.intent.tool, 'hammer');
   assert.equal(p.intent.form, 'autumn');
   assert.equal(
     compileWorkPlan(scene('farmer', 'wooden_chair'), answers('sit', 'wooden_chair')).intent.profile,
@@ -215,6 +217,18 @@ test('planner questions are opt-in and only apply to supported humanoid rigs', (
   assert.ok(!detailQuestions(byId.get('farmer'))['farmer.work']);
   assert.ok(detailQuestions(byId.get('farmer'), { work: true })['farmer.work']);
   assert.ok(!detailQuestions(byId.get('fox'), { work: true })['fox.work']);
+});
+test('what an action is done with is offered from the page and the tools, and older saved actions keep their axe', () => {
+  const { criteria } = detailQuestions(byId.get('farmer'), {
+    work: true,
+    cast: ['farmer', 'frying_pan', 'plain_chair'],
+  })['farmer.work_tool'];
+  assert.ok(criteria.frying_pan && criteria.axe && criteria.sledgehammer);
+  assert.ok(!criteria.plain_chair && !criteria.farmer);
+  const chop = { status: 'ready', key: 'k', intent: { profile: 'strike', actorId: 'farmer', targetId: 'oak_tree' } };
+  assert.equal(upgradeWork(chop).intent.tool, 'axe');
+  const hug = { ...chop, intent: { ...chop.intent, profile: 'hug' } };
+  for (const kept of [hug, upgradeWork(chop), null]) assert.equal(upgradeWork(kept), kept);
 });
 test('work targets are offered only among the cast drawn on the page', () => {
   const questions = detailQuestions(byId.get('farmer'), {

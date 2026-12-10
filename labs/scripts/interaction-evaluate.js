@@ -53,6 +53,7 @@ async function evaluateSuite() {
     }
     const actor = c.entities.find(e => e.id === 'actor'),
       target = c.entities.find(e => e.id === 'target'),
+      tool = c.entities.find(e => e.id === 'tool'),
       def = byId.get(target.asset);
     const form = def.forms?.summer ? 'summer' : Object.keys(def.forms ?? {})[0];
     const assets = Object.fromEntries(
@@ -60,7 +61,7 @@ async function evaluateSuite() {
         Object.entries({
           farmer: byId.get(actor.asset).file,
           tree: def.forms ? def.forms[form].file : def.file,
-          axe: byId.get('axe').file,
+          tool: byId.get(tool.asset).file,
           animations: 'animations/humanoid_ual2.glb',
         }).map(async ([key, file]) => [key, await get(file)]),
       ),
@@ -69,7 +70,7 @@ async function evaluateSuite() {
     for (const method of ['default', 'manual', 'fit']) {
       let rig;
       try {
-        rig = createContactRig(assets, { actorId: actor.asset, targetId: target.asset, form });
+        rig = createContactRig(assets, { actorId: actor.asset, targetId: target.asset, toolId: tool.asset, form });
         const placement = placeContactRig(rig, method, {
           actorScale: actor.scale,
           treeScale: target.scale,
@@ -95,7 +96,7 @@ async function evaluateSuite() {
       id: c.id,
       fullInteraction: 'unmeasured',
       component: 'measured',
-      scope: 'Chopping final stance and axe-tip contact proxies only.',
+      scope: 'Chopping final stance and tool-tip contact proxies only.',
       methods,
     });
   }

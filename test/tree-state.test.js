@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { byId, HUMANOID_ACTIONS, HUMANOID_SOURCES } from '../shared/catalog/index.js';
 import { assetStateCapabilities, assetStateQuestions, readAssetStates } from '../shared/asset-state.js';
-import { compileWorkPlan } from '../shared/work-plan.js';
+import { applyAction, compileWorkPlan } from '../shared/work-plan.js';
 import { createTreeStateRig, treeStateFiles, createTreeFall } from '../client/interaction/tree-state.js';
+import { createSequenceState } from '../shared/sequence-state.js';
 import { profileFiles } from '../shared/interaction-profiles.js';
 import { createProfileRig, fitProfile } from '../client/interaction/profile-fit.js';
 import { createStoryAgent } from '../client/interaction/story-agent.js';
@@ -73,20 +74,18 @@ test('fallen is a desired object state independent of a current chopping action'
     compileWorkPlan({ subjects: [{ ...tree, count: 2 }] }, { 'oak_tree.state.posture': choice('fallen') }).status,
     'blocked',
   );
-  assert.equal(
-    compileWorkPlan({ subjects: [tree] }, { 'oak_tree.state.posture': choice('standing') }).worldState,
-    'standing',
-  );
+  const standing = felled =>
+    compileWorkPlan({ subjects: [tree] }, { 'oak_tree.state.posture': choice('standing') }, { felled });
+  assert.equal(standing('oak_tree').worldState, 'standing');
+  assert.equal(standing(null).status, 'none', 'a tree that never fell has nothing to do');
 });
 
 for (const targetId of ['oak_tree', 'birch_tree', 'pine_tree', 'palm_tree'])
   test(`actual ${targetId} tips away, stays above ground, and does not accumulate rotation`, async () => {
     const rig = await rigFor(intent(targetId));
     try {
-      const actor = rig.actor.pivot.getWorldPosition(new THREE.Vector3()),
-        away = rig.fall.base.clone().sub(actor);
-      away.y = 0;
-      assert.ok(away.dot(rig.fall.direction) > 0);
+      assert.ok(rig.fall.direction.z > 0.99, 'away from someone facing it');
+      assert.equal(rig.root.children.length, 1, 'only the tree is drawn');
       rig.fall.set('fallen');
       for (let n = 0; n < 20; n++) {
         rig.pose(n * 0.1);
@@ -108,6 +107,16 @@ for (const targetId of ['oak_tree', 'birch_tree', 'pine_tree', 'palm_tree'])
       rig.dispose();
     }
   });
+
+test('a falling tree leaves what the person does, and where they sit, alone', () => {
+  const work = { status: 'ready', worldState: 'fallen', intent: intent() },
+    scene = { subjects: [{ id: 'farmer', interaction: { kind: 'approach', target: 'oak_tree' } }, { id: 'oak_tree' }] };
+  assert.equal(applyAction(scene, work), scene);
+  const state = createSequenceState();
+  state.restore({ seated: { farmer: 'bench' } });
+  state.complete(work, 'The tree falls.', scene);
+  assert.deepEqual(state.snapshot(scene).seated, { farmer: 'bench' });
+});
 
 test('text updates preserve a partially fallen tree and its completed state', async () => {
   const p = { status: 'ready', key: JSON.stringify(intent()), intent: intent(), pace: 1, worldState: 'fallen' };
@@ -176,8 +185,8 @@ test('opt-in Jev pipeline asks object capabilities and compiles the explicit fal
   assert.equal(compileWorkPlan(interpret(body.answers), body.answers).worldState, 'fallen');
 });
 
-test('an existing actual chopping scene transitions once to fallen and stops the axe swing', async () => {
-  const chop = { ...intent(), action: 'chop', profile: 'strike' };
+test('an existing actual chopping scene transitions once to fallen and stops the swing', async () => {
+  const chop = { ...intent(), action: 'chop', profile: 'strike', tool: 'axe' };
   const assets = Object.fromEntries(
     await Promise.all(
       Object.entries(profileFiles(chop, byId, HUMANOID_ACTIONS, HUMANOID_SOURCES)).map(async ([k, f]) => [

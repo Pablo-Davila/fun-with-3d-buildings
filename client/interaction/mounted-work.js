@@ -1,21 +1,26 @@
 import * as THREE from 'three/webgpu';
-import { placeParticipant, placeObject, releaseTool } from '../app/sentence-loop.js';
+import { placeParticipant, placeObject } from '../app/sentence-loop.js';
 import { RIGS } from '../stage/retarget.js';
 import { createPropAttachments } from './prop-attachments.js';
 import { standing } from '../stage/facing.js';
+import { canGo } from '../stage/movement.js';
 import { placeWorkRig, stanceFor, copyBonePose } from './work-placement.js';
 
 /*
- * The fitted interaction rig on stage. While one is mounted it stands in for the catalog models
- * of its participants, which are `hidden`. Also the props characters hold (`holding`).
+ * The fitted interaction rig on stage. It is mounted out of sight: those in it first go, as themselves, to where
+ * it starts (`bring`). Then it stands in for the catalog models of its participants, which are `hidden`, and
+ * `onBegin` is called. Also the props characters hold (`holding`).
  */
-export function createMountedWork({ scene, subjects, compile }) {
+export function createMountedWork({ scene, subjects, compile, onBegin = () => {} }) {
   const hidden = new Set();
   let root = null,
     rig = null,
     anchor = null, // the subject whose place the rig took, and where that was
     anchoredAt = null,
+    hide = [], // whom the rig will stand in for
+    ready = false, // compiled
     holding = {},
+    along = {}, // what the action needs in hand, carried on the way to it
     tick = () => {};
 
   // The node that draws a subject now: its part of the rig, or its own first copy.
@@ -23,6 +28,7 @@ export function createMountedWork({ scene, subjects, compile }) {
     if (hidden.has(id)) {
       if (id === rig?.scenario.actorId && rig.actor) return rig.actor.pivot;
       if (id === rig?.scenario.targetId && rig.target) return rig.target;
+      if (id === rig?.scenario.tool) return rig.tool;
       if (id === rig?.scenario.destination) return rig.receiver?.instances[0]?.pivot ?? rig.destination;
       const sharing = rig?.rigs?.find(r => r.scenario.actorId === id); // several on one seat
       if (sharing) return sharing.actor.pivot;
@@ -45,7 +51,7 @@ export function createMountedWork({ scene, subjects, compile }) {
     },
   });
   function syncHeld() {
-    attachments.set(holding);
+    attachments.set({ ...holding, ...along });
     attachments.sync();
   }
 
@@ -67,7 +73,48 @@ export function createMountedWork({ scene, subjects, compile }) {
     return new THREE.Vector3(x, subject.root.position.y + subject.elevation + subject.home.y, z);
   }
   // How an intent's actor takes it up here (work-placement.js); prepareWork fits the rig for it.
-  const stanceOf = intent => stanceFor(intent, at, { held: holding[intent.targetId] === intent.actorId });
+  const stanceOf = intent =>
+    stanceFor(intent, at, {
+      held: holding[intent.targetId] === intent.actorId,
+      turns: id => subjects.has(id) && canGo(subjects.get(id)),
+    });
+
+  // The people and animals in the mounted rig, each with its parts there (several copies of one share a seat).
+  function players() {
+    if (!rig) return [];
+    const { actorId, targetId, destination } = rig.scenario,
+      parts = new Map();
+    const add = (id, node) => {
+      if (node && hide.includes(id) && subjects.get(id)?.def.clips) parts.set(id, [...(parts.get(id) ?? []), node]);
+    };
+    for (const one of rig.rigs ?? [rig]) add(one.scenario.actorId ?? actorId, one.actor?.pivot);
+    if (!rig.rigs) add(targetId, rig.target);
+    add(destination, rig.receiver?.instances[0].pivot);
+    return [...parts];
+  }
+  // Where the rig has one of them ({ x, z, yaw }): the middle of its copies.
+  function spotIn(nodes) {
+    const sum = new THREE.Vector3(),
+      at = new THREE.Vector3();
+    for (const node of nodes) sum.add(node.getWorldPosition(at));
+    const { x, z } = sum.divideScalar(nodes.length),
+      direction = nodes[0].getWorldDirection(at);
+    return { x, z, yaw: Math.atan2(direction.x, direction.z) };
+  }
+  // The rig takes over from the models it stands in for.
+  function begin() {
+    for (const [id] of players()) {
+      const subject = subjects.get(id);
+      if (subject.errand) placeParticipant(subject, subject.instances[0].pivot);
+      subject.errand = null;
+    }
+    root.visible = true;
+    for (const id of hide) hidden.add(id);
+    along = {};
+    onBegin();
+    if (anchor) anchoredAt = spot(anchor); // its place may have changed with its plan; the rig stays
+    sync();
+  }
 
   // Shows either the rig or the models it stands in for. The rig moves with its anchor's place, as when the land
   // under it is built.
@@ -81,7 +128,8 @@ export function createMountedWork({ scene, subjects, compile }) {
 
   // Leaves the rig's participants standing where it brought them.
   function handBack() {
-    if (!rig) return;
+    for (const subject of subjects.values()) if (subject) subject.errand = null;
+    if (!rig || !root.visible) return; // they never got to it
     const { actorId, targetId, destination } = rig.scenario;
     placeParticipant(subjects.get(actorId), rig.actor?.pivot);
     const target = subjects.get(targetId);
@@ -103,22 +151,35 @@ export function createMountedWork({ scene, subjects, compile }) {
     get holding() {
       return holding;
     },
-    get visible() {
-      return !root || root.visible;
+    // Held, and carried along to the action.
+    get carried() {
+      return { ...holding, ...along };
+    },
+    // Compiled, or none is mounted.
+    get ready() {
+      return !root || ready;
     },
     // Runs each frame, before the rig is placed.
     setTick(fn) {
       tick = fn;
     },
     tick: dt => tick(dt),
-    // Shows a fitted rig (null removes it) and hides the models it stands in for. Resolves once it is
-    // compiled and shown; until then those models stay in view.
-    mount(next, { hide = [] } = {}) {
+    // Where the mounted action has a subject, on its way there or not, or else where it stands.
+    settledAt(id) {
+      const [, nodes] = players().find(([other]) => other === id) ?? [];
+      return nodes ? spotIn(nodes) : at(id);
+    },
+    // Mounts a fitted rig (null removes it) that will stand in for the models in `hide`. Resolves once it is
+    // compiled; those models stay in view until `bring` has them there.
+    mount(next, options = {}) {
       handBack();
       root?.removeFromParent();
       const mounted = (root = next?.root ?? null);
       rig = next ?? null;
       anchor = null;
+      along = {};
+      hide = options.hide ?? [];
+      ready = false;
       hidden.clear();
       sync();
       if (!mounted) return Promise.resolve();
@@ -126,7 +187,7 @@ export function createMountedWork({ scene, subjects, compile }) {
         stance = next.scenario.stance ?? stanceOf(next.scenario);
       if (stance) {
         placeWorkRig(next, stance, { actor: spot(actorId), target: spot(targetId), destination: spot(destination) });
-        anchor = stance.inHand ? actorId : targetId;
+        anchor = { actor: actorId, target: targetId, destination }[stance.meets];
         anchoredAt = spot(anchor);
       }
       const receiver = next.receiver && subjects.get(destination)?.instances[0]?.pivot;
@@ -134,15 +195,26 @@ export function createMountedWork({ scene, subjects, compile }) {
         copyBonePose(receiver.children[0], next.receiver.instances[0].model);
         next.receiver.instances[0].pivot.scale.copy(receiver.scale);
       }
-      const show = () => {
-        if (root !== mounted) return;
-        mounted.visible = true;
-        for (const id of hide) hidden.add(id);
-        sync();
+      for (const id of [next.profile?.inHand && targetId, next.scenario.tool])
+        if (id && hide.includes(id) && !holding[id]) along[id] = actorId;
+      const compiled = () => {
+        if (root === mounted) ready = true;
       };
       mounted.visible = false;
       scene.add(mounted);
-      return compile(mounted).then(show, show);
+      return compile(mounted).then(compiled, compiled);
+    },
+    // Sends everyone in the rig to where it starts, as they walk anywhere else (movement.js), and lets it take over
+    // once they are there. Called each frame; returns whether it has.
+    bring() {
+      if (!root || root.visible) return true;
+      if (!ready) return false;
+      const going = players().filter(([id]) => canGo(subjects.get(id)));
+      for (const [id, nodes] of going) subjects.get(id).errand = spotIn(nodes);
+      const there = ([id]) => subjects.get(id).interaction?.kind === 'errand' && subjects.get(id).interaction.arrived;
+      if (!going.every(there)) return false;
+      begin();
+      return true;
     },
     // Who holds what.
     hold(next) {
@@ -153,11 +225,9 @@ export function createMountedWork({ scene, subjects, compile }) {
     release(id) {
       const subject = subjects.get(id);
       if (!subject) throw Error('The released object is not in the scene.');
-      if (rig?.grip && id === 'axe') releaseTool(rig, subject);
-      else {
-        placeParticipant(subject, nodeOf(id) ?? subject.instances[0]?.pivot);
-        if (rig?.scenario.targetId === id) rig.target.visible = false;
-      }
+      placeParticipant(subject, nodeOf(id) ?? subject.instances[0]?.pivot);
+      if (rig?.scenario.targetId === id) rig.target.visible = false;
+      if (rig?.scenario.tool === id) rig.tool.visible = false;
       delete holding[id];
       attachments.set(holding);
       hidden.delete(id);
@@ -166,11 +236,14 @@ export function createMountedWork({ scene, subjects, compile }) {
     // A subject's box as drawn now, inside the rig when the rig stands in for it. Null when the
     // rig draws it as part of another (a held tool).
     boundsOf(subject) {
-      // A give is framed where everyone stands: following the walking rig makes the camera chase it.
-      if (rig?.scenario?.profile === 'give' || !hidden.has(subject.def.id)) {
+      if (!hidden.has(subject.def.id)) {
         const box = subject.bounds();
         return box.isEmpty() ? null : box;
       }
+      // Someone living is measured as they are outside it (subject.js), so the picture holds when it takes over.
+      const [, nodes] = players().find(([id]) => id === subject.def.id) ?? [];
+      if (nodes)
+        return nodes.reduce((box, pivot) => box.union(subject.instanceBox({ pivot, grow: 1 })), new THREE.Box3());
       let part = null;
       root?.traverse(node => {
         if (!part && node.userData.subjectId === subject.def.id) part = node;

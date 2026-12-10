@@ -10,9 +10,27 @@ page ──► expansion LLM ──► steps ──► Jev answers typed questio
                                       light, weather)
 ```
 
-[Jev](https://typesafe.ai) makes every choice about the scene; the code only draws its answers.
-
 Hosted version: https://fun-with-3d-buildings-navigation.vercel.app
+
+## How Jev is used
+
+[Jev](https://typesafe.ai) is a model that answers typed questions (yes/no, pick one, or a score) with probabilities. It makes the choices about what a scene shows; the code turns its answers into 3D.
+
+1. **Split.** A small LLM splits the page into steps, one action each.
+2. **Ask.** For each step, Jev reads the text, the earlier pages and what has happened so far. It is asked in one to four rounds, each building on the last.
+3. **Plan.** The answers become a plan, which changes only what the step changes.
+4. **Play.** The characters act it out, and the next step starts when they finish.
+
+| Jev decides                                          | Code works out                                      |
+| ---------------------------------------------------- | --------------------------------------------------- |
+| Who and what is in the scene, how many and how big   | Which model files to load, and when                 |
+| What each one does, to whom, with what               | How hands, feet and objects meet                    |
+| Who faces, follows or stands by whom                 | Exact spots, clear of each other                    |
+| How they get there (walk, run, sneak…) and how fast  | The route, round anything in the way                |
+| Whom the story is about at this moment               | The camera: one medium shot, from the clearest side |
+| The place, time of day, weather, light and particles | Drawing the land, plants, sky and weather           |
+
+What the text doesn't say, Jev infers. No code says "if it rains, add puddles", so the same questions work for any story. [HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md) has the details.
 
 ## Run it locally
 
@@ -73,10 +91,6 @@ You need Node 22.12 or later.
 - There are no indoor places: a scene in a room stands on blank paper.
 - One object interaction (chop, give, sit…) plays at a time, and a page has at most 12 steps.
 - Jev sees the most recent 6,000 characters of earlier pages.
-
-## Turned off
-
-- **Camera direction.** Jev is not asked for the shot, side, lens or movement; the camera keeps a plain medium shot, from the side that shows the cast best. To turn it on, set `CAMERA_DIRECTED = true` in [shared/questions.js](shared/questions.js).
 
 ## Commands
 

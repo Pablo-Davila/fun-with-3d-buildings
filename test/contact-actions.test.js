@@ -286,7 +286,6 @@ test('give, hug and open work on a person and on something that is not one', asy
         start.distanceTo(fingertip.getWorldPosition(new THREE.Vector3())) < start.distanceTo(left),
         'the apple sits at the fingertips',
       );
-    const apart = given.actor.pivot.position.distanceTo(given.receiver.instances[0].pivot.position);
     const towardGiver = () => {
       const who = given.receiver.instances[0],
         rigName = given.receiver.def.rig;
@@ -311,8 +310,8 @@ test('give, hug and open work on a person and on something that is not one', asy
     given.pose((given.handoff + given.duration) / 2);
     const mid = given.target.getWorldPosition(new THREE.Vector3()).y;
     assert.ok(mid < Math.max(leaving, landed) + 0.05, 'the apple drops into the hand instead of rising');
-    const closed = given.actor.pivot.position.distanceTo(given.receiver.instances[0].pivot.position);
-    assert.ok(apart > closed + 0.4, "the giver walks up to arm's length");
+    const apart = given.actor.pivot.position.distanceTo(given.receiver.instances[0].pivot.position);
+    assert.ok(apart > 0.7 && apart < 1.5, "they are an arm's length apart");
     given.pose(given.duration);
     const bone = given.receiver.instances[0].model.getObjectByName(RIGS[given.receiver.def.rig].rightHand);
     const end = given.target.getWorldPosition(new THREE.Vector3());
@@ -333,14 +332,6 @@ test('give, hug and open work on a person and on something that is not one', asy
     );
     assert.ok(end.distanceTo(start) > 0.25);
     assert.equal(given.actor.pivot.position.y, 0);
-    given.placeDestination(2.4, -1);
-    given.pose(given.duration);
-    const where = given.receiver.instances[0].pivot.position;
-    assert.ok(Math.abs(where.x - 2.4) < 0.05 && Math.abs(where.z + 1) < 0.05);
-    const moved = given.receiver.instances[0].model.getObjectByName(RIGS[given.receiver.def.rig].rightHand);
-    assert.ok(
-      given.target.getWorldPosition(new THREE.Vector3()).distanceTo(moved.getWorldPosition(new THREE.Vector3())) < 0.35,
-    );
     boxed.pose(boxed.duration);
     const middle = boxed.receiver.instances[0].pivot.getWorldPosition(new THREE.Vector3());
     assert.ok(boxed.target.getWorldPosition(new THREE.Vector3()).distanceTo(middle) < 0.4);

@@ -57,7 +57,7 @@ test('each interaction fixture compiles to one ready profile and names every cat
     assert.equal(work.intent.targetId, fixture.target);
     const hidden = workParticipants(work.intent);
     assert.ok(hidden.includes(fixture.actor) && hidden.includes(fixture.target));
-    if (fixture.action === 'chop') assert.ok(hidden.includes('axe'));
+    if (fixture.tool) assert.ok(work.intent.tool === fixture.tool && hidden.includes(fixture.tool));
     if (fixture.support) assert.ok(hidden.includes(fixture.support));
     if (fixture.distance != null) assert.equal(work.intent.reach, WORK_REACH[fixture.distance]);
     if (fixture.height) assert.equal(work.intent.height, fixture.height);
@@ -69,7 +69,7 @@ test('each interaction fixture compiles to one ready profile and names every cat
   }
   assert.equal(answersFor('A girl and her dog walked along the beach'), null);
   assert.deepEqual(workParticipants(null), []);
-  assert.deepEqual(workParticipants({ profile: 'world', targetId: 'oak_tree' }), []);
+  assert.deepEqual(workParticipants({ profile: 'world', actorId: 'farmer', targetId: 'oak_tree' }), ['oak_tree']);
 });
 
 test('a selected ground-sitting animation needs no furniture target, but a missing chair still fails', () => {

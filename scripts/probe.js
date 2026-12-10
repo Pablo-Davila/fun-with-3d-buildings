@@ -28,17 +28,9 @@ const calls = body => body.calls.map(c => `${c.questions}q/${c.tokens}tok/${c.ms
 
 function printPlan(plan, answers) {
   console.log(`  setting ${plan.setting ?? 'none'} · wind ${f(plan.wind)} · unlisted ${f(plan.unlisted)}`);
-  for (const section of [
-    'lighting',
-    'camera',
-    'look',
-    'fog',
-    'sky',
-    'precipitation',
-    'particles',
-    'ground',
-    'build',
-  ].filter(s => plan[s]))
+  for (const section of ['lighting', 'look', 'fog', 'sky', 'precipitation', 'particles', 'ground', 'build'].filter(
+    s => plan[s],
+  ))
     console.log(
       `  ${section}: ` +
         Object.entries(plan[section])
@@ -55,11 +47,12 @@ function printPlan(plan, answers) {
   const work = compileWorkPlan(plan, answers);
   const intent = work.intent;
   console.log(
-    `  work: ${work.status}${intent ? ` ${intent.actorId} ${intent.action} ${intent.targetId}${intent.destination ? ' → ' + intent.destination : ''}` : ''}${work.status === 'ready' ? '' : ` (${work.reason})`}`,
+    `  work: ${work.status}${intent ? ` ${intent.actorId} ${intent.action} ${intent.targetId}${intent.tool ? ' with ' + intent.tool : ''}${intent.destination ? ' → ' + intent.destination : ''}` : ''}${work.status === 'ready' ? '' : ` (${work.reason})`}`,
   );
   for (const s of plan.subjects) {
     const extras = [
       s.clips && Object.keys(s.clips).length > 1 && 'motion ' + top(s.clips),
+      s.gait && 'gait ' + s.gait.split('|').pop(),
       s.light && !s.light.none && top(s.light, 1) && 'light ' + top(s.light, 1),
     ].filter(Boolean);
     console.log(

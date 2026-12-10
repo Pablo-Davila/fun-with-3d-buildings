@@ -9,7 +9,6 @@ import {
   currentStepAnswers,
   placeParticipant,
   placeObject,
-  releaseTool,
   castReady,
 } from '../client/app/sentence-loop.js';
 import { compileWorkPlan } from '../shared/work-plan.js';
@@ -117,6 +116,7 @@ test('real chopping stops, hands become idle, and real pickup finishes held inst
   const answers = action => ({
     'farmer.work': { choice: action },
     'farmer.work_target': { choice: action === 'chop' ? 'oak_tree' : 'apple' },
+    'farmer.work_tool': { choice: 'axe' },
   });
   await agent.apply({ ...compileWorkPlan(scene, answers('chop')), repeat: false }, agent.invalidate());
   assert.equal(agent.state.phase, 'acting');
@@ -134,12 +134,6 @@ test('real chopping stops, hands become idle, and real pickup finishes held inst
   chop.root.position.set(2, 0, 3);
   placeParticipant(subject, chop.actor.pivot);
   assert.ok(subject.home.distanceTo(chop.actor.pivot.getWorldPosition(new THREE.Vector3()).setY(0)) < 1e-8);
-  subject.def = { id: 'axe' };
-  const grip = chop.grip.getWorldPosition(new THREE.Vector3()).setY(0);
-  releaseTool(chop, subject);
-  assert.equal(chop.grip.visible, false);
-  assert.ok(subject.home.distanceTo(grip) < 1e-8);
-  assert.throws(() => releaseTool(chop, { def: { id: 'apple' } }), /no release adapter/);
   const stop = compileWorkPlan(scene, answers('stop'));
   assert.equal(stop.status, 'control');
   const release = compileWorkPlan(scene, { ...answers('put_down'), 'farmer.work_target': { choice: 'axe' } });

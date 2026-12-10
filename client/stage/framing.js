@@ -1,16 +1,20 @@
 import * as THREE from 'three/webgpu';
-import { CAMERA_DIRECTED } from '../../shared/questions.js';
-import { sure } from '../../shared/interpret.js';
 import { arrival, behind, chooseView } from './viewpoint.js';
 import { meetingDistance } from './movement.js';
-import { SHOT_PRESETS, SHOT_FLOOR, LENS_FOV } from './effects.js';
 import { INTRO_VIEW } from '../book/intro.js';
 
-const { damp, lerp, degToRad, smoothstep } = THREE.MathUtils;
+const { lerp, degToRad } = THREE.MathUtils;
 // Share of the composer's height kept clear; framing above all of it would leave the cast too high.
 const CLEAR_OF_COMPOSER = 0.4;
-// Where Jev's side answer (CAMERA_DIRECTED) puts the camera, turned from the way the main subject faces.
-const CAMERA_AZIMUTH = { front: 0, left: -Math.PI / 2, right: Math.PI / 2, behind: Math.PI, over_shoulder: Math.PI };
+// The shot:
+//   fill       share of the visible picture the whole cast fills (its height or width, whichever is larger)
+//   least      it comes closer if the main subject, with those it has to do with, would fill less than this
+//   reach      how much farther off than that it stands
+//   elevation  degrees above the point aimed at
+//   aim        that point, as a share of the way up what is framed
+//   floor      lowest camera height above the ground, metres
+//   fov        vertical field of view, degrees
+const SHOT = { fill: 0.31, least: 0.27, reach: 1.2, elevation: degToRad(9), aim: 0.75, floor: 1, fov: 38 };
 // MAIN_MARGIN: how far another subject must outrank the main one to replace it. CUT: a framing change in one
 // frame larger than this share of the viewing distance is a cut, taken once it has held for SETTLE seconds.
 // CAST_WAIT: longest wait (seconds) for a new page's cast to load.
@@ -24,17 +28,11 @@ const CAMERA_EASE = 2;
 const WORTH = { main: 1, partner: 0.8, other: 0.25 };
 // The least size (metres) a shot frames, so a tiny subject isn't filled edge to edge.
 const LEAST_FRAMED = 0.6;
-// An orbit turns this far round the scene (radians, about 70°), easing in and out like the push-in.
-const ORBIT_ARC = 1.2;
-// The camera while CAMERA_DIRECTED is off. reach: how much farther off than the shot's own distance.
-const PLAIN_CAMERA = { shot: { medium: 1 }, side: { front: 1 }, lens: 0.5, move: { still: 1 }, reach: 1.2 };
-
 /*
- * The automatic camera. Each shot measures what it frames as drawn now and stands where that fills its share
- * of the picture (effects.js SHOT_PRESETS), so it keeps up with whatever moves. Shots are blended by their
- * chances; moves (push in, orbit…) play on top. Each frame, `frame` sets the `goal` and `follow` moves the
- * camera toward it. The side it stands on is chosen again (viewpoint.js) only when the scene changes: a step
- * is shown, someone arrives or leaves, an interaction starts or ends.
+ * The automatic camera. It measures what it frames as drawn now and stands where that fills its share of the
+ * picture, so it keeps up with whatever moves. Each frame, `frame` sets the `goal` and `follow` moves the camera
+ * toward it. The side it stands on is chosen again (viewpoint.js) only when the scene changes: a step is shown,
+ * someone arrives or leaves, an interaction starts or ends.
  */
 export function createFraming({ camera, control, place, intro, subjects, work, cast }) {
   const { orbit, cameraFloor } = control;
@@ -46,23 +44,16 @@ export function createFraming({ camera, control, place, intro, subjects, work, c
     position: new THREE.Vector3(0, 1.6, 7),
     target: new THREE.Vector3(0, 0.9, 0),
     anchor: new THREE.Vector3(),
-    azimuth: 0,
     side: 0,
     main: null,
-    shoulder: null,
     spot: new THREE.Vector3(0, 1.6, 7),
     sweep: null,
   };
-  let shots = PLAIN_CAMERA, // the camera answers followed
-    move = null, // the likeliest move, and when it started
-    moveStarted = 0,
-    easeUntil = 0, // changes of framing ease, rather than cut, until then
+  let easeUntil = 0, // changes of framing ease, rather than cut, until then
     castFrom = 0, // when the page was shown
     step = 0, // counts the steps shown
     sideFor = null, // the scene the side was last chosen for
-    settled = false, // whether a side was chosen with everyone there; another must then be clearly better
-    targetFov = 38,
-    fov = 38;
+    settled = false; // whether a side was chosen with everyone there; another must then be clearly better
   let introPage = null, // the start screen's close view of its page (intro.closeView), as last framed
     zoomed = null; // resolves once the start screen's camera is down in the book's page
   // The last frame's framing (relative to its anchor), anchor and main subject, and when a pending cut is taken (0 for none).
@@ -126,14 +117,15 @@ export function createFraming({ camera, control, place, intro, subjects, work, c
     return linked(a, b) || linked(b, a) || (together.includes(a.def.id) && together.includes(b.def.id));
   }
 
-  // Where the step will have a subject ({ x, z, yaw }): where it is, or where its walk to another brings it.
+  // Where the step will have a subject ({ x, z, yaw }): where it is, or where its action or its walk to
+  // another brings it.
   function settledAt(s) {
     const { kind, target } = s.plan.interaction ?? {},
       to = kind && subjects.get(target),
-      at = work.at(s.def.id);
+      at = work.settledAt(s.def.id);
     if (!to) return at;
     const gap = meetingDistance(s, to);
-    return kind === 'follow' ? behind(settledAt(to), gap) : arrival(at, work.at(target), gap);
+    return kind === 'follow' ? behind(settledAt(to), gap) : arrival(at, work.settledAt(target), gap);
   }
   // Goes to and fro, by itself or after another.
   function roams(s) {
@@ -165,19 +157,16 @@ export function createFraming({ camera, control, place, intro, subjects, work, c
   function chooseSide(ranked) {
     const main = ranked[0];
     if (!main) return;
-    const scene = [step, cast.loaded, work.hidden.size, work.rig?.root.id, ...ranked.map(s => s.def.id)].join();
+    const scene = [step, cast.loaded, work.rig?.root.id, ...ranked.map(s => s.def.id)].join();
     if (scene === sideFor) return;
     sideFor = scene;
     const views = ranked.map(s => viewOf(s, main)),
       { target, weight = 0 } = main.plan.facing ?? {};
-    const [asked] = Object.entries(shots.side).reduce((a, b) => (b[1] > a[1] ? b : a), ['front', 0]);
-    goal.side = CAMERA_DIRECTED
-      ? work.at(main.def.id).yaw + CAMERA_AZIMUTH[asked]
-      : chooseView(views, {
-          front: cast.ground.front,
-          stated: target ? 0 : weight,
-          present: settled ? goal.side : null,
-        });
+    goal.side = chooseView(views, {
+      front: cast.ground.front,
+      stated: target ? 0 : weight,
+      present: settled ? goal.side : null,
+    });
     if (!cast.loaded) return;
     settled = true;
     cast.ground.front = goal.side;
@@ -193,55 +182,23 @@ export function createFraming({ camera, control, place, intro, subjects, work, c
     return Math.max(size.y / across, size.x / (across * aspect), LEAST_FRAMED / across) / share + size.z / 2;
   }
 
-  // Sets the goal to the answers' shots, blended by their chances.
-  function blendShots({ castBox, mainBox }, azimuth, reach) {
-    goal.position.set(0, 0, 0);
-    goal.target.set(0, 0, 0);
-    let total = 0;
-    for (const [name, w] of Object.entries(shots.shot)) {
-      if (w < 0.01) continue;
-      const shot = SHOT_PRESETS[name],
-        box = shot.main ? mainBox : castBox;
-      let distance = distanceToFill(box, shot.fill) * reach;
-      const look = aimIn(box, shot.aim);
-      // Come closer, turning toward the main subject, when the cast would leave it too small.
-      const near = shot.least ? distanceToFill(mainBox, shot.least) * reach : Infinity;
-      if (near < distance) {
-        look.lerp(aimIn(mainBox, shot.aim), 1 - near / distance);
-        distance = near;
-      }
-      const elevation = degToRad(shot.elevation);
-      const away = new THREE.Vector3(
-        Math.sin(azimuth) * Math.cos(elevation),
-        Math.sin(elevation),
-        Math.cos(azimuth) * Math.cos(elevation),
-      );
-      const position = look.clone().addScaledVector(away, distance);
-      position.y = Math.max(position.y, place.heightAt(position.x, position.z) + (shot.floor ?? SHOT_FLOOR));
-      goal.position.addScaledVector(position, w);
-      goal.target.addScaledVector(look, w);
-      total += w;
+  // Sets the goal to the shot from the side chosen.
+  function aimShot({ castBox, mainBox }) {
+    const away = new THREE.Vector3(
+        Math.sin(goal.side) * Math.cos(SHOT.elevation),
+        Math.sin(SHOT.elevation),
+        Math.cos(goal.side) * Math.cos(SHOT.elevation),
+      ),
+      near = distanceToFill(mainBox, SHOT.least) * SHOT.reach;
+    let distance = distanceToFill(castBox, SHOT.fill) * SHOT.reach;
+    goal.target.copy(aimIn(castBox));
+    // Come closer, turning toward the main subject, when the cast would leave it too small.
+    if (near < distance) {
+      goal.target.lerp(aimIn(mainBox), 1 - near / distance);
+      distance = near;
     }
-    goal.position.divideScalar(total || 1);
-    goal.target.divideScalar(total || 1);
-  }
-
-  // Over the shoulder: from just behind a second character, looking at the main one.
-  function lookOverShoulder(other, mainBox) {
-    const weight = shots.side.over_shoulder ?? 0;
-    const box = weight > 0.01 && other ? work.boundsOf(other) : null;
-    goal.shoulder = box ? other : null;
-    if (!box) return;
-    const at = box.getCenter(new THREE.Vector3()),
-      back = at.clone().sub(mainBox.getCenter(new THREE.Vector3())).setY(0).normalize(),
-      across = new THREE.Vector3(-back.z, 0, back.x);
-    const position = at
-      .clone()
-      .addScaledVector(back, 1.8 + box.getSize(new THREE.Vector3()).z / 2)
-      .addScaledVector(across, 0.9)
-      .setY(box.max.y);
-    goal.position.lerp(position, weight);
-    goal.target.lerp(aimIn(mainBox, 0.6), weight);
+    const { x, y, z } = goal.position.copy(goal.target).addScaledVector(away, distance);
+    goal.position.y = Math.max(y, place.heightAt(x, z) + SHOT.floor);
   }
 
   // Frames the floating book, with about 2 m of width in view on any screen, then moves down into its pages.
@@ -260,38 +217,20 @@ export function createFraming({ camera, control, place, intro, subjects, work, c
   }
 
   // Sets the goal for this frame; returns the box round the cast.
-  function frame(time) {
+  function frame() {
     const ranked = rankCast(),
       main = ranked[0] ?? null,
       boxes = measure(ranked),
       middle = boxes.mainBox.getCenter(new THREE.Vector3());
     chooseSide(ranked);
-    // A move plays only as far as Jev is sure of it; otherwise the camera holds still.
-    const t = time - moveStarted,
-      ease = smoothstep(t, 0, 12);
-    const moves = Object.fromEntries(Object.entries(shots.move).map(([name, w]) => [name, sure(w)]));
-    const azimuth = goal.side + (moves.orbit ?? 0) * ORBIT_ARC * ease + (moves.pan ?? 0) * 0.4 * Math.sin(t * 0.2);
-    const reach =
-      (shots.reach ?? 1) *
-      (1 + (moves.push_in ?? 0) * (lerp(1.2, 0.7, ease) - 1) + (moves.pull_back ?? 0) * (lerp(0.75, 1.35, ease) - 1));
-    blendShots(boxes, azimuth, reach);
+    aimShot(boxes);
     goal.anchor.copy(middle);
     // Without the main subject's own movement, so the plants keep clear of one view, not a moving one.
     goal.spot.copy(goal.position);
     if (main) goal.spot.sub(middle.sub(main.home).setY(0));
     goal.sweep = main && cast.sweepOf(main);
-    lookOverShoulder(ranked[1], boxes.mainBox);
-    // Handheld: a small wandering shake.
-    const shake = new THREE.Vector3(
-      Math.sin(time * 1.7) + Math.sin(time * 3.1),
-      Math.sin(time * 2.3),
-      Math.cos(time * 1.9),
-    );
-    goal.position.addScaledVector(shake, (moves.handheld ?? 0) * 0.06);
     if (intro.active) frameIntro();
-    // The shoulder and shake moves can carry the framing over higher ground.
     else goal.position.y = Math.max(goal.position.y, cameraFloor(goal.position));
-    goal.azimuth = azimuth;
     goal.main = main;
     return boxes.castBox;
   }
@@ -336,25 +275,14 @@ export function createFraming({ camera, control, place, intro, subjects, work, c
     goal,
     offsetView,
     frame,
-    // Takes a step's camera answers. fresh: a new scene, rather than more of the one shown.
-    direct(answers, time, { fresh }) {
+    // A step is shown. fresh: a new scene, rather than more of the one shown.
+    begin(time, { fresh }) {
       step++;
       if (fresh) settled = false;
-      shots = CAMERA_DIRECTED ? answers : PLAIN_CAMERA;
-      // Lens: the score (0–1) steps through the field-of-view table.
-      const lens = shots.lens * (LENS_FOV.length - 1),
-        low = Math.floor(lens);
-      targetFov = lerp(LENS_FOV[low], LENS_FOV[Math.min(low + 1, LENS_FOV.length - 1)], lens - low);
-      const likeliest = Object.entries(shots.move).sort((a, b) => b[1] - a[1])[0][0];
-      if (likeliest !== move) {
-        move = likeliest;
-        moveStarted = time;
-      }
       castFrom = time;
     },
     // Moves the camera for this frame, the automatic framing first and then the reader's hand.
-    // lensDt: the time the lens eases over.
-    follow(dt, time, lensDt) {
+    follow(dt, time) {
       control.begin();
       moveToGoal(dt, time);
       // The page fills the view well before the eased move ends.
@@ -362,8 +290,7 @@ export function createFraming({ camera, control, place, intro, subjects, work, c
         zoomed();
         zoomed = null;
       }
-      fov = damp(fov, targetFov, 2, lensDt);
-      if (!control.held) camera.fov = fov;
+      if (!control.held) camera.fov = SHOT.fov;
       control.fly(dt);
       offsetView();
       control.finish();
@@ -398,5 +325,5 @@ export function createFraming({ camera, control, place, intro, subjects, work, c
   };
 }
 
-// The point a shot aims at in a box: its middle, `aim` (0–1) of the way up.
-const aimIn = (box, aim) => box.getCenter(new THREE.Vector3()).setY(lerp(box.min.y, box.max.y, aim));
+// The point the shot aims at in a box.
+const aimIn = box => box.getCenter(new THREE.Vector3()).setY(lerp(box.min.y, box.max.y, SHOT.aim));

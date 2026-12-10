@@ -81,7 +81,8 @@ Asked of each subject on stage, where it applies:
 | `facing`, `facing_how`                    | What it faces: another subject (toward, with, away) or a direction       |
 | `motion`, `posture`                       | The clip played, sitting or standing on something                        |
 | `pace`, `travel`                          | Speed (0.4–1.6×), and whether it moves through the scene                 |
-| `interaction`, `target`                   | Walking up to someone, or following them                                 |
+| `interaction`, `target`                   | Going up to someone, or following them                                   |
+| `gait`                                    | How it goes to someone or something: walking, running, sneaking…         |
 | `work`, `holding`, `work_*`               | An object interaction: what, with what, from where, to where, how far    |
 | `light`, `emit`                           | Light, smoke, sparks, sparkles or bubbles it gives off                   |
 | `spin`, `rock`, `afloat`, `state.posture` | Fan blades, a rocking chair, a boat on water, a fallen tree              |
@@ -106,10 +107,11 @@ The scene's own questions are in [SCENERY.md](SCENERY.md). Some things need no q
 
 One set of relations (`shared/facing.js`) covers every sentence: _toward_ something, _with_ it (the same way it faces), _away_ from it, or at its _front_.
 
-- **Contact actions** take theirs from the action's profile: toward the target unless it says otherwise (sitting is _with_ the seat). The actor is placed at the target, on the side they come from; the target keeps its place and direction (`client/interaction/work-placement.js`). Only a giver is shown walking over: they stop within reach of the receiver, then hand the object across.
+- **Contact actions** take theirs from the action's profile: toward the target unless it says otherwise (sitting is _with_ the seat). The actor does it from the side they come from; the target keeps its place (`client/interaction/work-placement.js`).
 - **Everything else** (looks at, talks to, walks beside) takes Jev's `facing` answer, at any distance (`client/stage/facing.js`).
 - **As the story grows,** those on stage keep their place, or go on from where they are if they are moving. Newcomers appear on free ground near them, in the picture as it is seen now, and anyone can turn to them.
 - **Going to another,** they start a short walk apart. Those who move together stay side by side.
+- **Before a contact action,** whoever does it goes to where it starts, round what is in the way, and a person or animal it is done to turns to them if need be. Every walk is the same code (`client/stage/movement.js`), at Jev's `gait` and `pace`.
 
 The camera frames the main subject with everyone it has to do with. Its side is chosen last (`client/stage/viewpoint.js`), for where the step takes them: every angle is scored by whose faces show, who hides whom, and how near it is to the picture's front. It is chosen again only when a step, the cast or an interaction changes, and moves only for a clearly better view.
 
@@ -126,8 +128,9 @@ Jev: work, work_target, …  ──►  compileWorkPlan  ──►  prepareWork 
 - **Fitted:** chop, pick up, sit, carry, kick, punch, water, push, throw, give, hug, open.
 - **Not fitted:** stop, stand, put down, create, mount, ride, dismount.
 - `shared/interaction-profiles.js` sets how close each contact must be. A fit that misses is refused; a refused sit has the character stand beside the seat.
+- **Chopping** is done with whatever Jev answers (`work_tool`): an object on the page, or the likeliest of the catalog's tools when the text names none. Its handle and striking end are found from its mesh, and it keeps its own size. Only trees can be chopped.
 - **Picking up** works for any person and any object. A hand-sized object turns with the hand; a deeper one is held by its near side, upright and in front of the body. If the hand can't reach it, the object comes to the hand.
-- While a fitted rig plays, it stands in for the ordinary models of those taking part (`client/interaction/mounted-work.js`).
+- A fitted rig takes over once those taking part are where it starts. While it plays, it stands in for their ordinary models (`client/interaction/mounted-work.js`).
 - If a step can't be played, the page stops there and the status line says why.
 
 [SIT_MATRIX.md](SIT_MATRIX.md) checks every sitting character on every seat. The experiments behind the fits are in [labs/](../labs/README.md).
@@ -136,18 +139,18 @@ Jev: work, work_target, …  ──►  compileWorkPlan  ──►  prepareWork 
 
 `client/stage/stage.js` sets up the renderer (three.js WebGPU, or WebGL 2 where there is none) and runs each frame. Its parts:
 
-| Module                                      | Does                                                    |
-| ------------------------------------------- | ------------------------------------------------------- |
-| `cast.js`                                   | Loads, places, moves and retires subjects               |
-| `subject.js`                                | One subject: its model, clips, light and moving parts   |
-| `layout.js`                                 | Where everyone stands                                   |
-| `movement.js`, `navigation.js`, `riding.js` | Approach and follow, walking round things, riding       |
-| `lighting.js`                               | Sky, sun, moon, stars, fog, and light from props        |
-| `facing.js`                                 | Turns subjects to what they face                        |
-| `framing.js`, `viewpoint.js`                | The automatic camera, and the side it stands on         |
-| `camera-control.js`                         | The reader's mouse, touch and keys                      |
-| `effects.js`                                | What each answer looks like: light presets, shots, wind |
-| `post.js`, `pencil.js`                      | Fog, glow, tone mapping, then the pencil drawing        |
+| Module                                      | Does                                                  |
+| ------------------------------------------- | ----------------------------------------------------- |
+| `cast.js`                                   | Loads, places, moves and retires subjects             |
+| `subject.js`                                | One subject: its model, clips, light and moving parts |
+| `layout.js`                                 | Where everyone stands                                 |
+| `movement.js`, `navigation.js`, `riding.js` | Approach and follow, walking round things, riding     |
+| `lighting.js`                               | Sky, sun, moon, stars, fog, and light from props      |
+| `facing.js`                                 | Turns subjects to what they face                      |
+| `framing.js`, `viewpoint.js`                | The automatic camera, and the side it stands on       |
+| `camera-control.js`                         | The reader's mouse, touch and keys                    |
+| `effects.js`                                | What each answer looks like: light presets, wind      |
+| `post.js`, `pencil.js`                      | Fog, glow, tone mapping, then the pencil drawing      |
 
 The place is in `client/world/`: `land.js` (terrain, water, city), `place.js` (plants), and clouds, rain and particles.
 

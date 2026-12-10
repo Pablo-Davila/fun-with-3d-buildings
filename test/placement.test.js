@@ -7,6 +7,7 @@ import { facingYaw, turnBetween } from '../shared/facing.js';
 import { interpret, upgradePlan } from '../shared/interpret.js';
 import { INTERACTION_PROFILES } from '../shared/interaction-profiles.js';
 import { continueScene } from '../client/app/sentence-loop.js';
+import { workParticipants } from '../client/app/story-work.js';
 import { createMountedWork } from '../client/interaction/mounted-work.js';
 import { prepareWork } from '../client/interaction/prepare-work.js';
 import { createCast } from '../client/stage/cast.js';
@@ -81,7 +82,13 @@ test('a target keeps its place and direction, whatever is done to it and from wh
       const scene = new THREE.Scene(),
         work = createMountedWork({ scene, subjects, compile: async () => {} });
       const from = work.at('farmer'),
-        intent = { profile, actorId: 'farmer', targetId, ...(target.form && { form: target.form }) };
+        intent = {
+          profile,
+          actorId: 'farmer',
+          targetId,
+          tool: INTERACTION_PROFILES[profile].tool && 'axe',
+          ...(target.form && { form: target.form }),
+        };
       const rig = await prepareWork({ ...intent, stance: work.stanceOf(intent) }, load);
       rig.pose(0);
       await work.mount(rig, { hide: ['farmer', targetId] });
@@ -128,7 +135,10 @@ test('what is sent somewhere is sent by someone behind it, facing where it goes'
   const intent = { actorId: 'farmer', targetId: 'crate', destination: 'witch' };
   assert.ok(near(work.stanceOf({ ...intent, profile: 'push' }).yaw, Math.PI / 2));
   const thrown = work.stanceOf({ ...intent, profile: 'throw' });
-  assert.ok(thrown.inHand && near(thrown.yaw, Math.atan2(4, -3)), 'a throw is made from where the thrower stands');
+  assert.ok(
+    thrown.meets === 'actor' && near(thrown.yaw, Math.atan2(4, -3)),
+    'a throw is made from where the thrower stands',
+  );
   dispose(subjects);
 });
 
@@ -243,7 +253,8 @@ test('several on one seat leave it as it stands, and the rig moves with the grou
   rig.pose(0);
   await work.mount(rig, { hide: ['girl', 'witch', 'bench'] });
   scene.updateMatrixWorld(true);
-  for (const id of ['girl', 'witch']) assert.ok(near(work.at(id).yaw, -0.9, 0.01), `the ${id} faces as the bench does`);
+  for (const id of ['girl', 'witch'])
+    assert.ok(near(work.settledAt(id).yaw, -0.9, 0.01), `the ${id} faces as the bench does`);
   const seat = rig.rigs[0].target.getWorldPosition(new THREE.Vector3());
   assert.ok(Math.hypot(seat.x - 2, seat.z - 1) < 0.01);
   bench.root.position.y = 0.7;
@@ -306,40 +317,193 @@ test('someone walking up to another starts at their own place and apart, whoever
   assert.ok(starts[0].distanceTo(starts[1]) < 1e-6, 'the order they load in changes nothing');
 });
 
-test('a giver walks straight to the receiver and stops before them, from any side and distance', async () => {
-  const subjects = new Map();
-  await add(subjects, interpret(present('farmer', 'apple', 'witch')));
-  const farmer = subjects.get('farmer'),
-    witch = subjects.get('witch');
-  for (const distance of [1, 1.6, 4])
-    for (const side of [0, 2.1, 4.2]) {
-      witch.home.set(1, 0, -2);
-      farmer.home.set(1 + distance * Math.sin(side), 0, -2 + distance * Math.cos(side));
-      for (const s of subjects.values()) {
-        s.heading = 0.4;
-        s.arrive();
-        s.update(0, 0, ground());
-      }
-      const scene = new THREE.Scene(),
-        work = createMountedWork({ scene, subjects, compile: async () => {} });
-      work.hold({ apple: 'farmer' });
-      const intent = { profile: 'give', actorId: 'farmer', targetId: 'apple', destination: 'witch' };
+// The cast and its interactions, played without a renderer.
+function createScene(t) {
+  const create = Subject.create;
+  t.after(() => (Subject.create = create));
+  Subject.create = async (def, form) =>
+    new Subject(
+      def,
+      await load(form ? def.forms[form].file : (def.file ?? Object.values(def.forms)[0].file)),
+      [],
+      form,
+    );
+  const subjects = new Map(),
+    scene = new THREE.Scene(),
+    compile = async () => {},
+    place = { version: 0, heightAt: () => 0, waveAt: () => 0, seaAt: () => false, settle: (x, z) => ({ x, y: 0, z }) };
+  const work = createMountedWork({ scene, subjects, compile, onBegin: () => cast.begin() }),
+    cast = createCast({ scene, place, subjects, work, compile });
+  let time = 0;
+  return {
+    subjects,
+    work,
+    async show(plan, options) {
+      cast.show(plan, { samePage: false, preserveLayout: false, ...options });
+      while (!cast.loaded) await new Promise(resolve => setTimeout(resolve, 2));
+    },
+    frame(dt = 1 / 60) {
+      time += dt;
+      cast.interact(dt);
+      work.tick(dt);
+      work.sync();
+      cast.update(dt, time);
+      work.syncHeld();
+      scene.updateMatrixWorld(true);
+    },
+    where: id => work.nodeOf(id).getWorldPosition(new THREE.Vector3()),
+    async mount(intent) {
       const rig = await prepareWork({ ...intent, stance: work.stanceOf(intent) }, load);
-      rig.pose(0);
-      await work.mount(rig, { hide: ['farmer', 'apple', 'witch'] });
-      const at = `from ${side}, ${distance} m off`;
-      for (const share of [0, 0.5, 1]) {
-        rig.pose(rig.duration * share);
-        scene.updateMatrixWorld(true);
-        const { x, z, yaw } = work.at('farmer'),
-          left = (x - 1) * Math.sin(side) + (z + 2) * Math.cos(side);
-        assert.ok(left > 0.5, `${at}: the farmer is ${left} m before the witch`);
-        assert.ok(near(yaw, side + Math.PI, 0.05), `${at}: the farmer faces ${yaw}`);
+      (rig.lead ? rig.enter : rig.pose)(0);
+      await work.mount(rig, { hide: workParticipants(intent) });
+      return rig;
+    },
+  };
+}
+
+// Every action, with someone or something it is done to.
+const ACTIONS = {
+  strike: { targetId: 'oak_tree', tool: 'sledgehammer' },
+  grasp: { targetId: 'treasure_chest' },
+  carry: { targetId: 'apple', destination: 'crate' },
+  support: { targetId: 'bench' },
+  water: { targetId: 'fern' },
+  open: { targetId: 'refrigerator' },
+  push: { targetId: 'crate', destination: 'witch' },
+  kick: { targetId: 'crate' },
+  punch: { targetId: 'witch' },
+  throw: { targetId: 'apple', destination: 'witch' },
+  give: { targetId: 'apple', destination: 'witch' },
+  hug: { targetId: 'witch' },
+};
+test('every action is walked to: nobody jumps, nothing is walked through, from any side and distance', async t => {
+  assert.deepEqual(
+    Object.keys(ACTIONS)
+      .filter(p => p !== 'carry')
+      .sort(),
+    Object.keys(INTERACTION_PROFILES).sort(),
+    'every profile is tried',
+  );
+  for (const [profile, { targetId, destination, tool }] of Object.entries(ACTIONS))
+    for (const [side, distance] of [
+      [0.3, 3],
+      [2.4, 1.6],
+      [4.4, 5],
+    ]) {
+      const at = `${profile} from ${side}, ${distance} m off`,
+        stage = createScene(t),
+        { subjects, work } = stage,
+        ids = ['farmer', targetId, destination, tool].filter(Boolean),
+        plan = interpret({
+          ...present(...ids),
+          ...(profile === 'support' && { 'farmer.on': pick(targetId), 'farmer.posture': pick('sit') }),
+        }),
+        form = plan.subjects.find(s => s.id === targetId).form,
+        intent = {
+          profile,
+          actorId: 'farmer',
+          targetId,
+          ...(destination && { destination }),
+          ...(tool && { tool }),
+          ...(form && { form }),
+        };
+      await stage.show(plan, { intent });
+      // They stand where an earlier step left them, turned any way.
+      const meets = subjects.get(profile === 'give' ? destination : targetId),
+        farmer = subjects.get('farmer');
+      [...subjects.values()].forEach((s, i) => {
+        s.home.set(s === meets ? 1 : 7, 0, s === meets ? -2 : 3 + i);
+        s.heading = 0.6;
+      });
+      farmer.home.set(1 + distance * Math.sin(side), 0, -2 + distance * Math.cos(side));
+      for (const s of subjects.values()) s.arrive();
+      const inHand = tool ?? (INTERACTION_PROFILES[profile]?.inHand && targetId);
+      if (inHand) work.hold({ [inHand]: 'farmer' });
+      for (let n = 0; n < 60; n++) stage.frame();
+      const start = new Map(ids.map(id => [id, stage.where(id)])),
+        people = ids.filter(id => byId.get(id).clips),
+        rig = await stage.mount(intent),
+        last = new Map(start);
+      let begun = false,
+        frames = 0;
+      work.setTick(() => (begun = work.bring()));
+      for (; !begun && frames < 1200; frames++) {
+        stage.frame();
+        for (const id of people) {
+          const now = stage.where(id),
+            step = Math.hypot(now.x - last.get(id).x, now.z - last.get(id).z);
+          assert.ok(
+            step < 0.06,
+            `${at}: the ${id} jumps ${step.toFixed(2)} m, ${begun ? 'as it begins' : 'on the way'}`,
+          );
+          last.set(id, now);
+        }
+        const solid = // a tree's is its trunk
+          profile !== 'strike' &&
+          meets.footprint.height > 0.35 &&
+          Math.min(meets.footprint.width, meets.footprint.depth) / 2;
+        const gap = Math.hypot(last.get('farmer').x - 1, last.get('farmer').z + 2);
+        assert.ok(!solid || gap > solid * 0.9, `${at}: the farmer walks into the ${meets.def.id}`);
+      }
+      assert.ok(begun, `${at}: the action never begins`);
+      const turned = yawOf(work.nodeOf('farmer'));
+      stage.frame();
+      assert.ok(near(yawOf(work.nodeOf('farmer')), turned, 0.06), `${at}: the farmer turns at once`);
+      for (const id of ids.filter(id => id !== 'farmer')) {
+        const moved = Math.hypot(stage.where(id).x - start.get(id).x, stage.where(id).z - start.get(id).z);
+        if (id !== inHand) assert.ok(moved < 0.05, `${at}: the ${id} moved ${moved} m`);
       }
       await work.mount(null);
       rig.dispose();
+      dispose(subjects);
     }
-  dispose(subjects);
+});
+
+test("they go to an action the way Jev says: running, sneaking, or walking if it doesn't", async t => {
+  const times = {};
+  for (const gait of ['sprint', 'walk', 'sneak', undefined]) {
+    const stage = createScene(t),
+      plan = interpret({ ...present('farmer', 'witch'), ...(gait && { 'farmer.gait': pick(gait) }) }),
+      intent = { profile: 'hug', actorId: 'farmer', targetId: 'witch' };
+    await stage.show(plan, { intent });
+    const { home } = stage.subjects.get('witch');
+    stage.subjects.get('farmer').home.copy(home).x += 6;
+    stage.subjects.get('farmer').arrive();
+    const rig = await stage.mount(intent);
+    let begun = false,
+      frames = 0;
+    stage.work.setTick(() => (begun = stage.work.bring()));
+    for (; !begun && frames < 1200; frames++) {
+      stage.frame();
+      if (frames === 40) assert.ok(stage.subjects.get('farmer').state.clips[gait ?? 'walk'] > 0.5, `${gait} is shown`);
+    }
+    assert.ok(begun);
+    times[gait] = frames;
+    await stage.work.mount(null);
+    rig.dispose();
+    dispose(stage.subjects);
+  }
+  assert.ok(times.sprint < times.walk && times.walk < times.sneak, JSON.stringify(times));
+});
+
+test('an action taken back on the way to it leaves them where they are, and free', async t => {
+  const stage = createScene(t),
+    intent = { profile: 'support', actorId: 'girl', targetId: 'bench' },
+    plan = interpret(present('girl', 'bench'));
+  await stage.show(plan, { intent });
+  const girl = stage.subjects.get('girl');
+  girl.home.copy(stage.subjects.get('bench').home).z += 5;
+  girl.arrive();
+  const rig = await stage.mount(intent);
+  stage.work.setTick(() => stage.work.bring());
+  for (let n = 0; n < 60; n++) stage.frame();
+  const at = stage.where('girl');
+  await stage.work.mount(null);
+  stage.work.setTick(() => {});
+  for (let n = 0; n < 60; n++) stage.frame();
+  assert.ok(stage.where('girl').distanceTo(at) < 0.1 && !girl.errand && !girl.interaction);
+  rig.dispose();
+  dispose(stage.subjects);
 });
 
 test('a traveller is joined and turns where it is now, not where it set off', async () => {

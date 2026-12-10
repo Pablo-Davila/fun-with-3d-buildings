@@ -380,8 +380,14 @@ export function createProfileRig(assets, c) {
   if (!profile) throw Error('Unsupported interaction profile.');
   if (c.profile === 'strike') {
     const contactRig = createContactRig(
-      { farmer: assets.actor, tree: assets.target, axe: assets.axe, animations: assets.animations },
-      { actorId: c.actorId, targetId: c.targetId, form: c.form ?? 'summer' },
+      { farmer: assets.actor, tree: assets.target, tool: assets.tool, animations: assets.animations },
+      {
+        actorId: c.actorId,
+        targetId: c.targetId,
+        toolId: c.tool,
+        toolScale: c.toolScale,
+        form: c.form ?? 'summer',
+      },
     );
     if (assets.idleAnimations) {
       const def = byId.get(c.actorId),
@@ -417,22 +423,6 @@ export function createProfileRig(assets, c) {
     describeSubject(assets.actor, def),
   );
   idle.name = 'idle';
-  // A give walks up before the handoff. The walk clip lives in the same library as Interact.
-  const approach = [];
-  if (c.profile === 'give') {
-    const walkSpec = HUMANOID_ACTIONS.walk,
-      walkSource = assets.animations.animations.find(a => a.name === walkSpec.clip);
-    if (walkSource) {
-      const walk = retarget(
-        walkSource,
-        describeRig(assets.animations, source.rig, source.rest),
-        describeSubject(assets.actor, def),
-        true,
-      );
-      walk.name = 'walk';
-      approach.push(walk);
-    }
-  }
   const targetDef = byId.get(c.targetId);
   const personTarget = targetDef.actions === 'humanoid' && CONTACT_RIGS.includes(targetDef.rig);
   let borrowed = [];
@@ -448,7 +438,7 @@ export function createProfileRig(assets, c) {
     hit.name = 'hit';
     borrowed = [hit];
   }
-  const person = new Subject(def, assets.actor, [clip, idle, ...approach]),
+  const person = new Subject(def, assets.actor, [clip, idle]),
     prop = new Subject(targetDef, assets.target, borrowed);
   person.addInstance();
   prop.addInstance();
@@ -1030,119 +1020,69 @@ function addThrow(rig, phase, path, initial) {
   };
 }
 
-// The giver walks up to the receiver (rig.receiver, or a spot ahead) and passes the object onto their open
-// hand. rig.placeActor moves the walk's start to where the giver is.
+// The giver passes the object onto the open hand of the receiver (rig.receiver), an arm's length ahead, or to a
+// spot there. Someone who can turns to the giver.
 function addGive(rig, phase, path) {
-  const c = rig.scenario;
-  const hand = rig.bone('leftHand'),
-    clipDuration = rig.duration;
-  const release = Math.min(Math.max(phase * clipDuration, 0.2), clipDuration * 0.85);
-  const actorPivot = rig.actor.pivot,
-    giveAction = rig.actor.actions.give,
-    walkAction = rig.actor.actions.walk;
-  const meet = actorPivot.position.clone(),
-    facing = new THREE.Vector3(0, 0, 1).applyAxisAngle(UP, actorPivot.rotation.y);
-  rig.rawPose(release);
-  rig.root.updateMatrixWorld(true);
-  const reached = (fingerTip(rig.actor.model, rig.person.def.rig, 'left') ?? hand.getWorldPosition(V())).sub(
-    actorPivot.getWorldPosition(V()),
-  );
-  reached.y = 0;
-  const arm = THREE.MathUtils.clamp(reached.dot(facing), 0.45, 1.2);
-  // The extended hand stops short of the receiver, at the hand across from it.
-  const gap = arm + 0.3;
-  const scale = c.actorScale ?? 1,
-    stride = 1.8 * Math.max(scale, 0.5);
-  const walkSpeed = Math.max(0.4, (rig.person.def.clips?.walk?.speed ?? HUMANOID_ACTIONS.walk.speed) * scale);
-  let achievedStart = null;
-  // The walk: from the giver's place (or a stride off) straight toward the receiver, to arm's length of them.
-  const walk = () => {
-    const aim = path.aim(),
-      dest = aim ? new THREE.Vector3(aim.x, 0, aim.z) : meet.clone().addScaledVector(facing, gap),
-      line = dest
-        .clone()
-        .sub(achievedStart ?? meet)
-        .setY(0);
-    if (line.lengthSq() < 1e-6) line.copy(facing);
-    else line.normalize();
-    const stop = dest.clone().addScaledVector(line, -gap);
-    return { dest, line, stop, start: achievedStart ?? stop.clone().addScaledVector(line, -stride) };
-  };
-  let walkTime = walkAction ? stride / walkSpeed : 0;
-  rig.approach = walkTime;
-  rig.handoff = walkTime + release;
-  rig.duration = walkTime + clipDuration;
-  let releaseFrom = null;
-  rig.placeActor = (x, z) => {
-    achievedStart = new THREE.Vector3(x, 0, z);
-    const { start, stop } = walk();
-    walkTime = walkAction ? start.distanceTo(stop) / walkSpeed : 0;
-    rig.approach = walkTime;
-    rig.handoff = walkTime + release;
-    rig.duration = walkTime + clipDuration;
-  };
+  const c = rig.scenario,
+    hand = rig.bone('leftHand'),
+    giver = rig.actor.pivot,
+    clipEnd = rig.duration - 1e-4;
+  const release = Math.min(Math.max(phase * rig.duration, 0.2), rig.duration * 0.85);
   const holdAt = () => fingerTip(rig.actor.model, rig.person.def.rig, 'left') ?? hand.getWorldPosition(V());
+  const receiver = rig.receiver,
+    other = receiver?.instances[0];
+  if (other) {
+    const facing = new THREE.Vector3(0, 0, 1).applyAxisAngle(UP, giver.rotation.y);
+    rig.rawPose(release);
+    const reached = holdAt().sub(giver.getWorldPosition(V())).setY(0);
+    const turn = c.stance?.destinationTurn ?? Math.PI;
+    // The extended hand stops short of them: of a person's own hand, or of the near side of anything else.
+    const short =
+      receiver.def.actions === 'humanoid'
+        ? 0.3
+        : Math.max(0.3, (Math.abs(receiver.size.x * Math.sin(turn)) + Math.abs(receiver.size.z * Math.cos(turn))) / 2);
+    const gap = THREE.MathUtils.clamp(reached.dot(facing), 0.45, 1.2) + short;
+    other.pivot.position.copy(giver.position).addScaledVector(facing, gap);
+    other.pivot.rotation.y = giver.rotation.y + turn;
+  }
+  rig.handoff = release;
   const receiveAt = () => {
-    const who = rig.receiver;
-    if (!who) return null;
-    const tip = fingerTip(who.instances[0].model, who.def.rig, 'right');
+    if (!other) return null;
+    const tip = fingerTip(other.model, receiver.def.rig, 'right');
     if (tip) return tip;
-    const name = RIGS[who.def.rig]?.rightHand;
-    const bone = name ? who.instances[0].model.getObjectByName(name) : null;
-    return bone ? bone.getWorldPosition(V()) : who.instances[0].pivot.getWorldPosition(V());
+    const name = RIGS[receiver.def.rig]?.rightHand;
+    return ((name && other.model.getObjectByName(name)) || other.pivot).getWorldPosition(V());
   };
-  const poseClip = time => {
-    if (walkAction) walkAction.setEffectiveWeight(time < walkTime ? 1 : 0);
-    giveAction?.setEffectiveWeight(time < walkTime ? 0 : 1);
-    rig.actor.actions.idle?.setEffectiveWeight(0);
-    const shown = time < walkTime ? time : Math.min(Math.max(time - walkTime, 0), clipDuration - 1e-4);
+  let releaseFrom = null;
+  rig.pose = time => {
+    const shown = Math.min(Math.max(time, 0), clipEnd);
     rig.actor.mixer.setTime(shown);
-    const other = rig.receiver?.instances[0],
-      reach = other?.actions.give;
-    if (reach) {
-      const arriving = time >= walkTime;
-      reach.setEffectiveWeight(arriving ? 1 : 0);
-      other.actions.idle?.setEffectiveWeight(arriving ? 0 : 1);
-      // Plays the reach through, so the hand lowers after the object arrives.
-      const out = arriving ? Math.min(Math.max(time - walkTime, 0), clipDuration - 1e-4) : 0;
-      other.mixer.setTime(out);
+    // The receiver reaches out too, and plays it through, so the hand lowers after the object arrives.
+    if (other?.actions.give) {
+      other.actions.give.setEffectiveWeight(1);
+      other.actions.idle?.setEffectiveWeight(0);
+      other.mixer.setTime(shown);
     }
     rig.root.updateMatrixWorld(true);
-  };
-  rig.pose = time => {
-    const { dest, line, stop, start } = walk();
-    const walked = walkTime <= 0 ? 1 : Math.min(1, Math.max(0, time) / walkTime);
-    actorPivot.position.copy(start).lerp(stop, walked);
-    actorPivot.rotation.y = Math.atan2(line.x, line.z);
-    const who = rig.receiver?.instances[0]?.pivot;
-    if (who) {
-      who.position.set(dest.x, 0, dest.z);
-      who.rotation.y = Math.atan2(stop.x - dest.x, stop.z - dest.z);
-    }
-    poseClip(time);
-    const handed = time >= walkTime + release;
-    if (!handed) {
-      const at = holdAt();
-      rig.target.position.copy(rig.target.parent.worldToLocal(at));
+    if (time < release) {
+      rig.target.position.copy(rig.target.parent.worldToLocal(holdAt()));
       rig.target.quaternion.identity();
       releaseFrom = rig.target.position.clone();
       rig.held = true;
       return;
     }
     const from = releaseFrom ?? rig.target.position,
-      u = Math.min(1, (time - (walkTime + release)) / 0.28);
-    const spot = receiveAt();
+      u = Math.min(1, (time - release) / 0.28),
+      spot = receiveAt();
+    rig.held = u < 1;
     // A short pass, then the object stays on the fingertips as the hand lowers.
     if (spot) {
-      const there = rig.target.parent.worldToLocal(spot);
-      rig.target.position.lerpVectors(from, there, u);
+      rig.target.position.lerpVectors(from, rig.target.parent.worldToLocal(spot), u);
       if (u < 1) rig.target.position.y -= Math.sin(u * Math.PI) * 0.08;
-      rig.held = u < 1;
       return;
     }
     rig.target.position.copy(from).addScaledVector(path.heading(from), 0.35 * u);
     rig.target.position.y -= Math.sin(u * Math.PI) * 0.12;
-    rig.held = u < 1;
   };
 }
 
@@ -1157,7 +1097,7 @@ function addOpen(rig) {
     };
 }
 
-// The two turn to each other, close to a small gap and wrap their arms round; anything but a person is simply
+// The two turn to each other, a small gap apart, and wrap their arms round; anything but a person is simply
 // held close, and what can't move doesn't turn.
 function addHug(rig) {
   const base = rig.pose;
@@ -1193,8 +1133,8 @@ function addHug(rig) {
       const want = 0.1;
       delta.copy(u).multiplyScalar(gap - want);
     }
-    actorPlace = actorHome.clone().addScaledVector(delta, 0.5);
-    targetPlace = targetHome.clone().addScaledVector(delta, -0.5);
+    actorPlace = actorHome.clone().add(delta);
+    targetPlace = targetHome;
   }
   rig.pose = time => {
     base(time);
@@ -1240,8 +1180,6 @@ export function createGiveRig(assets, intent) {
     standing.actions.idle?.setEffectiveWeight(1);
     standing.mixer.setTime(0);
     rig.root.add(receiver.root);
-    receiver.instances[0].pivot.position.set(0, 0, 1.1);
-    receiver.instances[0].pivot.rotation.y = Math.PI;
     rig.receiver = receiver;
     const dispose = rig.dispose;
     rig.dispose = () => {

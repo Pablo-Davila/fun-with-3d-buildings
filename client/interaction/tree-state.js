@@ -1,7 +1,6 @@
 import * as THREE from 'three';
-import { byId, HUMANOID_ACTIONS, HUMANOID_SOURCES } from '../../shared/catalog/index.js';
+import { byId } from '../../shared/catalog/index.js';
 import { Subject } from '../stage/subject.js';
-import { describeRig, describeSubject, retarget } from '../stage/retarget.js';
 import { inferTrunk } from './contact-fit.js';
 
 // A tree tipping over as one rigid piece, posed from its standing matrix each frame so repeats never add up.
@@ -71,14 +70,12 @@ export function createTreeFall(target, { actorPosition, duration = 1.4 } = {}) {
 }
 
 export function treeStateFiles(intent) {
-  const def = byId.get(intent.targetId),
-    idle = HUMANOID_SOURCES[HUMANOID_ACTIONS.idle.from];
-  return {
-    target: def.forms ? def.forms[intent.form].file : def.file,
-    ...(intent.actorId ? { actor: byId.get(intent.actorId).file, animations: idle.file } : {}),
-  };
+  const def = byId.get(intent.targetId);
+  return { target: def.forms ? def.forms[intent.form].file : def.file };
 }
 
+// Draws only the tree. Anyone it has to do with (`actorId`) stays on stage as they are; it falls away from them,
+// as the rig is turned the way they face it.
 export function createTreeStateRig(assets, intent) {
   const tree = new Subject(byId.get(intent.targetId), assets.target, [], intent.form),
     root = new THREE.Group();
@@ -88,47 +85,21 @@ export function createTreeStateRig(assets, intent) {
   target.scale.setScalar(intent.targetScale);
   target.rotation.y = intent.stance?.turn ?? 0;
   root.updateMatrixWorld(true);
-  let person,
-    actor,
-    duration = 1;
-  if (intent.actorId) {
-    const def = byId.get(intent.actorId),
-      spec = HUMANOID_ACTIONS.idle,
-      source = HUMANOID_SOURCES[spec.from];
-    const idle = retarget(
-      assets.animations.animations.find(c => c.name === spec.clip),
-      describeRig(assets.animations, source.rig, source.rest),
-      describeSubject(assets.actor, def),
-    );
-    idle.name = 'idle';
-    person = new Subject(def, assets.actor, [idle]);
-    person.addInstance();
-    actor = person.instances[0];
-    actor.actions.idle.setEffectiveWeight(1);
-    actor.pivot.scale.setScalar(intent.actorScale);
-    const trunk = inferTrunk(target);
-    actor.pivot.position.set(trunk.center.x, 0, trunk.center.z - trunk.radius - person.size.y * 0.4 - 0.5);
-    root.add(person.root);
-    duration = idle.duration;
-  }
-  root.updateMatrixWorld(true);
-  const fall = createTreeFall(target, { actorPosition: actor?.pivot.getWorldPosition(new THREE.Vector3()) });
+  const { center } = inferTrunk(target);
+  const fall = createTreeFall(target, intent.actorId ? { actorPosition: center.clone().setZ(center.z - 1) } : {});
   return {
     root,
     target,
     targetId: intent.targetId,
-    actor,
     scenario: intent,
-    duration,
+    duration: 1,
     fall,
     result: { status: 'pass', scope: 'Procedural tree posture, not contact, fracture or physics validation.' },
-    pose(time) {
-      actor?.mixer.setTime(time % duration);
+    pose() {
       root.updateMatrixWorld(true);
     },
     dispose() {
       tree.dispose();
-      person?.dispose();
     },
   };
 }

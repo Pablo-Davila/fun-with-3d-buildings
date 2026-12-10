@@ -14,10 +14,11 @@ export function storySceneBody(next, previous) {
 
 // The catalog models a fitted interaction draws itself, so the stage hides its own copies.
 export function workParticipants(intent) {
-  if (!intent || intent.profile === 'world') return [];
+  if (!intent) return [];
+  if (intent.profile === 'world') return [intent.targetId];
   const ids = [intent.actorId, intent.targetId];
   if (intent.pedestal) ids.push(intent.pedestal);
-  if (intent.profile === 'strike') ids.push('axe');
+  if (intent.tool) ids.push(intent.tool);
   // A carry or give draws its own copy of where the object goes; a kick, push or throw uses the one in the
   // scene.
   if ((intent.profile === 'carry' || intent.profile === 'give') && intent.destination) ids.push(intent.destination);

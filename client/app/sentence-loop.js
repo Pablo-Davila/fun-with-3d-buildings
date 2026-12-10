@@ -33,10 +33,6 @@ export async function waitForStep(
   }
 }
 
-// Whether a step needs its camera decided again: it asks for another, or brings someone or something new.
-export const rerunsCamera = (old, next, answers) =>
-  (answers['sequence.camera']?.noul ?? 0) >= 0.5 || next.subjects.some(p => !old?.subjects.some(o => o.id === p.id));
-
 /*
  * The scene after a step. What a subject is like and does is its own, and stays until Jev says the step changes
  * it. Which way it faces belongs to the moment, so it is taken from every step for everyone: what one does
@@ -91,7 +87,6 @@ export function continueScene(old, next, answers, { holding = {}, aliases = {} }
     ...environment,
     lighting,
     particles,
-    camera: rerunsCamera(old, next, answers) ? next.camera : old.camera,
     subjects,
     unlisted: next.unlisted,
   };
@@ -156,11 +151,6 @@ export function placeParticipant(subject, node) {
   for (const instance of subject.instances) instance.pivot.position.set(point.x, 0, point.z);
 }
 
-export function releaseTool(rig, subject) {
-  if (subject?.def?.id !== 'axe' || !rig?.grip) throw Error('This held object has no release adapter.');
-  placeParticipant(subject, rig.grip);
-  rig.grip.visible = false;
-}
 import { byId } from '../../shared/catalog/index.js';
 
 export function settleReactions(scene) {

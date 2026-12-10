@@ -1,10 +1,11 @@
 {
   "profiles": {
     "strike": {
-      "label": "Strike · axe meets wood",
+      "label": "Strike · tool meets wood",
       "action": "chop",
+      "tool": true,
       "phase": "Maximum forward downswing in a reachable height band.",
-      "contact": "Axe edge → wood surface",
+      "contact": "Striking edge of the tool → wood surface",
       "rootAxes": [
         "x",
         "z",
@@ -16,7 +17,7 @@
         "Whole-cycle tip-depth proxy",
         "Body/obstacle stance clearance"
       ],
-      "limitations": "Existing chopping fitter; no independent impact label, second-hand grip or full axe-volume collision."
+      "limitations": "Existing chopping fitter; no independent impact label, second-hand grip or full tool-volume collision."
     },
     "grasp": {
       "label": "Grasp · pick up fruit",
@@ -43,11 +44,12 @@
         "Hand-relative attachment drift",
         "Foot/ground proxy"
       ],
-      "limitations": "Palm anchor is a bone midpoint; fingers, whole-body collision and approach are not solved. Ground height is fixed."
+      "limitations": "Palm anchor is a bone midpoint; fingers and whole-body collision are not solved. Ground height is fixed."
     },
     "support": {
       "label": "Support · sit with feet on the ground",
       "action": "sit",
+      "facing": "with",
       "phase": "Stable seated loop, sampled over its full duration.",
       "contact": "Pelvis underside proxy → upward seat patch",
       "rootAxes": [
@@ -69,11 +71,12 @@
         "Both feet on the floor or the seat's footrest",
         "Thighs point forward, not down"
       ],
-      "limitations": "Seat comes from an upward-triangle heuristic; pelvis/sole offsets are proportional proxies. Two-bone leg IK bends or stretches the clip's legs so the feet reach the floor, or the footrest a seat declares in the catalog; a seat too high for the legs still fails. No back collision or sit-down transition."
+      "limitations": "Seat comes from an upward-triangle heuristic; pelvis/sole offsets are proportional proxies. Two-bone leg IK bends or stretches the clip's legs so the feet reach the floor, or the footrest a seat declares in the catalog; a seat too high for the legs still fails. No back collision."
     },
     "kick": {
       "label": "Kick · foot meets an object",
       "action": "kick",
+      "sends": true,
       "phase": "The most extended frame whose foot is within reach of the object.",
       "contact": "Right foot → a point on the object at that height",
       "rootAxes": [
@@ -130,6 +133,7 @@
     "push": {
       "label": "Push · hand meets an object and it slides",
       "action": "push",
+      "sends": true,
       "phase": "The most extended frame of the push.",
       "contact": "Palm → the near face, then the object slides",
       "rootAxes": [
@@ -149,6 +153,8 @@
     "throw": {
       "label": "Throw · object leaves the hand",
       "action": "throw",
+      "inHand": true,
+      "sends": true,
       "phase": "The frame where the throwing hand reaches farthest forward.",
       "contact": "Hand holds, then releases along the throw",
       "rootAxes": [
@@ -168,7 +174,10 @@
     "give": {
       "label": "Give · object changes hands",
       "action": "give",
-      "phase": "The giver walks to arm's length, the hands meet, and the receiver lowers the hand that took the object.",
+      "inHand": true,
+      "sends": true,
+      "meets": "destination",
+      "phase": "The hands meet, and the receiver lowers the hand that took the object.",
       "contact": "Left hand holds, then the object stays on the receiver's fingertips",
       "rootAxes": [
         "x",
@@ -180,10 +189,9 @@
       "soleOffsetRatio": 0.04,
       "groundLimit": 1.5,
       "checks": [
-        "The giver walks up",
         "The object drops from the left hand into the receiver's hand"
       ],
-      "limitations": "The giver walks until the other one is at arm's length. That person reaches out, takes the object on their fingertips, and lowers that hand. A model with no hand receives it at its middle. It does not show fingers closing."
+      "limitations": "The other one is at arm's length. That person reaches out, takes the object on their fingertips, and lowers that hand. A model with no hand receives it at its middle. It does not show fingers closing."
     },
     "hug": {
       "label": "Hug · two figures hold each other",
@@ -207,6 +215,7 @@
     "open": {
       "label": "Open · hand meets a thing",
       "action": "open",
+      "facing": "front",
       "phase": "The most extended frame of the reach.",
       "contact": "Palm → the thing being opened or closed",
       "rootAxes": [
@@ -230,7 +239,8 @@
       "profile": "strike",
       "label": "Farmer chops oak",
       "actorId": "farmer",
-      "targetId": "oak_tree"
+      "targetId": "oak_tree",
+      "tool": "axe"
     },
     {
       "id": "strike-combined",
@@ -238,6 +248,7 @@
       "label": "Explorer + birch + sizes + rotation",
       "actorId": "explorer",
       "targetId": "birch_tree",
+      "tool": "axe",
       "actorScale": 0.85,
       "targetScale": 1.2,
       "yaw": -1.0471975511965976,
@@ -435,7 +446,7 @@
       "profile": "strike",
       "method": "default",
       "status": "fail",
-      "gapM": 3.0145730687849244,
+      "gapM": 2.7296596347157123,
       "cycleDepthM": 0,
       "groundErrorM": null,
       "attachmentDriftM": null,
@@ -447,8 +458,8 @@
       "profile": "strike",
       "method": "fit",
       "status": "pass",
-      "gapM": 7.027150473277823e-16,
-      "cycleDepthM": 2.220446049250313e-16,
+      "gapM": 8.015548823677527e-16,
+      "cycleDepthM": 0,
       "groundErrorM": null,
       "attachmentDriftM": null,
       "eventPhase": 0.275,
@@ -459,7 +470,7 @@
       "profile": "strike",
       "method": "default",
       "status": "fail",
-      "gapM": 2.642923301471411,
+      "gapM": 2.348366256930907,
       "cycleDepthM": 0,
       "groundErrorM": null,
       "attachmentDriftM": null,
@@ -471,8 +482,8 @@
       "profile": "strike",
       "method": "fit",
       "status": "pass",
-      "gapM": 8.881784197001252e-16,
-      "cycleDepthM": 0,
+      "gapM": 7.021666937153402e-16,
+      "cycleDepthM": 3.1086244689504383e-15,
       "groundErrorM": null,
       "attachmentDriftM": null,
       "eventPhase": 0.275,

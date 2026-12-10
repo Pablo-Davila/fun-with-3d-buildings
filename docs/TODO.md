@@ -5,7 +5,6 @@
 Seen on 2026-12-09.
 
 - **Plant shaders don't compile ahead (for Pablo).** `precompile` in `place.js` fails for the threejs-trees materials (bark, leaves, rock): "Async render pipeline creation failed … Color target has no corresponding fragment stage output" for `targets[1]`, the scene pass's `emissive` output. The plants still draw; only the first-frame saving is lost.
-- **Actors jump to what they act on.** In most contact actions (pick up, open, hug) the actor appears at the target instead of walking there. Only give walks, with code of its own (`addGive` in `profile-fit.js`), and `boundsOf` in `mounted-work.js` has a special case for it. One shared walk before every action would replace both.
 
 ## Langfuse: one trace per page
 

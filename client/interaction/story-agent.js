@@ -1,6 +1,7 @@
 // Plays one interaction at a time: Jev supplies a typed intent, and `prepare` fits it. Nothing a model writes
 // is ever run as code.
-export function createStoryAgent({ prepare, mount = () => {}, onState = () => {}, loop = false }) {
+// bring: called each tick until it returns true, when those in the action are where it starts.
+export function createStoryAgent({ prepare, mount = () => {}, bring = () => true, onState = () => {}, loop = false }) {
   let revision = 0,
     current = null,
     paused = true,
@@ -86,6 +87,7 @@ export function createStoryAgent({ prepare, mount = () => {}, onState = () => {}
         rig,
         result: rig.result,
         pace: plan.pace,
+        begun: false,
         elapsed: 0,
         completed: false,
         posture: Boolean(plan.worldState),
@@ -108,6 +110,7 @@ export function createStoryAgent({ prepare, mount = () => {}, onState = () => {}
   function tick(dt) {
     if (paused || !current || current.completed) return;
     if (!Number.isFinite(dt) || dt < 0) return;
+    if (!current.begun && !(current.begun = bring())) return;
     current.elapsed += Math.min(dt, 0.1) * current.pace;
     // A rig with a lead-in (sitting down) plays it once before its clip.
     const lead = current.rig.lead ?? 0;
@@ -194,6 +197,10 @@ export function createStoryAgent({ prepare, mount = () => {}, onState = () => {}
     clear,
     stop,
     resume,
+    // The tree it has brought down, if it is still on stage.
+    get felled() {
+      return current?.plan.worldState === 'fallen' ? current.plan.intent.targetId : null;
+    },
     get plan() {
       return current?.plan ?? null;
     },
@@ -203,6 +210,7 @@ export function createStoryAgent({ prepare, mount = () => {}, onState = () => {}
     get progress() {
       return current
         ? {
+            begun: current.begun,
             elapsed: current.elapsed,
             duration: current.rig.duration,
             completed: current.completed,

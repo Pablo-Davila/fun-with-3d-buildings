@@ -3,16 +3,13 @@
  * text changes rather than snapping to the top answer. Discrete choices (setting, count, who is on stage)
  * favour the previous plan, so nothing flickers while typing.
  */
-import { settings, subjects, byId, UNSTATED } from './catalog/index.js';
+import { settings, subjects, byId, UNSTATED, gaitsOf } from './catalog/index.js';
 import {
   CATEGORY_IDS,
   membersOf,
   COLORS,
   SKIES,
   LIGHT_DIRECTIONS,
-  SHOTS,
-  CAMERA_SIDES,
-  CAMERA_MOVES,
   PRECIPITATION,
   WATERS,
   PARTICLES,
@@ -287,6 +284,7 @@ function subjectPlan(subject, answers, active) {
     clips: Object.fromEntries(clips.map(c => [c, c === likeliest(a('motion'), clips) ? 1 : 0])),
     travel: subject.travel === 'circle' ? 1 : subject.travel === 'line' ? (a('travel')?.noul ?? 0) : 0,
   };
+  if (a('gait')) plan.gait = likeliest(a('gait'), gaitsOf(subject));
   if (subject.colors) plan.color = distribution(a('color'), Object.keys(COLORS), 'original');
   if (subject.toggle) plan.toggle = a('toggle')?.noul ?? 0;
   plan.focus =
@@ -351,12 +349,6 @@ export function interpret(answers, previous = {}) {
       sky: distribution(scene('lighting.sky'), Object.keys(SKIES), 'light'),
       direction: distribution(scene('lighting.direction'), Object.keys(LIGHT_DIRECTIONS), 'front'),
       spotlight: likely(scene('lighting.spotlight')),
-    },
-    camera: {
-      shot: distribution(scene('camera.shot'), Object.keys(SHOTS), 'medium'),
-      side: distribution(scene('camera.side'), Object.keys(CAMERA_SIDES), 'front'),
-      lens: level('camera.lens', 2),
-      move: distribution(scene('camera.move'), Object.keys(CAMERA_MOVES), 'still'),
     },
     look: { glow: level('look.glow') },
     fog: { density: level('fog.density'), ground: likely(scene('fog.ground')) },
@@ -462,8 +454,8 @@ export function upgradePlan(plan) {
   }
   if (plan.setting && !settings.some(s => s.id === plan.setting))
     plan = { ...plan, setting: RENAMED_SETTINGS[plan.setting] ?? null };
-  if (plan.dressing) {
-    const { dressing, ...rest } = plan;
+  if (plan.dressing || plan.camera) {
+    const { dressing, camera, ...rest } = plan;
     plan = rest;
   }
   if (plan.lighting && !plan.lighting.sky) {
@@ -485,7 +477,6 @@ export function upgradePlan(plan) {
     unlisted: plan.unlisted ?? 0,
     wind: plan.wind ?? base.wind,
     lighting: { ...base.lighting, sky: plan.light ? skyOf(plan.light) : base.lighting.sky },
-    camera: { ...base.camera, shot: plan.shot ?? base.camera.shot },
     fog: { ...base.fog, density: plan.fog ?? 0 },
     precipitation: { ...base.precipitation, rain: plan.rain ?? 0, snow: plan.snow ?? 0 },
     subjects: (plan.subjects ?? []).map(s => ({ focus: 0, ...s })),

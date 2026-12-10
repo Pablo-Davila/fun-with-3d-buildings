@@ -8,6 +8,7 @@ export const INTERACTIONS = [
     actor: 'farmer',
     action: 'chop',
     target: 'oak_tree',
+    tool: 'axe',
   },
   {
     text: 'A farmer picks up an apple from a coffee table.',
@@ -39,7 +40,6 @@ export const INTERACTIONS = [
     actor: 'farmer',
     action: 'kick',
     target: 'crate',
-    camera: 'right',
   },
   {
     text: 'A farmer kicks a wooden crate far.',
@@ -48,7 +48,6 @@ export const INTERACTIONS = [
     action: 'kick',
     target: 'crate',
     distance: 3,
-    camera: 'right',
   },
   {
     text: 'A farmer throws an apple high.',
@@ -57,7 +56,6 @@ export const INTERACTIONS = [
     action: 'throw',
     target: 'apple',
     height: 'high',
-    camera: 'right',
   },
   {
     text: 'A farmer pushes a wooden crate to the left.',
@@ -66,7 +64,6 @@ export const INTERACTIONS = [
     action: 'push',
     target: 'crate',
     bearing: 'left',
-    camera: 'right',
   },
   {
     text: 'A farmer kicks a wooden crate toward a wooden chair.',
@@ -75,7 +72,6 @@ export const INTERACTIONS = [
     action: 'kick',
     target: 'crate',
     destination: 'wooden_chair',
-    camera: 'right',
   },
   {
     text: 'A farmer waters a snake plant.',
@@ -125,12 +121,12 @@ export function answersFor(text) {
   for (const id of fixture.present) answers[id + '.present'] = { type: 'noul', noul: 1 };
   answers[fixture.actor + '.work'] = choice(fixture.action);
   answers[fixture.actor + '.work_target'] = choice(fixture.target);
+  if (fixture.tool) answers[fixture.actor + '.work_tool'] = choice(fixture.tool);
   if (fixture.support) answers[fixture.actor + '.work_support'] = choice(fixture.support);
   if (fixture.destination) answers[fixture.actor + '.work_destination'] = choice(fixture.destination);
   if (Number.isFinite(fixture.distance))
     answers[fixture.actor + '.work_distance'] = { type: 'score', score: fixture.distance };
   if (fixture.height) answers[fixture.actor + '.work_height'] = choice(fixture.height);
   if (fixture.bearing) answers[fixture.actor + '.work_bearing'] = choice(fixture.bearing);
-  if (fixture.camera) answers['scene.camera.side'] = choice(fixture.camera);
   return answers;
 }

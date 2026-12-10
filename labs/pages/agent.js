@@ -61,7 +61,7 @@ async function decide(text, revision) {
     if (!response.ok) throw Error(body.error ?? 'Jev request failed.');
     const scenePlan = interpret(body.answers, previous);
     previous = { active: activeIds(scenePlan), setting: scenePlan.setting };
-    await agent.apply(compileWorkPlan(scenePlan, body.answers), revision);
+    await agent.apply(compileWorkPlan(scenePlan, body.answers, { felled: agent.felled }), revision);
   } catch (error) {
     if (revision === agent.revision) await agent.apply({ status: 'blocked', reason: error.message }, revision);
   } finally {

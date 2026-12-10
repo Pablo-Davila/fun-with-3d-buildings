@@ -301,7 +301,7 @@ export const SCENE_CASES = [
     [
       beat('start', 'A farmer chops an oak tree.', [chop()], {}, [phase('acting')]),
       beat('stop', 'The farmer no longer chops the oak tree.', [], {}, [
-        phase('completed'),
+        phase('idle'),
         posture('standing'),
         check('field', { entity: 'person', field: 'pose', equals: 'standing' }),
         loads(1),
@@ -419,12 +419,8 @@ export const SCENE_CASES = [
         'A farmer does not chop the oak tree.',
         [],
         {},
-        [
-          phase('completed'),
-          posture('standing'),
-          check('field', { entity: 'person', field: 'pose', equals: 'standing' }),
-        ],
-        { expectPlanner: 'ready' },
+        [phase('idle'), posture('standing'), check('field', { entity: 'person', field: 'pose', equals: 'standing' })],
+        { expectPlanner: 'none' },
       ),
     ],
     { mode: 'negative' },

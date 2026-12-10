@@ -1,6 +1,7 @@
 import { byId, CONTACT_RIGS } from './catalog/index.js';
 import { compileTransport } from './transport.js';
 import { readAssetStates } from './asset-state.js';
+import { INTERACTION_PROFILES } from './interaction-profiles.js';
 
 const profiles = {
   chop: 'strike',
@@ -24,7 +25,8 @@ const band = answer => {
 };
 const bad = reason => ({ status: 'blocked', reason });
 const one = subject => subject?.count === 1 && Number.isFinite(subject.scale) && subject.scale > 0;
-export function compileWorkPlan(scene, answers, { holding = {} } = {}) {
+// holding: who holds what ({ item: holder }). felled: the tree lying down on stage, the only one that can stand up.
+export function compileWorkPlan(scene, answers, { holding = {}, felled = null } = {}) {
   const people = scene.subjects.filter(
     p => byId.get(p.id)?.actions === 'humanoid' && CONTACT_RIGS.includes(byId.get(p.id)?.rig),
   );
@@ -84,7 +86,7 @@ export function compileWorkPlan(scene, answers, { holding = {} } = {}) {
   const selected = asked.length > 1 && asked.some(doable) ? asked.filter(doable) : asked;
   requests.splice(0, requests.length, ...selected);
   if (!asked.length) {
-    const standing = trees.filter(p => answers[p.id + '.state.posture']?.choice === 'standing');
+    const standing = trees.filter(p => p.id === felled && answers[p.id + '.state.posture']?.choice === 'standing');
     return standing.length === 1
       ? treePlan(standing[0], 'standing')
       : { status: 'none', reason: 'No supported current object interaction was requested.' };
@@ -135,6 +137,9 @@ export function compileWorkPlan(scene, answers, { holding = {} } = {}) {
     return bad('The sitting profile requires seating furniture.');
   if (def.forms && !Object.hasOwn(def.forms, target.form))
     return bad('The requested target form is not in the catalog.');
+  const toolId = INTERACTION_PROFILES[profile]?.tool ? answers[actor.id + '.work_tool']?.choice : null;
+  if (toolId !== null && (!byId.has(toolId) || toolId === targetId)) return bad('What it is done with is missing.');
+  const toolScale = scene.subjects.find(p => p.id === toolId)?.scale ?? 1;
   // The named surface, if it is one model in the scene; otherwise the ground.
   const support = answers[actor.id + '.work_support']?.choice ?? 'ground';
   const surface = scene.subjects.find(p => p.id === support);
@@ -162,6 +167,8 @@ export function compileWorkPlan(scene, answers, { holding = {} } = {}) {
     actorScale: actor.scale,
     targetScale: target.scale,
     ...(def.forms ? { form: target.form } : {}),
+    ...(toolId ? { tool: toolId } : {}),
+    ...(toolScale !== 1 ? { toolScale } : {}),
     ...(pedestal ? { pedestal } : {}),
     ...(destination ? { destination } : {}),
     ...(sends && reach !== 1 ? { reach } : {}),
@@ -172,4 +179,24 @@ export function compileWorkPlan(scene, answers, { holding = {} } = {}) {
   };
   // The same intent keeps the same key, so a new pace or extra description doesn't restart the clip.
   return { status: 'ready', key: JSON.stringify(intent), intent, pace: actor.pace };
+}
+
+// An action saved before intents named their tool was done with an axe.
+export function upgradeWork(work) {
+  const { profile, tool } = work?.intent ?? {};
+  return INTERACTION_PROFILES[profile]?.tool && !tool ? { ...work, intent: { ...work.intent, tool: 'axe' } } : work;
+}
+
+// The scene of a step with a fitted action. Going to one another is part of it, so nobody in it also walks up to
+// another of them.
+export function applyAction(scene, work) {
+  if (work?.status !== 'ready' || work.intent.profile === 'world') return scene;
+  const { actorId, targetId, destination, companions = [] } = work.intent,
+    together = new Set([actorId, targetId, destination, ...companions.map(c => c.actorId)]);
+  return {
+    ...scene,
+    subjects: scene.subjects.map(p =>
+      together.has(p.id) && together.has(p.interaction?.target) ? { ...p, interaction: undefined } : p,
+    ),
+  };
 }

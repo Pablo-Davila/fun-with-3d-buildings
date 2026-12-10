@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
+import { byId } from '../../shared/catalog/index.js';
 import { SCENE_CASES, INTERACTION_CONTRACTS, validateSceneCase } from '../specs/scene-cases.js';
 import { goldPlannerInput, missingAdapters } from '../specs/scene-oracle.js';
 import { compileWorkPlan } from '../../shared/work-plan.js';
@@ -18,14 +19,7 @@ export async function evaluateScene(c, load = loadModel) {
     lastTimes = [],
     replayedFall;
   const observedAssets = rig =>
-    rig
-      ? [
-          rig.scenario.actorId,
-          rig.scenario.targetId,
-          rig.scenario.pedestal,
-          ...(rig.scenario.profile === 'strike' ? ['axe'] : []),
-        ].filter(Boolean)
-      : [];
+    rig ? [rig.scenario.actorId, rig.scenario.targetId, rig.scenario.pedestal, rig.scenario.tool].filter(Boolean) : [];
   const agent = createStoryAgent({
     prepare: async intent => {
       preparations++;
@@ -49,10 +43,13 @@ export async function evaluateScene(c, load = loadModel) {
   });
   const results = [];
   try {
+    // As in the app, the stage draws whom the rig does not, and nobody leaves it between steps.
+    const onStage = new Map();
     for (const b of c.beats) {
       const input = goldPlannerInput(c, b),
         missing = missingAdapters(b, input.objects),
-        plan = compileWorkPlan(input.scene, input.answers);
+        plan = compileWorkPlan(input.scene, input.answers, { felled: agent.felled });
+      for (const s of input.scene.subjects) onStage.set(s.id, s);
       const revision = agent.invalidate();
       history.set(b.id, { plan, revision });
       replayedFall = false;
@@ -70,7 +67,8 @@ export async function evaluateScene(c, load = loadModel) {
         });
         continue;
       }
-      await agent.apply(plan, revision);
+      if (plan.status === 'none') agent.clear();
+      else await agent.apply(plan, revision);
       if (b.lateReplyFrom) {
         const stale = history.get(b.lateReplyFrom);
         await agent.apply(stale.plan, stale.revision);
@@ -85,7 +83,19 @@ export async function evaluateScene(c, load = loadModel) {
               : 'standing';
       const objectState = {};
       for (const o of c.objects) {
-        if (!rendered.includes(o.asset)) continue;
+        if (!rendered.includes(o.asset)) {
+          const { scale, form } = onStage.get(o.asset) ?? {},
+            def = byId.get(o.asset);
+          if (onStage.has(o.asset))
+            objectState[o.id] = {
+              rendered: true,
+              scale,
+              ...(form ? { form } : {}),
+              ...(def.category === 'plants/trees' ? { posture: 'standing' } : {}),
+              ...(def.actions === 'humanoid' ? { pose: 'standing' } : {}),
+            };
+          continue;
+        }
         const target = mounted?.scenario.targetId === o.asset,
           actor = mounted?.scenario.actorId === o.asset;
         objectState[o.id] = {
@@ -106,7 +116,7 @@ export async function evaluateScene(c, load = loadModel) {
                   : {}),
               }
             : {}),
-          ...(actor ? { scale: mounted.actor.pivot.scale.x, pose } : {}),
+          ...(actor ? { scale: mounted.actor?.pivot.scale.x ?? mounted.scenario.actorScale, pose } : {}),
         };
       }
       let pace = null;

@@ -25,7 +25,7 @@ for (const scenario of CONTACT_CASES) {
       Object.entries({
         farmer: byId.get(actorId).file,
         tree: def.forms ? def.forms[form].file : def.file,
-        axe: byId.get('axe').file,
+        tool: byId.get('axe').file,
         animations: 'animations/humanoid_ual2.glb',
       }).map(async ([key, file]) => [key, await get(file)]),
     ),
@@ -33,7 +33,7 @@ for (const scenario of CONTACT_CASES) {
   for (const method of ['default', 'manual', 'fit']) {
     let rig;
     try {
-      rig = createContactRig(assets, { actorId, targetId, form });
+      rig = createContactRig(assets, { actorId, targetId, toolId: 'axe', form });
       const placement = placeContactRig(rig, method, scenario),
         metrics = contactMetrics(rig, placement);
       results.push({

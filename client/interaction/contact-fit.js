@@ -3,12 +3,15 @@ import { byId } from '../../shared/catalog/index.js';
 import { Subject } from '../stage/subject.js';
 import { describeRig, describeSubject, retarget, RIGS } from '../stage/retarget.js';
 
-// Only the strike itself should touch: the axe withdraws on either side of it, and penetration is checked
+// Only the strike itself should touch: the tool withdraws on either side of it, and penetration is checked
 // over the whole cycle.
 export const placementPasses = metrics =>
   metrics.feasible && metrics.strikeError <= 0.05 && metrics.maxCycleTipPenetration <= 0.03;
 
 const UP = new THREE.Vector3(0, 1, 0);
+// Where a tool is held: this share of its length up the handle, or higher if it would reach farther past the hand
+// than this share of the actor's height.
+const GRIP = { handle: 0.3, reach: 0.33 };
 // Finds bark by leaving out foliage (named Green or DarkGreen): birch bark is White and Black, not Wood.
 const solidMaterial = (mesh, index = 0) =>
   !/green|leav|leaf|foliage/i.test((Array.isArray(mesh.material) ? mesh.material[index] : mesh.material)?.name ?? '');
@@ -62,52 +65,87 @@ export function inferTrunk(root) {
   return { ...section, bottom: box.min.y, height: box.max.y - box.min.y };
 }
 
-function attachAxe(instance, template, height, duration, rig) {
+// How an object is swung, read from its mesh in its own frame: the shaft runs along its longest side from the
+// slimmer end (the butt), and it strikes with what is farthest out from the shaft at the other end (the tip, on
+// its `front`).
+export function inferTool(root) {
+  const points = vertices(root),
+    box = new THREE.Box3().setFromPoints(points),
+    size = box.getSize(new THREE.Vector3()).toArray(),
+    long = size.indexOf(Math.max(...size)),
+    length = size[long],
+    across = [0, 1, 2].filter(axis => axis !== long),
+    low = box.min.getComponent(long),
+    high = box.max.getComponent(long);
+  const axis = (k, sign) => new THREE.Vector3().setComponent(k, sign);
+  const lowEnd = share => points.filter(p => p.getComponent(long) - low <= length * share),
+    highEnd = share => points.filter(p => high - p.getComponent(long) <= length * share);
+  const boxOf = part => new THREE.Box3().setFromPoints(part);
+  const girth = part => {
+    const s = boxOf(part).getSize(new THREE.Vector3());
+    return Math.hypot(...across.map(k => s.getComponent(k)));
+  };
+  const upright = girth(lowEnd(0.25)) <= girth(highEnd(0.25)),
+    [handle, head] = upright ? [lowEnd(0.45), highEnd(0.25)] : [highEnd(0.45), lowEnd(0.25)];
+  const butt = boxOf(handle)
+    .getCenter(new THREE.Vector3())
+    .setComponent(long, upright ? low : high);
+  const reach = front => Math.max(...head.map(p => p.clone().sub(butt).dot(front)));
+  const front = across
+    .flatMap(k => [axis(k, 1), axis(k, -1)])
+    .reduce((best, way) => (reach(way) > reach(best) + 1e-6 ? way : best));
+  const edge = head.filter(p => p.clone().sub(butt).dot(front) >= reach(front) - 0.003);
+  const tip = edge.reduce((sum, p) => sum.add(p), new THREE.Vector3()).divideScalar(edge.length);
+  return { shaft: axis(long, upright ? 1 : -1), front, butt, length, tip };
+}
+
+// Puts a tool in the right hand, which swings it alone: its shaft along the line between the hands, its front
+// forward. It keeps its own size whatever the actor's (`hold`), so a long one is held nearer its middle.
+function attachTool(instance, tool, height, duration, rig, scale) {
   instance.mixer.setTime(duration * 0.27);
   instance.model.updateWorldMatrix(true, true);
   const hand = instance.model.getObjectByName(RIGS[rig]?.rightHand);
   const other = instance.model.getObjectByName(RIGS[rig]?.leftHand);
   if (!hand || !other) throw new Error('The character needs a supported pair of hand bones.');
-  const points = vertices(template),
-    box = new THREE.Box3().setFromPoints(points),
-    h = box.max.y - box.min.y;
-  const shaft = new THREE.Box3()
-    .setFromPoints(points.filter(p => p.y < box.min.y + h * 0.45))
-    .getCenter(new THREE.Vector3());
-  const edge = points.filter(p => p.y > box.min.y + h * 0.75).sort((a, b) => b.z - a.z);
-  const blade = edge.filter(p => p.z >= edge[0].z - 0.003);
-  const tipPoint = blade.reduce((sum, p) => sum.add(p), new THREE.Vector3()).divideScalar(blade.length);
-  const gripPoint = new THREE.Vector3(shaft.x, box.min.y + h * 0.65, shaft.z);
-  const scale = (height * 0.65) / h;
-  // One fixed grip for all three methods; the animation then moves the held axe.
-  const y = hand.getWorldPosition(new THREE.Vector3()).sub(other.getWorldPosition(new THREE.Vector3())).normalize();
-  const z = new THREE.Vector3(0, 0, 1).addScaledVector(y, -y.z).normalize();
-  const x = y.clone().cross(z).normalize();
-  const worldRotation = new THREE.Quaternion().setFromRotationMatrix(
-    new THREE.Matrix4().makeBasis(x, y, x.clone().cross(y)),
-  );
-  const grip = new THREE.Group();
-  grip.quaternion.copy(hand.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(worldRotation));
-  grip.scale.setScalar(1 / hand.getWorldScale(new THREE.Vector3()).x);
-  const weapon = template.clone(true);
-  weapon.scale.setScalar(scale);
-  weapon.position.copy(gripPoint).multiplyScalar(-scale);
+  tool.addInstance();
+  const item = tool.instances[0].pivot;
+  item.removeFromParent();
+  item.position.set(0, 0, 0);
+  item.quaternion.identity();
+  item.scale.setScalar(1);
+  const { shaft, front, butt, length, tip: edge } = inferTool(item);
+  item.scale.setScalar(scale);
   const tip = new THREE.Object3D();
-  tip.position.copy(tipPoint);
-  weapon.add(tip);
-  grip.add(weapon);
+  tip.position.copy(edge);
+  item.add(tip);
+  const frame = (y, z) => new THREE.Matrix4().makeBasis(y.clone().cross(z), y, z);
+  const y = hand.getWorldPosition(new THREE.Vector3()).sub(other.getWorldPosition(new THREE.Vector3())).normalize();
+  const z = new THREE.Vector3(0, 0, 1).projectOnPlane(y).normalize();
+  const turn = new THREE.Quaternion().setFromRotationMatrix(frame(y, z).multiply(frame(shaft, front).transpose()));
+  const grip = new THREE.Group();
+  grip.quaternion.copy(hand.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(turn));
+  grip.add(item);
+  const own = 1 / hand.getWorldScale(new THREE.Vector3()).x;
+  const hold = actorScale => {
+    const along = Math.max(length * GRIP.handle, length - (height * actorScale * GRIP.reach) / scale);
+    grip.scale.setScalar(own / actorScale);
+    item.position.copy(butt).addScaledVector(shaft, along).multiplyScalar(-scale);
+  };
+  hold(1);
   hand.add(grip);
-  return { grip, tip };
+  return { grip, tool: item, tip, hold };
 }
 
 export function createContactRig(
-  { farmer: f, tree: t, axe: a, animations: u },
-  { actorId = 'farmer', targetId = 'oak_tree', form = 'summer' } = {},
+  { farmer: f, tree: t, tool: a, animations: u },
+  { actorId = 'farmer', targetId = 'oak_tree', toolId, toolScale = 1, form = 'summer' },
 ) {
   const actorDef = byId.get(actorId),
-    targetDef = byId.get(targetId);
+    targetDef = byId.get(targetId),
+    toolDef = byId.get(toolId);
   if (!actorDef?.actions || !RIGS[actorDef.rig])
     throw new Error('The pilot supports rigged Quaternius and Mixamo humanoids.');
+  if (!toolDef) throw new Error('This action needs a tool from the catalog.');
   const clip = retarget(
     u.animations.find(a => a.name === 'TreeChopping_Loop'),
     describeRig(u, 'ue', 'A_TPose'),
@@ -116,13 +154,13 @@ export function createContactRig(
   clip.name = 'chop';
   const farmer = new Subject(actorDef, f, [clip]);
   const tree = new Subject(targetDef, t, [], form);
-  const axe = new Subject(byId.get('axe'), a);
+  const tool = new Subject(toolDef, a);
   farmer.addInstance();
   tree.addInstance();
   const actor = farmer.instances[0],
     target = tree.instances[0].pivot;
   actor.actions.chop.setEffectiveWeight(1);
-  const held = attachAxe(actor, axe.template, farmer.size.y, clip.duration, actorDef.rig);
+  const held = attachTool(actor, tool, farmer.size.y, clip.duration, actorDef.rig, toolScale);
   const root = new THREE.Group();
   root.add(farmer.root, tree.root);
   const rig = { root, farmer, tree, actor, target, actorId, targetId, ...held, duration: clip.duration };
@@ -135,7 +173,7 @@ export function createContactRig(
     held.grip.removeFromParent();
     farmer.dispose();
     tree.dispose();
-    axe.dispose();
+    tool.dispose();
   };
   return rig;
 }
@@ -168,11 +206,7 @@ export function sampleSwing(rig, samples = 120) {
 export function findStrike(swing, actorHeight) {
   const candidates = swing.filter(
     (s, i) =>
-      i > 0 &&
-      s.tip.y < swing[i - 1].tip.y &&
-      s.tip.y > actorHeight * 0.25 &&
-      s.tip.y < actorHeight * 0.9 &&
-      s.tip.z > 0.1,
+      i > 0 && s.tip.y < swing[i - 1].tip.y && s.tip.y > actorHeight * 0.25 && s.tip.y < actorHeight && s.tip.z > 0.1,
   );
   if (!candidates.length) throw new Error('No forward downswing found in the reachable trunk band.');
   return candidates.reduce((best, s) => (s.tip.z > best.tip.z ? s : best));
@@ -207,6 +241,7 @@ export function placeContactRig(
   rig.target.rotation.y = treeYaw;
   rig.target.scale.setScalar(treeScale);
   rig.actor.pivot.scale.setScalar(actorScale);
+  rig.hold(actorScale);
   rig.root.updateMatrixWorld(true);
   const trunk = inferTrunk(rig.target),
     swing = sampleSwing(rig);

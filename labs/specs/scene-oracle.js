@@ -37,6 +37,8 @@ export function goldPlannerInput(c, b) {
     if (!actor) continue;
     answers[actor.asset + '.work'] = choice(contract.jevChoice ?? 'unsupported');
     answers[actor.asset + '.work_target'] = choice(target?.asset ?? 'none');
+    const tool = objects.find(o => o.id === i.roles.tool);
+    if (tool) answers[actor.asset + '.work_tool'] = choice(tool.asset);
     const support = objects.find(o => o.id === i.roles.support);
     answers[actor.asset + '.work_support'] = choice(support?.asset ?? 'ground');
     for (const p of subjects) if (p.id === actor.asset) p.pace = i.parameters.pace ?? 1;
@@ -63,8 +65,6 @@ export function missingAdapters(b, objects = []) {
       if (field === 'pace') continue;
       if (supported[i.type]?.[field] !== value) missing.push(`${i.type}.parameter:${field}=${value}`);
     }
-    if (i.type === 'chop' && objects.length && objects.find(o => o.id === i.roles.tool)?.asset !== 'axe')
-      missing.push('chop.tool:only_axe');
   }
   return [...new Set(missing)];
 }
@@ -126,6 +126,7 @@ export function gradeJevFields(c, b, scene, answers) {
     for (const [suffix, expected] of [
       ['work', contract.jevChoice],
       ['work_target', target?.asset ?? 'none'],
+      ...(i.roles.tool ? [['work_tool', input.objects.find(o => o.id === i.roles.tool)?.asset]] : []),
       ...(i.type === 'pick_up'
         ? [['work_support', input.objects.find(o => o.id === i.roles.support)?.asset ?? 'ground']]
         : []),

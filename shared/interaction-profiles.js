@@ -1,21 +1,23 @@
 /*
  * How each kind of contact is made and how close it must be (tolerances in metres).
  *   facing   how the actor faces the target (facing.js); toward it, from wherever the actor is, if left out
- *   inHand   the object starts in the actor's hand, so the actor stays where they are
+ *   inHand   the object starts in the actor's hand, so they need not go to it
  *   sends    the object goes off the way the actor faces, so they face where it is to go
- *   stepIn   the actor moves in from where they stand as the clip winds up
+ *   tool     it is done with an object in the actor's hand: the catalog model the intent names (`tool`)
+ *   meets    whom the actor goes to: the target if left out, nobody for an object in hand, or the 'destination'
  */
 export const INTERACTION_PROFILES = {
   strike: {
-    label: 'Strike · axe meets wood',
+    label: 'Strike · tool meets wood',
     action: 'chop',
+    tool: true,
     phase: 'Maximum forward downswing in a reachable height band.',
-    contact: 'Axe edge → wood surface',
+    contact: 'Striking edge of the tool → wood surface',
     rootAxes: ['x', 'z', 'yaw'],
     gapLimit: 0.05,
     checks: ['Strike gap', 'Whole-cycle tip-depth proxy', 'Body/obstacle stance clearance'],
     limitations:
-      'Existing chopping fitter; no independent impact label, second-hand grip or full axe-volume collision.',
+      'Existing chopping fitter; no independent impact label, second-hand grip or full tool-volume collision.',
   },
   grasp: {
     label: 'Grasp · pick up fruit',
@@ -33,7 +35,7 @@ export const INTERACTION_PROFILES = {
     groundLimit: 0.08,
     checks: ['Grasp gap', 'Hand-relative attachment drift', 'Foot/ground proxy'],
     limitations:
-      'Palm anchor is a bone midpoint; fingers, whole-body collision and approach are not solved. Ground height is fixed.',
+      'Palm anchor is a bone midpoint; fingers and whole-body collision are not solved. Ground height is fixed.',
   },
   support: {
     label: 'Support · sit with feet on the ground',
@@ -52,13 +54,12 @@ export const INTERACTION_PROFILES = {
     sitterWidthRatio: 0.22,
     checks: ['Seat gap over loop', "Both feet on the floor or the seat's footrest", 'Thighs point forward, not down'],
     limitations:
-      "Seat comes from an upward-triangle heuristic; pelvis/sole offsets are proportional proxies. Two-bone leg IK bends or stretches the clip's legs so the feet reach the floor, or the footrest a seat declares in the catalog; a seat too high for the legs still fails. No back collision or sit-down transition.",
+      "Seat comes from an upward-triangle heuristic; pelvis/sole offsets are proportional proxies. Two-bone leg IK bends or stretches the clip's legs so the feet reach the floor, or the footrest a seat declares in the catalog; a seat too high for the legs still fails. No back collision.",
   },
   kick: {
     label: 'Kick · foot meets an object',
     action: 'kick',
     sends: true,
-    stepIn: true,
     phase: 'The most extended frame whose foot is within reach of the object.',
     contact: 'Right foot → a point on the object at that height',
     rootAxes: ['x', 'z', 'yaw'],
@@ -128,16 +129,17 @@ export const INTERACTION_PROFILES = {
     action: 'give',
     inHand: true,
     sends: true,
-    phase: "The giver walks to arm's length, the hands meet, and the receiver lowers the hand that took the object.",
+    meets: 'destination',
+    phase: 'The hands meet, and the receiver lowers the hand that took the object.',
     contact: "Left hand holds, then the object stays on the receiver's fingertips",
     rootAxes: ['x', 'z', 'yaw'],
     gapLimit: 2,
     palmBlend: 0.5,
     soleOffsetRatio: 0.04,
     groundLimit: 1.5,
-    checks: ['The giver walks up', "The object drops from the left hand into the receiver's hand"],
+    checks: ["The object drops from the left hand into the receiver's hand"],
     limitations:
-      "The giver walks until the other one is at arm's length. That person reaches out, takes the object on their fingertips, and lowers that hand. A model with no hand receives it at its middle. It does not show fingers closing.",
+      "The other one is at arm's length. That person reaches out, takes the object on their fingertips, and lowers that hand. A model with no hand receives it at its middle. It does not show fingers closing.",
   },
   hug: {
     label: 'Hug · two figures hold each other',
@@ -170,13 +172,21 @@ export const INTERACTION_PROFILES = {
 };
 
 export const PROFILE_CASES = [
-  { id: 'strike-oak', profile: 'strike', label: 'Farmer chops oak', actorId: 'farmer', targetId: 'oak_tree' },
+  {
+    id: 'strike-oak',
+    profile: 'strike',
+    label: 'Farmer chops oak',
+    actorId: 'farmer',
+    targetId: 'oak_tree',
+    tool: 'axe',
+  },
   {
     id: 'strike-combined',
     profile: 'strike',
     label: 'Explorer + birch + sizes + rotation',
     actorId: 'explorer',
     targetId: 'birch_tree',
+    tool: 'axe',
     actorScale: 0.85,
     targetScale: 1.2,
     yaw: -Math.PI / 3,
@@ -336,8 +346,8 @@ export function profileFiles(c, byId, actions, sources) {
     ...(c.profile === 'kick' && target.actions === 'humanoid'
       ? { reactionAnimations: sources[actions.hit.from].file }
       : {}),
-    ...(c.profile === 'strike' ? { axe: byId.get('axe').file, idleAnimations: sources[actions.idle.from].file } : {}),
-    ...(c.profile === 'water' || c.profile === 'throw' ? { idleAnimations: sources[actions.idle.from].file } : {}),
+    ...(INTERACTION_PROFILES[c.profile].tool ? { tool: byId.get(c.tool).file } : {}),
+    ...(['strike', 'water', 'throw'].includes(c.profile) ? { idleAnimations: sources[actions.idle.from].file } : {}),
     ...(c.profile === 'give' && c.destination ? { receiver: byId.get(c.destination).file } : {}),
     ...(c.pedestal ? { pedestal: byId.get(c.pedestal).file } : {}),
   };
