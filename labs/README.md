@@ -6,16 +6,17 @@ Run `npm start` and open http://127.0.0.1:4173/labs.
 
 | Page              | Shows                                                                     | Data from                                       |
 | ----------------- | ------------------------------------------------------------------------- | ----------------------------------------------- |
-| Scene evaluation  | 28 short stories (48 steps), checked after each step                      | `npm run lab:scenes`                            |
 | Interaction cases | 32 interactions in 436 variations: what each needs and what is missing    | `npm run lab:audit`, `npm run lab:interactions` |
 | Chopping contact  | One chop placed three ways: default spacing, a hand-set point, and fitted | `npm run lab:contact -- --write`                |
 | Contact profiles  | Strike, grasp and sit, default against fitted, in 18 cases                | `npm run lab:profiles`                          |
+| Scene evaluation  | 28 short stories (48 steps), checked after each step                      | `npm run lab:scenes`                            |
 | Live agent        | Type a sentence; Jev picks the interaction and it is fitted and played    | Live (uses Jev credit)                          |
 
 The commands run offline on the real models and write to `results/`.
 
 ```
-pages/    the lab pages
+pages/    the lab pages (views.js draws their 3D views in the storybook's pencil style)
+images/   the drawings on the labs' home page
 specs/    the cases and what each expects
 scripts/  the commands above
 results/  their output (generated)

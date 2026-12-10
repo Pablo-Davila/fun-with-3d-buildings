@@ -1,8 +1,6 @@
 import * as THREE from 'three/webgpu';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { byId } from '../../shared/catalog/index.js';
-import { setupLoader, loadFile } from '../../client/stage/subject.js';
+import { loadFile } from '../../client/stage/subject.js';
 import {
   createContactRig,
   placeContactRig,
@@ -10,22 +8,33 @@ import {
   placementPasses,
 } from '../../client/interaction/contact-fit.js';
 import { CONTACT_CASES } from '../specs/contact-cases.js';
+import { createViews, createMarker } from './views.js';
 
-const canvas = document.querySelector('#comparison'),
-  status = document.querySelector('#status');
-const play = document.querySelector('#play'),
+const METRICS = {
+  strikeError: 'Strike gap',
+  windowRms: 'Window surface error',
+  maxCycleTipPenetration: 'Cycle tip penetration',
+  bodyClearance: 'Body clearance',
+  obstacleCollision: 'Blocked stance',
+};
+const status = document.querySelector('#status'),
+  play = document.querySelector('#play'),
   timeInput = document.querySelector('#time');
-const renderer = new THREE.WebGPURenderer({ canvas, antialias: true });
-await renderer.init();
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-setupLoader();
-const pmrem = new THREE.PMREMGenerator(renderer);
-const environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-const panels = [],
-  methods = ['default', 'manual', 'fit'];
+const views = await createViews(document.querySelector('#comparison'), 3);
+// One per view: its results below it, its markers and, once loaded, its rig and the obstacles in the way.
+const panels = ['default', 'manual', 'fit'].map((method, i) => {
+  const scene = views.scenes[i],
+    results = document.querySelectorAll('#results section')[i],
+    targetMarker = createMarker('#d9483b', 0.055),
+    tipMarker = createMarker('#e0a32e', 0.045);
+  scene.add(targetMarker, tipMarker);
+  const list = document.createElement('dl');
+  list.innerHTML = Object.entries(METRICS)
+    .map(([name, label]) => `<dt>${label}</dt><dd data-metric="${name}">—</dd>`)
+    .join('');
+  results.append(list);
+  return { method, scene, results, targetMarker, tipMarker, rig: null, obstacles: [] };
+});
 let playing = true,
   phase = 0,
   ready = false;
@@ -33,29 +42,8 @@ let currentScenario = CONTACT_CASES[0],
   loadVersion = 0;
 const scenarioSelect = document.querySelector('#scenario');
 for (const scenario of CONTACT_CASES) scenarioSelect.add(new Option(scenario.label, scenario.id));
-const camera = new THREE.PerspectiveCamera(42, 1, 0.05, 200);
-const orbit = new OrbitControls(camera, canvas);
-orbit.enableDamping = true;
-function resetCamera() {
-  const points = panels.filter(p => p.placement).flatMap(p => [p.rig.actor.pivot.position, p.placement.trunk.center]);
-  const box = new THREE.Box3().setFromPoints(points),
-    center = points.length ? box.getCenter(new THREE.Vector3()) : new THREE.Vector3(-1.7, 1.1, -0.3);
-  center.y = 1.1;
-  const span = points.length ? box.getSize(new THREE.Vector3()).length() : 4;
-  const distance = Math.max(10, span * 1.8);
-  orbit.target.copy(center);
-  camera.position.copy(center).add(new THREE.Vector3(-0.5, 0.28, 1).normalize().multiplyScalar(distance));
-  orbit.update();
-}
-resetCamera();
+const resetCamera = () => views.frame(new THREE.Vector3(-0.5, 0.28, 1));
 
-function metricCell() {
-  const section = document.createElement('section');
-  section.innerHTML =
-    '<dl><dt>Placement test</dt><dd data-status>—</dd><dt>Strike gap</dt><dd data-metric="strikeError">—</dd><dt>Window surface error</dt><dd data-metric="windowRms">—</dd><dt>Cycle tip penetration</dt><dd data-metric="maxCycleTipPenetration">—</dd><dt>Body clearance</dt><dd data-metric="bodyClearance">—</dd><dt>Blocked stance</dt><dd data-metric="obstacleCollision">—</dd></dl>';
-  document.querySelector('#metrics').append(section);
-  return section;
-}
 function configure() {
   const actorScale = +document.querySelector('#actor-scale').value,
     treeScale = +document.querySelector('#tree-scale').value;
@@ -74,7 +62,7 @@ function configure() {
       });
       const metrics = contactMetrics(panel.rig, panel.placement);
       for (const [name, value] of Object.entries(metrics)) {
-        const cell = panel.metrics.querySelector(`[data-metric="${name}"]`);
+        const cell = panel.results.querySelector(`[data-metric="${name}"]`);
         if (!cell) continue;
         cell.textContent =
           typeof value === 'boolean'
@@ -98,19 +86,44 @@ function configure() {
               : 'bad';
       }
       const passed = placementPasses(metrics),
-        result = panel.metrics.querySelector('[data-status]');
-      result.textContent = passed ? 'PASS' : 'FAIL';
+        result = panel.results.querySelector('h2 span');
+      result.textContent = passed ? 'Pass' : 'Fail';
       result.className = passed ? 'good' : 'bad';
       panel.targetMarker.position.copy(panel.placement.contact);
     } catch (error) {
       panel.placement = null;
       errors.push(panel.method + ': ' + error.message);
-      panel.metrics.querySelector('[data-status]').textContent = 'UNSUPPORTED';
-      for (const cell of panel.metrics.querySelectorAll('[data-metric]')) cell.textContent = '—';
+      const result = panel.results.querySelector('h2 span');
+      result.textContent = 'Unsupported';
+      result.className = 'unsupported';
+      for (const cell of panel.results.querySelectorAll('[data-metric]')) {
+        cell.textContent = '—';
+        cell.className = '';
+      }
     }
   }
   status.className = errors.length ? '' : 'ready';
   status.textContent = errors.join(' · ');
+}
+
+function clear(panel) {
+  panel.rig?.root.removeFromParent();
+  panel.rig?.dispose();
+  for (const obstacle of panel.obstacles) {
+    obstacle.removeFromParent();
+    obstacle.geometry.dispose();
+    obstacle.material.dispose();
+  }
+}
+
+// The outline of a box from corner `min` to corner `max`.
+function createObstacle({ min, max }) {
+  const size = new THREE.Vector3().fromArray(max).sub(new THREE.Vector3().fromArray(min)),
+    box = new THREE.BoxGeometry(...size);
+  const outline = new THREE.LineSegments(new THREE.EdgesGeometry(box), new THREE.LineBasicMaterial({ color: 'black' }));
+  box.dispose();
+  outline.position.fromArray(min).addScaledVector(size, 0.5);
+  return outline;
 }
 
 async function loadScenario() {
@@ -137,59 +150,10 @@ async function loadScenario() {
     if (version !== loadVersion) return;
     currentScenario = scenario;
     for (const panel of panels) {
-      panel.rig.dispose();
-      panel.scene.traverse(object => {
-        object.geometry?.dispose();
-        for (const material of [object.material].flat()) material?.dispose();
-      });
-      panel.scene.clear();
-    }
-    panels.length = 0;
-    document.querySelector('#metrics').replaceChildren();
-    for (const method of methods) {
-      const rig = createContactRig(assets, { actorId, targetId, form }),
-        scene = new THREE.Scene();
-      scene.background = new THREE.Color('#28323d');
-      scene.environment = environment;
-      scene.add(rig.root, new THREE.HemisphereLight(0xe2eaff, 0x34302a, 1.5));
-      const sun = new THREE.DirectionalLight(0xffe8cc, 3);
-      sun.position.set(-3, 7, 5);
-      sun.castShadow = true;
-      sun.shadow.mapSize.set(1024, 1024);
-      sun.shadow.normalBias = 0.02;
-      Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8 });
-      scene.add(sun);
-      const floor = new THREE.Mesh(
-        new THREE.PlaneGeometry(80, 80),
-        new THREE.MeshStandardMaterial({ color: '#303c46', roughness: 0.95 }),
-      );
-      floor.rotation.x = -Math.PI / 2;
-      floor.position.y = -0.012;
-      floor.receiveShadow = true;
-      scene.add(floor);
-      const grid = new THREE.GridHelper(20, 40, 0x51616b, 0x3b4a54);
-      grid.position.y = -0.01;
-      scene.add(grid);
-      for (const obstacle of scenario.obstacles ?? []) {
-        const size = new THREE.Vector3().fromArray(obstacle.max).sub(new THREE.Vector3().fromArray(obstacle.min));
-        const mesh = new THREE.Mesh(
-          new THREE.BoxGeometry(size.x, size.y, size.z),
-          new THREE.MeshStandardMaterial({ color: '#da8c78', transparent: true, opacity: 0.25, depthWrite: false }),
-        );
-        mesh.position.fromArray(obstacle.min).addScaledVector(size, 0.5);
-        scene.add(mesh);
-      }
-      const targetMarker = new THREE.Mesh(
-        new THREE.SphereGeometry(0.035, 12, 8),
-        new THREE.MeshBasicMaterial({ color: '#ff857b', depthTest: false }),
-      );
-      const tipMarker = new THREE.Mesh(
-        new THREE.SphereGeometry(0.027, 12, 8),
-        new THREE.MeshBasicMaterial({ color: '#ffe37a', depthTest: false }),
-      );
-      targetMarker.renderOrder = tipMarker.renderOrder = 5;
-      scene.add(targetMarker, tipMarker);
-      panels.push({ method, rig, scene, targetMarker, tipMarker, metrics: metricCell() });
+      clear(panel);
+      panel.rig = createContactRig(assets, { actorId, targetId, form });
+      panel.obstacles = (scenario.obstacles ?? []).map(createObstacle);
+      panel.scene.add(panel.rig.root, ...panel.obstacles);
     }
     document.querySelector('#actor-scale').value = scenario.actorScale ?? 1;
     document.querySelector('#tree-scale').value = scenario.treeScale ?? 1;
@@ -215,7 +179,7 @@ timeInput.addEventListener('input', () => {
   setPlaying(false);
 });
 document.querySelector('#strike').addEventListener('click', () => {
-  const panel = panels.find(p => p.placement);
+  const panel = ready && panels.find(p => p.placement);
   if (panel) {
     phase = panel.placement.strike.time / panel.rig.duration;
     timeInput.value = phase;
@@ -233,40 +197,20 @@ document.querySelector('#reset').addEventListener('click', () => {
   if (ready) configure();
   resetCamera();
 });
-const clock = new THREE.Timer();
-renderer.setAnimationLoop(() => {
-  clock.update();
-  const dt = Math.min(clock.getDelta(), 0.1),
-    width = canvas.clientWidth,
-    height = canvas.clientHeight;
-  if (!ready || !width || !height) return;
-  const size = renderer.getSize(new THREE.Vector2());
-  if (size.x !== width || size.y !== height) renderer.setSize(width, height, false);
+views.start(dt => {
+  if (!ready) return;
   if (playing) {
     phase = (phase + dt / panels[0].rig.duration) % 1;
     timeInput.value = phase;
   }
-  orbit.update();
-  camera.aspect = width / 3 / height;
-  camera.updateProjectionMatrix();
-  renderer.setScissorTest(true);
-  panels.forEach((panel, index) => {
-    panel.rig.pose(phase * panel.rig.duration);
-    panel.tipMarker.position.copy(panel.rig.tip.getWorldPosition(new THREE.Vector3()));
-    panel.tipMarker.visible = panel.targetMarker.visible =
-      Boolean(panel.placement) && document.querySelector('#markers').checked;
-    const x = Math.floor((width * index) / 3),
-      next = Math.floor((width * (index + 1)) / 3);
-    renderer.setViewport(x, 0, next - x, height);
-    renderer.setScissor(x, 0, next - x, height);
-    renderer.render(panel.scene, camera);
-  });
+  for (const { rig, placement, targetMarker, tipMarker } of panels) {
+    rig.pose(phase * rig.duration);
+    rig.tip.getWorldPosition(tipMarker.position);
+    tipMarker.visible = targetMarker.visible = Boolean(placement) && document.querySelector('#markers').checked;
+  }
 });
 addEventListener('pagehide', () => {
-  renderer.setAnimationLoop(null);
-  panels.forEach(p => p.rig.dispose());
-  renderer.dispose();
-  pmrem.dispose();
-  environment.dispose();
+  panels.forEach(clear);
+  views.dispose();
 });
 loadScenario();

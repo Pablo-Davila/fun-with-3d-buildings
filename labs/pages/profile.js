@@ -1,24 +1,20 @@
 import * as THREE from 'three/webgpu';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { byId, HUMANOID_ACTIONS, HUMANOID_SOURCES } from '../../shared/catalog/index.js';
 import { INTERACTION_PROFILES, PROFILE_CASES, profileFiles } from '../../shared/interaction-profiles.js';
 import report from '../results/profile-results.js';
-import { setupLoader, loadFile } from '../../client/stage/subject.js';
+import { loadFile } from '../../client/stage/subject.js';
 import { createProfileRig, fitProfile } from '../../client/interaction/profile-fit.js';
+import { createViews, createMarker } from './views.js';
 
 const $ = id => document.getElementById(id),
-  canvas = $('scene'),
-  renderer = new THREE.WebGPURenderer({ canvas, antialias: true });
-await renderer.init();
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-setupLoader();
-const pmrem = new THREE.PMREMGenerator(renderer),
-  environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-const camera = new THREE.PerspectiveCamera(42, 1, 0.03, 100),
-  orbit = new OrbitControls(camera, canvas);
-orbit.enableDamping = true;
+  views = await createViews($('scene'), 2),
+  results = document.querySelectorAll('#results dl');
+// On each view: where the hand, tool or pelvis is, and where it should meet the target.
+const markers = views.scenes.map(scene => {
+  const pair = ['#e0a32e', '#d9483b'].map(color => createMarker(color, 0.025));
+  scene.add(...pair);
+  return pair;
+});
 let panels = [],
   ready = false,
   playing = false,
@@ -37,14 +33,9 @@ const text = (tag, value, parent) => {
 };
 const cm = n => (n == null ? 'Unmeasured' : (n * 100).toFixed(2) + ' cm');
 function dispose() {
-  for (const p of panels) {
-    p.rig.dispose();
-    p.ground.geometry.dispose();
-    p.ground.material.dispose();
-    for (const m of p.markers) {
-      m.geometry.dispose();
-      m.material.dispose();
-    }
+  for (const { rig } of panels) {
+    rig.root.removeFromParent();
+    rig.dispose();
   }
   panels = [];
 }
@@ -58,7 +49,7 @@ async function load() {
   $('play').disabled = $('event').disabled = true;
   $('status').className = '';
   $('status').textContent = 'Loading existing assets…';
-  $('metrics').replaceChildren();
+  for (const dl of results) dl.replaceChildren();
   $('policy').textContent = `${profile.label}. ${profile.contact}. Phase: ${profile.phase}`;
   $('limits').textContent = profile.limitations;
   try {
@@ -72,38 +63,12 @@ async function load() {
     );
     if (current !== version) return;
     dispose();
-    for (const method of ['default', 'fit']) {
+    ['default', 'fit'].forEach((method, i) => {
       const rig = createProfileRig(assets, c),
-        result = fitProfile(rig, method),
-        scene = new THREE.Scene();
-      scene.background = new THREE.Color('#26323b');
-      scene.environment = environment;
-      scene.add(rig.root, new THREE.HemisphereLight(0xffffff, 0x6c7b67, 2));
-      const sun = new THREE.DirectionalLight(0xffffff, 3);
-      sun.position.set(3, 5, 2);
-      scene.add(sun);
-      const ground = new THREE.Mesh(
-        new THREE.PlaneGeometry(22, 22),
-        new THREE.MeshStandardMaterial({ color: '#697b68', roughness: 1 }),
-      );
-      ground.rotation.x = -Math.PI / 2;
-      ground.position.y = -0.01;
-      scene.add(ground);
-      const markers = [0xffc878, 0x7de2ca].map(color => {
-        const m = new THREE.Mesh(
-          new THREE.SphereGeometry(0.025, 12, 8),
-          new THREE.MeshBasicMaterial({ color, depthTest: false }),
-        );
-        m.renderOrder = 5;
-        scene.add(m);
-        return m;
-      });
-      markers[1].position.copy(rig.contactPoint);
-      panels.push({ rig, result, scene, ground, markers });
-      const section = document.createElement('section');
-      $('metrics').append(section);
-      const dl = document.createElement('dl');
-      section.append(dl);
+        result = fitProfile(rig, method);
+      views.scenes[i].add(rig.root);
+      markers[i][1].position.copy(rig.contactPoint);
+      panels.push({ rig, result });
       for (const [label, value] of [
         ['Component', result.status + (result.reason ? ' · ' + result.reason : '')],
         ['Contact gap', cm(result.gapM)],
@@ -112,25 +77,14 @@ async function load() {
         ['Cycle tip depth', cm(result.cycleDepthM)],
         ['Selected phase', (result.eventPhase * 100).toFixed(1) + '%'],
       ]) {
-        text('dt', label, dl);
-        text('dd', value, dl);
+        text('dt', label, results[i]);
+        text('dd', value, results[i]);
       }
-    }
-    const points = panels.flatMap(p => [p.rig.actor.pivot.position, p.rig.contactPoint]);
-    const box = new THREE.Box3().setFromPoints(points),
-      center = box.getCenter(new THREE.Vector3());
-    center.y = 0.9;
-    orbit.target.copy(center);
-    camera.position
-      .copy(center)
-      .add(
-        new THREE.Vector3(3, 1.6, 4.5)
-          .normalize()
-          .multiplyScalar(Math.max(4.5, box.getSize(new THREE.Vector3()).length() * 1.4)),
-      );
-    orbit.update();
+    });
     phase = panels[1].rig.eventPhase;
     $('time').value = phase;
+    for (const { rig } of panels) rig.pose(phase * rig.duration);
+    views.frame(new THREE.Vector3(3, 1.6, 4.5));
     ready = true;
     $('status').className = 'ready';
     $('play').disabled = $('event').disabled = false;
@@ -156,42 +110,20 @@ $('time').oninput = () => {
   playing = false;
   $('play').textContent = 'Play';
 };
-const clock = new THREE.Timer();
-renderer.setAnimationLoop(() => {
-  clock.update();
-  const dt = Math.min(clock.getDelta(), 0.1),
-    w = canvas.clientWidth,
-    h = canvas.clientHeight;
-  if (!ready || !w || !h) return;
-  const size = renderer.getSize(new THREE.Vector2());
-  if (size.x !== w || size.y !== h) renderer.setSize(w, h, false);
+views.start(dt => {
+  if (!ready) return;
   if (playing) {
     phase = (phase + dt / panels[1].rig.duration) % 1;
     $('time').value = phase;
   }
-  orbit.update();
-  camera.aspect = w / 2 / h;
-  camera.updateProjectionMatrix();
-  renderer.setScissorTest(true);
-  panels.forEach((p, i) => {
-    p.rig.pose(phase * p.rig.duration);
-    p.markers[0].position.copy(p.rig.effector());
-    p.markers.forEach(m => {
-      m.visible = $('markers').checked && p.result.status !== 'declined';
-    });
-    const x = Math.floor((w * i) / 2),
-      end = Math.floor((w * (i + 1)) / 2);
-    renderer.setViewport(x, 0, end - x, h);
-    renderer.setScissor(x, 0, end - x, h);
-    renderer.render(p.scene, camera);
+  panels.forEach(({ rig, result }, i) => {
+    rig.pose(phase * rig.duration);
+    markers[i][0].position.copy(rig.effector());
+    for (const marker of markers[i]) marker.visible = $('markers').checked && result.status !== 'declined';
   });
 });
 addEventListener('pagehide', () => {
-  renderer.setAnimationLoop(null);
   dispose();
-  orbit.dispose();
-  renderer.dispose();
-  pmrem.dispose();
-  environment.dispose();
+  views.dispose();
 });
 load();

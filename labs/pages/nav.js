@@ -1,10 +1,5 @@
-// The labs, in one list: the header every lab page shares and the labs home (/labs) both read it.
+// The labs, in one list: the links at the top of every lab page and the labs home (/labs) both read it.
 export const LABS = [
-  {
-    page: 'scene-eval.html',
-    name: 'Scene evaluation',
-    about: 'Multi-page stories, checked after each page: who is there, what they hold, what changed.',
-  },
   {
     page: 'interaction-suite.html',
     name: 'Interaction cases',
@@ -21,6 +16,11 @@ export const LABS = [
     about: 'Strike, grasp and support contacts, each fitted its own way.',
   },
   {
+    page: 'scene-eval.html',
+    name: 'Scene evaluation',
+    about: 'Multi-page stories, checked after each page: who is there, what they hold, what changed.',
+  },
+  {
     page: 'agent.html',
     name: 'Live agent',
     about: 'Type a sentence: Jev picks the interaction, local tools fit and play it. Uses Jev credit.',
@@ -29,10 +29,10 @@ export const LABS = [
 
 const link = (href, text, current) => `<a href="${href}"${current ? ' aria-current="page"' : ''}>${text}</a>`;
 const here = location.pathname.split('/').pop();
-const header = document.createElement('header');
-header.className = 'labs-nav';
-header.innerHTML =
+const nav = document.createElement('nav');
+nav.className = 'site-nav';
+nav.ariaLabel = 'Labs';
+nav.innerHTML =
   link('/', '← Storybook') +
-  link('/labs', 'Labs', !here.endsWith('.html')) +
-  `<nav aria-label="Labs">${LABS.map(lab => link(`/labs/pages/${lab.page}`, lab.name, lab.page === here)).join('')}</nav>`;
-document.body.prepend(header);
+  `<div>${link('/labs', 'Labs', !here.endsWith('.html'))}${LABS.map(lab => link(`/labs/pages/${lab.page}`, lab.name, lab.page === here)).join('')}</div>`;
+document.body.prepend(nav);

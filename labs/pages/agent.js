@@ -1,54 +1,21 @@
 import * as THREE from 'three/webgpu';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { interpret, activeIds } from '../../shared/interpret.js';
 import { compileWorkPlan } from '../../shared/work-plan.js';
-import { setupLoader, loadFile } from '../../client/stage/subject.js';
+import { loadFile } from '../../client/stage/subject.js';
 import { createStoryAgent } from '../../client/interaction/story-agent.js';
 import { prepareWork } from '../../client/interaction/prepare-work.js';
+import { createViews } from './views.js';
 
 const $ = id => document.getElementById(id),
-  canvas = $('scene'),
-  renderer = new THREE.WebGPURenderer({ canvas, antialias: true });
-await renderer.init();
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-setupLoader();
-const pmrem = new THREE.PMREMGenerator(renderer),
-  environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-const scene = new THREE.Scene();
-scene.background = new THREE.Color('#28343b');
-scene.environment = environment;
-scene.add(new THREE.HemisphereLight(0xffffff, 0x77816e, 2));
-const light = new THREE.DirectionalLight(0xffffff, 3);
-light.position.set(3, 5, 3);
-scene.add(light);
-const ground = new THREE.Mesh(
-  new THREE.PlaneGeometry(30, 30),
-  new THREE.MeshStandardMaterial({ color: '#768773', roughness: 1 }),
-);
-ground.rotation.x = -Math.PI / 2;
-ground.position.y = -0.01;
-scene.add(ground);
-const camera = new THREE.PerspectiveCamera(42, 1, 0.03, 100),
-  orbit = new OrbitControls(camera, canvas);
-orbit.enableDamping = true;
-camera.position.set(3, 2, 4);
-orbit.target.set(0, 0.8, 0);
-orbit.update();
+  views = await createViews($('scene')),
+  [scene] = views.scenes;
 const agent = createStoryAgent({
   prepare: intent => prepareWork(intent, loadFile),
   mount(rig, old) {
     old?.root.removeFromParent();
     if (!rig) return;
     scene.add(rig.root);
-    const bounds = new THREE.Box3().setFromObject(rig.root, true),
-      center = bounds.getCenter(new THREE.Vector3());
-    center.y = Math.min(1.2, Math.max(0.5, center.y));
-    const distance = Math.max(4.5, Math.min(12, bounds.getSize(new THREE.Vector3()).length() * 1.2));
-    orbit.target.copy(center);
-    camera.position.copy(center).add(new THREE.Vector3(2, 1.3, 3).normalize().multiplyScalar(distance));
-    orbit.update();
+    views.frame(new THREE.Vector3(2, 1.3, 3));
   },
   onState(state) {
     $('agent-state').textContent = `${state.phase}: ${state.message}`;
@@ -156,33 +123,12 @@ $('preview-fall').onclick = () => {
     agent.invalidate(),
   );
 };
-const clock = new THREE.Timer();
-renderer.setAnimationLoop(() => {
-  clock.update();
-  const w = canvas.clientWidth,
-    h = canvas.clientHeight;
-  if (!w || !h) return;
-  const size = renderer.getSize(new THREE.Vector2());
-  if (size.x !== w || size.y !== h) {
-    renderer.setSize(w, h, false);
-    camera.aspect = w / h;
-    camera.updateProjectionMatrix();
-  }
-  agent.tick(clock.getDelta());
-  orbit.update();
-  renderer.render(scene, camera);
-});
+views.start(dt => agent.tick(dt));
 addEventListener('pagehide', () => {
   clearTimeout(timer);
   queued = null;
   agent.clear();
-  renderer.setAnimationLoop(null);
-  orbit.dispose();
-  ground.geometry.dispose();
-  ground.material.dispose();
-  renderer.dispose();
-  environment.dispose();
-  pmrem.dispose();
+  views.dispose();
 });
 try {
   const { configured } = await (await fetch('/api/status')).json(),

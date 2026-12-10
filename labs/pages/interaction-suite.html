@@ -5,24 +5,26 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>Story interaction test set</title>
     <link rel="icon" href="data:," />
-    <link rel="stylesheet" href="./interaction-suite.css" />
-    <link rel="stylesheet" href="./nav.css" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600&display=swap" />
+    <link rel="stylesheet" href="./labs.css" />
   </head>
   <body>
     <main>
-      <p class="eyebrow">INTERACTION TEST SET</p>
-      <h1>What should the story be able to do?</h1>
-      <p class="intro">
-        32 interactions across eight families. Explore the situations, existing assets, motion gaps, and checks needed
-        to evaluate them.
-      </p>
-      <p id="summary" role="status">Loading specifications…</p>
-      <p class="note">
+      <header>
+        <p class="kicker">INTERACTION TEST SET</p>
+        <h1>What should the story be able to do?</h1>
+        <p>
+          32 interactions across eight families. Explore the situations, existing assets, motion gaps, and checks needed
+          to evaluate them.
+        </p>
+        <p id="summary" class="summary" role="status">Loading specifications…</p>
+      </header>
+      <p class="tile">
         The full set has not been animated or scored. Selected chopping cases include measured placement results from
         three methods. Other cases show the missing solvers and controllers. The story demo currently supports approach
         and follow.
       </p>
-      <div class="filters">
+      <div class="toolbar">
         <label
           >Family<select id="family">
             <option value="">All families</option>
@@ -44,6 +46,7 @@
         <label>Search<input id="search" type="search" placeholder="e.g. carry, refrigerator" /></label>
         <button id="download">Download full JSON</button>
       </div>
+
       <div class="workspace">
         <aside>
           <p id="count" aria-live="polite"></p>

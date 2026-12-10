@@ -43,8 +43,8 @@ function show(c) {
   d.replaceChildren();
   for (const text of [human(c.family), human(c.variant), `Expected: ${human(c.expected)}`])
     node('span', text, d).className = 'tag';
-  node('h2', c.title, d).style.marginTop = '20px';
-  node('p', c.prompt, d).className = 'prompt';
+  node('h2', c.title, d);
+  node('p', c.prompt, d).className = 'story tile';
   node(
     'p',
     `${r.runtime === 'controller_available' ? 'Approach/follow controller exists' : 'Additional controller work required'} · Full case unmeasured`,

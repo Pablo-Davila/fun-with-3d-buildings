@@ -32,8 +32,8 @@ function table(headers, rows) {
   return t;
 }
 function section(parent, title) {
-  parent.append(node('h2', title));
-  const e = node('div');
+  const e = node('section', undefined, 'part');
+  e.append(node('h2', title));
   parent.append(e);
   return e;
 }
@@ -57,7 +57,7 @@ function render() {
     $('timeline').append(button);
   });
   const detail = $('detail');
-  detail.replaceChildren(node('p', b.text, 'story'));
+  detail.replaceChildren(node('p', b.text, 'story tile'));
   detail.append(
     node(
       'p',
@@ -65,7 +65,7 @@ function render() {
       r.execution,
     ),
   );
-  if (current.note) detail.append(node('p', current.note, 'scope'));
+  if (current.note) detail.append(node('p', current.note, 'tile'));
   if (r.missing) detail.append(node('p', 'Missing: ' + r.missing.join(', '), 'unsupported'));
   const columns = node('div', undefined, 'columns');
   detail.append(columns);
@@ -81,7 +81,7 @@ function render() {
     interactions.append(node('p', 'No active action. Desired object states above may still require a transition.'));
   for (const i of b.interactions) {
     const contract = INTERACTION_CONTRACTS[i.type],
-      card = node('div', undefined, 'contract');
+      card = node('div');
     card.append(
       node('h3', i.type),
       node(
