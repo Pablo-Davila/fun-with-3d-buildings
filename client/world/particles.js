@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import * as Q from 'three.quarks/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { scenery } from '/shared/catalog/index.js';
+import { scenery } from '../../shared/catalog/index.js';
 import { loadFile } from '../stage/subject.js';
 import { WIND_DIRECTION } from '../stage/effects.js';
 

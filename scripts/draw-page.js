@@ -9,7 +9,8 @@ import { applyAction, compileWorkPlan } from '../shared/work-plan.js';
 import { applyTransport } from '../shared/transport.js';
 import { createSequenceState } from '../shared/sequence-state.js';
 import { recentPages } from '../shared/questions.js';
-import { sentences, continueScene, currentStepAnswers, sceneCut } from '../client/app/sentence-loop.js';
+import { continueScene, currentStepAnswers, sceneCut } from '../shared/continue-scene.js';
+import { sentences } from '../client/app/sentence-loop.js';
 import { storySceneBody } from '../client/app/story-work.js';
 
 const env = await readFile(new URL('../.env', import.meta.url), 'utf8').then(parseEnv, () => ({}));

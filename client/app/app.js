@@ -1,47 +1,38 @@
-import { setupVoice } from './voice.js';
-import { modelFiles } from '/shared/catalog/index.js';
-import { interpret, upgradePlan, remember } from '/shared/interpret.js';
-import { applyTransport, isTransport } from '/shared/transport.js';
+import Stats from 'three/addons/libs/stats.module.js';
+import { interpret, upgradePlan, remember } from '../../shared/interpret.js';
+import { applyTransport, isTransport } from '../../shared/transport.js';
 import {
-  playSentences,
-  waitForStep,
   continueScene,
   currentStepAnswers,
   settleReactions,
-  castReady,
   sceneCut,
   continuingWork,
-} from './sentence-loop.js';
-import { createSequenceState, createPageProgress, extendsSource, sameStoryRevision } from '/shared/sequence-state.js';
-import { recentPages } from '/shared/questions.js';
-import { applyAction, compileWorkPlan } from '/shared/work-plan.js';
-import { pageBeats, holdMs } from '/shared/beats.js';
-import Stats from 'three/addons/libs/stats.module.js';
-import { createStage } from '../stage/stage.js';
-import { createPager, framesSettle, wait } from '../book/pager.js';
-import { createPanel } from './panel.js';
-import { createGallery } from './gallery.js';
+} from '../../shared/continue-scene.js';
 import {
-  loadStories,
-  saveStory,
-  deleteStory,
-  deleteAllStories,
-  newStoryId,
-  storybookFile,
-  storybookFileName,
-  parseStorybook,
-  importStories,
-  MAX_IMPORT_BYTES,
-} from './stories.js';
+  createSequenceState,
+  createPageProgress,
+  extendsSource,
+  sameStoryRevision as sameJob,
+} from '../../shared/sequence-state.js';
+import { recentPages } from '../../shared/questions.js';
+import { applyAction, compileWorkPlan } from '../../shared/work-plan.js';
+import { pageBeats, holdMs } from '../../shared/beats.js';
+import { createStage } from '../stage/stage.js';
+import { loadFile } from '../stage/subject.js';
+import { createPager } from '../book/pager.js';
 import { createStoryAgent } from '../interaction/story-agent.js';
 import { prepareWork } from '../interaction/prepare-work.js';
-import { loadFile, download } from '../stage/subject.js';
+import { playSentences, waitForStep, castReady } from './sentence-loop.js';
+import { setupVoice } from './voice.js';
+import { createPanel } from './panel.js';
+import { createGallery } from './gallery.js';
+import { createLibrary } from './library.js';
+import { playOpening } from './opening.js';
+import { saveStory, newStoryId } from './stories.js';
 import { startSpan } from './trace.js';
 import { singlesOut, storySceneBody, workParticipants } from './story-work.js';
 
 const DEBOUNCE_MS = 750;
-// Longest wait (ms) for frames to settle once the stage is ready.
-const OPENING_SETTLE = 8000;
 const EMPTY_PLAN = interpret({});
 
 const input = document.querySelector('#input');
@@ -56,7 +47,6 @@ const playButton = document.querySelector('#play');
 let autoplay = true; // the play/pause button (see play below)
 const strip = document.querySelector('#story');
 const sceneBreakInput = document.querySelector('#scene-break');
-const library = document.querySelector('#library');
 const panelElement = document.querySelector('#panel');
 const toggle = document.querySelector('#panel-toggle');
 // Frame rate (three.js's Stats; click it for frame time and memory). Before the stage, so it shows while loading.
@@ -79,6 +69,8 @@ let frames = 0; // drawn so far
 const stage = await createStage(document.querySelector('#stage'));
 const panel = createPanel(panelElement);
 createGallery(document.querySelector('#gallery'));
+// The stories drawer (library.js).
+const library = createLibrary({ currentId: () => story.id, isEmpty: () => !pages().length, open: openStory });
 // Hands the camera back once the reader has moved it.
 const follow = document.querySelector('#camera-follow');
 stage.onCameraHeld(held => {
@@ -171,7 +163,6 @@ let inFlight = false,
   debounce,
   previous = remember(EMPTY_PLAN),
   liveRun = null;
-const shownIndex = () => current;
 // Every move between the start screen and the book's pages (pager.js).
 const pager = createPager(stage, { story: () => generation });
 
@@ -189,8 +180,6 @@ const job = (text, index = pages().length) => ({
   ),
   generation,
 });
-const sameJob = sameStoryRevision;
-const pageCount = n => (n === 1 ? '1 page' : n + ' pages');
 // A job already running or waiting its turn.
 const pending = j => sameJob(running, j) || queue.some(q => sameJob(q, j));
 
@@ -213,89 +202,9 @@ function show(saved, preserveLayout = false, work = null) {
   });
 }
 
-// The opening: a line in the text bar fills as the models (half) and the stage (half) load. It then runs on
-// round the bar into a ring, "Once upon a time…" types out, and the start screen fades in.
-const TYPING = [55, 110],
-  RING_MS = 2200; // milliseconds between letters (least … most); the ring's drawing
-const LOADING = { length: 0.3, pace: 4 }; // the line's share of the bar's width; how quickly it catches up with what has loaded (per second)
-const easeInOutCubic = t => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+// The opening (opening.js), then the start screen fades in and the box takes typing.
 async function endOpening() {
-  const field = document.querySelector('#field'),
-    ring = document.querySelector('#ring'),
-    [track, ink] = ring.querySelectorAll('path');
-  // The line, then on from its right end clockwise round the bar, inset by half the stroke.
-  let line = 0,
-    toEdge = 0,
-    length = 0;
-  const trace = () => {
-    const { width, height } = field.getBoundingClientRect();
-    const e = 0.75,
-      w = width - e,
-      h = height - e,
-      r = parseFloat(getComputedStyle(input).borderTopLeftRadius) - e,
-      mid = height / 2;
-    line = LOADING.length * width;
-    const start = (width - line) / 2;
-    track.setAttribute('d', `M${start},${mid}H${start + line}`);
-    const bend = Math.max(0, Math.min(r, h - r - mid));
-    ink.setAttribute(
-      'd',
-      `M${start},${mid}H${w - bend}A${bend},${bend} 0 0 1 ${w},${mid + bend}V${h - r}A${r},${r} 0 0 1 ${w - r},${h}H${e + r}A${r},${r} 0 0 1 ${e},${h - r}V${e + r}A${r},${r} 0 0 1 ${e + r},${e}H${w - r}A${r},${r} 0 0 1 ${w},${e + r}V${mid + bend}`,
-    );
-    toEdge = w - bend - start + (Math.PI * bend) / 2;
-    length = ink.getTotalLength();
-  };
-  const resized = new ResizeObserver(trace);
-  resized.observe(field);
-  trace();
-  let files = 0,
-    staged = 0;
-  for (const { file } of modelFiles)
-    download(file)
-      .catch(() => {})
-      .then(() => {
-        files++;
-      });
-  Promise.all([stage.ready, document.fonts.load('17px Kalam').catch(() => {})])
-    .then(() => framesSettle(OPENING_SETTLE))
-    .then(() => {
-      staged = 1;
-    });
-  const loaded = () => (files / modelFiles.length + staged) / 2;
-  await new Promise(resolve => {
-    let shown = 0,
-      last = performance.now();
-    const frame = now => {
-      const target = loaded();
-      shown += (target - shown) * (1 - Math.exp((-LOADING.pace * (now - last)) / 1000));
-      last = now;
-      if (target === 1 && shown > 0.995) shown = 1;
-      ink.style.strokeDasharray = `${shown * line} ${2 * length}`;
-      ring.setAttribute('aria-valuenow', Math.round(shown * 100));
-      if (shown === 1) resolve();
-      else requestAnimationFrame(frame);
-    };
-    requestAnimationFrame(frame);
-  });
-  resized.disconnect();
-  // The stroke's head and tail along the path: the tail sets off just after the head and catches up.
-  const keyframes = Array.from({ length: 41 }, (_, i) => {
-    const t = i / 40,
-      head = line + (length - line) * easeInOutCubic(t),
-      tail = toEdge * easeInOutCubic(Math.min(1, Math.max(0, (t - 0.05) / 0.55)));
-    return { strokeDasharray: `${head - tail} ${2 * length}`, strokeDashoffset: -tail };
-  });
-  await Promise.all([
-    ink.animate(keyframes, { duration: RING_MS, fill: 'forwards' }).finished,
-    track.animate([{ opacity: 1 }, { opacity: 0 }], { duration: RING_MS / 3, fill: 'forwards' }).finished,
-  ]);
-  const words = input.dataset.placeholder;
-  for (let shown = 1; shown <= words.length; shown++) {
-    input.placeholder = words.slice(0, shown) + '|';
-    await wait(TYPING[0] + Math.random() * (TYPING[1] - TYPING[0]));
-  }
-  input.placeholder = words;
-  await wait(300);
+  await playOpening({ input, stageReady: stage.ready });
   document.body.classList.remove('opening');
   renderStrip();
   input.disabled = false;
@@ -307,7 +216,7 @@ function persist() {
   story.id ??= newStoryId();
   story.created ||= Date.now();
   if (!saveStory(story)) setStatus('error', 'Could not save the story: browser storage is full or disabled');
-  if (!library.classList.contains('hidden')) renderLibrary();
+  if (library.isOpen) library.render();
 }
 
 // Whether a request still matches the text it was made for.
@@ -458,7 +367,8 @@ function startStep(run, sentence, index) {
     end(error) {
       const { plan, signal } = run,
         entry = run.trace.at(-1),
-        { intent, result } = { intent: workAgent.intent, result: workAgent.state.result };
+        { intent } = workAgent,
+        { result } = workAgent.state;
       span.end({
         ...(error && (signal.aborted ? { cancelled: true } : { error: error.message })),
         output: {
@@ -538,6 +448,8 @@ const stepsPlayed = run => run.beats.map(beat => beat.text);
 // Asks Jev about one step and folds its answers into the plan; throws if the step can't be played.
 async function decideStep(run, progress, sentence, index) {
   const { next, signal } = run;
+  // Only the page's own first step opens it, and with it the author's new scene; words added later continue it.
+  const pageStart = index === 0 && !progress.source && !progress.completed.length;
   const body = await post(
     '/api/scene',
     {
@@ -545,8 +457,8 @@ async function decideStep(run, progress, sentence, index) {
       number: next.index + 1,
       played: stepsPlayed(run),
       sequence: true,
-      sceneBreak: Boolean(next.newScene && index === 0),
-      pageStart: index === 0 && !progress.source && !progress.completed.length,
+      sceneBreak: Boolean(next.newScene) && pageStart,
+      pageStart,
       pageRequest: next.text,
       world: sequenceState.snapshot(run.plan),
     },
@@ -711,12 +623,8 @@ function failRun(run, error) {
   }
 }
 
-// The moments of page `index` that can be shown, and how many it will have.
-function momentsOf(index) {
-  const page = pages()[index];
-  const beats = pageBeats(page);
-  return { beats, total: beats.length };
-}
+// The moments of page `index` that can be shown.
+const momentsOf = index => pageBeats(pages()[index]);
 
 /*
  * A shown page plays its moments in turn, each held long enough to watch, waiting for any still being drawn;
@@ -742,7 +650,7 @@ function hasNext() {
     count = pages().length;
   if (index >= count) return false;
   if (index + 1 < count) return true;
-  return playback?.index === index && playback.at + 1 < momentsOf(index).total;
+  return playback?.index === index && playback.at + 1 < momentsOf(index).length;
 }
 function renderPlay() {
   const next = hasNext(),
@@ -790,7 +698,7 @@ function holdThenAdvance(run, ms) {
       if (playback !== run || !autoplay) return;
       // Its action is seen through first.
       if (run.acting && !played() && performance.now() < run.until + ACTION_WAIT) return holdThenAdvance(run, 200);
-      if (run.at + 1 < momentsOf(run.index).total) {
+      if (run.at + 1 < momentsOf(run.index).length) {
         run.at++;
         step(run);
       } else if (run.index + 1 < pages().length && hasNext()) goTo(run.index + 1);
@@ -800,8 +708,8 @@ function holdThenAdvance(run, ms) {
 }
 function step(run) {
   if (playback !== run) return;
-  const { beats, total } = momentsOf(run.index);
-  const beat = beats[run.at];
+  const beats = momentsOf(run.index),
+    beat = beats[run.at];
   run.waiting = !beat?.plan;
   renderPlay();
   if (run.waiting) return;
@@ -822,7 +730,7 @@ function step(run) {
     if (!shown || playback !== run) return;
     await showWork(beat.work, workAgent.revision);
     await workShown;
-    if (playback === run) playing(run, beat, total);
+    if (playback === run) playing(run, beat, beats.length);
   });
 }
 // The status line, and the moment's hold before the next one starts.
@@ -858,7 +766,7 @@ function showPage(index) {
 let stripSelection = '';
 function renderStrip() {
   const count = pages().length,
-    shown = shownIndex();
+    shown = current;
   strip.hidden = !count;
   const list = strip.querySelector('#pages');
   const scroll = list.scrollLeft;
@@ -1037,110 +945,11 @@ function openStory(saved, keepLibrary = false) {
   current = Math.max(0, pages().length - 1);
   onInput();
   if (pages().length) showPage(current);
-  if (keepLibrary) renderLibrary();
+  if (keepLibrary) library.render();
   else {
-    setLibrary(false);
+    library.setOpen(false);
     input.focus();
   }
-}
-
-function renderLibrary() {
-  const stories = loadStories();
-  const list = library.querySelector('#stories');
-  library.querySelector('#no-stories').hidden = stories.length > 0;
-  library.querySelector('#delete-all').hidden = !stories.length;
-  library.querySelector('#export-all').hidden = !stories.length;
-  list.replaceChildren(
-    ...stories.map(saved => {
-      const item = document.createElement('li');
-      if (saved.id === story.id) item.className = 'current';
-      item.style.setProperty(
-        '--hue',
-        [...saved.id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 0),
-      );
-      const open = Object.assign(document.createElement('button'), { type: 'button', className: 'open' });
-      const when = new Date(saved.updated).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-      open.append(
-        Object.assign(document.createElement('span'), {
-          className: 'title',
-          textContent: saved.pages[0]?.text ?? 'Untitled',
-        }),
-        Object.assign(document.createElement('span'), {
-          className: 'meta',
-          textContent: `${pageCount(saved.pages.length)} · ${when}`,
-        }),
-      );
-      open.addEventListener('click', () => openStory(saved));
-      const remove = Object.assign(document.createElement('button'), {
-        type: 'button',
-        className: 'delete',
-        textContent: '×',
-        title: 'Delete this story',
-      });
-      remove.setAttribute('aria-label', 'Delete story: ' + (saved.pages[0]?.text ?? 'Untitled'));
-      remove.addEventListener('click', () => {
-        deleteStory(saved.id);
-        if (saved.id === story.id) openStory(null);
-        setLibrary(true);
-      });
-      const exportOne = Object.assign(document.createElement('button'), {
-        type: 'button',
-        className: 'export',
-        title: 'Export this story',
-      });
-      exportOne.innerHTML =
-        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>';
-      exportOne.setAttribute('aria-label', 'Export story: ' + (saved.pages[0]?.text ?? 'Untitled'));
-      exportOne.addEventListener('click', () => exportStories([saved]));
-      item.append(open, exportOne, remove);
-      return item;
-    }),
-  );
-}
-
-function libraryNote(text, error = false) {
-  const note = library.querySelector('#library-note');
-  note.textContent = text ?? '';
-  note.classList.toggle('error', error);
-  note.hidden = !text;
-}
-
-// Downloads stories as a storybook file (stories.js describes the format).
-function exportStories(stories) {
-  if (!stories.length) return;
-  const url = URL.createObjectURL(new Blob([storybookFile(stories)], { type: 'application/json' }));
-  const link = Object.assign(document.createElement('a'), { href: url, download: storybookFileName(stories) });
-  document.body.append(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
-async function importFile(file) {
-  if (!file) return;
-  try {
-    if (file.size > MAX_IMPORT_BYTES) throw new Error('This file is too large to be a storybook.');
-    const { stories, skipped } = parseStorybook(await file.text());
-    const result = importStories(stories);
-    if (!result) throw new Error('Could not save the imported stories: browser storage is full or disabled.');
-    const { added, unchanged } = result;
-    const parts = [];
-    if (added.length) parts.push(`Imported ${added.length === 1 ? '1 story' : added.length + ' stories'}.`);
-    if (unchanged) parts.push(`${unchanged === 1 ? '1 story was' : unchanged + ' stories were'} already here.`);
-    if (skipped.length) parts.push(`Skipped ${skipped.length} that could not be read (${skipped[0]}).`);
-    renderLibrary();
-    libraryNote(parts.join(' '));
-    if (added.length === 1 && !pages().length) openStory(added[0], true);
-  } catch (error) {
-    libraryNote(error.message || 'Could not read this file.', true);
-  }
-}
-
-function setLibrary(open) {
-  if (open) renderLibrary();
-  else libraryNote(null);
-  library.classList.toggle('hidden', !open);
-  document.querySelector('#library-toggle').setAttribute('aria-expanded', open);
 }
 
 // Typing pauses: the scene keeps moving, but nothing follows it.
@@ -1170,30 +979,6 @@ document.querySelector('#next').addEventListener('click', () => {
 });
 playButton.addEventListener('click', () => setAutoplay(!autoplay));
 for (const button of document.querySelectorAll('.new-story')) button.addEventListener('click', () => openStory(null));
-document
-  .querySelector('#library-toggle')
-  .addEventListener('click', () => setLibrary(library.classList.contains('hidden')));
-document.querySelector('#library-close').addEventListener('click', () => setLibrary(false));
-document.querySelector('#delete-all').addEventListener('click', () => {
-  deleteAllStories();
-  openStory(null);
-  setLibrary(true);
-});
-document.querySelector('#export-all').addEventListener('click', () => exportStories(loadStories()));
-const importInput = document.querySelector('#import-file');
-document.querySelector('#import-stories').addEventListener('click', () => importInput.click());
-importInput.addEventListener('change', () => {
-  importFile(importInput.files[0]);
-  importInput.value = '';
-});
-// Escape closes the drawer.
-addEventListener('keydown', event => {
-  if (event.key === 'Escape' && !library.classList.contains('hidden')) setLibrary(false);
-});
-// A press anywhere outside the drawer (other than its own toggle) closes it.
-addEventListener('pointerdown', event => {
-  if (!library.classList.contains('hidden') && !event.target.closest('#library, #library-toggle')) setLibrary(false);
-});
 // The composer changes size as it grows, and moves (the panel) by a CSS transition.
 new ResizeObserver(updateInsets).observe(document.querySelector('#composer'));
 document.querySelector('#composer').addEventListener('transitionend', updateInsets);

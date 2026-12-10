@@ -8,7 +8,8 @@ import { ual } from './sources.js';
 function family(vocabulary, prefix, names, size, rename = {}) {
   return Object.fromEntries(names.map(name => [prefix + (rename[name] ?? name), sized(vocabulary[name], size)]));
 }
-const sized = (spec, size) => (spec.speed ? { ...spec, speed: spec.speed * size } : spec);
+// A clip whose speed is scaled by `size` (a body length, or a share of the stride).
+export const sized = (spec, size) => (spec.speed ? { ...spec, speed: spec.speed * size } : spec);
 
 const QUADRUPED = {
   Idle: { describe: 'standing still' },

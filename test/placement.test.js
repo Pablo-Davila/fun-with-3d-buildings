@@ -6,7 +6,7 @@ import { byId } from '../shared/catalog/index.js';
 import { facingYaw, turnBetween } from '../shared/facing.js';
 import { interpret, upgradePlan } from '../shared/interpret.js';
 import { INTERACTION_PROFILES } from '../shared/interaction-profiles.js';
-import { continueScene } from '../client/app/sentence-loop.js';
+import { continueScene } from '../shared/continue-scene.js';
 import { workParticipants } from '../client/app/story-work.js';
 import { createMountedWork } from '../client/interaction/mounted-work.js';
 import { prepareWork } from '../client/interaction/prepare-work.js';

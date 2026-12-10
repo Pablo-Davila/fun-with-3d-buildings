@@ -5,7 +5,7 @@ import { countCast } from '../server/count-cast.js';
 import { decideScene } from '../server/scene-decision.js';
 import { interpret, remember } from '../shared/interpret.js';
 import { MAX_COUNT } from '../shared/questions.js';
-import { continueScene } from '../client/app/sentence-loop.js';
+import { continueScene } from '../shared/continue-scene.js';
 
 const reply = content => Response.json({ choices: [{ message: { content }, finish_reason: 'stop' }] });
 const scene = {

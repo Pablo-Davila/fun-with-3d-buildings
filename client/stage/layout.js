@@ -1,6 +1,6 @@
 import { seatOf, passengerAt, straddle, movePassenger, dismountPassengers } from './riding.js';
 import * as THREE from 'three';
-import { inferSeat } from '../interaction/profile-fit.js';
+import { inferSeat } from '../interaction/contact-points.js';
 import { RIGS } from './retarget.js';
 import { turnBetween } from '../../shared/facing.js';
 import { carried, faceOthers, standing } from './facing.js';

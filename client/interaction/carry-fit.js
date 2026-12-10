@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { byId, HUMANOID_ACTIONS, HUMANOID_SOURCES } from '../../shared/catalog/index.js';
-import { createProfileRig, fitProfile, holdObject, meetPalm } from './profile-fit.js';
+import { createProfileRig, feetOnFurniture, fitProfile, holdObject, meetPalm } from './profile-fit.js';
 import { describeRig, describeSubject, retarget } from '../stage/retarget.js';
 import { Subject } from '../stage/subject.js';
 
@@ -8,19 +8,6 @@ import { Subject } from '../stage/subject.js';
 // and how long the hand takes to let go.
 const TRAVEL = 2.4;
 const SETTLE = 0.45;
-
-function feetOnFurniture(rig) {
-  const pivot = rig.pedestal?.instances?.[0]?.pivot;
-  if (!pivot) return false;
-  rig.root.updateMatrixWorld(true);
-  const box = new THREE.Box3().setFromObject(pivot, true);
-  return ['leftFoot', 'rightFoot'].some(name => {
-    const foot = rig.bone(name).getWorldPosition(new THREE.Vector3());
-    return (
-      foot.x > box.min.x + 0.08 && foot.x < box.max.x - 0.08 && foot.z > box.min.z + 0.08 && foot.z < box.max.z - 0.08
-    );
-  });
-}
 
 // Pickup, then the carry walk, setting the object down if there is a place for it. If the pickup can't work
 // (a miss, a kneel on the furniture), the walk starts with the object in the hand.

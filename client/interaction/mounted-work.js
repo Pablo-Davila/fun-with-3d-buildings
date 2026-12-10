@@ -1,11 +1,42 @@
 import * as THREE from 'three/webgpu';
-import { placeParticipant, placeObject } from '../app/sentence-loop.js';
 import { describeSubject, gripFrame, RIGS } from '../stage/retarget.js';
 import { createPropAttachments } from './prop-attachments.js';
 import { createGrip } from './hold.js';
 import { standing } from '../stage/facing.js';
 import { canGo } from '../stage/movement.js';
 import { placeWorkRig, stanceFor, copyBonePose } from './work-placement.js';
+
+// Hands a prop back from a retired rig to its ordinary model, keeping its height and orientation.
+export function placeObject(subject, node) {
+  if (!subject || !node) return;
+  const point = subject.root.worldToLocal(node.getWorldPosition(node.position.clone()));
+  const q = subject.root
+    .getWorldQuaternion(node.quaternion.clone())
+    .invert()
+    .multiply(node.getWorldQuaternion(node.quaternion.clone()));
+  subject.home.copy(point);
+  subject.heading = Math.atan2(2 * (q.w * q.y + q.x * q.z), 1 - 2 * (q.y * q.y + q.z * q.z));
+  Object.assign(subject.state, { x: point.x, y: point.y, z: point.z, yaw: subject.heading, travel: 0 });
+  subject.travelled = 0;
+  subject.interaction = null;
+  for (const instance of subject.instances) {
+    instance.pivot.position.copy(point);
+    instance.pivot.quaternion.copy(q);
+  }
+}
+
+// Hands an actor back from a retired rig to its ordinary model, at the same place on the ground.
+export function placeParticipant(subject, node) {
+  if (!subject || !node) return;
+  const point = node.getWorldPosition(node.position.clone()),
+    direction = node.getWorldDirection(node.position.clone());
+  subject.home.set(point.x, 0, point.z);
+  subject.heading = Math.atan2(direction.x, direction.z);
+  Object.assign(subject.state, { x: point.x, y: 0, z: point.z, yaw: subject.heading, travel: 0 });
+  subject.travelled = 0;
+  subject.interaction = null;
+  for (const instance of subject.instances) instance.pivot.position.set(point.x, 0, point.z);
+}
 
 /*
  * The fitted interaction rig on stage. It is mounted out of sight: those in it first go, as themselves, to where

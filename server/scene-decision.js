@@ -28,6 +28,7 @@ import {
   membersOf,
 } from '../shared/questions.js';
 import { selectSubjects, chooseSetting, wantedCategories, pickUnstated } from '../shared/interpret.js';
+import { sceneCut } from '../shared/continue-scene.js';
 import { askJev } from './jev.js';
 import { countCast } from './count-cast.js';
 import { bindCharacterRoles } from '../shared/character-identity.js';
@@ -94,7 +95,7 @@ export async function decideScene(input = {}, key, request = fetch, count = coun
   if (sceneBreak) answers['sequence.scene'] = { type: 'choice', choice: 'cut', probabilities: { cut: 1 } };
 
   // 2. The models of the other categories the page may be about, and how a new place's land lies.
-  const moved = (answers['sequence.location']?.noul ?? 0) >= 0.5 || answers['sequence.scene']?.choice === 'cut';
+  const moved = sceneCut(answers);
   const place = chooseSetting(answers, moved || typeof setting !== 'string' ? null : setting);
   const build = place && (place !== setting || !built) ? placeQuestions(place) : {};
   const wanted = wantedCategories(answers).filter(category => !shown.includes(category));

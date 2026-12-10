@@ -390,12 +390,12 @@ export async function createStage(canvas) {
         instance.pivot.scale.setScalar(0);
       }
     },
-    // What a subject is doing now, or null if it isn't on stage.
     // How long one of a subject's clips takes to play through, at its pace (seconds).
     clipSeconds(id, name) {
       const subject = subjects.get(id);
       return (subject?.clips.get(name)?.duration ?? 0) / (subject?.plan.pace || 1);
     },
+    // What a subject is doing now, or null if it isn't on stage.
     participantState(id) {
       const subject = subjects.get(id);
       if (!subject) return null;

@@ -48,6 +48,7 @@ export function handiwork(id, answers) {
   };
 }
 const bad = reason => ({ status: 'blocked', reason });
+// Whether a subject has a usable size.
 const sized = subject => Number.isFinite(subject?.scale) && subject.scale > 0;
 // holding: who holds what ({ item: holder }). felled: the tree lying down on stage, the only one that can stand up.
 export function compileWorkPlan(scene, answers, { holding = {}, felled = null } = {}) {
@@ -61,9 +62,9 @@ export function compileWorkPlan(scene, answers, { holding = {}, felled = null } 
   function treePlan(tree, posture) {
     const def = byId.get(tree.id),
       actor = people.length === 1 ? people[0] : null;
-    if (!Number.isFinite(tree.scale) || tree.scale <= 0 || (def.forms && !Object.hasOwn(def.forms, tree.form)))
+    if (!sized(tree) || (def.forms && !Object.hasOwn(def.forms, tree.form)))
       return bad('The tree size or form is invalid.');
-    if (actor && (!Number.isFinite(actor.scale) || actor.scale <= 0)) return bad('The actor size is invalid.');
+    if (actor && !sized(actor)) return bad('The actor size is invalid.');
     const intent = {
       action: 'tree_state',
       profile: 'world',
@@ -124,8 +125,7 @@ export function compileWorkPlan(scene, answers, { holding = {}, felled = null } 
   const seated = shared
     ? requests.flatMap(p => Array.from({ length: Number.isInteger(p.count) && p.count > 0 ? p.count : 0 }, () => p))
     : [];
-  if (seated.length > 1 && seated.some(p => !(Number.isFinite(p.scale) && p.scale > 0)))
-    return bad('Each person sitting must have a valid size.');
+  if (seated.length > 1 && seated.some(p => !sized(p))) return bad('Each person sitting must have a valid size.');
   const sitters = seated.length > 1 ? seated.slice(1) : [];
   if (requests.length > 1 && !sitters.length)
     return bad('This prototype executes one object interaction at a time, or several people sitting on one seat.');

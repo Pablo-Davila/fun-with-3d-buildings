@@ -59,7 +59,7 @@ import people from './people.js';
 import plants from './plants.js';
 import vehicles from './vehicles.js';
 import objects from './objects.js';
-import { HUMANOID_ACTIONS, HUMANOID_SOURCES } from './actions.js';
+import { HUMANOID_ACTIONS, HUMANOID_SOURCES, sized } from './actions.js';
 import { quaternius, kenneyPack } from './sources.js';
 
 export { HUMANOID_ACTIONS, HUMANOID_SOURCES };
@@ -117,14 +117,7 @@ const library = Object.fromEntries(
 );
 // A shorter stride covers less ground, so its clips' speeds shrink too.
 const strided = (stride = 1) =>
-  stride === 1
-    ? library
-    : Object.fromEntries(
-        Object.entries(library).map(([key, spec]) => [
-          key,
-          spec.speed ? { ...spec, speed: spec.speed * stride } : spec,
-        ]),
-      );
+  stride === 1 ? library : Object.fromEntries(Object.entries(library).map(([key, spec]) => [key, sized(spec, stride)]));
 export const subjects = [animals, people, plants, vehicles, objects].flatMap(module =>
   Object.entries(module).flatMap(([category, list]) =>
     list.map(def => ({
@@ -190,13 +183,11 @@ export const modelFiles = [
 
 // Particle sprites (Kenney Particle Pack, white on transparent; tinted per effect).
 const PARTICLE_SPRITES = ['circle_05', 'light_01', 'magic_02', 'smoke_01', 'spark_05', 'star_06', 'trace_01'];
-export const textures = {
-  ...Object.fromEntries(
-    PARTICLE_SPRITES.map(name => [
-      name,
-      { file: `particles/${name}.png`, source: kenneyPack('particle-pack', `PNG (Transparent)/${name}.png`) },
-    ]),
-  ),
-};
+export const textures = Object.fromEntries(
+  PARTICLE_SPRITES.map(name => [
+    name,
+    { file: `particles/${name}.png`, source: kenneyPack('particle-pack', `PNG (Transparent)/${name}.png`) },
+  ]),
+);
 
 export const byId = new Map([...settings, ...subjects].map(item => [item.id, item]));

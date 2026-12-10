@@ -124,6 +124,7 @@ app/voice.js ─ /api/transcribe ───► transcribe.js ──────�
 app/trace.js ─ /api/trace ────────► tracing.js ─────────────────────────────────► Langfuse
 
 shared/interpret.js            answers → plan
+shared/continue-scene.js       what each step changes
 stage/, world/, interaction/   draw the plan and play it
 ```
 

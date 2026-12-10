@@ -196,7 +196,7 @@ function place(plans, answers) {
   };
   const links = new Map();
   for (const plan of plans) {
-    const def = subjects.find(s => s.id === plan.id);
+    const def = byId.get(plan.id);
     const others = new Set(plans.filter(p => p.id !== plan.id).map(p => p.id)),
       // One rests on one of several; several rest together only on one.
       holders = new Set(plans.filter(p => others.has(p.id) && (plan.count === 1 || p.count === 1)).map(p => p.id));
@@ -315,14 +315,14 @@ export function interpret(answers, previous = {}) {
   const plans = subjects.filter(s => active.has(s.id)).map(s => subjectPlan(s, answers, active));
   // Only grounded actors and targets. Ignore stale, self and cyclic links.
   const grounded = id => {
-    const def = subjects.find(s => s.id === id);
+    const def = byId.get(id);
     return def && def.travel !== 'circle' && !def.elevation && (!def.place || def.place === 'ground');
   };
   for (const plan of plans) {
     const kind = answers[plan.id + '.interaction']?.choice,
       target = answers[plan.id + '.target']?.choice;
     const other = plans.find(p => p.id === target),
-      def = subjects.find(s => s.id === plan.id);
+      def = byId.get(plan.id);
     if (
       ['approach', 'follow'].includes(kind) &&
       def.travel === 'line' &&

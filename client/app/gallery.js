@@ -1,8 +1,9 @@
 import * as THREE from 'three/webgpu';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { subjects } from '/shared/catalog/index.js';
+import { subjects } from '../../shared/catalog/index.js';
 import { Subject } from '../stage/subject.js';
+import { el } from './dom.js';
 
 /*
  * The model gallery: a card per catalog subject, grouped by category. Thumbnails are rendered one at a time
@@ -12,8 +13,6 @@ const THUMB = 240; // thumbnail pixels (shown at half size)
 const TOP_LEVEL = ['animals', 'people', 'plants', 'vehicles', 'objects'];
 const capitalize = word => word[0].toUpperCase() + word.slice(1);
 const groupName = category => capitalize(category.split('/').slice(-1)[0]);
-const el = (tag, className, text) =>
-  Object.assign(document.createElement(tag), className ? { className } : {}, text != null ? { textContent: text } : {});
 // The stage's layout fields, only read by travelling subjects (the gallery keeps them still).
 const STILL = { pathLength: 0, circleRadius: 0 };
 

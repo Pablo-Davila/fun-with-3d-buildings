@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { bindCharacterRoles } from '../shared/character-identity.js';
-import { continueScene } from '../client/app/sentence-loop.js';
+import { continueScene } from '../shared/continue-scene.js';
 test('a returning name uses its original model even after leaving the cast', () => {
   const result = bindCharacterRoles({ princess: 'anna', ice_queen: 'elsa' }, ['noblewoman', 'farmer'], {
     'noblewoman.character': { choice: 'anna' },

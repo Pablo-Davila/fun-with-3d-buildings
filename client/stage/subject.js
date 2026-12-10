@@ -6,16 +6,17 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { byId, fileOf, lists, HUMANOID_SOURCES } from '../../shared/catalog/index.js';
 import { sure } from '../../shared/interpret.js';
+import { turnBetween } from '../../shared/facing.js';
 import { addSway, addFlames, SUBJECT_LIGHT_COLORS } from './effects.js';
 import { restoreRider, poseRider } from './riding.js';
 import { describeRig, describeSubject, retarget } from './retarget.js';
 import { easeBack } from './posture.js';
 
-const damp = (current, target, lambda, dt) => THREE.MathUtils.damp(current, target, lambda, dt);
+const { damp } = THREE.MathUtils;
 const AXES = { x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 1, 0), z: new THREE.Vector3(0, 0, 1) };
 const floatPoint = new THREE.Vector3(); // a point under a floating hull, in world space
 const groundPoint = new THREE.Vector3(); // a traveller's point on its path, in world space
-// 'z' or '-z' → unit vector.
+// 'z', '+x', '-y' … → the unit vector along that axis.
 const axisVector = name => AXES[name.at(-1)].clone().multiplyScalar(name.startsWith('-') ? -1 : 1);
 const SPACING = 1.25,
   ELEVATION = { air: 2.6, hang: 1.7 };
@@ -113,8 +114,6 @@ function trackPosition(distance, path, radius) {
 
 const LOOP = 4,
   LOOP_MAX = 3.5;
-// '+x', '-y' … → the unit vector along that axis.
-const axis = name => new THREE.Vector3().setComponent('xyz'.indexOf(name[1]), name[0] === '-' ? -1 : 1);
 
 /*
  * One catalog subject on stage: copies that all follow the same plan. Every control eases toward its target,
@@ -207,8 +206,8 @@ export class Subject {
     });
     // A source built facing another way is turned to stand up facing +Z first.
     if (def.axes) {
-      const forward = axis(def.axes.forward),
-        up = axis(def.axes.up);
+      const forward = axisVector(def.axes.forward),
+        up = axisVector(def.axes.up);
       model.quaternion
         .setFromRotationMatrix(
           new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(up, forward), up, forward),
@@ -335,7 +334,7 @@ export class Subject {
   // Eases each copy toward its goal in `goals` (0 solid, 1 invisible).
   updateFade(goals, dt) {
     this.instances.forEach((instance, i) => {
-      const fade = THREE.MathUtils.damp(instance.fade, goals[i] ?? 0, 6, dt);
+      const fade = damp(instance.fade, goals[i] ?? 0, 6, dt);
       if (Math.abs(fade - instance.fade) < 1e-3) return;
       instance.fade = fade;
       for (const { material, opacity, transparent } of instance.materials) {
@@ -793,10 +792,9 @@ function wheelOf(node) {
   return { node, base, middle, hub: middle.clone().applyQuaternion(base).add(node.position) };
 }
 
-function dampAngle(current, target, lambda, dt) {
-  const delta = Math.atan2(Math.sin(target - current), Math.cos(target - current));
-  return current + delta * (1 - Math.exp(-lambda * dt));
-}
+// Eases an angle toward another, the short way round.
+const dampAngle = (current, target, lambda, dt) =>
+  current + turnBetween(current, target) * (1 - Math.exp(-lambda * dt));
 
 /*
  * Where a clock hand points at rest, since models are posed at any time: the direction to its farthest

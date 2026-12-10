@@ -5,11 +5,13 @@
 - **A dropped tool can land inside what it was used on.**
 - **Replaying a step that changes the place** may show the land being built.
 - **The ground looks blocky, like Minecraft, while the land is being built.** Stepped blocks show until the terrain (threejs-biomes) finishes streaming in.
-- **A New scene page starts over each time it is drawn again while typed.** A page is drawn at each pause, and only the words added since are sent. Each time, their first step is sent with `sceneBreak` (`decideStep` in `client/app/app.js`), so Jev is told nobody is on stage. Only the page's first step should be the new scene. Example, with New scene ticked:
-  1. "it started snowing." — a new scene (right)
-  2. "in the desert." added — a new scene again (wrong)
-  3. "the girl and dog walked together." added — a new scene again (wrong): the girl and dog on stage are ignored
 - **The LLM that splits pages can invent a step** for someone on stage the page doesn't mention (a rider may get off when something else drives by).
+
+## Next
+
+- **Lock New scene once a page is started.** It can be ticked only before the page's first word; after that it is disabled.
+- **Placement in a city.** Everyone is always placed in the middle of the road. Where they stand should depend on what the city holds (sidewalks, shops, benches…) and on the story.
+- **Steps panel.** Show the current step next to the ms readout. The collapsible list shows every step of the scene with everything decided for it (place, weather, lighting, cast, actions…), not only Jev's and the LLM's output.
 
 ## At the end
 

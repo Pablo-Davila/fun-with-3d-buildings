@@ -4,12 +4,13 @@ import { profileFiles } from '../../shared/interaction-profiles.js';
 import {
   createGiveRig,
   createProfileRig,
+  feetOnFurniture,
   fitProfile,
   holdObject,
   meetPalm,
-  reachGround,
   restYaw,
 } from './profile-fit.js';
+import { reachGround } from './body-pose.js';
 import { createCarryRig } from './carry-fit.js';
 import { createTreeFall, treeStateFiles, createTreeStateRig } from './tree-state.js';
 import { describeRig, describeSubject, retarget } from '../stage/retarget.js';
@@ -103,19 +104,6 @@ async function prepareSitters(intent, load) {
       for (const rig of rigs) rig.dispose();
     },
   };
-}
-
-function feetOnFurniture(rig) {
-  const pivot = rig.pedestal?.instances?.[0]?.pivot;
-  if (!pivot) return false;
-  rig.root.updateMatrixWorld(true);
-  const box = new THREE.Box3().setFromObject(pivot, true);
-  return ['leftFoot', 'rightFoot'].some(name => {
-    const foot = rig.bone(name).getWorldPosition(new THREE.Vector3());
-    return (
-      foot.x > box.min.x + 0.08 && foot.x < box.max.x - 0.08 && foot.z > box.min.z + 0.08 && foot.z < box.max.z - 0.08
-    );
-  });
 }
 
 // Deepens a valid kneel to the object's height. The fit still decides whether it lands.

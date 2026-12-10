@@ -1,4 +1,4 @@
-import { subjects, byId, CATEGORIES } from '/shared/catalog/index.js';
+import { subjects, byId, CATEGORIES } from '../../shared/catalog/index.js';
 import {
   sceneQuestions,
   samePlaceQuestion,
@@ -9,7 +9,8 @@ import {
   placeQuestions,
   placementQuestions,
   mainQuestion,
-} from '/shared/questions.js';
+} from '../../shared/questions.js';
+import { el } from './dom.js';
 
 // Every question the server can ask, including the optional work questions, so any answer can be labelled.
 const QUESTIONS = {
@@ -22,9 +23,6 @@ const QUESTIONS = {
 };
 const PRICE_PER_TOKEN = 0.042 / 1e6; // TypeSafe jev-1.14 input price, USD
 const MAX_OPTIONS = 5;
-
-const el = (tag, className, text) =>
-  Object.assign(document.createElement(tag), className ? { className } : {}, text != null ? { textContent: text } : {});
 
 // Reuses the child with data-key=key so bar widths animate between updates.
 function keyed(parent, key, create) {

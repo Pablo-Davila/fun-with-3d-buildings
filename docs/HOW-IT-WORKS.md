@@ -140,7 +140,7 @@ The scene's own questions are in [SCENERY.md](SCENERY.md). Some things need no q
 
 - Numbers and directions are averaged by probability, so the scene glides as the text changes. Discrete choices take the likeliest answer.
 - Weather, particles and similar extras show from a 35% chance and reach full strength at 75%.
-- Between steps, `continueScene` (`client/app/sentence-loop.js`) changes only what Jev says the step changes; those who move together change together, and which way everyone faces is decided at every step. A cut to a new scene replaces the cast and layout.
+- Between steps, `continueScene` (`shared/continue-scene.js`) changes only what Jev says the step changes; those who move together change together, and which way everyone faces is decided at every step. A cut to a new scene replaces the cast and layout.
 
 ## Who stands where, and which way they face
 

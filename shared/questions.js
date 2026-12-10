@@ -454,7 +454,7 @@ const NOT_NAMES = new Set(
   oneLine`
     the and then that this with from into onto over under who whom whose which what when where while was were are is
     has had have his her hers him she they them their its for but not all one two very too also out off away back
-    down just only who
+    down just only
   `.split(' '),
 );
 export function nameWords(texts) {
@@ -838,6 +838,7 @@ export function detailQuestions(subject, { work = false, cast } = {}) {
   const id = subject.id,
     name = 'the ' + labelOf(id, subject.label),
     q = {};
+  // Its states (asset-state.js): its form (season), and for a tree, whether it has fallen.
   Object.assign(q, assetStateQuestions(subject, { work }));
   q[id + '.side'] = choice(`Where is ${name} placed horizontally in the picture?`, SIDES);
   q[id + '.depth'] = choice(`How near or far is ${name}?`, DEPTHS);
@@ -875,10 +876,5 @@ export function detailQuestions(subject, { work = false, cast } = {}) {
   if (subject.spin) q[id + '.spin'] = noul(subject.spin.ask);
   if (subject.rock) q[id + '.rock'] = noul(subject.rock.ask);
   if (subject.bob) q[id + '.afloat'] = noul(subject.bob.ask);
-  if (subject.forms)
-    q[id + '.form'] = choice(
-      `Which version of ${name} fits the scene (season, state)?`,
-      Object.fromEntries(Object.entries(subject.forms).map(([form, spec]) => [form, spec.describe])),
-    );
   return q;
 }

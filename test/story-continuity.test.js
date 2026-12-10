@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { byId } from '../shared/catalog/index.js';
 import { createSequenceState } from '../shared/sequence-state.js';
 import { compileWorkPlan } from '../shared/work-plan.js';
-import { currentStepAnswers, continueScene, settleReactions } from '../client/app/sentence-loop.js';
+import { currentStepAnswers, continueScene, settleReactions } from '../shared/continue-scene.js';
 import { layoutSubjects } from '../client/stage/layout.js';
 import { placeWorkRig, stanceFor } from '../client/interaction/work-placement.js';
 import { prepareWork } from '../client/interaction/prepare-work.js';

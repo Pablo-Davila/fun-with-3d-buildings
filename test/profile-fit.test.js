@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { byId, HUMANOID_ACTIONS, HUMANOID_SOURCES, CONTACT_RIGS } from '../shared/catalog/index.js';
 import { PROFILE_CASES, profileFiles } from '../shared/interaction-profiles.js';
-import { createProfileRig, fitProfile, inferSeat } from '../client/interaction/profile-fit.js';
+import { createProfileRig, fitProfile } from '../client/interaction/profile-fit.js';
+import { inferSeat } from '../client/interaction/contact-points.js';
 import report from '../labs/results/profile-results.js';
 import { loadModel } from './helpers/load-model.js';
 

@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { Sky, generateStarCatalog } from '@pmndrs/sky';
 import { SUN_LUX } from './effects.js';
+import { turnBetween } from '../../shared/facing.js';
 
 const PROP_LIGHTS = 4;
 const SPOT_LUX = 3;
@@ -114,7 +115,7 @@ export function createLighting(renderer, scene) {
   function turnSun(elevation, azimuth) {
     if (
       Math.abs(elevation - drawn.sun) <= 0.1 &&
-      Math.abs(angleBetween(THREE.MathUtils.degToRad(drawn.azimuth), azimuth)) <= 0.002
+      Math.abs(turnBetween(THREE.MathUtils.degToRad(drawn.azimuth), azimuth)) <= 0.002
     )
       return;
     const degrees = THREE.MathUtils.radToDeg(azimuth);
@@ -260,5 +261,3 @@ export function createLighting(renderer, scene) {
     },
   };
 }
-
-const angleBetween = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));

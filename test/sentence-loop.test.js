@@ -1,16 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {
-  playSentences,
-  sentences,
-  waitForStep,
-  continueScene,
-  currentStepAnswers,
-  placeParticipant,
-  placeObject,
-  castReady,
-} from '../client/app/sentence-loop.js';
+import { playSentences, sentences, waitForStep, castReady } from '../client/app/sentence-loop.js';
+import { continueScene, continuingWork, currentStepAnswers } from '../shared/continue-scene.js';
+import { placeParticipant, placeObject } from '../client/interaction/mounted-work.js';
 import { compileWorkPlan } from '../shared/work-plan.js';
 import { createStoryAgent } from '../client/interaction/story-agent.js';
 import { prepareWork } from '../client/interaction/prepare-work.js';
@@ -277,8 +270,7 @@ test('a separate scene in the same biome drops the old snowman without disturbin
   );
 });
 
-test('saving an atmospheric beat retains the fitted hug and explicit next actions replace it', async () => {
-  const { continuingWork } = await import('../client/app/sentence-loop.js');
+test('saving an atmospheric beat retains the fitted hug and explicit next actions replace it', () => {
   const hug = { status: 'ready', intent: { actorId: 'princess', targetId: 'ice_queen', profile: 'hug' } },
     scene = { subjects: [{ id: 'princess' }, { id: 'ice_queen' }] },
     none = { status: 'none' };
