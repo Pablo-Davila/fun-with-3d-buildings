@@ -1,5 +1,7 @@
 # jev-and-3d
 
+Avery Lee, Ethan Waikin Diec, Pablo Davila Herrero, Rishbha Jain, Yu-Ching Lai
+
 A storybook that draws itself as you write it. Type a page of a children's story and it becomes a live 3D scene, in which animated characters act the page out.
 
 ```
@@ -63,7 +65,7 @@ You need Node 22.12 or later.
 - **Stories** (top left) opens, deletes, exports and imports them.
 - They are saved only in this browser. Exported files hold the text, not the scenes, so an imported story is drawn again.
 
-**Look inside** (top right): the readings panel (Jev's answers, tokens, timings), the model gallery, and the frame rate.
+**Look inside** (top right): the readings panel (Jev's answers, tokens, timings), the model gallery, and (bottom left, shown until you hide it) the frame rate.
 
 ## Limits
 

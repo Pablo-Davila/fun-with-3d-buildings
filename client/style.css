@@ -466,15 +466,13 @@ header,
 #panel-toggle,
 #gallery-toggle,
 #camera-follow,
-#stats-toggle,
 #story,
 #status,
 #send,
 #mic {
   transition: opacity 0.9s ease 0.3s;
 }
-body.opening
-  :is(#stage, header, #panel-toggle, #gallery-toggle, #camera-follow, #stats-toggle, #story, #status, #send, #mic) {
+body.opening :is(#stage, header, #panel-toggle, #gallery-toggle, #camera-follow, #story, #status, #send, #mic) {
   opacity: 0;
   pointer-events: none;
   transition: none;
@@ -1066,6 +1064,13 @@ body.veiled #veil {
 }
 #camera-follow[hidden] {
   display: none;
+}
+#stats {
+  position: fixed;
+  bottom: 54px;
+  left: 12px;
+  z-index: 3;
+  cursor: pointer;
 }
 #stats-toggle {
   position: fixed;

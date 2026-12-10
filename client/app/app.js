@@ -61,11 +61,11 @@ const editBar = document.querySelector('#editing');
 const library = document.querySelector('#library');
 const panelElement = document.querySelector('#panel');
 const toggle = document.querySelector('#panel-toggle');
-const stage = await createStage(document.querySelector('#stage'));
-// Frame rate (three.js's Stats; click it for frame time and memory).
+// Frame rate (three.js's Stats; click it for frame time and memory). Before the stage, so it shows while loading.
 const stats = new Stats(),
   statsToggle = document.querySelector('#stats-toggle');
-Object.assign(stats.dom.style, { top: 'auto', bottom: '54px', left: '12px', display: 'none' });
+stats.dom.id = 'stats';
+stats.dom.style.cssText = ''; // placed by style.css, above its button
 document.body.append(stats.dom);
 statsToggle.addEventListener('click', () => {
   const on = statsToggle.getAttribute('aria-pressed') !== 'true';
@@ -76,6 +76,7 @@ statsToggle.addEventListener('click', () => {
   stats.update();
   requestAnimationFrame(count);
 })();
+const stage = await createStage(document.querySelector('#stage'));
 const panel = createPanel(panelElement);
 createGallery(document.querySelector('#gallery'));
 // Hands the camera back once the reader has moved it.
