@@ -1,3 +1,5 @@
+import { oneLine } from './one-line.js';
+
 // The states each asset declares. Jev picks among them, and only known renderers show them.
 export function assetStateCapabilities(def) {
   const caps = [];
@@ -9,7 +11,10 @@ export function assetStateCapabilities(def) {
       default: 'standing',
       workOnly: true,
       handler: 'tree_posture',
-      instructions: `What is the final physical posture of the ${def.label}? Fallen means it fell, was felled, or is lying down. Chopping alone does not imply a fall. Negated falling or later corrections mean standing.`,
+      instructions: oneLine`
+        What is the final physical posture of the ${def.label}? Fallen means it fell, was felled, or is lying down.
+        Chopping alone does not imply a fall. Negated falling or later corrections mean standing.
+      `,
       choices: { standing: 'Standing upright; no fall is stated', fallen: 'Has fallen over or is falling down' },
     });
   if (def.forms)

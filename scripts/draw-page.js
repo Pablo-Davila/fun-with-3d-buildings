@@ -27,19 +27,18 @@ export async function* drawPage(page, story = newStory()) {
   const { state } = story,
     earlier = [...story.pages];
   story.pages.push(page);
-  const expansion = await expandPage({
-      page,
-      story: recentPages(earlier),
-      completed: state.completed,
-      world: state.snapshot(story.plan),
-    }),
-    steps = sentences(expansion.output);
+  const number = story.pages.length,
+    expansion = await expandPage({ page, story: recentPages(earlier), number, world: state.snapshot(story.plan) }),
+    steps = sentences(expansion.output),
+    played = [];
   yield { steps, ms: expansion.ms };
   for (const [index, sentence] of steps.entries()) {
     const previous = remember(story.plan ?? interpret({}));
     const [status, body] = await decideScene(
       {
-        ...storySceneBody({ text: sentence, story: recentPages([...earlier, ...state.completed]) }, previous),
+        ...storySceneBody({ text: sentence, story: recentPages(earlier) }, previous),
+        number,
+        played: [...played],
         sequence: true,
         pageStart: index === 0,
         pageRequest: page,
@@ -61,5 +60,6 @@ export async function* drawPage(page, story = newStory()) {
     state.free(work);
     state.establishHolding(story.plan, now, work);
     state.complete(work, sentence, story.plan);
+    played.push(sentence);
   }
 }

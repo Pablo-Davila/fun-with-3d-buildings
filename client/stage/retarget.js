@@ -150,9 +150,13 @@ export function describeRig(gltf, rig, restClip) {
   };
 }
 
+// The library's standing clips spread the feet a third of the body's height apart. Kept at this share, they stand about
+// a sixth of it apart, as people standing at ease do.
+const STANCE = 0.4;
+
 // A catalog subject's rig: its rest pose, `stance` and `stride` (shared/catalog/index.js).
 export function describeSubject(gltf, def) {
-  return { ...describeRig(gltf, def.rig, def.rest), stance: def.stance ?? 1, stride: def.stride ?? 1 };
+  return { ...describeRig(gltf, def.rig, def.rest), stance: def.stance ?? STANCE, stride: def.stride ?? 1 };
 }
 
 // The right hand's own axes, which no animation changes: where its thumb and its fingers point. At rest (a T-pose,

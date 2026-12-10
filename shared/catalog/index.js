@@ -23,7 +23,7 @@
  *   clips      animations Jev chooses from: { describe, speed (m/s at normal pace), once }
  *   actions    'humanoid': also every clip of the humanoid library, retargeted
  *   rig, rest  skeleton convention ('mixamo' | 'ue' | 'quaternius' | 'biped'), and its T-pose clip, or 'A-pose'
- *   stance     share (0–1) of the library clips' standing leg spread kept
+ *   stance     share (0–1) of the library clips' standing leg spread kept (default 0.4, client/stage/retarget.js)
  *   stride     share (0–1) of the library walks' leg swing and speed kept
  *   travel     'line' | 'circle' (a wandering loop); `speed` m/s when no clip sets it
  *   spin       { nodes, axis, ask, rps }: parts that spin while the answer is yes

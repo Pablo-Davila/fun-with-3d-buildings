@@ -14,6 +14,8 @@ export function approachGoal(from, target, stop, obstacles, radius) {
   }
   return candidates.sort((a, b) => distance(from, a) - distance(from, b))[0] ?? from;
 }
+// Whether it stands still, rather than roaming or being on its way to another or after it.
+const stands = ({ plan, interaction }) => (plan.interaction ? interaction?.moving === false : !(plan.travel > 0.1));
 export function navigationObstacles(subjects, id, target, ignore = new Set()) {
   return [...subjects]
     .filter(
@@ -24,8 +26,7 @@ export function navigationObstacles(subjects, id, target, ignore = new Set()) {
         !ignore.has(other) &&
         !s.leaving &&
         !s.plan.on &&
-        !s.plan.interaction &&
-        !(s.plan.travel > 0.1) &&
+        stands(s) &&
         s.footprint.height > 0.35,
     )
     .flatMap(([other, s]) =>

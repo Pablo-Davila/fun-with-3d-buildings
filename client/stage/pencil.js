@@ -1,8 +1,9 @@
 import * as THREE from 'three/webgpu';
-import { gaussianBlur } from 'three/addons/tsl/display/GaussianBlurNode.js';
 import {
   Fn,
+  If,
   uv,
+  float,
   vec2,
   vec3,
   vec4,
@@ -18,6 +19,7 @@ import {
   convertToTexture,
   getViewPosition,
   hash,
+  rtt,
 } from 'three/tsl';
 
 /*
@@ -47,65 +49,104 @@ const DETAILS = { blur: 1, edge: [0.05, 0.1] };
 const WIDTH = { cast: 7 / 24, scenery: 7 / 12 };
 const FAR_FOLDS = [100, 300]; // metres from the camera over which depth strokes fade out
 const DEPTH = [0.03, 0.1]; // change in nearness across a stroke's width, as a share of it: where depth strokes start and are full
-// The 3×3 neighbourhood with its Sobel weights across (x) and down (y).
-const KERNEL = [-1, 0, 1].flatMap(x =>
-  [-1, 0, 1].map(y => ({ x, y, across: x * (2 - Math.abs(y)), down: y * (2 - Math.abs(x)) })),
-);
+// The 3×3 neighbourhood round a point, without the point itself, with its Sobel weights across (x) and down (y).
+const KERNEL = [-1, 0, 1]
+  .flatMap(x => [-1, 0, 1].map(y => ({ x, y, across: x * (2 - Math.abs(y)), down: y * (2 - Math.abs(x)) })))
+  .filter(({ x, y }) => x || y);
+
+// A Gaussian blur's weights from its middle outward, as three.js's GaussianBlurNode gives them for `sigma`.
+function gaussian(sigma) {
+  const radius = 3 + 2 * sigma,
+    spread = radius / 3,
+    weights = Array.from({ length: radius }, (_, i) => Math.exp((-0.5 * i * i) / (spread * spread))),
+    sum = weights.reduce((total, w, i) => total + (i ? 2 * w : w), 0);
+  return weights.map(w => w / sum);
+}
+
+/*
+ * The picture's brightness blurred at both scales in one pass along `direction`, as a texture: x the shapes', y the
+ * details'. `read(p)` gives the two values to blur at p.
+ */
+function blurBoth(read, direction) {
+  const weights = [gaussian(SHAPES.blur), gaussian(DETAILS.blur)];
+  return rtt(
+    Fn(() => {
+      const texel = vec2(...direction).div(screenSize);
+      const sum = vec2(read(uv())).mul(vec2(weights[0][0], weights[1][0])).toVar();
+      for (let i = 1; i < weights[0].length; i++) {
+        const both = vec2(read(uv().add(texel.mul(i)))).add(read(uv().sub(texel.mul(i))));
+        sum.addAssign(both.mul(vec2(weights[0][i], weights[1][i] ?? 0)));
+      }
+      return vec4(sum, 0, 1);
+    })(),
+    null,
+    null,
+    { format: THREE.RGFormat, depthBuffer: false },
+  );
+}
 
 // surface, depth: the scene pass's targets. stride: CSS pixels to screen pixels.
 export function pencilDrawing(shown, { surface, depth, camera, stride }) {
   const map = convertToTexture(shown);
-  const shapes = gaussianBlur(map, null, SHAPES.blur).getTextureNode(),
-    details = gaussianBlur(map, null, DETAILS.blur).getTextureNode();
+  const across = blurBoth(p => vec2(luminance(map.sample(p).rgb)), [1, 0]);
+  const soft = blurBoth(p => across.sample(p).xy, [0, 1]);
   const inverseProjection = uniform(new THREE.Matrix4()).onRenderUpdate(() => camera.projectionMatrixInverse);
   return Fn(() => {
+    const here = uv(),
+      own = surface.sample(here).toVar();
     // The cast's fine width anywhere within a scenery stroke of it, so both sides of its outline stay fine.
     const reach = vec2(stride.mul(WIDTH.scenery)).div(screenSize);
-    const castAt = (x, y) => surface.sample(uv().add(vec2(x, y).mul(reach))).x;
-    const cast = max(castAt(0, 0), castAt(-1, 0), castAt(1, 0), castAt(0, -1), castAt(0, 1)).clamp(0, 1);
+    const castAt = (x, y) => surface.sample(here.add(vec2(x, y).mul(reach))).x;
+    const cast = max(own.x, castAt(-1, 0), castAt(1, 0), castAt(0, -1), castAt(0, 1)).clamp(0, 1);
     const width = mix(WIDTH.scenery, WIDTH.cast, cast).toVar();
     const step = vec2(stride.mul(width)).div(screenSize).toVar();
     const pixel = screenCoordinate.floor();
     const grain = hash(pixel.x.add(pixel.y.mul(65536)))
       .mul(2)
       .sub(1)
-      .mul(GRAIN);
-    const at = (x, y) => uv().add(vec2(x, y).mul(step));
-    const value = (x, y) => surface.sample(at(x, y)).w.abs().mul(WEIGHT).mul(grain);
-    const taps = KERNEL.map(k => ({ ...k, value: value(k.x, k.y).toVar() }));
-    const gx = add(...taps.map(t => t.value.mul(t.across))),
-      gy = add(...taps.map(t => t.value.mul(t.down)));
-    // A stroke where the brightness changes fastest along its own direction.
-    const here = uv();
-    const edges = (soft, edge) => {
-      const bright = p => luminance(soft.sample(p).rgb);
-      const slope = p =>
-        vec2(
-          bright(p.add(vec2(step.x, 0))).sub(bright(p.sub(vec2(step.x, 0)))),
-          bright(p.add(vec2(0, step.y))).sub(bright(p.sub(vec2(0, step.y)))),
-        ).div(width.mul(2));
-      const change = slope(here).toVar(),
-        steep = change.length().toVar();
-      const along = change.div(steep.max(1e-6)).mul(step);
-      const middle = steep
-        .greaterThanEqual(slope(here.add(along)).length())
-        .and(steep.greaterThanEqual(slope(here.sub(along)).length()));
-      return select(middle, smoothstep(...edge, steep), 0);
+      .mul(GRAIN * WEIGHT);
+    const at = (x, y) => here.add(vec2(x, y).mul(step));
+    const taps = KERNEL.map(k => ({ ...k, value: surface.sample(at(k.x, k.y)).w.abs().toVar() }));
+    const gx = add(...taps.map(t => t.value.mul(t.across))).mul(grain),
+      gy = add(...taps.map(t => t.value.mul(t.down))).mul(grain);
+    // A stroke where the brightness changes fastest along its own direction. Both scales' slopes come from the same
+    // samples; only a slope steep enough to draw is compared with its neighbours'.
+    const slopes = p => {
+      const read = q => soft.sample(q).level(0).xy;
+      const x = read(p.add(vec2(step.x, 0))).sub(read(p.sub(vec2(step.x, 0)))),
+        y = read(p.add(vec2(0, step.y))).sub(read(p.sub(vec2(0, step.y))));
+      return [vec2(x.x, y.x), vec2(x.y, y.y)].map(slope => slope.div(width.mul(2)));
     };
-    const outline = max(edges(shapes, SHAPES.edge), edges(details, DETAILS.edge));
+    const slope = (p, scale) => slopes(p)[scale].length();
+    const edges = (change, scale, edge) => {
+      const stroke = float(0).toVar(),
+        steep = change.length().toVar();
+      If(steep.greaterThan(edge[0]), () => {
+        const along = change.div(steep).mul(step);
+        const middle = steep
+          .greaterThanEqual(slope(here.add(along), scale))
+          .and(steep.greaterThanEqual(slope(here.sub(along), scale)));
+        stroke.assign(select(middle, smoothstep(...edge, steep), 0));
+      });
+      return stroke;
+    };
+    const [shapes, details] = slopes(here).map(change => change.toVar());
+    const outline = max(edges(shapes, 0, SHAPES.edge), edges(details, 1, DETAILS.edge));
     // How near a point is, less its neighbours' average: 0 across a flat surface, so only jumps and folds
-    // remain.
+    // remain. Fades with distance: toward the horizon the waves' many close jumps would fill the water in.
     const near = (x, y) => {
       const p = at(x, y);
-      return getViewPosition(p, depth.sample(p).r, inverseProjection).z.negate().reciprocal();
+      return getViewPosition(p, depth.sample(p).level(0).r, inverseProjection).z.negate().reciprocal();
     };
-    // Fades with distance: toward the horizon the waves' many close jumps would fill the water in.
-    const centre = near(0, 0).toVar();
-    const bend = add(near(-1, 0), near(1, 0), near(0, -1), near(0, 1)).sub(centre.mul(4)).abs();
-    const fold = smoothstep(...DEPTH, bend.div(centre)).mul(smoothstep(...FAR_FOLDS, centre.reciprocal()).oneMinus());
+    const centre = near(0, 0).toVar(),
+      fold = float(0).toVar();
+    If(centre.reciprocal().lessThan(FAR_FOLDS[1]), () => {
+      const bend = add(near(-1, 0), near(1, 0), near(0, -1), near(0, 1)).sub(centre.mul(4)).abs();
+      fold.assign(smoothstep(...DEPTH, bend.div(centre)).mul(smoothstep(...FAR_FOLDS, centre.reciprocal()).oneMinus()));
+    });
     const stroke = max(outline, smoothstep(0.01, 0.03, gx.mul(gx).add(gy.mul(gy)).clamp(0, 1)), fold);
-    const picture = map.sample(uv()).rgb.toVar();
+    const picture = map.sample(here).rgb.toVar();
     const shade = mix(GRAPHITE, PAPER, luminance(picture).clamp(0, 1));
-    return vec4(mix(mix(shade, LINE, stroke), picture, surface.sample(uv()).y), 1);
+    return vec4(mix(mix(shade, LINE, stroke), picture, own.y), 1);
   })();
 }

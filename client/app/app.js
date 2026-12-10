@@ -56,8 +56,6 @@ const playButton = document.querySelector('#play');
 let autoplay = true; // the play/pause button (see play below)
 const strip = document.querySelector('#story');
 const sceneBreakInput = document.querySelector('#scene-break');
-let stashedSceneBreak = false;
-const editBar = document.querySelector('#editing');
 const library = document.querySelector('#library');
 const panelElement = document.querySelector('#panel');
 const toggle = document.querySelector('#panel-toggle');
@@ -158,15 +156,11 @@ setPanel(false);
 
 /*
  * A story is a list of pages. The draft in the box is drawn as it is typed, with the earlier pages as
- * context; Enter adds it as a page. Each page keeps its plan, so it can be shown again. Picking a page loads
- * its text to edit; Enter then replaces it.
+ * context; Enter adds it as a page. Each page keeps its plan, so it can be shown again.
  */
 let story = { id: null, created: 0, pages: [] }; // pages: { text, plan, work, beats? }
 // The page the reader is on; pages().length is the next page (its draft, or blank).
 let current = 0;
-// The page being edited, and the new page's draft put aside meanwhile.
-let editing = null,
-  stash = '';
 let generation = 0; // bumped when another story opens, so late answers about the old one are dropped
 // At most one waiting request per page index: the latest draft, or an added page.
 let inFlight = false,
@@ -183,13 +177,11 @@ const pager = createPager(stage, { story: () => generation });
 
 const pages = () => story.pages;
 const draft = () => input.value.trim();
-// The page the box is writing: the one being edited, else the next one.
-const draftIndex = () => editing ?? pages().length;
-const job = (text, index = draftIndex()) => ({
+// What to draw: the draft (the page after the last), or the page at `index`.
+const job = (text, index = pages().length) => ({
   text,
   index,
-  newScene:
-    index === editing || index === pages().length ? sceneBreakInput.checked : Boolean(pages()[index]?.sceneBreak),
+  newScene: index === pages().length ? sceneBreakInput.checked : Boolean(pages()[index]?.sceneBreak),
   story: recentPages(
     pages()
       .slice(0, index)
@@ -321,8 +313,7 @@ function persist() {
 // Whether a request still matches the text it was made for.
 const wanted = next => {
   if (next.generation !== generation) return false;
-  const text =
-    next.index === editing ? draft() : (pages()[next.index]?.text ?? (next.index === pages().length ? draft() : null));
+  const text = pages()[next.index]?.text ?? (next.index === pages().length ? draft() : null);
   return text === next.text || (liveRun?.next === next && typeof text === 'string' && extendsSource(next.text, text));
 };
 
@@ -374,27 +365,33 @@ async function evaluate(next) {
       {
         page: progress.page,
         drawn: progress.source || undefined,
+        draft: !pages()[next.index],
         story: recentPages(next.story),
-        completed: sequenceState.completed,
+        number: next.index + 1,
+        played: stepsPlayed(run),
         world: sequenceState.snapshot(run.plan),
       },
       { signal: run.signal, span: run.span },
     );
-    if (run.expansion.output)
-      await playSentences(
-        run.expansion.output,
-        async (sentence, { index, total }) => {
-          run.note(`Step ${index + 1}/${total} · Jev: ${sentence}`);
-          run.step = startStep(run, sentence, index);
-          const step = await decideStep(run, progress, sentence, index);
-          await stageStep(run, step);
-          run.note(`Step ${index + 1}/${total} · Playing: ${sentence}`);
-          await waitForPlayed(run, step);
-          recordStep(run, step);
-          run.step.end();
-        },
-        run.signal,
-      );
+    // Words without a step are sent again with those that follow.
+    if (!run.expansion.output) {
+      endTrace(run);
+      return finishUnchanged(run);
+    }
+    await playSentences(
+      run.expansion.output,
+      async (sentence, { index, total }) => {
+        run.note(`Step ${index + 1}/${total} · Jev: ${sentence}`);
+        run.step = startStep(run, sentence, index);
+        const step = await decideStep(run, progress, sentence, index);
+        await stageStep(run, step);
+        run.note(`Step ${index + 1}/${total} · Playing: ${sentence}`);
+        await waitForPlayed(run, step);
+        recordStep(run, step);
+        run.step.end();
+      },
+      run.signal,
+    );
     pageProgress.finish(next.index, next.text);
     drawn = { ...drawn, ...next };
     run.log.push(`${run.trace.length} ${run.trace.length === 1 ? 'step' : 'steps'} played`);
@@ -417,12 +414,8 @@ async function evaluate(next) {
 // the page) and its status log.
 function startRun(next, signal) {
   const started = performance.now();
-  const continued = !next.redraw && (drawn?.index === next.index || drawn?.index === next.index - 1);
+  const continued = drawn?.index === next.index || drawn?.index === next.index - 1;
   const plan = continued ? drawn.plan : (pages()[next.index - 1]?.plan ?? null);
-  if (next.redraw) {
-    pageProgress.clear();
-    sequenceState.restore(plan?.worldFacts, plan?.completedSteps ?? []);
-  }
   previous = remember(plan ?? EMPTY_PLAN);
   const log = [];
   const elapsed = () => `${Math.round(performance.now() - started)} ms`;
@@ -434,12 +427,12 @@ function startRun(next, signal) {
     log,
     elapsed,
     trace: [],
-    beats: !next.redraw && sameJob(drawn, next) ? [...(drawn.beats ?? [])] : [],
+    beats: [],
     expansion: null,
     report: null,
     span: startSpan('page ' + (next.index + 1), {
       session: (story.id ??= newStoryId()),
-      input: { page: next.text, story: next.story, newScene: next.newScene, redraw: Boolean(next.redraw) },
+      input: { page: next.text, story: next.story, newScene: next.newScene },
     }),
     step: null, // the step's part of the trace
     // Each update goes under the status's toggle; the status itself shows only the time taken.
@@ -517,32 +510,40 @@ function beginPage(run) {
     workAgent.clear();
     pendingIntent = null;
     stage.setHolding(sequenceState.holding);
-  }
+  } else if (drawn?.index === next.index && (progress.source || progress.completed.length))
+    run.beats = [...(drawn.beats ?? [])];
   return progress;
 }
 
-// The text adds nothing to what is drawn: keeps the scene and saves it under the new text.
-function finishUnchanged({ next }) {
-  pageProgress.finish(next.index, next.text);
-  if (drawn) {
-    drawn = { ...drawn, ...next };
-    const saved = pages()[next.index];
-    if (saved?.text === next.text) {
-      Object.assign(saved, { plan: drawn.plan, work: drawn.work, beats: drawn.beats });
-      persist();
-    }
+// The text has no steps to play. What is drawn of the page stands. With nothing drawn, a draft stays blank until there
+// is more of it, and an added page takes the scene it continues from.
+function finishUnchanged({ next, plan }) {
+  const page = pages()[next.index],
+    added = page?.text === next.text,
+    blank = drawn?.index !== next.index;
+  if (!added && requested === next) requested = null; // once added, it is asked about again as a whole
+  if (blank && !(added && plan)) return setStatus('done', 'Nothing to show yet · keep writing');
+  drawn = { ...(blank ? { plan, work: null, beats: [] } : drawn), ...next };
+  if (added) {
+    Object.assign(page, { plan: drawn.plan, work: drawn.work, beats: drawn.beats });
+    persist();
+    if (blank && current === next.index) play(next.index);
   }
   setStatus('done', 'Scene unchanged · write what happens next');
 }
 
+// The steps of the page already played.
+const stepsPlayed = run => run.beats.map(beat => beat.text);
+
 // Asks Jev about one step and folds its answers into the plan; throws if the step can't be played.
 async function decideStep(run, progress, sentence, index) {
   const { next, signal } = run;
-  const story = recentPages([...next.story, ...sequenceState.completed]);
   const body = await post(
     '/api/scene',
     {
-      ...storySceneBody({ ...next, text: sentence, story }, previous),
+      ...storySceneBody({ ...next, text: sentence }, previous),
+      number: next.index + 1,
+      played: stepsPlayed(run),
       sequence: true,
       sceneBreak: Boolean(next.newScene && index === 0),
       pageStart: index === 0 && !progress.source && !progress.completed.length,
@@ -735,13 +736,12 @@ function play(index) {
   stopPlayback();
   step((playback = { index, at: 0, timer: null, waiting: false, until: 0, ended: false }));
 }
-// Whether a later moment or page follows what is on stage. Nothing follows a draft or a changed edit.
+// Whether a later moment or page follows what is on stage. Nothing follows a draft.
 function hasNext() {
   const index = current,
     count = pages().length;
-  if (index >= count || (editing !== null && draft() && draft() !== pages()[editing].text)) return false;
-  // During an edit, playing stays on the page edited (the pager would move the edit).
-  if (index + 1 < count && editing === null) return true;
+  if (index >= count) return false;
+  if (index + 1 < count) return true;
   return playback?.index === index && playback.at + 1 < momentsOf(index).total;
 }
 function renderPlay() {
@@ -833,7 +833,7 @@ function playing(run, beat, total) {
     'done',
     `page ${run.index + 1} of ${count}` +
       (total > 1 ? ` · scene ${run.at + 1} of ${total}` : '') +
-      (run.index === editing ? ' · editing' : last && !draft() ? ' · write what happens next' : ''),
+      (last && !draft() ? ' · write what happens next' : ''),
   );
   // The last moment stays; its run is kept (ended), so playing can go on to the next page.
   run.ended = run.at + 1 >= total;
@@ -849,22 +849,11 @@ function showPage(index) {
   if (!page) return;
   if (page.plan) play(index);
   else {
-    const redraw = job(page.text, index);
-    if (!pending(redraw)) evaluate(redraw);
+    const undrawn = job(page.text, index);
+    if (!pending(undrawn)) evaluate(undrawn);
     setStatus('pending', 'Jev is deciding…');
   }
 }
-
-// Asks Jev again for the page on stage and replaces its saved plan.
-function redrawPage() {
-  const index = current,
-    page = pages()[index];
-  if (!page || redrawing(index)) return;
-  // Drawn as an added page is, from the page before it.
-  evaluate({ ...job(page.text, index), redraw: true });
-  renderStrip();
-}
-const redrawing = index => running?.index === index || queue.some(j => j.index === index);
 
 let stripSelection = '';
 function renderStrip() {
@@ -892,7 +881,6 @@ function renderStrip() {
         item.className = 'shown';
         item.setAttribute('aria-current', 'page');
       }
-      if (i === editing) item.classList.add('editing');
       item.append(button);
       return item;
     }),
@@ -909,37 +897,18 @@ function renderStrip() {
     });
   }
   strip.querySelector('#page-label').textContent =
-    shown >= count
-      ? `Draft · page ${count + 1}`
-      : `${editing === null ? 'Page' : 'Editing page'} ${shown + 1} of ${count}`;
+    shown >= count ? `Draft · page ${count + 1}` : `Page ${shown + 1} of ${count}`;
   strip.querySelector('#prev').disabled = shown <= 0;
   strip.querySelector('#next').disabled = shown >= count;
-  strip.querySelector('#edit-page').disabled = shown >= count;
-  strip.querySelector('#redraw').disabled = shown >= count || redrawing(shown);
   if (!document.body.classList.contains('opening'))
-    input.placeholder =
-      editing !== null
-        ? `Page ${editing + 1}: rewrite this page`
-        : count
-          ? `Page ${count + 1}: what happens next?`
-          : input.dataset.placeholder;
-  document.querySelector('#composer').classList.toggle('editing', editing !== null);
-  editBar.hidden = editing === null;
-  editBar.querySelector('#editing-label').textContent =
-    `Editing page ${editing + 1} · Enter saves it and draws it again`;
-  send.setAttribute(
-    'aria-label',
-    editing === null ? 'Add this page and start the next one' : `Save page ${editing + 1} and draw it again`,
-  );
+    input.placeholder = count ? `Page ${count + 1}: what happens next?` : input.dataset.placeholder;
   renderPlay();
 }
 
-// Moves the stage to page `index`; past the last it returns to the page being written. During an edit it
-// moves the edit instead, or ends it past the last page.
+// Moves the stage to page `index`; past the last it returns to the page being written.
 function goTo(index) {
   const count = pages().length;
   if (index < 0 || index > count) return;
-  if (editing !== null) endEdit();
   liveRun?.controller.abort();
   workAgent.clear();
   pageProgress.clear();
@@ -957,7 +926,7 @@ function goTo(index) {
 function drawDraft() {
   const drafted = job(draft());
   if (sameJob(liveRun?.next, drafted)) return;
-  // Same text, but a failed edit cleared its action.
+  // Same text, but its action was cleared.
   const replay = sameJob(drawn, drafted) && drawn.work?.status === 'ready' && workAgent.state.phase === 'idle';
   if (sameJob(drawn, drafted) && !replay) {
     show(drawn.plan, true, drawn.work);
@@ -991,12 +960,6 @@ function onInput() {
     workAgent.cancel();
   }
   send.disabled = !text;
-  if (editing !== null) {
-    renderStrip();
-    // The page as saved plays until its text changes; the edit then draws from the page before it.
-    if (!text || text === pages()[editing].text) return showPage(editing);
-    return drawDraft();
-  }
   if (!text) queue = queue.filter(j => j.index < count);
   // Typing turns the book to the next page, blank until its scene comes in.
   if (count) {
@@ -1033,7 +996,6 @@ function addPage() {
   const text = draft();
   if (!text || input.disabled) return;
   voice.cancel();
-  if (editing !== null) return savePage(text);
   clearTimeout(debounce);
   const drafted = job(text);
   const drawnNow = sameJob(drawn, drafted) ? drawn : null;
@@ -1057,74 +1019,6 @@ sceneBreakInput.addEventListener('change', () => {
   liveRun?.controller.abort();
   if (draft()) drawDraft();
 });
-document.querySelector('#edit-page').addEventListener('click', () => editPage(current));
-// Loads page `index` into the box to edit, putting the new page's draft aside.
-function editPage(index) {
-  const page = pages()[index];
-  if (!page || input.disabled) return;
-  if (editing === null) {
-    stash = input.value;
-    stashedSceneBreak = sceneBreakInput.checked;
-  }
-  sceneBreakInput.checked = Boolean(page.sceneBreak);
-  editing = current = index;
-  input.value = page.text;
-  onInput();
-  input.focus();
-  input.setSelectionRange(input.value.length, input.value.length);
-}
-
-// Ends the edit: the new page's draft comes back to the box.
-function endEdit() {
-  input.value = stash;
-  editing = null;
-  sceneBreakInput.checked = stashedSceneBreak;
-  stash = '';
-}
-
-// Leaves the page as it was and goes back to writing the next page.
-function cancelEdit() {
-  if (editing === null) return;
-  endEdit();
-  current = pages().length;
-  onInput();
-  input.focus();
-}
-
-// Replaces the edited page and draws its moments again. The pages after it were drawn with the old page as
-// context, so they are drawn again too, in order. The stage stays on the edited page.
-function savePage(text) {
-  const index = editing,
-    page = pages()[index];
-  clearTimeout(debounce);
-  if (text !== page.text) {
-    const drafted = job(text, index);
-    const drawnNow = sameJob(drawn, drafted) ? drawn : null;
-    pages()[index] = {
-      text,
-      sceneBreak: drafted.newScene,
-      plan: drawnNow?.plan ?? null,
-      work: drawnNow?.work?.status === 'ready' ? drawnNow.work : null,
-      ...(drawnNow?.beats?.length ? { beats: drawnNow.beats } : {}),
-    };
-    for (const later of pages().slice(index + 1)) {
-      later.plan = later.work = null;
-      delete later.beats;
-    }
-    persist();
-    for (let i = index; i < pages().length; i++) {
-      const redraw = job(pages()[i].text, i);
-      if (!pending(redraw)) evaluate(redraw);
-    }
-  }
-  endEdit();
-  current = index;
-  stopPlayback();
-  send.disabled = !draft();
-  renderStrip();
-  showPage(index);
-}
-
 // Opens a saved story at its latest page, or a blank one.
 function openStory(saved, keepLibrary = false) {
   generation++;
@@ -1137,9 +1031,6 @@ function openStory(saved, keepLibrary = false) {
   stopPlayback();
   queue = [];
   requested = drawn = null;
-  editing = null;
-  sceneBreakInput.checked = stashedSceneBreak;
-  stash = '';
   sceneBreakInput.checked = false;
   story = saved ? structuredClone(saved) : { id: null, created: 0, pages: [] };
   input.value = '';
@@ -1278,7 +1169,6 @@ document.querySelector('#next').addEventListener('click', () => {
   goTo(current + 1);
 });
 playButton.addEventListener('click', () => setAutoplay(!autoplay));
-document.querySelector('#redraw').addEventListener('click', redrawPage);
 for (const button of document.querySelectorAll('.new-story')) button.addEventListener('click', () => openStory(null));
 document
   .querySelector('#library-toggle')
@@ -1296,12 +1186,9 @@ importInput.addEventListener('change', () => {
   importFile(importInput.files[0]);
   importInput.value = '';
 });
-document.querySelector('#edit-cancel').addEventListener('click', cancelEdit);
-// Escape closes the drawer, else ends an edit.
+// Escape closes the drawer.
 addEventListener('keydown', event => {
-  if (event.key !== 'Escape') return;
-  if (!library.classList.contains('hidden')) setLibrary(false);
-  else cancelEdit();
+  if (event.key === 'Escape' && !library.classList.contains('hidden')) setLibrary(false);
 });
 // A press anywhere outside the drawer (other than its own toggle) closes it.
 addEventListener('pointerdown', event => {

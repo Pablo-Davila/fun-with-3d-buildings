@@ -41,6 +41,12 @@ function gaitOf({ def, plan }) {
   return gaits.find(clip => clip === plan.gait) ?? gaits.find(clip => plan.clips[clip] > 0.5) ?? gaits[0];
 }
 
+// How fast it goes to another (m/s): its gait's speed, at its pace and size.
+export function goingSpeed(subject) {
+  const gait = gaitOf(subject);
+  return gait ? subject.def.clips[gait].speed * subject.plan.pace * subject.plan.scale : 0;
+}
+
 export function updateInteractions(subjects, dt, stage) {
   const live = new Map([...subjects].filter(([, s]) => s && !s.leaving));
   // Contact rigs replace the ordinary catalog copies. Approach the participant
@@ -74,7 +80,7 @@ export function updateInteractions(subjects, dt, stage) {
       q = positions.get(relation.target);
     const gait = gaitOf(subject),
       idle = idleOf(subject.def),
-      maximum = gait ? subject.def.clips[gait].speed * subject.plan.pace * subject.plan.scale : 0;
+      maximum = goingSpeed(subject);
     let yaw = subject.state.yaw,
       speed = 0,
       x = p.x,

@@ -10,7 +10,7 @@ A children's storybook, page by page: typing a page → an LLM splits it into st
 - Every asset must meet the requirements in docs/ADDING-ASSETS.md: stylized (no photo-scans), animated or a prop scenes clearly need, and licensed for redistribution. Prefer one model that can do many things over several models that each do one.
 - A model only the interface shows (the start screen's book) goes in `UI_MODELS` in `shared/catalog/index.js`, not the catalog, so Jev is never asked about it.
 - Saved stories store each page's plan (the output of `interpret()`), so a change to the plan's shape must keep older saved plans loadable (`upgradePlan()`).
-- Every step costs Jev credit (up to about 20k input tokens, plus up to ~1.5k of story context; ~$0.001). Keep question text short and put shared guidance in `STATE_TASK`.
+- Every step costs Jev credit (up to about 20k input tokens, plus up to ~1.5k of story context; ~$0.001). Keep question text short and put shared guidance in `STATE_TASK`. Write long questions and prompts over several lines: `oneLine` (`shared/one-line.js`) when they are sent as one line, plain templates otherwise; never one long string or `+`.
 - The key lives only in the gitignored `.env`, read by the Node server; never put it in client code or committed files.
 - Two repos hold this code, and both must stay the same: https://github.com/yoonoolee/fun-with-3d-buildings (`origin`) and its fork https://github.com/Pablo-Davila/fun-with-3d-buildings (`pablo`; Vercel deploys its `main`, so it is the hosted app). Pull from both before working, and push `main` to both:
   ```

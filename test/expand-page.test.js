@@ -16,17 +16,15 @@ test('an expansion sends the prompt, examples and context, and returns the steps
     },
   });
   assert.equal(sent.messages.length, EXAMPLES.length + 2);
-  assert.ok(PROMPT.length < 1500);
+  assert.equal(sent.messages[0].content, PROMPT);
   const context = sent.messages.at(-1).content;
-  assert.ok(context.includes('Earlier story (context, not a task):\n' + input.story[0]));
+  assert.ok(context.startsWith('Earlier pages (already played):\nPage 1: ' + input.story[0] + '\nWorld:\n'));
+  assert.ok(context.includes('\nNew words of page 2. '));
+  assert.ok(context.endsWith('\n' + input.page));
   assert.ok(
-    context.endsWith(
-      'add no object, tool or place it does not mention. ONLY those it mentions, by name or as he, she or they, do anything:\n' +
-        input.page,
+    EXAMPLES.filter(m => m.role === 'user').every(m =>
+      /^(Earlier pages \(already played\):\n(Page \d+: .*\n)+)?World:\n/.test(m.content),
     ),
-  );
-  assert.ok(
-    EXAMPLES.filter(m => m.role === 'user').every(m => m.content.startsWith('Earlier story (context, not a task):\n')),
     'the examples look like the request',
   );
   assert.equal(result.input, input.page);
@@ -61,7 +59,8 @@ test('invalid pages never contact the LLM', async () => {
     {},
     { page: 'x'.repeat(1501) },
     { page: 'fox', story: [{}] },
-    { page: 'fox', completed: [{}] },
+    { page: 'fox', played: [{}] },
+    { page: 'fox', number: 0 },
     { page: 'fox', world: { holding: { apple: { actor: 'farmer' } } } },
     { page: 'fox', world: [] },
   ])
@@ -76,27 +75,58 @@ test('invalid pages never contact the LLM', async () => {
     );
 });
 
-test('words added to a page receive the achieved state, and completed lines are removed', async () => {
+test('words added to a page receive the page so far, its steps and the achieved state; played lines are removed', async () => {
   const input = {
     page: 'and makes a lantern appear.',
-    story: ['A witch casts a spell.'],
-    completed: ['The witch casts a spell.'],
+    story: ['Night falls.'],
+    number: 4,
+    drawn: 'A witch casts a spell',
+    played: ['The witch casts a spell.'],
     world: { setting: 'taiga', present: ['witch'], holding: {}, seated: {} },
   };
   const result = await expandPage(input, {
     key: 'test',
     request: async (url, options) => {
       const context = JSON.parse(options.body).messages.at(-1).content;
-      assert.ok(context.includes('Completed steps (do not repeat):\n' + input.completed[0]));
-      assert.ok(context.includes('Current world:\n' + JSON.stringify(input.world)));
+      assert.ok(context.startsWith('Earlier pages (already played):\nPage 3: Night falls.\n'));
+      assert.ok(context.includes('Page 4 so far (already played):\n' + input.drawn));
+      assert.ok(context.includes('Its steps (already played):\n' + input.played[0]));
+      assert.ok(context.includes('World:\n' + JSON.stringify(input.world)));
       assert.ok(context.endsWith(input.page));
       return reply('The witch casts a spell.\nA lantern appears in front of the witch.');
     },
   });
   assert.equal(result.output, 'A lantern appears in front of the witch.');
-  assert.equal((await expandPage(input, { key: 'test', request: async () => reply('NONE') })).output, '');
-  await assert.rejects(
-    expandPage({ page: 'A witch arrives.' }, { key: 'test', request: async () => reply('NONE') }),
-    /omitted/,
-  );
+});
+
+test('a page that shows nothing has no steps', async () => {
+  for (const played of [[], ['A witch casts a spell.']])
+    assert.equal(
+      (await expandPage({ page: 'The end.', played }, { key: 'test', request: async () => reply('NONE') })).output,
+      '',
+    );
+});
+
+test('a draft that breaks off waits; one that does not, or an added page, is split', async () => {
+  const input = { page: 'and the fox runs to', drawn: 'An owl sings', story: ['Night falls.'] };
+  const expand = async (more, noul) => {
+    const asked = [];
+    const { output } = await expandPage(
+      { ...input, ...more },
+      {
+        key: 'test',
+        jevKey: 'test',
+        request: async (url, options) => {
+          const body = JSON.parse(options.body);
+          asked.push(body.questions ? body.state.page : 'LLM');
+          return body.questions ? Response.json({ answers: { 'page.unfinished': { noul } } }) : reply('A fox runs.');
+        },
+      },
+    );
+    return { output, asked };
+  };
+  const text = 'Night falls.\nAn owl sings and the fox runs to';
+  assert.deepEqual(await expand({ draft: true }, 0.9), { output: '', asked: [text] });
+  assert.deepEqual(await expand({ draft: true }, 0.1), { output: 'A fox runs.', asked: [text, 'LLM'] });
+  assert.deepEqual(await expand({}, 0.9), { output: 'A fox runs.', asked: ['LLM'] });
 });

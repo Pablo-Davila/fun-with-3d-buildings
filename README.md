@@ -5,10 +5,12 @@ Avery Lee, Ethan Waikin Diec, Pablo Davila Herrero, Rishbha Jain, Yu-Ching Lai
 A storybook that draws itself as you write it. Type a page of a children's story and it becomes a live 3D scene, in which animated characters act the page out.
 
 ```
-page ──► expansion LLM ──► steps ──► Jev answers typed questions ──► plan ──► three.js plays it
-         (one action each)           (who, where, doing what,
-                                      light, weather);
+page ──► LLM splits it ──► steps ──► for each step: Jev answers ──► plan ──► three.js plays it
+         (one action each)           typed questions (who, where,
+                                     doing what, light, weather);
                                      the LLM counts how many
+              ▲                             ▲
+              └── earlier pages, numbered; this page's steps so far; the world now
 ```
 
 Hosted version: https://fun-with-3d-buildings-navigation.vercel.app
@@ -17,8 +19,8 @@ Hosted version: https://fun-with-3d-buildings-navigation.vercel.app
 
 [Jev](https://typesafe.ai) is a model that answers typed questions (yes/no, pick one, or a score) with probabilities. It makes the choices about what a scene shows; the code turns its answers into 3D.
 
-1. **Split.** A small LLM splits the page into steps, one action each.
-2. **Ask.** For each step, Jev reads the text, the earlier pages and what has happened so far. It is asked in one to four rounds, each building on the last. Meanwhile the LLM counts how many there are of each, since Jev can only pick from a list.
+1. **Split.** A small LLM splits the page into steps, one action each, adding only what has to happen in between. While a page is typed, Jev first checks that it doesn't stop mid-sentence.
+2. **Ask.** For each step, Jev reads the step, the earlier pages (numbered) and the steps of this page already played. It is asked in one to four rounds, each building on the last. Meanwhile the LLM counts how many there are of each, since Jev can only pick from a list.
 3. **Plan.** The answers become a plan, which changes only what the step changes.
 4. **Play.** The characters act it out, and the next step starts when they finish.
 
@@ -61,17 +63,15 @@ You need Node 22.12 or later.
 
 **Write**
 
-- Pause while typing and the page is drawn. Add words and the scene continues from where it is.
+- Pause while typing and the page is drawn, once its last sentence is complete. Add words and the scene continues from where it is.
 - **Enter** adds the page and turns to the next; **Shift+Enter** makes a new line.
 - Later pages can say "she" or "the dog": earlier pages are context.
 - Tick **New scene** to leave the last page's cast and props behind.
 - The mic button writes down what you say.
 
-**Read and edit**
+**Read**
 
 - The arrows and the page list show earlier pages from their saved scenes. Play/pause controls whether the story goes on by itself.
-- **Edit** rewrites a page. The pages after it are drawn again, since they used it as context.
-- The redraw button asks Jev again for the page shown.
 
 **Move the camera**
 
@@ -90,7 +90,7 @@ You need Node 22.12 or later.
 
 - Only the catalog's models can appear. A note says when a page names something it lacks.
 - There are no indoor places: a scene in a room stands on blank paper.
-- One object interaction (chop, give, sit, use…) plays at a time, and a page has at most 12 steps. In a group, one takes part and the rest stay as they are.
+- One object interaction (chop, give, sit, use…) plays at a time, and a page has at most 12 steps. A page shown again plays its saved steps; to change one, write it again. In a group, one takes part and the rest stay as they are.
 - A scene shows at most 40 of one thing.
 - Jev sees the most recent 6,000 characters of earlier pages.
 
@@ -111,6 +111,24 @@ You need Node 22.12 or later.
 | `npm run build`                  | Builds `dist/` for Vercel                                                        |
 
 The snapshot tests compare fitted poses, subjects and the stage with saved values. After an intended change, update them with `UPDATE_SNAPSHOTS=1 node --test test/<name>-snapshot.test.js` and check the diff.
+
+## Architecture
+
+```
+browser (client/)                   server (server/; api/ on Vercel)              outside
+─────────────────                   ────────────────────────────────              ───────
+app/app.js   ─ /api/expand ───────► expand-page.js: page → steps ───────────────► LLM
+             ─ /api/scene ────────► scene-decision.js: 1–4 rounds of questions ─► Jev
+                                    count-cast.js: how many of each ────────────► LLM
+app/voice.js ─ /api/transcribe ───► transcribe.js ──────────────────────────────► OpenAI
+app/trace.js ─ /api/trace ────────► tracing.js ─────────────────────────────────► Langfuse
+
+shared/interpret.js            answers → plan
+stage/, world/, interaction/   draw the plan and play it
+```
+
+- `shared/` runs in both: the questions, what the answers mean, and the catalog.
+- Keys stay on the server. Saved stories stay in the browser.
 
 ## Layout
 

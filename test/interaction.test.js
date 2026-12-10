@@ -9,6 +9,7 @@ import { interpret } from '../shared/interpret.js';
 import { decideScene } from '../server/scene-decision.js';
 import { Subject } from '../client/stage/subject.js';
 import { updateInteractions } from '../client/stage/movement.js';
+import { navigationObstacles } from '../client/stage/navigation.js';
 
 const choice = value => ({ type: 'choice', choice: value, probabilities: { [value]: 1 } });
 const present = (...ids) => Object.fromEntries(ids.map(id => [id + '.present', { type: 'noul', noul: 0.99 }]));
@@ -347,5 +348,18 @@ test('an approach follows the visible fitted target rather than its hidden catal
   }
   assert.equal(fox.interaction.arrived, true);
   assert.ok(Math.abs(Math.hypot(pos(fox).x - visible.x, pos(fox).z - visible.z) - safe(map)) < 0.04);
+  dispose(map);
+});
+
+test('one who has walked up to something is walked round; one on the way is not', () => {
+  const map = actors(),
+    fox = map.get('fox'),
+    blocked = () => navigationObstacles(map, 'other', 'horse').some(o => o.id === 'fox');
+  assert.equal(blocked(), false);
+  tick(map, 60);
+  assert.equal(blocked(), false, 'on its way');
+  tick(map, 1600);
+  assert.ok(fox.interaction.arrived);
+  assert.equal(blocked(), true);
   dispose(map);
 });

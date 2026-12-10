@@ -4,7 +4,7 @@ import { inferSeat } from '../interaction/profile-fit.js';
 import { RIGS } from './retarget.js';
 import { turnBetween } from '../../shared/facing.js';
 import { carried, faceOthers, standing } from './facing.js';
-import { meetingDistance } from './movement.js';
+import { meetingDistance, goingSpeed } from './movement.js';
 import { INTERACTION_PROFILES } from '../../shared/interaction-profiles.js';
 
 // Those who keep their spot on an edit: a clear new side or depth moves someone, a small change in doubt
@@ -34,8 +34,9 @@ export function continuingParticipants(subjects, next) {
 
 // How sure Jev must be of a new direction in the picture for someone already placed to turn to it.
 const TURN = 0.5;
-// The least walk (metres) left to someone going to another, so it is seen.
-const WALK = 1;
+// The least walk left to someone going to another, so it is seen: seconds at their own gait and pace, and metres.
+const WALK = { seconds: 1.5, metres: 1 };
+const walkFor = s => Math.max(WALK.metres, WALK.seconds * goingSpeed(s));
 
 /*
  * Gives everyone a place (`home`) and a direction (`heading`). Those in `anchors` keep their place. `front`:
@@ -143,8 +144,8 @@ export function layoutSubjects(subjects, order, stage, { room = 16, anchors = ne
   const clearOf = (s, x, z) =>
     staying.every(o => {
       if (o === s) return true;
-      if ((goesTo(s, o) || goesTo(o, s)) && Math.hypot(x - at(o).x, z - at(o).z) < meetingDistance(s, o) + WALK)
-        return false;
+      const walker = goesTo(s, o) ? s : goesTo(o, s) ? o : null;
+      if (walker && Math.hypot(x - at(o).x, z - at(o).z) < meetingDistance(s, o) + walkFor(walker)) return false;
       const a = spread(s),
         b = spread(o);
       return Math.abs(x - at(o).x) >= (a.x + b.x) / 2 + 0.3 || Math.abs(z - at(o).z) >= (a.z + b.z) / 2 + 0.3;

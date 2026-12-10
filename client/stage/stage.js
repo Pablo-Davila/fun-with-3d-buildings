@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { ShiningLighting } from './shining-lights.js';
 import { byId } from '../../shared/catalog/index.js';
 import { setupLoader } from './subject.js';
 import { WIND_DIRECTION, windSpeed, GUST, LIGHT_PRESETS, blendPresets, motionUniforms } from './effects.js';
@@ -434,6 +435,7 @@ async function startRenderer(canvas) {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.lighting = new ShiningLighting();
   return renderer;
 }
 

@@ -272,39 +272,6 @@ body.panel-open #composer {
 #input:focus {
   border-color: var(--line-strong);
 }
-/* Editing an earlier page (app.js): a note above the box with a way back to the next page. */
-#editing {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: fit-content;
-  margin: 0 0 6px 6px;
-  padding: 3px 4px 3px 10px;
-  border-radius: 999px;
-  background: var(--sheet);
-  color: var(--ink);
-  font-size: 12px;
-  box-shadow: inset 0 0 0 1px #3f6e9c55;
-}
-#editing[hidden] {
-  display: none;
-}
-#edit-cancel {
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: transparent;
-  color: var(--ink);
-  padding: 1px 9px;
-  font: inherit;
-  cursor: pointer;
-}
-#edit-cancel:hover {
-  border-color: var(--line-strong);
-}
-#composer.editing #input,
-#composer.editing #input:focus {
-  border-color: var(--accent);
-}
 #status {
   position: absolute;
   right: 56px;
@@ -608,7 +575,7 @@ body.veiled #veil {
 #play.paused .play-icon {
   display: block;
 }
-/* Edit, New scene and Redraw: pills. New scene is a checkbox (hidden) inside its pill, lit while on. */
+/* New scene: a checkbox (hidden) inside a pill, lit while on. */
 .pill {
   display: inline-flex;
   align-items: center;
@@ -622,13 +589,8 @@ body.veiled #veil {
   white-space: nowrap;
   cursor: pointer;
 }
-.pill:hover:not(:disabled) {
+.pill:hover {
   border-color: var(--line-strong);
-}
-.pill:disabled {
-  color: #2b242033;
-  border-color: #2b242012;
-  cursor: default;
 }
 #scene-break {
   position: absolute;
@@ -722,9 +684,6 @@ body.veiled #veil {
 }
 #pages li.shown button::before {
   color: var(--accent);
-}
-#pages li.editing button::before {
-  content: 'Editing page ' counter(page);
 }
 @media (max-width: 540px) {
   #story-head {

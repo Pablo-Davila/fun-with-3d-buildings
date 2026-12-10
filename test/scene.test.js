@@ -12,6 +12,7 @@ import {
   placeQuestions,
   STORY_CHARS,
   recentPages,
+  storyContext,
 } from '../shared/questions.js';
 import { interpret, selectSubjects, pickUnstated, upgradePlan, THRESHOLDS } from '../shared/interpret.js';
 import { decideScene } from '../server/scene-decision.js';
@@ -304,6 +305,26 @@ test('long stories keep only their most recent pages as context', () => {
   assert.deepEqual(recentPages(['short']), ['short']);
 });
 
+test("Jev's story numbers each earlier page once, then lists this page's steps already played", () => {
+  assert.equal(
+    storyContext(['A deer rests.', 'It rains.'], { number: 5, played: ['It snows.', 'A girl walks with a dog.'] }),
+    [
+      'Page 3: A deer rests.',
+      'Page 4: It rains.',
+      'Page 5, steps already played:',
+      '- It snows.',
+      '- A girl walks with a dog.',
+    ].join('\n'),
+  );
+  assert.equal(storyContext(['A deer rests.']), 'Page 1: A deer rests.');
+  const pages = Array.from({ length: 20 }, (_, i) => `Text ${i} `.padEnd(600, '.'));
+  const kept = recentPages(pages).length;
+  assert.ok(
+    storyContext(pages, { number: 21 }).startsWith(`Page ${21 - kept}: Text ${20 - kept} `),
+    'a trimmed story keeps true numbers',
+  );
+});
+
 test('sequence decisions receive achieved ownership, limited to catalog participants', async () => {
   const states = [];
   const request = async (url, options) => {
@@ -542,4 +563,38 @@ test('a saved plan from an older place list still loads', () => {
   assert.equal(plan.setting, 'coast');
   assert.equal(plan.build.water.shore, 0.9);
   assert.equal(plan.dressing, undefined);
+});
+
+test("two models Jev names as one character leave a single model: the merged one's place is not refilled", async () => {
+  const dogs = { beagle: 0.5, german_shepherd: 0.3, shiba: 0.15, husky: 0.05 };
+  const answer = (key, q) => {
+    const id = key.split('.')[0];
+    if (key === 'cast.animals/mammals.count') return { type: 'score', score: 0.6, probabilities: { 0: 0.4, 1: 0.6 } };
+    if (key === 'cast.animals/mammals.best') return choice(dogs);
+    if (key.endsWith('.any')) return noul(/animals\/mammals|people\/women/.test(key) ? 0.95 : 0.02);
+    if (key.endsWith('.present')) return noul(id in dogs || id === 'girl' ? 0.93 : 0.02);
+    if (key.endsWith('.character')) {
+      const name = id === 'girl' ? 'girl' : 'dog';
+      return choice({ [name in q.criteria ? name : Object.keys(q.criteria)[0]]: 1 });
+    }
+    if (q.type === 'noul') return noul(0.02);
+    if (q.type === 'score') return score(0);
+    return choice({ [Object.keys(q.criteria)[0]]: 1 });
+  };
+  const jev = async (url, options) => {
+    const { questions } = JSON.parse(options.body);
+    return Response.json({
+      answers: Object.fromEntries(Object.entries(questions).map(([key, q]) => [key, answer(key, q)])),
+    });
+  };
+  const [status, body] = await decideScene(
+    { page: 'The girl walks with the dog.', sequence: true, roles: { girl: 'girl' }, active: ['girl'] },
+    'key',
+    jev,
+    async () => ({}),
+  );
+  assert.equal(status, 200, body.error);
+  assert.deepEqual(body.aliases, { german_shepherd: 'beagle' });
+  const mammals = [...selectSubjects(body.answers, new Set(['girl']))].filter(id => id in dogs);
+  assert.deepEqual(mammals, ['beagle']);
 });

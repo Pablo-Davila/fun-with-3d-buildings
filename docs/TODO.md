@@ -2,9 +2,13 @@
 
 ## Bugs
 
-- **Frame rate outdoors.** On an M-series MacBook with 8 GB, a snowy forest runs at about 25 fps, an open place at 30–45, and a forest with a campfire at night at about 17. What is left is the cost of each pixel of trees and land, not their number. Not worth it when tried: a resolution below one pixel per screen point (rough lines), no antialiasing (about 6 ms a frame).
 - **A dropped tool can land inside what it was used on.**
 - **Replaying a step that changes the place** may show the land being built.
+- **The ground looks blocky, like Minecraft, while the land is being built.** Stepped blocks show until the terrain (threejs-biomes) finishes streaming in.
+- **A New scene page starts over each time it is drawn again while typed.** A page is drawn at each pause, and only the words added since are sent. Each time, their first step is sent with `sceneBreak` (`decideStep` in `client/app/app.js`), so Jev is told nobody is on stage. Only the page's first step should be the new scene. Example, with New scene ticked:
+  1. "it started snowing." — a new scene (right)
+  2. "in the desert." added — a new scene again (wrong)
+  3. "the girl and dog walked together." added — a new scene again (wrong): the girl and dog on stage are ignored
 - **The LLM that splits pages can invent a step** for someone on stage the page doesn't mention (a rider may get off when something else drives by).
 
 ## At the end

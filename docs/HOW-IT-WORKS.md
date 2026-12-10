@@ -36,10 +36,27 @@ A page often tells several actions, and one scene can't show them all. So a smal
 > 3. The girl walks to the pear.
 > 4. The girl picks up the pear.
 
-- It is given the earlier pages, the steps already played and the world now: who is there, and who holds, sits on or rides what (`shared/sequence-state.js`).
+- It is given:
+
+  ```
+  Earlier pages (already played):
+  Page 1: There was a deer in a forest.
+  World:                                   who is there, and who holds, sits on or rides what
+  {"setting":"forest","present":["deer","girl"],…}
+  Page 2 so far (already played):          only when words are added to a drawn page
+  A girl ran towards the deer.
+  Its steps (already played):
+  The girl runs to the deer.
+  New words of page 2. …
+  then she sat.
+  ```
+
+  Each page appears once, as written, and steps only for the page being drawn. The world comes from `shared/sequence-state.js`.
+
 - A group stays together, with its number ("six goats").
-- It adds no object, tool or place the page doesn't mention: what an action is done with is Jev's answer.
+- It writes only what the page says. Between two events it adds only what the second can't happen without (standing up before walking away), often nothing. It adds no object, tool or place the page doesn't mention: what an action is done with is Jev's answer.
 - Words added to a page already drawn are expanded on their own, so the scene continues. Any other change plays the page again from its start.
+- A page still being typed waits while its last sentence is unfinished ("the deer is next to the"): Jev answers whether it breaks off (`draftQuestion`, about 70 ms), since the LLM would finish the sentence itself. Words with no step to show ("The end.") change nothing, and are sent again with the words that follow. Enter draws the page as it stands.
 - One page is drawn at a time; others wait. Changing the text cancels the steps left to play.
 
 ## Asking Jev
@@ -55,7 +72,22 @@ Each step is one `/api/scene` request. The server asks Jev in rounds, each depen
 
 - A step that brings a new place and cast takes all four: about 180 questions, 19,000 tokens and 0.4 s.
 - **How many** there are of each is counted at the same time as round 4 (`server/count-cast.js`), by the LLM that splits the pages: any whole number from 1 to 40. For "a flock" or "some", it picks what an illustrator would draw. It reads the whole page with the step, so a number counts whichever step it lands in. Newcomers are counted, and those on stage only when Jev says the step changes their number.
-- Guidance that many questions share is sent once, as `STATE_TASK`.
+- What Jev is given besides the questions (`jevState`, `storyContext`):
+
+  ```
+  task    STATE_TASK, and for a step STEP_TASK (and NEW_SCENE_TASK, ROLES_TASK)
+  story   Page 1: There was a deer in a forest.
+          Page 2: It started raining.
+          Page 3, steps already played:
+          - It starts to snow in the desert.
+  page    The girl walks with the dog.            the step being decided
+  world   setting, present, holding, seated, supported
+  roles   { "girl": "girl", "beagle": "dog" }     who each character model plays
+  ```
+
+  Each earlier page appears once, as written. Questions about "the page" mean the step; the story is only context.
+
+- Guidance that many questions share is sent once, as `STATE_TASK`. Long questions and prompts are written over several lines and sent as one (`oneLine`, `shared/one-line.js`).
 - `npm run probe -- "text"` prints the steps, the rounds and the resulting plan.
 
 ## Who is on stage
@@ -63,7 +95,7 @@ Each step is one `/api/scene` request. The server asks Jev in rounds, each depen
 Only who or what the page is about is cast. A forest's trees are scenery, drawn by the place.
 
 1. **Category.** One yes/no each. Those at 0.3 or more go on.
-2. **Models.** For each category: a yes/no per model, how many different kinds the page has, and which model fits best.
+2. **Models.** For each category: a yes/no per model, how many different kinds the page itself shows (not the earlier pages), and which model fits best.
 3. **Choice** (`selectSubjects` in `shared/interpret.js`):
    - the models at 0.5 or more, best fits first, as many as there are kinds;
    - if none, the category's best model, when its own answer is at least 0.3 ("a bird" → parrot).
@@ -71,7 +103,7 @@ Only who or what the page is about is cast. A forest's trees are scenery, drawn 
 Also:
 
 - **Steady:** a model on stage needs only 0.35 to stay, and wins near-ties.
-- **Roles:** each character is tied to a word of the text. Questions then say "the girl (anna)", and the role carries over to later steps and pages.
+- **Roles:** each character is tied to a word of the text. Questions then say "the girl (anna)", and the role carries over to later steps and pages. Two models named as one character ("the dog") become one, and no other model of that category takes the freed place.
 - **Unstated gender:** for "a friend", the server picks a man or a woman at random, or keeps the kind already on stage.
 - **Similar models** are told apart by their `describe` text. If two keep competing for one thing, make them `forms` of one subject.
 
@@ -98,6 +130,7 @@ The scene's own questions are in [SCENERY.md](SCENERY.md). Some things need no q
 **Animation**
 
 - Every human character shares one library of actions, retargeted to its skeleton when it loads (`client/stage/retarget.js`).
+- The library stands with the feet a third of the body's height apart; standing legs keep 40% of that spread, about hip width (`stance` in the catalog changes it).
 - An action's `bend` keeps only a share of its clip's back bend (`client/stage/posture.js`): the library's pickup hunches too far.
 - Animals of a family share clip names (`shared/catalog/actions.js`).
 
@@ -116,8 +149,8 @@ One set of relations (`shared/facing.js`) covers every sentence: _toward_ someth
 - **Contact actions** take theirs from the action's profile: toward the target unless it says otherwise (sitting is _with_ the seat). The actor does it from the side they come from; the target keeps its place (`client/interaction/work-placement.js`).
 - **Everything else** (looks at, talks to, walks beside) takes Jev's `facing` answer, at any distance (`client/stage/facing.js`).
 - **As the story grows,** those on stage keep their place, or go on from where they are if they are moving. Newcomers appear on free ground near them, in the picture as it is seen now, and anyone can turn to them.
-- **Going to another,** they start a short walk apart. Those who move together stay side by side.
-- **Before a contact action,** whoever does it goes to where it starts, round what is in the way, and a person or animal it is done to turns to them if need be. Every walk is the same code (`client/stage/movement.js`), at Jev's `gait` and `pace`.
+- **Going to another,** they start a walk apart: at least a second and a half at their own gait and pace, so a run is seen as well as a walk. Those who move together stay side by side.
+- **Before a contact action,** whoever does it goes to where it starts, round what is in the way (anyone standing still, or who has arrived where they were going), and a person or animal it is done to turns to them if need be. Every walk is the same code (`client/stage/movement.js`), at Jev's `gait` and `pace`.
 
 **Groups.** Several of one model are one subject, which walks, turns and is walked up to as one (each turns on the spot). When an action needs only one of them, the nearest takes part and the rest go on as they were, until the story has the whole group do something else (`client/stage/groups.js`). Several sitting down take a seat each, or share one.
 
@@ -159,7 +192,7 @@ Jev: work, work_target, …  ──►  compileWorkPlan  ──►  prepareWork 
 | `groups.js`                                 | Parts those an action needs from the rest of a group  |
 | `layout.js`                                 | Where everyone stands                                 |
 | `movement.js`, `navigation.js`, `riding.js` | Approach and follow, walking round things, riding     |
-| `lighting.js`                               | Sky, sun, moon, stars, fog, and light from props      |
+| `lighting.js`, `shining-lights.js`          | Sky, sun, moon, stars, fog, and light from props      |
 | `facing.js`                                 | Turns subjects to what they face                      |
 | `framing.js`, `viewpoint.js`                | The automatic camera, and the side it stands on       |
 | `camera-control.js`                         | The reader's mouse, touch and keys                    |
@@ -172,7 +205,8 @@ The place is in `client/world/`: `land.js` (terrain, water, city), `place.js` (p
 
 - The land is built, shaders are compiled and model files are downloaded behind the start screen.
 - A model joins once its own shaders have compiled. Plants appear one species at a time.
-- Lights and effects are always in the scene, dark when unused: adding one later would rebuild every shader.
+- Lights and effects are always in the scene, dark when unused: adding one later would rebuild every shader. A dark light costs nothing: surfaces skip its light and shadow while it is off (`client/stage/shining-lights.js`).
+- The pencil drawing blurs the picture's brightness at both scales in two passes, and looks for strokes only where the picture changes.
 - Leaf textures are drawn ahead of time (`npm run atlases`).
 - Only the plants in view are drawn, nearest first, and in each shadow map only those whose shadow can be seen (`client/world/cull.js`). The land is drawn after what stands on it, and a sun or moon that isn't shining draws no shadow map.
 - The resolution drops while frames are slow.
@@ -190,7 +224,7 @@ With Langfuse keys in `.env`, each page drawn is one trace, and each story a ses
 
 ```
 page 1                 its text → done, failed or cancelled
-├ expand into steps    the LLM's prompt and reply
+├ expand into steps    for a draft, Jev's check that it doesn't break off; the LLM's prompt and reply
 ├ step 1               its sentence → the plan, the action, and how it played
 │ └ scene              every Jev round and the count: questions, answers, tokens, time
 └ step 2 …

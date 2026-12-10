@@ -454,3 +454,24 @@ test('something new joining a laid-out scene keeps clear of what stays put', () 
     world.dispose();
   }
 });
+
+test('one who goes to another starts far enough off to be seen getting there, at any gait', () => {
+  for (const gait of ['AnimalArmature|Walk', 'AnimalArmature|Gallop']) {
+    const subjects = new Map(),
+      next = plan(false, { 'fox.gait': choice(gait) });
+    for (const p of next.subjects) {
+      subjects.set(p.id, new Subject(byId.get(p.id), models.get(p.id)));
+      subjects.get(p.id).setPlan(p);
+    }
+    layoutSubjects(
+      subjects,
+      next.subjects.map(p => p.id),
+      { pathLength: 6, circleRadius: 4 },
+    );
+    const fox = subjects.get('fox'),
+      horse = subjects.get('horse'),
+      speed = fox.def.clips[gait].speed * fox.plan.pace * fox.plan.scale;
+    assert.ok(horizontalDistance(fox.home, horse.home) >= 1.5 * speed, gait);
+    for (const s of subjects.values()) s.dispose();
+  }
+});

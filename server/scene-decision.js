@@ -25,6 +25,7 @@ import {
   mainQuestion,
   stepQuestions,
   actorQuestion,
+  membersOf,
 } from '../shared/questions.js';
 import { selectSubjects, chooseSetting, wantedCategories, pickUnstated } from '../shared/interpret.js';
 import { askJev } from './jev.js';
@@ -39,14 +40,14 @@ const details = (ids, options) => Object.assign({}, ...ids.map(id => detailQuest
  * changes (count-cast.js). Returns [status, body].
  *
  *   page       the text to draw
- *   story      the earlier pages, oldest first
+ *   story      the earlier pages, oldest first, and `number`, this page's number
  *   active     the subject ids on stage
  *   setting    the place shown (null for none), and `built`, whether it is
  *   roles      who each character model plays
  *   counts     how many of each subject are on stage
  *   work       also ask about interactions
- *   sequence   a step of a page, with pageRequest (the whole page), pageStart, sceneBreak (the author's new
- *              scene) and world (who holds, sits on or stands on what)
+ *   sequence   a step of a page, with pageRequest (the whole page), played (its steps already played),
+ *              pageStart, sceneBreak (the author's new scene) and world (who holds, sits on or stands on what)
  */
 export async function decideScene(input = {}, key, request = fetch, count = countCast) {
   input ??= {};
@@ -59,7 +60,8 @@ export async function decideScene(input = {}, key, request = fetch, count = coun
   const before = (Array.isArray(active) ? active : []).filter(id => byId.has(id));
   const onStage = sceneBreak ? [] : before;
   const pages = story.map(p => p.trim()).filter(Boolean);
-  const context = storyContext(pages);
+  const played = sequence ? (input.played ?? []) : [];
+  const context = storyContext(pages, { number: input.number, played });
   const roles = knownRoles(given);
   const state = jevState(input, { page, context, setting, onStage, roles });
   const calls = [];
@@ -105,7 +107,7 @@ export async function decideScene(input = {}, key, request = fetch, count = coun
   const named = await nameCharacters(ask, {
     sequence,
     page,
-    pages,
+    pages: [...pages, ...played],
     roles,
     answers,
     onStage,
@@ -173,10 +175,12 @@ export async function decideScene(input = {}, key, request = fetch, count = coun
 }
 
 // An error reply for a request that can't be asked, else null.
-function check({ page, pageRequest, story = [] }, key) {
+function check({ page, pageRequest, story = [], played = [], number }, key) {
   if ([page, pageRequest ?? page].some(text => typeof text !== 'string' || !text.trim() || text.length > PAGE_CHARS))
     return [400, { error: `Enter 1–${PAGE_CHARS.toLocaleString('en')} characters.` }];
-  if (!Array.isArray(story) || !story.every(p => typeof p === 'string' && p.length <= PAGE_CHARS))
+  const texts = (list, most) =>
+    Array.isArray(list) && list.length <= most && list.every(p => typeof p === 'string' && p.length <= PAGE_CHARS);
+  if (!texts(story, Infinity) || !texts(played, 48) || !(number == null || (Number.isInteger(number) && number >= 1)))
     return [400, { error: 'Invalid story pages.' }];
   if (!key) return [503, { error: 'Add TYPESAFE_API_KEY to .env to enable live scenes.' }];
   return null;
@@ -200,9 +204,10 @@ const knownCounts = (given, onStage) =>
 
 // What Jev is told besides the questions. `roles` stays the same object, so roles named later are sent too.
 function jevState(input, { page, context, setting, onStage, roles }) {
-  const state = { task: STATE_TASK, ...(context && { story: context }), page };
+  const task = [STATE_TASK],
+    state = { task: '', ...(context && { story: context }), page };
   if (input.sequence === true) {
-    state.task += STEP_TASK;
+    task.push(STEP_TASK);
     const facts = ['holding', 'seated', 'supported'].map(k => [
       k,
       Object.fromEntries(
@@ -212,11 +217,11 @@ function jevState(input, { page, context, setting, onStage, roles }) {
     state.world = { ...Object.fromEntries(facts), setting, present: onStage };
     state.pageStart = input.pageStart === true;
     state.sceneBreak = input.sceneBreak === true;
-    if (state.sceneBreak) state.task += NEW_SCENE_TASK;
+    if (state.sceneBreak) task.push(NEW_SCENE_TASK);
   }
   state.roles = roles;
   state.previousRoles = { ...roles };
-  state.task += ROLES_TASK;
+  state.task = [...task, ROLES_TASK].join(' ');
   return state;
 }
 
@@ -239,12 +244,13 @@ async function nameCharacters(ask, { sequence, page, pages, roles, answers, onSt
   Object.assign(answers, named[1].answers);
   if (sequence) {
     const bound = bindCharacterRoles(roles, characters, named[1].answers);
-    for (const [id, canonical] of Object.entries(bound.aliases)) {
-      answers[id + '.present'] = { type: 'noul', noul: 0 };
-      answers[canonical + '.present'] = { type: 'noul', noul: 1 };
-    }
-    Object.assign(roles, bound.roles);
     const recast = [...new Set(cast.map(id => bound.aliases[id] ?? id))];
+    for (const canonical of Object.values(bound.aliases)) answers[canonical + '.present'] = { type: 'noul', noul: 1 };
+    // The cast is settled: a merged model's place is not taken by another model of its category.
+    for (const category of new Set(Object.keys(bound.aliases).map(id => byId.get(id).category)))
+      for (const { id } of membersOf(category))
+        if (!recast.includes(id)) answers[id + '.present'] = { type: 'noul', noul: 0 };
+    Object.assign(roles, bound.roles);
     return { cast: recast, arriving: recast.filter(id => !onStage.includes(id)), aliases: bound.aliases };
   }
   const fresh = assignRoles(characters, named[1].answers);

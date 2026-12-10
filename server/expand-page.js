@@ -1,12 +1,38 @@
 // Splits a page into short ordered steps, one action each, with a small LLM (llm.js). Without a key the page is
 // played as written, in one step.
-import { PAGE_CHARS, recentPages } from '../shared/questions.js';
+import { PAGE_CHARS, recentPages, numberedPages, draftQuestion } from '../shared/questions.js';
+import { askJev } from './jev.js';
 import { askLlm, llmKey } from './llm.js';
 
-export const PROMPT =
-  "Expand ONLY page into short ordered sentences, one action per line. Earlier story and completed steps ALREADY PLAYED: never repeat them. World is only INITIAL state; track changes after every generated step, including sitting within this page. Preserve every requested event, location, time and effect, and how each is done (runs, sneaks, gently). Split compound actions, even in the same page: sit, stand, approach, pick up. Insert standing before a seated actor moves or picks up. Introduce a new participant in its own sentence before another approaches it. A group is ONE participant: keep its number. Establish a new location before its actions. Preserve names; repeat descriptions ONLY if the user explicitly supplied them. Catalog IDs in world are not descriptions. Keep held items in hand during approaches; release only when requested. Put down unrelated tools before switching tasks. Board before sailing together; keep passengers aboard. Mounted actors dismount before walking independently. Move only the next action's actor, not the recipient. Preserve unrelated objects and backgrounds within a place; leave old scenery behind on a location change. Keep weather effects together. Play a spell before introducing its result. Do not invent actions, descriptions, objects or outcomes. Return only sentences, at most 12 lines and 1500 characters. Copy simple requests unchanged. Words added to a drawn page continue it (see the request).";
+// What the LLM answers when the words give no step.
+const NOTHING = 'NONE';
 
-// Worked examples, sent before the request: [request, steps].
+export const PROMPT = `\
+Split the new words of a storybook page into the steps that act them out: short sentences, one action per line, in order.
+
+What happens is only what the words say.
+- Write every event they tell, with its place, time, effects and manner (runs, sneaks, gently).
+- Only those they mention, by name or as he, she or they, do anything.
+- Never make up an action, object, tool, place, description or outcome.
+- Words that only describe give a description, not a movement. Copy simple words unchanged.
+- If they give nothing to show, answer ${NOTHING}.
+
+Between two events, add only what the second cannot happen without. Often that is nothing.
+- Someone who is seated stands up, and a rider dismounts, before walking or picking something up.
+- Whoever acts first goes to what they act on, keeping what they hold. The other one stays.
+- Someone busy stops, and puts down a tool they no longer need, before another task.
+- People board before they sail.
+
+How to write a step.
+- It makes sense alone: say who, what and where, with the page's own names and descriptions, not the ids in world.
+- Bring in someone or something new in its own sentence before another goes to it, and a new place before what happens there.
+- A group is one participant: keep its number.
+- Keep weather effects together. A spell comes before its result.
+
+The earlier pages, and this page so far with its steps, have already been played: never repeat them. World is how things stand before your first step.
+Answer with only the sentences: at most 12 lines and 1500 characters.`;
+
+// Worked examples, sent before the request: [request, steps]. `drawn`: the page so far, which `page` adds words to.
 const EXAMPLE_PAIRS = [
   [
     { story: ['A fox stands beside a horse in a meadow.'], page: 'An oak tree is in the background.' },
@@ -32,7 +58,6 @@ const EXAMPLE_PAIRS = [
   [
     {
       story: ['A witch casts a magic spell.'],
-      completed: ['The witch casts a magic spell.'],
       world: { holding: {}, seated: {} },
       page: 'and makes a lantern appear.',
     },
@@ -111,11 +136,57 @@ const EXAMPLE_PAIRS = [
     },
     ['At dawn, a balloon floats by with its burner roaring.'],
   ],
-  [{ story: [], page: 'A carpenter repairs a cupboard.' }, ['A carpenter repairs a cupboard.']],
+  [
+    { story: [], page: 'A carpenter repairs a cupboard with a hammer.' },
+    ['A carpenter repairs a cupboard with a hammer.'],
+  ],
   [
     { story: [], page: 'A sailor runs to a boat and boards it. She sails into the night.' },
     ['The sailor runs to the boat.', 'The sailor boards the boat.', 'The sailor sails the boat into the night.'],
   ],
+  // Words added to a drawn page.
+  [
+    {
+      story: [],
+      played: ['A boy skips beside a well.'],
+      world: { present: ['boy', 'well'] },
+      drawn: 'A boy skips beside a well.',
+      page: 'the goose is near the well as well.',
+    },
+    ['The goose is near the well.'],
+  ],
+  [
+    {
+      story: ['A nurse sits on a bench.'],
+      played: ['A kite lies on the grass.'],
+      world: { present: ['nurse', 'bench', 'kite'], seated: { nurse: 'bench' } },
+      drawn: 'A kite lies on the grass.',
+      page: 'She picks it up.',
+    },
+    ['The nurse stands up from the bench.', 'The nurse walks to the kite.', 'The nurse picks up the kite.'],
+  ],
+  [
+    {
+      story: ['A nurse sits on a bench.'],
+      played: ['A kite lies on the grass.'],
+      world: { present: ['nurse', 'bench', 'kite'], seated: { nurse: 'bench' } },
+      drawn: 'A kite lies on the grass.',
+      page: 'Suddenly, it starts to snow.',
+    },
+    ['It starts to snow.'],
+  ],
+  [
+    {
+      story: [],
+      played: ['A cook holds a melon.'],
+      world: { present: ['cook', 'melon'], holding: { melon: 'cook' }, seated: {} },
+      drawn: 'A cook holds a melon',
+      page: 'and gives it to a camel',
+    },
+    ['The cook walks to the camel.', 'The cook gives the melon to the camel.'],
+  ],
+  [{ story: ['A nurse sits on a bench.'], page: 'And that was that.' }, []],
+  [{ story: [], page: 'There once was an owl' }, ['There once was an owl.']],
 ];
 
 const strings = (value, limit) =>
@@ -143,31 +214,28 @@ function validInput(input) {
     isText(input?.page) &&
     input.page.trim() &&
     (input.story == null || strings(input.story, Infinity)) &&
-    (input.completed == null || strings(input.completed, 48)) &&
+    (input.played == null || strings(input.played, 48)) &&
+    (input.number == null || (Number.isInteger(input.number) && input.number >= 1)) &&
     (input.world == null || validWorld(input.world)) &&
     (input.drawn == null || isText(input.drawn))
   );
 }
 
-// The user message: earlier pages, steps played, the world now, then the request. Words added to a drawn page
-// are sent with that page.
-function requestText({ page, story, completed, world, drawn }) {
-  const request = drawn?.trim()
-    ? `\nThis page so far (already drawn):\n${drawn}\nThe page now reads:\n${drawn.trimEnd()} ${page.trimStart()}` +
-      `\nWrite steps only for what the added words (${page.trim()}) add, using the page's own words (not world names): each a complete sentence that makes sense alone, repeating from the page who, what and where it is about. Never invent a movement for words that only describe.`
-    : `\nONLY EXPAND THIS NEW REQUEST; preserve its character descriptions, and add no object, tool or place it does not mention. ONLY those it mentions, by name or as he, she or they, do anything:\n${page}`;
-  return (
-    `Earlier story (context, not a task):\n${story.join('\n')}` +
-    `\nCompleted steps (do not repeat):\n${completed.join('\n')}` +
-    `\nCurrent world:\n${JSON.stringify(world ?? {})}` +
-    request
-  );
-}
+// The user message: the earlier pages, numbered, the world now, then the words to split. Words added to a drawn page
+// come with that page and its steps, for what they refer to.
+const requestText = ({ page, story, number = story.length + 1, played = [], world, drawn }) => `\
+${story.length ? `Earlier pages (already played):\n${numberedPages(story, number)}\n` : ''}\
+World:
+${JSON.stringify(world ?? {})}
+${drawn?.trim() ? `Page ${number} so far (already played):\n${drawn.trim()}\n` : ''}\
+${played.length ? `Its steps (already played):\n${played.join('\n')}\n` : ''}\
+New words of page ${number}. ONLY those they mention do anything; add no object, tool or place they do not mention:
+${page.trim()}`;
 
 // The examples look just like a request.
 export const EXAMPLES = EXAMPLE_PAIRS.flatMap(([request, steps]) => [
-  { role: 'user', content: requestText({ completed: [], ...request }) },
-  { role: 'assistant', content: steps.join('\n') },
+  { role: 'user', content: requestText(request) },
+  { role: 'assistant', content: steps.join('\n') || NOTHING },
 ]);
 
 const canonical = line =>
@@ -176,13 +244,36 @@ const canonical = line =>
     .replace(/[.!?]+$/, '')
     .toLowerCase();
 
-// Resolves to { input, output, model, ms }: output is the steps, one per line ('' when nothing is left to play).
-export async function expandPage(input, { request, key = llmKey() } = {}) {
+// Whether a page still being typed stops in the middle of a sentence. Jev judges it: the LLM would finish the sentence.
+// The earlier pages and this one are sent as one text, as a reader would meet them.
+async function breaksOff({ page, drawn = '', story = [] }, key, request = fetch) {
+  const text = [...recentPages(story), `${drawn} ${page}`.trim()].join('\n'),
+    [status, { answers, error }] = await askJev({ page: text }, draftQuestion(), key, request, 'jev: draft');
+  if (status !== 200) throw Error(error);
+  return answers['page.unfinished'].noul >= 0.5;
+}
+
+/*
+ * page        the words to split, added to `drawn`, the page so far, if any
+ * draft       the page is still being typed: nothing is made of it while it breaks off
+ * story       the earlier pages, oldest first, and `number`, this page's number
+ * played      the steps of this page already played
+ * world       who is there, and who holds, sits on or rides what
+ *
+ * Resolves to { input, output, model, ms }: output is the steps, one per line ('' when there is nothing to play).
+ */
+export async function expandPage(input, { request, key = llmKey(), jevKey = process.env.TYPESAFE_API_KEY } = {}) {
   if (!validInput(input))
     throw Object.assign(Error(`Enter a valid story page of up to ${PAGE_CHARS} characters.`), { status: 400 });
-  if (!key) return { input: input.page, output: input.page };
-  const completed = input.completed ?? [];
-  const content = requestText({ ...input, story: recentPages(input.story ?? []), completed });
+  const { page, story = [], played = [], draft = false } = input;
+  if (draft && jevKey && (await breaksOff(input, jevKey, request))) return { input: page, output: '' };
+  if (!key) return { input: page, output: page };
+  const content = requestText({
+    ...input,
+    story: recentPages(story),
+    number: input.number ?? story.length + 1,
+    played,
+  });
   const messages = [{ role: 'system', content: PROMPT }, ...EXAMPLES, { role: 'user', content }];
   const { text, model, ms } = await askLlm('expand-page', messages, {
     who: 'Expansion LLM',
@@ -192,16 +283,10 @@ export async function expandPage(input, { request, key = llmKey() } = {}) {
     timeout: 30000,
   });
   if (text.length > PAGE_CHARS) throw Error('Expansion LLM returned incomplete or oversized text.');
-  let output = text;
-  if (output === 'NONE') {
-    if (!completed.length) throw Error('Expansion LLM omitted the page actions.');
-    output = '';
-  } else if (completed.length) {
-    const done = new Set(completed.map(canonical));
-    output = output
+  const done = new Set([NOTHING, ...played].map(canonical)),
+    output = text
       .split('\n')
       .filter(line => line.trim() && !done.has(canonical(line)))
       .join('\n');
-  }
-  return { input: input.page, output, model, ms };
+  return { input: page, output, model, ms };
 }

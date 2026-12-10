@@ -2,16 +2,25 @@
 // pick from a list.
 import { byId } from '../shared/catalog/index.js';
 import { MAX_COUNT } from '../shared/questions.js';
+import { oneLine } from '../shared/one-line.js';
 import { askLlm, llmKey } from './llm.js';
 
-export const PROMPT =
-  "You count what a children's storybook picture shows. You get the earlier story, the new page, the one step of it to picture, and the 3D models cast for the picture. For each model, give how many of it the picture shows once the step has happened. " +
-  'A model may be one kind of what the text names (a robin for "birds"): it stands for all of them. Count only what that model stands for: someone or something shown by another model is not counted again. ' +
-  'A number in the text is exact (a pair: 2, a dozen: 12). For an unnumbered group (some, a few, a flock, a crowd, a field of), choose the number an illustrator would draw. ' +
-  'When the step names a group without its number, take it from the page. What the page brings only after the step is not there yet. ' +
-  'One thing, a named character, or no number given: 1. ' +
-  '"now" is how many there are before the step, with all the story has brought: never add the story again. Keep it unless more arrive or some leave the picture, then give the new total. One that is picked up, held, moved or used is still there. ' +
-  `Give whole numbers from 1 to ${MAX_COUNT}. Reply with only a JSON object from model id to number.`;
+export const PROMPT = oneLine`
+  You count what a children's storybook picture shows. You get the earlier story, the new page, the one step of it
+  to picture, and the 3D models cast for the picture. For each model, give how many of it the picture shows once
+  the step has happened.
+  A model may be one kind of what the text names (a robin for "birds"): it stands for all of them. Count only what
+  that model stands for: someone or something shown by another model is not counted again.
+  A number in the text is exact (a pair: 2, a dozen: 12). For an unnumbered group (some, a few, a flock, a crowd,
+  a field of), choose the number an illustrator would draw.
+  When the step names a group without its number, take it from the page. What the page brings only after the step
+  is not there yet.
+  One thing, a named character, or no number given: 1.
+  "now" is how many there are before the step, with all the story has brought: never add the story again. Keep it
+  unless more arrive or some leave the picture, then give the new total. One that is picked up, held, moved or
+  used is still there.
+  Give whole numbers from 1 to ${MAX_COUNT}. Reply with only a JSON object from model id to number.
+`;
 
 const ask = (story, page, step, models) => JSON.stringify({ story, page, step, models });
 const EXAMPLES = [
