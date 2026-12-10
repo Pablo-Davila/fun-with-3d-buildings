@@ -1,95 +1,147 @@
-import {byId} from './catalog/index.js';
+import { byId } from './catalog/index.js';
 // Timeline data is a result of interpreting a revision, never part of its identity.
-export const sameStoryRevision=(a,b)=>Boolean(a&&b&&a.text===b.text&&a.index===b.index&&a.generation===b.generation&&Boolean(a.newScene)===Boolean(b.newScene));
-// Facts established by completed actions, rather than inferred again from prose.
-// Unknown initial ownership is allowed (a standalone throw starts in the hand).
+export const sameStoryRevision = (a, b) =>
+  Boolean(
+    a &&
+    b &&
+    a.text === b.text &&
+    a.index === b.index &&
+    a.generation === b.generation &&
+    Boolean(a.newScene) === Boolean(b.newScene),
+  );
+// What completed actions have established (who holds, sits on or stands on what), rather than what the text
+// implies. An item's first holder may be unknown.
 export function createSequenceState() {
-  const items = new Map(), seated = new Map(), completed=[];
+  const items = new Map(),
+    seated = new Map(),
+    completed = [];
   return {
-    establishHolding(scene,answers,work){
-      if(work?.status!=='none')return;
-      const present=new Set(scene.subjects.map(p=>p.id));
-      for(const p of scene.subjects){
-        const id=answers[p.id+'.holding']?.choice;
-        if(!id||id==='none'||!present.has(id))continue;
-        const known=items.get(id);
-        if(known?.holder&&known.holder!==p.id)throw Error(`${id} is held by ${known.holder}; it must be given to ${p.id} first.`);
-        items.set(id,{holder:p.id});
+    establishHolding(scene, answers, work) {
+      if (work?.status !== 'none') return;
+      const present = new Set(scene.subjects.map(p => p.id));
+      for (const p of scene.subjects) {
+        const id = answers[p.id + '.holding']?.choice;
+        if (!id || id === 'none' || !present.has(id)) continue;
+        const known = items.get(id);
+        if (known?.holder && known.holder !== p.id)
+          throw Error(`${id} is held by ${known.holder}; it must be given to ${p.id} first.`);
+        items.set(id, { holder: p.id });
       }
     },
     validate(work) {
       if (work?.status !== 'ready') return;
-      const { profile, actorId, targetId } = work.intent, item = items.get(targetId);
+      const { profile, actorId, targetId } = work.intent,
+        item = items.get(targetId);
       if (!['grasp', 'carry', 'give', 'throw'].includes(profile) || !item) return;
       if (item.holder && item.holder !== actorId)
         throw Error(`${targetId} is held by ${item.holder}; it must be given to ${actorId} first.`);
       if (['give', 'throw'].includes(profile) && !item.holder)
         throw Error(`${actorId} must pick up ${targetId} before ${work.intent.action}.`);
     },
-    complete(work,sentence,scene) {
-      if(sentence&&['ready','control','none'].includes(work?.status))completed.push(sentence);
-      for(const p of scene?.subjects??[])if((p.clips?.sit_ground??0)>.5)seated.set(p.id,'ground');
+    complete(work, sentence, scene) {
+      if (sentence && ['ready', 'control', 'none'].includes(work?.status)) completed.push(sentence);
+      for (const p of scene?.subjects ?? []) if ((p.clips?.sit_ground ?? 0) > 0.5) seated.set(p.id, 'ground');
       const i = work?.intent;
       if (!i) return;
       if (work.status === 'control') {
-        for(const id of i.actors??[i.actorId]){seated.delete(id);
-          if(['mount','ride'].includes(i.action)){items.set(id,{holder:null,support:i.targetId});if(byId.get(i.targetId)?.passengers?.pose==='straddle')seated.set(id,i.targetId);}
-          if(i.action==='dismount')items.delete(id);
-          if(i.action==='put_down')items.delete(i.targetId);
-        }return;
+        for (const id of i.actors ?? [i.actorId]) {
+          seated.delete(id);
+          if (['mount', 'ride'].includes(i.action)) {
+            items.set(id, { holder: null, support: i.targetId });
+            if (byId.get(i.targetId)?.passengers?.pose === 'straddle') seated.set(id, i.targetId);
+          }
+          if (i.action === 'dismount') items.delete(id);
+          if (i.action === 'put_down') items.delete(i.targetId);
+        }
+        return;
       }
       if (work.status !== 'ready') return;
       if (i.profile === 'support') seated.set(i.actorId, i.targetId);
       else if (i.actorId) seated.delete(i.actorId);
       if (i.profile === 'grasp') items.set(i.targetId, { holder: i.actorId });
-      if (i.profile === 'carry') items.set(i.targetId, i.destination ? { holder: null, support: i.destination } : { holder: i.actorId });
+      if (i.profile === 'carry')
+        items.set(i.targetId, i.destination ? { holder: null, support: i.destination } : { holder: i.actorId });
       if (i.profile === 'give') items.set(i.targetId, { holder: i.destination ?? null });
       if (i.profile === 'throw') items.set(i.targetId, { holder: null });
     },
-    restore(world={},history=[]){
-      items.clear();seated.clear();completed.length=0;
-      for(const [id,holder] of Object.entries(world.holding??{}))items.set(id,{holder});
-      for(const [id,support] of Object.entries(world.supported??{}))items.set(id,{holder:null,support});
-      for(const [id,support] of Object.entries(world.seated??{}))seated.set(id,support);
+    restore(world = {}, history = []) {
+      items.clear();
+      seated.clear();
+      completed.length = 0;
+      for (const [id, holder] of Object.entries(world.holding ?? {})) items.set(id, { holder });
+      for (const [id, support] of Object.entries(world.supported ?? {})) items.set(id, { holder: null, support });
+      for (const [id, support] of Object.entries(world.seated ?? {})) seated.set(id, support);
       completed.push(...history);
     },
-    get holding() { return Object.fromEntries([...items].filter(([, i]) => i.holder).map(([id, i]) => [id, i.holder])); },
-    get completed(){return completed.slice(-48);},
-    snapshot(plan) {
-      return { setting: plan?.setting ?? null, present: (plan?.subjects ?? []).map(s => s.id),
-        holding: this.holding, seated: Object.fromEntries(seated),
-        supported: Object.fromEntries([...items].filter(([, i]) => i.support).map(([id, i]) => [id, i.support])) };
+    get holding() {
+      return Object.fromEntries([...items].filter(([, i]) => i.holder).map(([id, i]) => [id, i.holder]));
     },
-    clear() { items.clear(); seated.clear(); completed.length=0; },
+    get completed() {
+      return completed.slice(-48);
+    },
+    snapshot(plan) {
+      return {
+        setting: plan?.setting ?? null,
+        present: (plan?.subjects ?? []).map(s => s.id),
+        holding: this.holding,
+        seated: Object.fromEntries(seated),
+        supported: Object.fromEntries([...items].filter(([, i]) => i.support).map(([id, i]) => [id, i.support])),
+      };
+    },
+    clear() {
+      items.clear();
+      seated.clear();
+      completed.length = 0;
+    },
   };
 }
 
 // A terminal full stop can be removed while the writer extends a sentence.
-const sourceText = text => text.trim().replace(/[.!?…]+$/, '').trimEnd();
+const sourceText = text =>
+  text
+    .trim()
+    .replace(/[.!?…]+$/, '')
+    .trimEnd();
 export function extendsSource(before, after) {
-  const a = sourceText(before), b = sourceText(after);
+  const a = sourceText(before),
+    b = sourceText(after);
   return Boolean(a) && b.startsWith(a) && (b.length === a.length || /[\s,;:.!?]/.test(b[a.length]));
 }
 
-// Checkpoints are local to this live execution session, never a claim of replayable
-// animation history. A correction starts a fresh interpretation of that page.
+// Which steps of a page have played in this session. A correction starts the page afresh.
 export function createPageProgress() {
   const pages = new Map();
   return {
     begin(index, text, checkpoint) {
       let page = pages.get(index);
-      const revised=Boolean(page&&(!extendsSource(page.request,text)||page.sceneBreak!==checkpoint?.sceneBreak));
-      const baseline=page?.checkpoint??checkpoint;
+      const revised = Boolean(
+        page && (!extendsSource(page.request, text) || page.sceneBreak !== checkpoint?.sceneBreak),
+      );
+      const baseline = page?.checkpoint ?? checkpoint;
       if (!page || revised) {
-        page = { request:text,source:'',completed:[],checkpoint:baseline,sceneBreak:checkpoint?.sceneBreak };
+        page = { request: text, source: '', completed: [], checkpoint: baseline, sceneBreak: checkpoint?.sceneBreak };
         pages.set(index, page);
       }
       page.request = text;
-      return {restore:revised?baseline:null,page: page.source ? sourceText(text).slice(sourceText(page.source).length).replace(/^[\s,;:.!?]+/, '') : text,
-        source: page.source, completed: [...page.completed] };
+      return {
+        restore: revised ? baseline : null,
+        page: page.source
+          ? sourceText(text)
+              .slice(sourceText(page.source).length)
+              .replace(/^[\s,;:.!?]+/, '')
+          : text,
+        source: page.source,
+        completed: [...page.completed],
+      };
     },
-    complete(index, sentence) { pages.get(index).completed.push(sentence); },
-    finish(index, text) { pages.get(index).source = text; },
-    clear() { pages.clear(); },
+    complete(index, sentence) {
+      pages.get(index).completed.push(sentence);
+    },
+    finish(index, text) {
+      pages.get(index).source = text;
+    },
+    clear() {
+      pages.clear();
+    },
   };
 }

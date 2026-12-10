@@ -1,60 +1,55 @@
 # Scenery
 
-Everything in a scene besides its subjects. Each section's Jev questions are keyed `scene.<section>.<control>`, and the readings panel groups them the same way. Jev decides all of it and infers what the text doesn't state; nothing is a hand-written rule (see the design rule in [HOW-IT-WORKS.md](HOW-IT-WORKS.md), which also lists what each answer controls).
+Everything in a scene besides its subjects. Jev decides all of it, and infers what the text doesn't say.
 
-## Part 1: Cinematography
+Each question's key is `scene.<section>.<control>`. They are written in [shared/questions.js](../shared/questions.js); what each answer looks like is in [client/stage/effects.js](../client/stage/effects.js) and `client/world/`.
 
-### Lighting · `scene.lighting.*`
-- [x] `sky`: how light the sky is (light, sunset or sunrise, dark: night, dusk or a storm); the likeliest one is drawn
-- [x] `direction` (front, side, back, top), `spotlight` on the main subject
-- [x] Light sources: per subject, `<id>.light` makes its `glow` materials shine and lights the scene (fire flickers)
+## Place
 
-### Camera · `scene.camera.*`
-- [x] `shot` (wide, medium, close, extreme close, low, high, ground), `side` (front, left, right, behind, over the shoulder), `lens`
-- [x] `move`: follow, push in, pull back, orbit, pan, handheld
-- [x] `main` subject chosen among the cast; shots keep it a minimum size; anything blocking it turns see-through
-- [x] Steadiness: a new page cuts once its cast has loaded; small changes ease, large ones cut
-- [ ] Camera among dense patches, e.g. a forest (see [TODO.md](TODO.md))
+| Question                                          | Answers                                                      | Shows                                                             |
+| ------------------------------------------------- | ------------------------------------------------------------ | ----------------------------------------------------------------- |
+| `place.setting`                                   | A biome, open water, a city street, or none                  | The land, its climate and plants. None is blank paper             |
+| `place.same`                                      | Yes/no, when there are earlier pages                         | Yes keeps the place as built                                      |
+| `place.water`, `place.hills`, `place.mountains`   | None, river or shore; a score; yes/no. Asked for a new place | How the land lies                                                 |
+| `ground.snow`, `ground.puddles`, `ground.current` | Scores                                                       | Snow on the ground, how wet plants look, how fast the river flows |
 
-### Look · `scene.look.*`
-- [x] `glow` (bloom)
-- [ ] Stylized rendering (toon shading, outlines), if wanted
+- The land is a [threejs-biomes](https://www.npmjs.com/package/threejs-biomes) world of one biome, with threejs-water's sea and rivers. A city adds three.js's `CityGenerator`.
+- The plants are the biome's own, grown by threejs-trees and spread by threejs-scatter. They keep off the cast, the paths it walks and the camera's view.
 
-## Part 2: Atmosphere
+## Light and sky
 
-### Fog · `scene.fog.*`
-- [x] `density` (haze), `ground` mist (height fog)
+| Question                          | Answers                        | Shows                                                   |
+| --------------------------------- | ------------------------------ | ------------------------------------------------------- |
+| `lighting.sky`                    | Light, sunset or sunrise, dark | The sun or moon, exposure and colour                    |
+| `lighting.direction`              | Front, side, back, top         | Where the main light comes from, relative to the camera |
+| `lighting.spotlight`              | Yes/no                         | A spotlight on the main subject, the rest dimmer        |
+| `look.glow`                       | A score                        | Bloom round bright things                               |
+| `sky.clouds`                      | A score                        | Cloud cover; an overcast sky also dims the light        |
+| `sky.stars`, `sky.shooting_stars` | Yes/no each                    | Stars, shooting stars                                   |
 
-### Sky · `scene.sky.*`
-- [x] `clouds` (SkyMesh's cloud layer on a dome: clouds.js)
-- [x] `stars`, `shooting_stars`
-- [ ] Aurora; time of day on a continuous scale
+## Weather
 
-### Precipitation · `scene.precipitation.*`
-- [x] `type` (rain, snow, hail), `amount`, `lightning`
+| Question                                             | Answers         | Shows                                                                  |
+| ---------------------------------------------------- | --------------- | ---------------------------------------------------------------------- |
+| `precipitation.rain`, `.snow`, `.hail`, `.lightning` | Yes/no each     | Each on its own, so several can fall at once                           |
+| `precipitation.amount`                               | A score         | How heavy                                                              |
+| `wind.strength`                                      | A score         | One wind for waves, clouds, rain, particles and plants                 |
+| `fog.density`, `fog.ground`                          | A score; yes/no | Haze, and mist lying low                                               |
+| `particles.*`                                        | Yes/no each     | Fireflies, autumn or green leaves, petals, bubbles, sparkles, confetti |
 
-### Wind · `scene.wind.*`
-- [x] `strength`: sways plants, slants rain, drifts snow and particles, gusts, waves
+## Camera
 
-### Particles · `scene.particles.*`
-- [x] Ambient: fireflies, leaves, petals, bubbles, sparkles, confetti
-- [x] From subjects: `<id>.emit` (smoke, sparks, sparkles, bubbles)
-- [ ] Tuning by eye (Kenney Particle Pack sprites are in place)
+`camera.main` (the main subject) is asked when two or more subjects are cast. The other camera questions are **turned off** (`CAMERA_DIRECTED` in `shared/questions.js`), and the camera keeps a plain medium shot from the front:
 
-## Part 3: Setting
+- `camera.shot`: wide, medium, close, extreme close, low, high, ground
+- `camera.side`: front, left, right, behind, over the shoulder
+- `camera.lens`: wide angle to telephoto
+- `camera.move`: still, follow, push in, pull back, orbit, pan, handheld
 
-### Place · `scene.place.*`
-- [x] `setting` (inferred when the text does not say)
-- [x] `setting` is a kind of place: a threejs-biomes biome (its own climate and plants), a city street or open water
-- [x] Asked when a place on land changes: `water` (none, river, shore), `hills`, `mountains`
+## Not built yet
 
-### Ground · `scene.ground.*`
-- [x] `snow` (snow line), `puddles` (wet plants), `current` (how fast the river flows)
-
-### Scenery models
-- [ ] Slots for things the text names as part of the place, from every plant, rock and catalog model
-- [ ] Distant life (birds crossing the sky)
-
-## Later
-- **Transitions** (another teammate): page-turn or wipe between places, a new scene per paragraph, fade out at "the end".
-- **Sound**: ambient sound for the place and weather.
+- Indoor places
+- Aurora, and time of day on a continuous scale
+- Distant life, such as birds crossing the sky
+- Things the text names as part of the place, placed as scenery
+- Sound for the place and weather

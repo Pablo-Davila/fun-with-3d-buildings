@@ -1,0 +1,29 @@
+.labs-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 22px;
+  padding: 16px 4vw;
+  background: #10161d;
+  border-bottom: 1px solid #303b47;
+  font:
+    13px/1.4 system-ui,
+    sans-serif;
+}
+.labs-nav a {
+  color: #9fadbb;
+  text-decoration: none;
+}
+.labs-nav a:hover {
+  color: #edf1f6;
+}
+.labs-nav a[aria-current='page'] {
+  color: #edf1f6;
+  font-weight: 600;
+}
+.labs-nav nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+  margin-left: auto;
+}

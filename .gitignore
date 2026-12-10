@@ -5,7 +5,6 @@
 
 node_modules/
 dist/
-logs/
 # Hand-downloaded asset packs; npm run assets extracts what the catalog uses
 assets/downloads/
 .DS_Store
@@ -31,9 +30,6 @@ archive/DeepBrush/repos/
 
 # Local Vercel project link (vercel CLI)
 .vercel
-
-# Local screen recordings (delivered separately, not repository source)
-output/story-demo/
 
 # Editor local history (holds copies of .env)
 .history/

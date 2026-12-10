@@ -1,29 +1,59 @@
-// Writes docs/ASSETS.md from the catalog, nested by category, with each asset's
-// controls, source credit and size. Run by `npm run assets`; rerun with `npm run docs`.
+// Writes docs/ASSETS.md from the catalog and the assets' credits. Run by `npm run assets`, or alone with `npm
+// run docs`.
 import { readFile, stat, writeFile } from 'node:fs/promises';
-import { settings, subjects, scenery, CATEGORIES, HUMANOID_ACTIONS, UI_MODELS, modelFiles } from '../shared/catalog/index.js';
+import {
+  settings,
+  subjects,
+  scenery,
+  CATEGORIES,
+  HUMANOID_ACTIONS,
+  UI_MODELS,
+  modelFiles,
+} from '../shared/catalog/index.js';
 
 const root = new URL('../', import.meta.url);
 const credits = JSON.parse(await readFile(new URL('assets/credits.json', root), 'utf8'));
-const megabytes = async path => (await stat(new URL('assets/' + path, root)).then(s => s.size, () => 0)) / 1e6;
-const short = text => text.replace(/\s*\(https?:[^)]*\)/g, '').replace(/\s+/g, ' ').slice(0, 90);
+const megabytes = async path =>
+  (await stat(new URL('assets/' + path, root)).then(
+    s => s.size,
+    () => 0,
+  )) / 1e6;
+const short = text =>
+  text
+    .replace(/\s*\(https?:[^)]*\)/g, '')
+    .replace(/\s+/g, ' ')
+    .slice(0, 90);
 
 // What an asset can do, in a few words.
 function abilities(s) {
   // Clip names without their armature prefix ("AnimalArmature|Gallop" → Gallop) or a
   // word every clip shares ("TRex_Walk" → Walk).
-  let clips = Object.entries(s.clips ?? {}).filter(([, c]) => !c.library).map(([name]) => name.split('|').pop());
+  let clips = Object.entries(s.clips ?? {})
+    .filter(([, c]) => !c.library)
+    .map(([name]) => name.split('|').pop());
   const shared = clips.length > 1 && clips[0].split('_')[0] + '_';
   if (shared && clips.every(c => c.startsWith(shared))) clips = clips.map(c => c.slice(shared.length));
-  return [
-    s.actions && `all ${Object.keys(HUMANOID_ACTIONS).length} humanoid actions`,
-    clips.length && clips.join(' '),
-    s.travel === 'line' && 'travels', s.travel === 'circle' && 'circles',
-    s.gestures && 'gestures', s.emotions && 'facial expressions', s.reacts && 'reacts to messages',
-    s.forms && 'forms: ' + Object.keys(s.forms).join('/'), s.colors && 'any colour', s.variants && 'colour schemes',
-    s.toggle && 'opens', s.spin && 'spins', s.rock && 'rocks', s.bob && 'floats', s.wheels && 'wheels roll',
-    s.clock && 'shows the real time', s.sway && 'sways in wind', s.flames && 'flickering flames', s.swim && 'swims', s.patch && 'scattered patches',
-  ].filter(Boolean).join('; ') || 'static';
+  return (
+    [
+      s.actions && `all ${Object.keys(HUMANOID_ACTIONS).length} humanoid actions`,
+      clips.length && clips.join(' '),
+      s.travel === 'line' && 'travels',
+      s.travel === 'circle' && 'circles',
+      s.forms && 'forms: ' + Object.keys(s.forms).join('/'),
+      s.colors && 'any colour',
+      s.toggle && 'opens',
+      s.spin && 'spins',
+      s.rock && 'rocks',
+      s.bob && 'floats',
+      s.wheels && 'wheels roll',
+      s.clock && 'shows the real time',
+      s.sway && 'sways in wind',
+      s.flames && 'flickering flames',
+      s.patch && 'scattered patches',
+    ]
+      .filter(Boolean)
+      .join('; ') || 'static'
+  );
 }
 
 const lines = [
@@ -33,25 +63,50 @@ const lines = [
   '',
 ];
 const total = (await Promise.all(modelFiles.map(f => megabytes('models/' + f.file)))).reduce((a, b) => a + b, 0);
-lines.push(`**${subjects.length} subjects** in ${Object.keys(CATEGORIES).length} categories, **${settings.length} settings**, and a ${Object.keys(HUMANOID_ACTIONS).length}-action humanoid animation library (${total.toFixed(0)} MB of models).`, '');
+lines.push(
+  `**${subjects.length} subjects** in ${Object.keys(CATEGORIES).length} categories, **${settings.length} settings**, and a ${Object.keys(HUMANOID_ACTIONS).length}-action humanoid animation library (${total.toFixed(0)} MB of models).`,
+  '',
+);
 
 // Category tree: headings nest by path ("objects/furniture/seating" → ## objects, ### furniture, #### seating).
 let previous = [];
 for (const category of Object.keys(CATEGORIES)) {
   const parts = category.split('/');
-  parts.forEach((part, depth) => { if (previous[depth] !== part) { lines.push(`${'#'.repeat(depth + 2)} ${part}`, ''); previous = parts.slice(0, depth + 1); } });
+  parts.forEach((part, depth) => {
+    if (previous[depth] !== part) {
+      lines.push(`${'#'.repeat(depth + 2)} ${part}`, '');
+      previous = parts.slice(0, depth + 1);
+    }
+  });
   previous = parts;
-  lines.push(`Generic word: "${CATEGORIES[category]}".`, '', '| id | what | can do | source | MB |', '|---|---|---|---|---|');
+  lines.push(
+    `Generic word: "${CATEGORIES[category]}".`,
+    '',
+    '| id | what | can do | source | MB |',
+    '|---|---|---|---|---|',
+  );
   for (const s of subjects.filter(s => s.category === category)) {
     const files = s.forms ? Object.values(s.forms).map(f => f.file) : [s.file];
     const mb = (await Promise.all(files.map(f => megabytes('models/' + f)))).reduce((a, b) => a + b, 0);
-    lines.push(`| \`${s.id}\` | ${s.label} | ${abilities(s)} | ${short(credits['models/' + files[0]]?.credit ?? '')} | ${mb.toFixed(1)} |`);
+    lines.push(
+      `| \`${s.id}\` | ${s.label} | ${abilities(s)} | ${short(credits['models/' + files[0]]?.credit ?? '')} | ${mb.toFixed(1)} |`,
+    );
   }
   lines.push('');
 }
 
-lines.push('## humanoid action library', '', 'Every character with `actions: \'humanoid\'` can do these, retargeted onto its own skeleton (Quaternius Universal Animation Library, CC0; samba from Mixamo):', '');
-lines.push(Object.entries(HUMANOID_ACTIONS).map(([key, a]) => `\`${key}\` ${a.describe}`).join(' · '), '');
+lines.push(
+  '## humanoid action library',
+  '',
+  "Every character with `actions: 'humanoid'` can do these, retargeted onto its own skeleton (Quaternius Universal Animation Library, CC0; samba from Mixamo):",
+  '',
+);
+lines.push(
+  Object.entries(HUMANOID_ACTIONS)
+    .map(([key, a]) => `\`${key}\` ${a.describe}`)
+    .join(' · '),
+  '',
+);
 
 lines.push('## settings', '');
 for (const group of [...new Set(settings.map(s => s.category))]) {
@@ -60,30 +115,51 @@ for (const group of [...new Set(settings.map(s => s.category))]) {
   lines.push('');
 }
 
-lines.push('## interface', '', 'Shown by the app itself, never offered to Jev.', '', '| file | what | source | MB |', '|---|---|---|---|');
+lines.push(
+  '## interface',
+  '',
+  'Shown by the app itself, never offered to Jev.',
+  '',
+  '| file | what | source | MB |',
+  '|---|---|---|---|',
+);
 for (const m of Object.values(UI_MODELS))
-  lines.push(`| \`${m.file}\` | ${m.label} | ${short(credits['models/' + m.file]?.credit ?? '')} | ${(await megabytes('models/' + m.file)).toFixed(2)} |`);
+  lines.push(
+    `| \`${m.file}\` | ${m.label} | ${short(credits['models/' + m.file]?.credit ?? '')} | ${(await megabytes('models/' + m.file)).toFixed(2)} |`,
+  );
 lines.push('');
 
-lines.push('## scenery', '', 'Models scene answers show around the subjects (falling leaves and petals); Jev never casts them.', '', '| id | what | source | MB |', '|---|---|---|---|');
+lines.push(
+  '## scenery',
+  '',
+  'Models scene answers show around the subjects (falling leaves and petals); Jev never casts them.',
+  '',
+  '| id | what | source | MB |',
+  '|---|---|---|---|',
+);
 for (const s of Object.values(scenery))
-  lines.push(`| \`${s.id}\` | ${s.label} | ${short(credits['models/' + s.file]?.credit ?? '')} | ${(await megabytes('models/' + s.file)).toFixed(1)} |`);
+  lines.push(
+    `| \`${s.id}\` | ${s.label} | ${short(credits['models/' + s.file]?.credit ?? '')} | ${(await megabytes('models/' + s.file)).toFixed(1)} |`,
+  );
 lines.push('');
 
-lines.push('## generated effects and software', '',
-  '- **Effects** (`client/scene/effects.js`): wind sway and fish-swim vertex shaders, light presets.',
-  '- **Start screen** (`client/scene/intro.js`): the book\'s rising sparkles and the animated night sky behind it are shaders.',
-  '- **Page turn** (`client/scene/book.js`): the book pages turn in is built in code (cover, page blocks, leaves bent in their shader).',
-  '- **Pencil drawing** (`client/scene/pencil.js`): a TSL port of Maya Nedeljković Batić\'s [pencil-lines](https://github.com/mayacoda/pencil-lines) (MIT).',
-  '- **Model gallery** (`client/scene/gallery.js`): thumbnails and the preview are rendered live from the catalog models; nothing is pre-rendered.',
+lines.push(
+  '## generated effects and software',
+  '',
+  '- **Effects** (`client/stage/effects.js`): wind sway and flame vertex shaders, light presets.',
+  "- **Start screen** (`client/book/intro.js`): the book's rising sparkles and the animated night sky behind it are shaders.",
+  '- **Page turn** (`client/book/book.js`): the book pages turn in is built in code (cover, page blocks, leaves bent in their shader).',
+  "- **Pencil drawing** (`client/stage/pencil.js`): a TSL port of Maya Nedeljković Batić's [pencil-lines](https://github.com/mayacoda/pencil-lines) (MIT).",
+  '- **Model gallery** (`client/app/gallery.js`): thumbnails and the preview are rendered live from the catalog models; nothing is pre-rendered.',
   '- **three.js 0.187** (MIT): WebGPU rendering (WebGL 2 fallback) and TSL shaders, glTF/Draco/Meshopt loaders, CityGenerator (city streets), OrbitControls, render pipeline effects (bloom).',
   '- **@pmndrs/sky 0.6** (MIT): the sky outdoors (sun, haze, time of day), its sunlight and moonlight, stars and fog.',
   '- **three.quarks 0.18** (MIT): particle systems, WebGPU build (rain, snow, hail, fireflies, leaves, smoke, sparks, shooting stars).',
   '- **threejs-biomes 0.1** and **threejs-water 0.1** (Apache-2.0): the land outdoors, one streamed world with its climate, relief, snow and ground, and its sea and rivers.',
   '- **threejs-trees 0.1** and **threejs-scatter 0.1** (Apache-2.0): every plant on the land, trees and low plants, generated species streamed round the camera (trees with octahedral impostors far off), set up as the threejs-worldgen scatter demo.',
-  '- **@pixiv/three-vrm 3.6** (MIT): VRM characters (expressions, spring bones); retargeting follows its humanoid animation example.',
-  '- **TypeSafe Jev** (`jev-latest`, paid API): answers every question; the key stays in the server\'s `.env`.',
-  '- **Dev only:** glTF-Transform, meshoptimizer, draco3dgltf and sharp (MIT/Apache-2.0) build `assets/`.', '');
+  "- **TypeSafe Jev** (`jev-latest`, paid API): answers every question; the key stays in the server's `.env`.",
+  '- **Dev only:** glTF-Transform, meshoptimizer, draco3dgltf and sharp (MIT/Apache-2.0) build `assets/`.',
+  '',
+);
 
 await writeFile(new URL('docs/ASSETS.md', root), lines.join('\n'));
 console.log('docs/ASSETS.md written');

@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Chopping interaction comparison</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./contact.css" />
+    <link rel="stylesheet" href="./nav.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "/vendor/three/build/three.webgpu.js",
+          "three/webgpu": "/vendor/three/build/three.webgpu.js",
+          "three/tsl": "/vendor/three/build/three.tsl.js",
+          "three/addons/": "/vendor/three/examples/jsm/",
+          "three.quarks": "/vendor/quarks/three.quarks.esm.js",
+          "three.quarks/webgpu": "/vendor/quarks/three.quarks.webgpu.esm.js",
+          "quarks.core": "/vendor/quarks.core/quarks.core.esm.js",
+          "threejs-heightfield": "/vendor/threejs-heightfield/index.js",
+          "threejs-trees": "/vendor/threejs-trees/index.js",
+          "threejs-scatter": "/vendor/threejs-scatter/index.js",
+          "threejs-biomes": "/vendor/threejs-biomes/index.js",
+          "threejs-water": "/vendor/threejs-water/index.js",
+          "@pmndrs/sky": "/vendor/pmndrs-sky/index.mjs"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <main>
+      <h1>Where should the character stand?</h1>
+      <p class="intro">The same character, tree, axe and chopping animation. Three ways to place them.</p>
+      <label class="controls"
+        >Test situation
+        <select id="scenario" aria-label="Test situation"></select
+      ></label>
+      <div class="controls">
+        <button id="play" disabled>Pause</button>
+        <button id="strike" disabled>Show strike frame</button>
+        <label class="timeline"
+          >Animation
+          <input id="time" type="range" min="0" max="1" step=".001" value="0" aria-label="Animation position"
+        /></label>
+        <label><input id="markers" type="checkbox" checked /> Contact markers</label>
+      </div>
+      <div class="labels">
+        <section>
+          <span>01</span>
+          <h2>Default spacing</h2>
+          <p>Objects arranged side by side.</p>
+        </section>
+        <section>
+          <span>02</span>
+          <h2>Manual work point</h2>
+          <p>A standing point marked once for this oak.</p>
+        </section>
+        <section>
+          <span>03</span>
+          <h2>Geometry + animation fit</h2>
+          <p>Fit the axe's swing to the actual trunk surface.</p>
+        </section>
+      </div>
+      <div class="viewport">
+        <canvas id="comparison" aria-label="Three synchronized views of the farmer chopping beside the oak"></canvas>
+        <p id="status" role="status">Loading the four existing assets…</p>
+      </div>
+      <div id="metrics" class="labels"></div>
+      <div class="parameters">
+        <label
+          >Farmer size <input id="actor-scale" type="range" min=".75" max="1.25" step=".05" value="1" /><output
+            id="actor-value"
+            >1.00×</output
+          ></label
+        >
+        <label
+          >Tree size <input id="tree-scale" type="range" min=".75" max="1.25" step=".05" value="1" /><output
+            id="tree-value"
+            >1.00×</output
+          ></label
+        >
+        <label
+          >Tree rotation <input id="tree-yaw" type="range" min="-90" max="90" step="15" value="0" /><output
+            id="yaw-value"
+            >0°</output
+          ></label
+        >
+        <button id="reset">Reset</button>
+      </div>
+      <p class="legend">
+        <i class="target"></i> trunk contact point <i class="tip"></i> axe edge · Drag to orbit all three views; scroll
+        to zoom.
+      </p>
+      <details class="note">
+        <summary>How does geometry + animation fitting work?</summary>
+        <p>
+          Attach the existing axe to the hand and sample the retargeted chopping clip at 120 times. Keep tip positions
+          moving downward, above 25% and below 90% of character height, and at least 10 cm forward. Choose the sample
+          with greatest forward reach. This is a motion heuristic, not visual impact recognition or a labelled impact
+          frame.
+        </p>
+        <p>
+          Estimate the lower trunk from a horizontal mesh cross-section, excluding foliage by material name. Raycast the
+          actual wood at the selected swing height. Turn and translate the character so its axe tip meets that surface.
+          Try eight standing directions to avoid blocked stances. The body pose and motion stay fixed.
+        </p>
+        <p>
+          Zero strike gap follows from the fit itself. Independent impact annotations, off-hand grip, whole-tool
+          collision, approach paths and visual review are still needed to assess a complete interaction.
+        </p>
+      </details>
+      <p class="note">
+        Pass requires ≤5 cm strike gap, ≤3 cm cycle tip-penetration proxy, and a clear stance. Window error at ±40 ms is
+        descriptive: the axe should withdraw from contact. Zero fitted gap is expected by construction. The manual oak
+        point is reused unchanged for other assets. Foliage is excluded by material names; body clearance and
+        lower-trunk penetration use proxies. Walking paths, hand grip and full blade collision are not measured. These
+        are development stress tests, not a held-out benchmark. No model API calls are used.
+      </p>
+    </main>
+    <script type="module" src="./contact.js"></script>
+    <script type="module" src="./nav.js"></script>
+  </body>
+</html>

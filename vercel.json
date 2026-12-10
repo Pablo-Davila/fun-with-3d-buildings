@@ -6,11 +6,11 @@
   "outputDirectory": "dist",
   "functions": {
     "api/scene.js": { "maxDuration": 60 },
-    "api/beats.js": { "maxDuration": 30 },
     "api/expand.js": { "maxDuration": 60 },
     "api/transcribe.js": { "maxDuration": 60 }
   },
   "rewrites": [
+    { "source": "/labs", "destination": "/labs/index.html" },
     { "source": "/credits", "destination": "/assets/CREDITS.md" }
   ],
   "headers": [

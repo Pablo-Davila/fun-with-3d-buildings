@@ -1,17 +1,20 @@
-// Sits every humanoid that can act on every seat in the catalog, offline, with the
-// same fitter the storybook uses, and reports the seat gap and foot/ground error.
+// Sits every humanoid on every seat, offline, with the storybook's own fitter, and reports the seat gap and
+// foot error. Writes docs/SIT_MATRIX.json and docs/SIT_MATRIX.md, and prints what changed since the last run.
 // Usage: npm run sit:matrix
-// Writes docs/SIT_MATRIX.json and docs/SIT_MATRIX.md, and prints the cells that
-// changed since the last saved run, so an asset change shows what it fixed or broke.
 import { readFile, writeFile } from 'node:fs/promises';
 import * as THREE from 'three';
 import { subjects, byId, HUMANOID_ACTIONS, HUMANOID_SOURCES, CONTACT_RIGS } from '../shared/catalog/index.js';
 import { profileFiles } from '../shared/interaction-profiles.js';
-import { createProfileRig, fitProfile } from '../client/scene/profile-fit.js';
+import { createProfileRig, fitProfile } from '../client/interaction/profile-fit.js';
 import { loadModel } from '../test/helpers/load-model.js';
 
-const JSON_FILE = new URL('../docs/SIT_MATRIX.json', import.meta.url), MD_FILE = new URL('../docs/SIT_MATRIX.md', import.meta.url);
-const cache = new Map(), get = file => { if (!cache.has(file)) cache.set(file, loadModel(file)); return cache.get(file); };
+const JSON_FILE = new URL('../docs/SIT_MATRIX.json', import.meta.url),
+  MD_FILE = new URL('../docs/SIT_MATRIX.md', import.meta.url);
+const cache = new Map(),
+  get = file => {
+    if (!cache.has(file)) cache.set(file, loadModel(file));
+    return cache.get(file);
+  };
 const actors = subjects.filter(s => s.actions === 'humanoid' && CONTACT_RIGS.includes(s.rig)).map(s => s.id);
 const seats = subjects.filter(s => s.category === 'objects/furniture/seating').map(s => s.id);
 
@@ -21,73 +24,139 @@ function feet(rig) {
   const offset = rig.person.size.y * (rig.scenario.actorScale ?? 1) * rig.profile.soleOffsetRatio;
   let worst = 0;
   for (let n = 0; n < 120; n++) {
-    rig.pose(rig.duration * n / 120);
+    rig.pose((rig.duration * n) / 120);
     for (const k of ['leftFoot', 'rightFoot']) {
-      const foot = rig.bone(k).getWorldPosition(new THREE.Vector3()), y = rig.footTarget ? foot.y - rig.footTarget(foot).y : foot.y - offset;
+      const foot = rig.bone(k).getWorldPosition(new THREE.Vector3()),
+        y = rig.footTarget ? foot.y - rig.footTarget(foot).y : foot.y - offset;
       if (Math.abs(y) > Math.abs(worst)) worst = y;
     }
   }
   return worst;
 }
 
-// Where the backrest is, seen from the seated character: the mean of the seat's
-// vertices well above the seat, along the way the character faces. Negative is
-// behind them (right); positive is in front (they sit facing the backrest).
-// null for a seat with nothing above it (stool, ottoman).
+// Where the backrest is, along the way the sitter faces: negative is behind them (right), positive in front
+// (wrong), null for a seat without one.
 function backrest(rig) {
-  const seatY = rig.contactPoint.y, forward = new THREE.Vector3(0, 0, 1).applyQuaternion(rig.actor.pivot.getWorldQuaternion(new THREE.Quaternion()));
-  const sum = new THREE.Vector3(), v = new THREE.Vector3();
+  const seatY = rig.contactPoint.y,
+    forward = new THREE.Vector3(0, 0, 1).applyQuaternion(rig.actor.pivot.getWorldQuaternion(new THREE.Quaternion()));
+  const sum = new THREE.Vector3(),
+    v = new THREE.Vector3();
   let n = 0;
   rig.target.updateWorldMatrix(true, true);
   rig.target.traverse(mesh => {
     if (!mesh.isMesh) return;
     for (let i = 0; i < mesh.geometry.attributes.position.count; i++) {
       mesh.getVertexPosition(i, v).applyMatrix4(mesh.matrixWorld);
-      if (v.y > seatY + .15) { sum.add(v); n++; }
+      if (v.y > seatY + 0.15) {
+        sum.add(v);
+        n++;
+      }
     }
   });
   return n ? +sum.divideScalar(n).sub(rig.contactPoint).setY(0).dot(forward).toFixed(3) : null;
 }
 
 const cells = {};
-for (const actorId of actors) for (const targetId of seats) {
-  const c = { action: 'sit', profile: 'support', actorId, targetId };
-  let rig;
-  try {
-    const assets = Object.fromEntries(await Promise.all(Object.entries(profileFiles(c, byId, HUMANOID_ACTIONS, HUMANOID_SOURCES)).map(async ([key, file]) => [key, await get(file)])));
-    rig = createProfileRig(assets, c);
-    const result = fitProfile(rig, 'fit'), backM = backrest(rig), backwards = backM != null && backM > .03;
-    cells[actorId + '|' + targetId] = { status: backwards ? 'fail' : result.status, gapM: +result.gapM.toFixed(3), feetM: +feet(rig).toFixed(3), seatM: +rig.contactPoint.y.toFixed(3), backM, ...(result.reason && { reason: result.reason }), ...(backwards && { backwards }) };
-  } catch (error) {
-    cells[actorId + '|' + targetId] = { status: 'error', error: error.message };
-  } finally { rig?.dispose(); }
-}
+for (const actorId of actors)
+  for (const targetId of seats) {
+    const c = { action: 'sit', profile: 'support', actorId, targetId };
+    let rig;
+    try {
+      const assets = Object.fromEntries(
+        await Promise.all(
+          Object.entries(profileFiles(c, byId, HUMANOID_ACTIONS, HUMANOID_SOURCES)).map(async ([key, file]) => [
+            key,
+            await get(file),
+          ]),
+        ),
+      );
+      rig = createProfileRig(assets, c);
+      const result = fitProfile(rig, 'fit'),
+        backM = backrest(rig),
+        backwards = backM != null && backM > 0.03;
+      cells[actorId + '|' + targetId] = {
+        status: backwards ? 'fail' : result.status,
+        gapM: +result.gapM.toFixed(3),
+        feetM: +feet(rig).toFixed(3),
+        seatM: +rig.contactPoint.y.toFixed(3),
+        backM,
+        ...(result.reason && { reason: result.reason }),
+        ...(backwards && { backwards }),
+      };
+    } catch (error) {
+      cells[actorId + '|' + targetId] = { status: 'error', error: error.message };
+    } finally {
+      rig?.dispose();
+    }
+  }
 
-const mark = cell => cell.status === 'error' ? 'error' : (cell.status === 'pass' ? '✓' : '✗') + ' ' + (cell.feetM > 0 ? '↑' : '↓') + Math.round(Math.abs(cell.feetM) * 100) + (cell.backwards ? ' ⟲' : '') + (cell.reason === 'leg_pose' ? ' ⊥' : cell.reason === 'leg_rig' ? ' ⌁' : '');
-const seatHeights = Object.fromEntries(seats.map(s => [s, Object.values(cells).find((c, i) => Object.keys(cells)[i].endsWith('|' + s) && c.seatM != null)?.seatM]));
+const mark = cell =>
+  cell.status === 'error'
+    ? 'error'
+    : (cell.status === 'pass' ? '✓' : '✗') +
+      ' ' +
+      (cell.feetM > 0 ? '↑' : '↓') +
+      Math.round(Math.abs(cell.feetM) * 100) +
+      (cell.backwards ? ' ⟲' : '') +
+      (cell.reason === 'leg_pose' ? ' ⊥' : cell.reason === 'leg_rig' ? ' ⌁' : '');
+const seatHeights = Object.fromEntries(
+  seats.map(s => [
+    s,
+    Object.values(cells).find((c, i) => Object.keys(cells)[i].endsWith('|' + s) && c.seatM != null)?.seatM,
+  ]),
+);
 const passes = Object.values(cells).filter(c => c.status === 'pass').length;
 const lines = [
-  '# Sit matrix', '',
+  '# Sit matrix',
+  '',
   'Generated by `npm run sit:matrix`. Every sitting character on every seat, at normal size, fitted the way the storybook fits it.',
-  '✓ passes the support profile; ✗ fails. ↑n: feet float n cm above where they rest (the floor, or a footrest the seat declares); ↓n: they sink n cm into it (limit 8 cm). ⟲: the character faces the backrest (the seat model faces the wrong way; record its `yaw`), which fails too. ⊥: the thighs hang down instead of running forward (a broken sitting pose for that character), which fails too. ⌁: the feet of that character hang off the root instead of its shins, so its legs cannot be fitted or checked; it fails until the rig is fixed. The row under the header is the seat height in metres.', '',
-  `**${passes} / ${Object.keys(cells).length} pass.**`, '',
+  '✓ passes the support profile; ✗ fails. ↑n: feet float n cm above where they rest (the floor, or a footrest the seat declares); ↓n: they sink n cm into it (limit 8 cm). ⟲: the character faces the backrest (the seat model faces the wrong way; record its `yaw`), which fails too. ⊥: the thighs hang down instead of running forward (a broken sitting pose for that character), which fails too. ⌁: the feet of that character hang off the root instead of its shins, so its legs cannot be fitted or checked; it fails until the rig is fixed. The row under the header is the seat height in metres.',
+  '',
+  `**${passes} / ${Object.keys(cells).length} pass.**`,
+  '',
   '| character | ' + seats.join(' | ') + ' | passes |',
   '|---|' + seats.map(() => '---').join('|') + '|---|',
   '| *seat height* | ' + seats.map(s => seatHeights[s] ?? '—').join(' | ') + ' | |',
-  ...actors.map(a => `| ${a} | ` + seats.map(s => mark(cells[a + '|' + s])).join(' | ') + ` | ${seats.filter(s => cells[a + '|' + s].status === 'pass').length}/${seats.length} |`),
-  '| **passes** | ' + seats.map(s => `${actors.filter(a => cells[a + '|' + s].status === 'pass').length}/${actors.length}`).join(' | ') + ' | |', '',
-  ...[...new Set(Object.entries(cells).filter(([, c]) => c.status === 'error').map(([k, c]) => `- error on ${k.split('|')[1]}: ${c.error}`))], '',
+  ...actors.map(
+    a =>
+      `| ${a} | ` +
+      seats.map(s => mark(cells[a + '|' + s])).join(' | ') +
+      ` | ${seats.filter(s => cells[a + '|' + s].status === 'pass').length}/${seats.length} |`,
+  ),
+  '| **passes** | ' +
+    seats.map(s => `${actors.filter(a => cells[a + '|' + s].status === 'pass').length}/${actors.length}`).join(' | ') +
+    ' | |',
+  '',
+  ...[
+    ...new Set(
+      Object.entries(cells)
+        .filter(([, c]) => c.status === 'error')
+        .map(([k, c]) => `- error on ${k.split('|')[1]}: ${c.error}`),
+    ),
+  ],
+  '',
 ];
 
 let previous = null;
-try { previous = JSON.parse(await readFile(JSON_FILE, 'utf8')).cells; } catch {}
+try {
+  previous = JSON.parse(await readFile(JSON_FILE, 'utf8')).cells;
+} catch {
+  /* no earlier run */
+}
 await writeFile(JSON_FILE, JSON.stringify({ actors, seats, cells }, null, 2) + '\n');
 await writeFile(MD_FILE, lines.join('\n'));
 
 console.log(lines.slice(4).join('\n'));
 if (previous) {
   const changes = Object.keys(cells).filter(k => previous[k]?.status !== cells[k].status);
-  console.log(changes.length ? `Changed since the last run (${changes.length}):` : 'No cell changed pass/fail since the last run.');
-  for (const k of changes) console.log(`  ${k.replace('|', ' on ')}: ${previous[k]?.status ?? 'new'} → ${cells[k].status} (${mark(cells[k])})`);
+  console.log(
+    changes.length
+      ? `Changed since the last run (${changes.length}):`
+      : 'No cell changed pass/fail since the last run.',
+  );
+  for (const k of changes)
+    console.log(
+      `  ${k.replace('|', ' on ')}: ${previous[k]?.status ?? 'new'} → ${cells[k].status} (${mark(cells[k])})`,
+    );
 }
 console.log('Wrote docs/SIT_MATRIX.md and docs/SIT_MATRIX.json.');

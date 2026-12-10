@@ -2,27 +2,31 @@
   "name": "jev-and-3d",
   "version": "1.0.0",
   "scripts": {
-    "test": "node --test test/*.test.js",
+    "test": "node --test test/*.test.js labs/test/*.test.js",
+    "lint": "eslint .",
+    "format": "prettier --write .",
     "build": "node scripts/build.js",
     "start": "node --watch server/index.js",
     "assets": "node scripts/fetch-assets.js && node scripts/leaf-atlases.js && node scripts/asset-docs.js",
     "atlases": "node scripts/leaf-atlases.js",
     "probe": "node scripts/probe.js",
     "docs": "node scripts/asset-docs.js",
-    "dev": "node --watch server/index.js",
-    "contact:probe": "node scripts/contact-probe.js",
-    "interactions:audit": "node scripts/interaction-audit.js",
-    "interactions:evaluate": "node scripts/interaction-evaluate.js",
-    "profiles:probe": "node scripts/profile-probe.js",
     "sit:matrix": "node scripts/sit-matrix.js",
-    "scenes:evaluate": "node scripts/scene-evaluate.js"
+    "lab:contact": "node labs/scripts/contact-probe.js",
+    "lab:audit": "node labs/scripts/interaction-audit.js",
+    "lab:interactions": "node labs/scripts/interaction-evaluate.js",
+    "lab:profiles": "node labs/scripts/profile-probe.js",
+    "lab:scenes": "node labs/scripts/scene-evaluate.js"
   },
   "author": "",
   "license": "ISC",
   "type": "module",
   "dependencies": {
-    "@pixiv/three-vrm": "3.6.0",
+    "@langfuse/otel": "^6.2.0",
+    "@langfuse/tracing": "^6.2.0",
+    "@opentelemetry/sdk-trace-node": "^2.12.1",
     "@pmndrs/sky": "^0.6.0",
+    "@vercel/functions": "^3.12.2",
     "three": "0.187.0",
     "three.quarks": "0.18.0",
     "threejs-biomes": "^0.1.0",
@@ -31,11 +35,15 @@
     "threejs-water": "^0.1.0"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@gltf-transform/core": "^4.5.1",
     "@gltf-transform/extensions": "^4.5.1",
     "@gltf-transform/functions": "^4.5.1",
     "draco3dgltf": "^1.5.9",
+    "eslint": "^10.16.0",
+    "globals": "^17.15.0",
     "meshoptimizer": "^1.3.0",
+    "prettier": "^3.10.2",
     "sharp": "^0.35.6"
   }
 }

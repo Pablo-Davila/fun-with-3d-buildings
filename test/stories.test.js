@@ -1,8 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { storybookFile, storybookFileName, parseStorybook, mergeStories, FORMAT } from '../client/scene/stories.js';
+import { storybookFile, storybookFileName, parseStorybook, mergeStories, FORMAT } from '../client/app/stories.js';
 
-const story = (id, ...texts) => ({ id, created: 1, updated: 2, pages: texts.map(text => ({ text, plan: { setting: 'forest' } })) });
+const story = (id, ...texts) => ({
+  id,
+  created: 1,
+  updated: 2,
+  pages: texts.map(text => ({ text, plan: { setting: 'forest' } })),
+});
 
 test('an exported storybook keeps the prompts and leaves out scene decisions', () => {
   const stories = [story('a1', 'Once upon a time.', 'The end.'), story('b2', 'A fox runs.')];
@@ -38,12 +43,14 @@ test('files that are not storybooks are refused with a readable reason', () => {
   assert.throws(() => parseStorybook(JSON.stringify([{ pages: [{ text: 5 }] }])), /page 1 of story 1 has no text/);
 });
 
-test('unreadable stories are skipped, and an old file\'s scene decisions are left out', () => {
-  const { stories, skipped } = parseStorybook(JSON.stringify([
-    { id: '../evil', pages: [{ text: 'Ok.', extra: 1, plan: { setting: 'forest' }, work: { status: 'ready' } }] },
-    { pages: [] },
-    { pages: [{ text: 'Bad plan.', plan: 'x', beats: [{ text: 'Bad plan.', plan: { setting: 'forest' } }] }] },
-  ]));
+test("unreadable stories are skipped, and an old file's scene decisions are left out", () => {
+  const { stories, skipped } = parseStorybook(
+    JSON.stringify([
+      { id: '../evil', pages: [{ text: 'Ok.', extra: 1, plan: { setting: 'forest' }, work: { status: 'ready' } }] },
+      { pages: [] },
+      { pages: [{ text: 'Bad plan.', plan: 'x', beats: [{ text: 'Bad plan.', plan: { setting: 'forest' } }] }] },
+    ]),
+  );
   assert.equal(stories.length, 2);
   assert.deepEqual(stories[0].pages, [{ text: 'Ok.', plan: null }]);
   assert.equal(stories[0].id, null);
@@ -54,7 +61,11 @@ test('unreadable stories are skipped, and an old file\'s scene decisions are lef
 
 test('importing never overwrites a story and skips ones already saved', () => {
   const saved = [story('a', 'Mine.')];
-  const { stories, added, unchanged } = mergeStories(saved, [story('a', 'Mine.'), story('a', 'Theirs.'), story(null, 'New.')]);
+  const { stories, added, unchanged } = mergeStories(saved, [
+    story('a', 'Mine.'),
+    story('a', 'Theirs.'),
+    story(null, 'New.'),
+  ]);
   assert.equal(unchanged, 1);
   assert.equal(added.length, 2);
   assert.equal(stories.length, 3);
@@ -70,8 +81,12 @@ test('file names come from the first page of a single story', () => {
   assert.equal(storybookFileName([story('a', 'x'), story('b', 'y')], 0), 'storybook-1970-01-01.json');
 });
 
-test('an explicit scene break survives export/import without including rendered plans',()=>{
- const original=story('cut','Another scene.');original.pages[0].sceneBreak=true;
- const saved=storybookFile([original]),page=parseStorybook(saved).stories[0].pages[0];
- assert.equal(page.sceneBreak,true);assert.equal(page.plan,null);assert.ok(!saved.includes('setting'));
+test('an explicit scene break survives export/import without including rendered plans', () => {
+  const original = story('cut', 'Another scene.');
+  original.pages[0].sceneBreak = true;
+  const saved = storybookFile([original]),
+    page = parseStorybook(saved).stories[0].pages[0];
+  assert.equal(page.sceneBreak, true);
+  assert.equal(page.plan, null);
+  assert.ok(!saved.includes('setting'));
 });

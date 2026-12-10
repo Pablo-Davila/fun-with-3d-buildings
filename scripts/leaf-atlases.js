@@ -1,11 +1,10 @@
-// Draws the plants' leaf atlases with the installed threejs-trees into assets/textures/leaves/
-// (see client/scene/leaf-atlases.js). Run it again after updating threejs-trees; npm test
-// fails while the files differ from what it draws.
+// Draws the leaf atlases into assets/textures/leaves/ (client/world/leaf-atlases.js). Run it again after
+// updating threejs-trees; npm test fails until you do.
 import { mkdir, writeFile } from 'node:fs/promises';
 import { gzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { drawLeafAtlas } from 'threejs-trees';
-import { LEAF_SHAPES, atlasUrl, encodeAtlas } from '../client/scene/leaf-atlases.js';
+import { LEAF_SHAPES, atlasUrl, encodeAtlas } from '../client/world/leaf-atlases.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 for (const shape of LEAF_SHAPES) {

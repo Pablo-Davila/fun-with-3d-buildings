@@ -1,47 +1,112 @@
-// Runs the real Jev pipeline on each argument, as an added story page is drawn, and prints the resulting plan and interaction (work).
-// Usage: npm run probe -- "two foxes run through a forest" "a plant"
-// With --story, the arguments are consecutive pages of one story: each is drawn with the earlier ones as context.
-//        npm run probe -- --story "A girl walks her dog on the beach" "At night, she falls asleep"
-// Each argument is drawn as an added page is: Jev first plans its moments (shared/beats.js),
-// then each moment is drawn in turn.
+// Runs each page through the app's live pipeline and prints what Jev decides:
+// the expansion LLM splits the page into steps, then each step is one scene request.
+//   npm run probe -- "two foxes run through a forest" "a plant"
+//   npm run probe -- --story "A girl walks her dog on the beach" "At night, she falls asleep"
+// With --story, the pages are one story: each is drawn with the earlier ones as context.
 import { readFile } from 'node:fs/promises';
 import { parseEnv } from 'node:util';
+import { expandPage } from '../server/expand-page.js';
 import { decideScene } from '../server/scene-decision.js';
-import { decideBeats } from '../server/beat-decision.js';
 import { interpret, remember } from '../shared/interpret.js';
 import { compileWorkPlan } from '../shared/work-plan.js';
+import { sentences, continueScene, sceneCut } from '../client/app/sentence-loop.js';
+
+const env = await readFile(new URL('../.env', import.meta.url), 'utf8').then(parseEnv, () => ({}));
+Object.assign(process.env, env); // .env overrides the shell, as in server/index.js
+const key = process.env.TYPESAFE_API_KEY;
 
 const EMPTY_PLAN = interpret({});
-
-const key = process.env.TYPESAFE_API_KEY ?? parseEnv(await readFile(new URL('../.env', import.meta.url), 'utf8')).TYPESAFE_API_KEY;
-const top = (weights, n = 2) => Object.entries(weights).sort((a, b) => b[1] - a[1]).slice(0, n).filter(([, w]) => w >= .05).map(([k, w]) => k + ' ' + w.toFixed(2)).join(', ');
 const f = x => x.toFixed(2);
+const top = (weights, n = 2) =>
+  Object.entries(weights)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, n)
+    .filter(([, w]) => w >= 0.05)
+    .map(([k, w]) => `${k} ${f(w)}`)
+    .join(', ');
+const calls = body => body.calls.map(c => `${c.questions}q/${c.tokens}tok/${c.ms}ms`).join(' + ');
+
+function printPlan(plan, answers) {
+  console.log(`  setting ${plan.setting ?? 'none'} · wind ${f(plan.wind)} · unlisted ${f(plan.unlisted)}`);
+  for (const section of [
+    'lighting',
+    'camera',
+    'look',
+    'fog',
+    'sky',
+    'precipitation',
+    'particles',
+    'ground',
+    'build',
+  ].filter(s => plan[s]))
+    console.log(
+      `  ${section}: ` +
+        Object.entries(plan[section])
+          .map(([k, v]) => (typeof v === 'number' ? (v >= 0.05 ? `${k} ${f(v)}` : '') : `${k} ${top(v)}`))
+          .filter(Boolean)
+          .join(' · '),
+    );
+  if (Object.keys(plan.roles ?? {}).length)
+    console.log(
+      `  roles: ${Object.entries(plan.roles)
+        .map(([id, word]) => `${id}=${word}`)
+        .join(' · ')}`,
+    );
+  const work = compileWorkPlan(plan, answers);
+  const intent = work.intent;
+  console.log(
+    `  work: ${work.status}${intent ? ` ${intent.actorId} ${intent.action} ${intent.targetId}${intent.destination ? ' → ' + intent.destination : ''}` : ''}${work.status === 'ready' ? '' : ` (${work.reason})`}`,
+  );
+  for (const s of plan.subjects) {
+    const extras = [
+      s.clips && Object.keys(s.clips).length > 1 && 'motion ' + top(s.clips),
+      s.light && !s.light.none && top(s.light, 1) && 'light ' + top(s.light, 1),
+    ].filter(Boolean);
+    console.log(
+      `  ${s.id}${s.form ? ':' + s.form : ''} p=${f(s.presence)} ×${s.count} scale ${f(s.scale)} pace ${f(s.pace)} travel ${f(s.travel)} ${extras.join(' · ')}`,
+    );
+  }
+}
 
 const asStory = process.argv[2] === '--story';
-const texts = process.argv.slice(asStory ? 3 : 2);
-let previous = remember(EMPTY_PLAN);
-for (const [i, text] of texts.entries()) {
-  if (!asStory) previous = remember(EMPTY_PLAN);
-  const [planned, beats] = await decideBeats({ page: text }, key);
-  if (planned !== 200) { console.log(text, '→', beats.error); continue; }
-  if (beats.beats.length > 1) console.log(`\n"${text}"  ${beats.beats.length} moments (${beats.calls.map(c => `${c.questions}q/${c.tokens}tok/${c.ms}ms`).join('')})`);
-  for (const [m, moment] of beats.beats.entries()) {
-    const several = beats.beats.length > 1;
-    const [status, body] = await decideScene({ page: text, ...(several && { moment, follows: m > 0 }), story: asStory ? texts.slice(0, i) : [], active: [...previous.active], setting: previous.setting, built: previous.build != null, work: true, roles: previous.roles }, key);
-    if (status !== 200) { console.log(text, '→', body.error); continue; }
-    const plan = interpret(body.answers, previous);
-    previous = remember(plan);
-    console.log(`\n${several ? `  moment ${m + 1}: ` : ''}"${several ? moment : text}"  ${body.calls.map(c => `${c.questions}q/${c.tokens}tok/${c.ms}ms`).join(' + ')}`);
-    console.log(`  setting ${plan.setting ?? 'studio'}${body.answers['scene.place.same'] ? ` (same place ${f(body.answers['scene.place.same'].noul)})` : ''} · wind ${f(plan.wind)} · unlisted ${f(plan.unlisted)}`);
-    for (const section of ['lighting', 'camera', 'look', 'fog', 'sky', 'precipitation', 'particles', 'ground', 'build'].filter(section => plan[section]))
-      console.log(`  ${section}: ` + Object.entries(plan[section]).map(([k, v]) => typeof v === 'number' ? (v >= .05 ? `${k} ${f(v)}` : '') : `${k} ${top(v)}`).filter(Boolean).join(' · '));
-    const work = compileWorkPlan(plan, body.answers);
-    if (Object.keys(plan.roles ?? {}).length) console.log(`  roles: ${Object.entries(plan.roles).map(([id, word]) => id + '=' + word).join(' · ')}`);
-    console.log(`  work: ${work.status}${work.intent ? ` ${work.intent.actorId} ${work.intent.action} ${work.intent.targetId}${work.intent.destination ? ' → ' + work.intent.destination : ''}` : ''}${work.status === 'ready' ? '' : ` (${work.reason})`}`);
-    for (const s of plan.subjects) {
-      const extras = [s.clips && Object.keys(s.clips).length > 1 && 'motion ' + top(s.clips), s.gestures && 'gesture ' + top(s.gestures), s.color && 'color ' + top(s.color),
-        s.variant && 'variant ' + s.variant, s.toggle != null && 'toggle ' + f(s.toggle), s.spin != null && 'spin ' + f(s.spin), top(s.light, 1) !== '' && !s.light.none && 'light ' + top(s.light, 1), s.emit && (s.emit.none ?? 1) < .7 && 'emit ' + top(s.emit, 1), s.focus >= .5 && 'focus ' + f(s.focus), s.emotion && 'emotion ' + s.emotion].filter(Boolean);
-      console.log(`  ${s.id}${s.form ? ":" + s.form : ""} p=${f(s.presence)} ×${s.count} side ${f(s.side.value)}@${f(s.side.weight)} depth ${f(s.depth.value)}@${f(s.depth.weight)} scale ${f(s.scale)} yaw ${f(s.facing.yaw)}@${f(s.facing.weight)} pace ${f(s.pace)} travel ${f(s.travel)} ${extras.join(' · ')}`);
+const pages = process.argv.slice(asStory ? 3 : 2);
+let plan = null;
+for (const [i, page] of pages.entries()) {
+  if (!asStory) plan = null;
+  const story = asStory ? pages.slice(0, i) : [];
+  const expansion = await expandPage({ page, story }).catch(error => ({ error }));
+  if (expansion.error) {
+    console.log(`"${page}" → ${expansion.error.message}`);
+    continue;
+  }
+  const steps = sentences(expansion.output);
+  console.log(`\n"${page}" → ${steps.length} step${steps.length === 1 ? '' : 's'} (${expansion.ms} ms)`);
+  for (const [n, step] of steps.entries()) {
+    const previous = remember(plan ?? EMPTY_PLAN);
+    const [status, body] = await decideScene(
+      {
+        page: step,
+        story,
+        active: [...previous.active],
+        setting: previous.setting,
+        built: previous.build != null,
+        work: true,
+        roles: previous.roles ?? {},
+        sequence: true,
+        pageStart: n === 0,
+      },
+      key,
+    );
+    if (status !== 200) {
+      console.log(`  ${step} → ${body.error}`);
+      break;
     }
+    const cut = sceneCut(body.answers);
+    plan = continueScene(plan, interpret(body.answers, cut ? { ...previous, setting: null } : previous), body.answers, {
+      aliases: body.aliases,
+    });
+    plan.roles = body.roles ?? plan.roles;
+    console.log(`\n step ${n + 1}: "${step}"  ${calls(body)}`);
+    printPlan(plan, body.answers);
   }
 }

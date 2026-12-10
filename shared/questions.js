@@ -1,33 +1,36 @@
 /*
- * Builds Jev questions from the catalog. Keys are dotted paths:
- *   scene.<section>.<control>   scenery (sections as in docs/SCENERY.md: place, lighting, camera, fog…)
- *   cast.<category>.<control>   casting: is the page about anything of a catalog category, and which model best shows it
+ * Builds Jev's questions from the catalog, on the server (to ask) and in the browser (to label the readings
+ * panel).
+ *
+ * Keys
+ *   scene.<section>.<control>   scenery (sections as in docs/SCENERY.md)
+ *   cast.<category>.<control>   is the page about anything of a category, and which model shows it best
  *   cast.unlisted               something the catalog has no model for
  *   <subject id>.<control>      one subject's presence and details
- * The same builders run on the server (to ask) and in the browser (to label the readings panel).
  *
- * Request plan (server/scene-decision.js): the scene questions and one question per catalog
- * category are always asked; the models of a category are asked about only when the page
- * may be about something of that kind; a subject's detail questions only while it is on
- * stage or has just been cast, and the place's land questions only when the place changes.
+ * What is asked (server/scene-decision.js)
+ *   always                      the scene questions, and one per category
+ *   a category's models         when the page may be about that kind
+ *   a subject's details         while it is on stage or just cast
+ *   the place's land            when the place changes
  */
 import { settings, subjects, byId, CATEGORIES, UNSTATED, CONTACT_RIGS } from './catalog/index.js';
-import {assetStateQuestions} from './asset-state.js';
+import { assetStateQuestions } from './asset-state.js';
 
 const noul = (instructions, criteria) => ({ type: 'noul', instructions, ...(criteria && { criteria }) });
 const choice = (instructions, criteria) => ({ type: 'choice', instructions, criteria });
 const score = (instructions, criteria) => ({ type: 'score', instructions, criteria });
 
-// Sent once per request as part of the state, so guidance shared by many questions is not repeated in each.
-export const STATE_TASK = 'A live 3D scene illustrates one page of a children\'s storybook while it is typed, using only a catalog of 3D models. ' +
+// Guidance shared by many questions, sent once per request.
+export const STATE_TASK =
+  "A live 3D scene illustrates one page of a children's storybook while it is typed, using only a catalog of 3D models. " +
   '"page" is the page being drawn; "story" holds the earlier pages, as context only. Questions about "the text" or "the final scene" mean this page\'s scene. ' +
-  'When "moment" is given, the page is drawn as several scenes and this scene shows only that moment: read "the page" and "the text" below and in the questions as the moment, with the page before it as context like the earlier pages. ' +
   'Use the earlier pages to resolve what the page refers to (who "she" or "the dog" is, their colors) and keep the place, time and weather unless the page changes them. ' +
   'A name a reader would know from a fairy tale, film or book stands for that character: cast the model that best fits how it looks and who it is. ' +
   'A character from earlier pages is in this scene only if the page includes or implies it. Later words can revise, replace or remove earlier ones. ' +
   'Something introduced as new ("a flamingo" after "a bird") is a separate one; it is the same only when the text refers back to it ("the bird", "it", a name) or says so. ' +
   'When asked whether the scene includes a model, answer no if it is absent, removed, negated, only a metaphor, or a different kind of thing was asked for. ' +
-  'Models are cast only for who and what the page is about: characters, and things they use or touch or that the text singles out. Whatever only makes up the place (a forest\'s trees, plants on the ground, rocks, the sea) is scenery, drawn from the questions about the place: answer no for it in cast and presence questions. ' +
+  "Models are cast only for who and what the page is about: characters, and things they use or touch or that the text singles out. Whatever only makes up the place (a forest's trees, plants on the ground, rocks, the sea) is scenery, drawn from the questions about the place: answer no for it in cast and presence questions. " +
   'Words about how the scene is filmed (the camera, lens, shot, angle, zoom) describe the view, not an object in the scene. ' +
   'For the camera, lighting, atmosphere and scenery of the place, choose what a film director would to make this moment look its best and most lively: infer from the tone, setting and action, and follow the text wherever it states them. ' +
   'Everything chosen must be believable for this place, time of day and weather; a good director adds atmosphere, not clutter. ' +
@@ -35,27 +38,27 @@ export const STATE_TASK = 'A live 3D scene illustrates one page of a children\'s
   'How far an action sends an object is separate from how near or far that object stands in the picture. ' +
   'Film whatever moves from the side, so it crosses the picture rather than coming toward or away from the lens.';
 
-// Jev sees the most recent earlier pages that fit in STORY_CHARS; the browser sends only those.
+// Added to STATE_TASK: for one step of a page, for an author's new scene, and when characters have roles.
+export const STEP_TASK =
+  ' This is one step in a sequence. ONLY page is happening now; earlier story actions have finished. Preserve unrelated participants and surroundings. Never resume an earlier action. World records achieved object ownership: use its catalog IDs to resolve held objects. Walking alone is not a carry interaction; if carrying a held item, that item is the work target.';
+export const NEW_SCENE_TASK =
+  ' The author explicitly requested a NEW SCENE. Cast only its current participants and props; old scene bystanders and props do not carry over.';
+export const ROLES_TASK =
+  ' Role bindings identify existing people: keep each named person in their assigned model. Do not add a second model for another description of the same person.';
+
+// Jev sees the most recent earlier pages that fit in STORY_CHARS.
 export const PAGE_CHARS = 1500;
 export const STORY_CHARS = 6000;
 export function recentPages(pages) {
-  let used = 0, start = pages.length;
+  let used = 0,
+    start = pages.length;
   while (start > 0 && (used += pages[start - 1].length + 1) <= STORY_CHARS) start--;
   return pages.slice(start);
 }
-export const storyContext = pages => recentPages(pages).map(page => '- ' + page).join('\n');
-
-export const EMOTIONS = {
-  neutral: 'Flat, calm or matter-of-fact; no emotional charge.',
-  happy: 'Pleased, warm, amused, affectionate or relieved.',
-  sad: 'Hurt, disappointed, lonely or let down.',
-  angry: 'Irritated, offended, accusatory or hostile.',
-  surprised: 'Caught off guard by something unexpected, good or bad.',
-  fear: 'Anxious, threatened, dreading what comes next.',
-  disgust: 'Repulsed, grossed out or morally revolted.',
-  contempt: 'Looking down on someone, mocking or dismissive.',
-};
-export const INTENSITY = ['Barely registers', 'A slight flicker of the feeling', 'Clearly felt', 'Strongly felt', 'Overwhelming'];
+export const storyContext = pages =>
+  recentPages(pages)
+    .map(page => '- ' + page)
+    .join('\n');
 
 export const SKIES = {
   light: 'Light: a daytime sky',
@@ -63,12 +66,13 @@ export const SKIES = {
   dark: 'Dark: night, dusk, or a dark storm sky even by day',
 };
 export const LIGHT_DIRECTIONS = {
-  front: 'From in front: even and clear', side: 'From one side: shape and long shadows',
-  back: 'From behind: glowing outlines and silhouettes', top: 'From straight overhead: harsh midday light',
+  front: 'From in front: even and clear',
+  side: 'From one side: shape and long shadows',
+  back: 'From behind: glowing outlines and silhouettes',
+  top: 'From straight overhead: harsh midday light',
 };
-// Off: Jev is not asked about the camera (shot, side, lens, move, nor whether a step asks for a new
-// one), and the stage ignores any camera answers saved in a plan. It keeps one plain framing of the
-// whole cast from the front of the main subject, held through the page, and moves with what it follows.
+// Off: Jev isn't asked about the camera, and camera answers saved in a plan are ignored. The stage keeps one
+// plain framing of the whole cast, from the main subject's front (framing.js PLAIN_CAMERA).
 export const CAMERA_DIRECTED = false;
 export const SHOTS = {
   wide: 'Wide shot showing the whole scene with space around it',
@@ -76,295 +80,680 @@ export const SHOTS = {
   close: 'Close-up on the main subject',
   extreme_close: 'Extreme close-up on a face or small detail',
   low: 'Low angle looking up, making the subjects grand or threatening',
-  high: 'High angle or bird\'s-eye view looking down, making them small or showing the layout',
+  high: "High angle or bird's-eye view looking down, making them small or showing the layout",
   ground: 'At ground level, as a small creature would see it',
 };
 export const CAMERA_SIDES = {
-  front: 'From the front', left: 'From the left side', right: 'From the right side', behind: 'From behind the subjects',
-  over_shoulder: 'Over one character\'s shoulder, looking at another',
+  front: 'From the front',
+  left: 'From the left side',
+  right: 'From the right side',
+  behind: 'From behind the subjects',
+  over_shoulder: "Over one character's shoulder, looking at another",
 };
 export const CAMERA_MOVES = {
-  still: 'Still: most moments, unless one below clearly fits', follow: 'Follows a moving character: chases, journeys',
-  push_in: 'Slowly pushes in: tension, emotion, discovery', pull_back: 'Slowly pulls back to reveal the scene: endings, scale, loneliness',
-  orbit: 'Circles around the scene: celebration, wonder', pan: 'Pans slowly across the scene: calm, establishing a place',
+  still: 'Still: most moments, unless one below clearly fits',
+  follow: 'Follows a moving character: chases, journeys',
+  push_in: 'Slowly pushes in: tension, emotion, discovery',
+  pull_back: 'Slowly pulls back to reveal the scene: endings, scale, loneliness',
+  orbit: 'Circles around the scene: celebration, wonder',
+  pan: 'Pans slowly across the scene: calm, establishing a place',
   handheld: 'Shaky and handheld: chaos, panic, action',
 };
-// What falls from the sky, each its own yes/no asking what is happening, not what would look good (a jungle is
-// not rainy unless the text makes it so).
+// Each its own yes/no, asking what is happening, not what would look good.
 export const PRECIPITATION = { rain: 'Is it raining?', snow: 'Is it snowing?', hail: 'Is it hailing?' };
-// Water beside the stage, behind it as the camera first sees it (client/scene/land.js).
-export const WATERS = { none: 'Away from water', river: 'On the bank of a river or stream', shore: 'On the shore of the sea or a lake (a beach, harbour or lakeside)' };
-// Ambient particles, each its own yes/no so several can show at once, asked as what is happening.
+// Water beside the stage, behind it as the camera first sees it (client/world/land.js).
+export const WATERS = {
+  none: 'Away from water',
+  river: 'On the bank of a river or stream',
+  shore: 'On the shore of the sea or a lake (a beach, harbour or lakeside)',
+};
+// Ambient particles: likewise, so several can show at once.
 export const PARTICLES = {
-  fireflies: 'Are fireflies glowing in the air?', leaves: 'Are autumn leaves (red, orange or yellow) falling or blowing around?', greenLeaves: 'Are green leaves falling or blowing around?', petals: 'Are flower petals or blossoms falling?',
-  bubbles: 'Are bubbles floating in the air?', sparkles: 'Are magic sparkles or glitter in the air?', confetti: 'Is confetti falling?',
+  fireflies: 'Are fireflies glowing in the air?',
+  leaves: 'Are autumn leaves (red, orange or yellow) falling or blowing around?',
+  greenLeaves: 'Are green leaves falling or blowing around?',
+  petals: 'Are flower petals or blossoms falling?',
+  bubbles: 'Are bubbles floating in the air?',
+  sparkles: 'Are magic sparkles or glitter in the air?',
+  confetti: 'Is confetti falling?',
 };
 // What a subject on stage gives off: light, and particles from itself.
 export const SUBJECT_LIGHTS = {
-  none: 'No light', fire: 'Flickering firelight (fire, candle, torch)', warm: 'Steady warm light (lamp, bulb)',
-  white: 'Bright white light', cool: 'Cool blue light (screen, moonlight)', magic: 'Coloured or magical glow',
+  none: 'No light',
+  fire: 'Flickering firelight (fire, candle, torch)',
+  warm: 'Steady warm light (lamp, bulb)',
+  white: 'Bright white light',
+  cool: 'Cool blue light (screen, moonlight)',
+  magic: 'Coloured or magical glow',
 };
-export const SUBJECT_EMISSIONS = { none: 'Nothing', smoke: 'Smoke', sparks: 'Sparks', sparkles: 'Magic sparkles', bubbles: 'Bubbles' };
-// Surroundings height score → metres where the place's sky begins.
+export const SUBJECT_EMISSIONS = {
+  none: 'Nothing',
+  smoke: 'Smoke',
+  sparks: 'Sparks',
+  sparkles: 'Magic sparkles',
+  bubbles: 'Bubbles',
+};
+// The colors a subject can be tinted (catalog `colors`).
 export const COLORS = {
-  original: 'Its own original color (no color stated for it)', white: 'White', black: 'Black', red: 'Red', orange: 'Orange',
-  yellow: 'Yellow', green: 'Green', blue: 'Blue', purple: 'Purple', pink: 'Pink', brown: 'Brown', gray: 'Grey or silver', gold: 'Gold',
+  original: 'Its own original color (no color stated for it)',
+  white: 'White',
+  black: 'Black',
+  red: 'Red',
+  orange: 'Orange',
+  yellow: 'Yellow',
+  green: 'Green',
+  blue: 'Blue',
+  purple: 'Purple',
+  pink: 'Pink',
+  brown: 'Brown',
+  gray: 'Grey or silver',
+  gold: 'Gold',
 };
 
-export const COUNTS = { 1: 'One', 2: 'Two', 3: 'Three', 4: 'Four', 6: 'Several (five to seven)', 8: 'Many: a group, herd, flock, crowd or field of them' };
-export const SIDES = { left: 'On the left side', center: 'In the center', right: 'On the right side', unspecified: 'No left or right position is stated' };
-export const DEPTHS = { front: 'In the foreground, close to the viewer', middle: 'In the middle distance', back: 'In the background, far away', unspecified: 'No near or far position is stated' };
-export const FACINGS = { viewer: 'Facing the viewer', left: 'Facing or heading to the left', right: 'Facing or heading to the right', away: 'Facing away from the viewer', unspecified: 'No direction is stated' };
-export const SIZES = ['Tiny, toy-sized', 'Smaller than usual', 'Its normal real-world size', 'Bigger than usual', 'Giant, towering over everything'];
-export const PACES = ['Very slow, sluggish', 'Slow and relaxed', 'Normal speed', 'Fast and energetic', 'Very fast, frantic'];
+const COUNTS = {
+  1: 'One',
+  2: 'Two',
+  3: 'Three',
+  4: 'Four',
+  6: 'Several (five to seven)',
+  8: 'Many: a group, herd, flock, crowd or field of them',
+};
+const SIDES = {
+  left: 'On the left side',
+  center: 'In the center',
+  right: 'On the right side',
+  unspecified: 'No left or right position is stated',
+};
+const DEPTHS = {
+  front: 'In the foreground, close to the viewer',
+  middle: 'In the middle distance',
+  back: 'In the background, far away',
+  unspecified: 'No near or far position is stated',
+};
+const FACINGS = {
+  viewer: 'Facing the viewer',
+  left: 'Facing or heading to the left',
+  right: 'Facing or heading to the right',
+  away: 'Facing away from the viewer',
+  unspecified: 'No direction is stated',
+};
+const SIZES = [
+  'Tiny, toy-sized',
+  'Smaller than usual',
+  'Its normal real-world size',
+  'Bigger than usual',
+  'Giant, towering over everything',
+];
+const PACES = ['Very slow, sluggish', 'Slow and relaxed', 'Normal speed', 'Fast and energetic', 'Very fast, frantic'];
 
 // The camera's own questions, asked only when CAMERA_DIRECTED.
 const cameraQuestions = () => ({
-  'scene.camera.shot': choice('Which shot best tells this moment? Choose the most dramatic one: when something is powerful, huge, fast or dangerous (a storm, a giant, a chase), film it from low. Go wide only when the place itself has much to show (a forest, mountains, a beach, snowy land, a town); in an open, empty place frame the subjects closer.', SHOTS),
+  'scene.camera.shot': choice(
+    'Which shot best tells this moment? Choose the most dramatic one: when something is powerful, huge, fast or dangerous (a storm, a giant, a chase), film it from low. Go wide only when the place itself has much to show (a forest, mountains, a beach, snowy land, a town); in an open, empty place frame the subjects closer.',
+    SHOTS,
+  ),
   'scene.camera.side': choice('From which side would a director film this moment?', CAMERA_SIDES),
-  'scene.camera.lens': score('Which lens suits this moment?', ['Very wide angle, distorted', 'Wide angle', 'Normal lens', 'Zoomed in, telephoto', 'Strongly zoomed in, flattened']),
-  'scene.camera.move': choice('How does the camera move? Keep it still unless the moment needs movement.', CAMERA_MOVES),
+  'scene.camera.lens': score('Which lens suits this moment?', [
+    'Very wide angle, distorted',
+    'Wide angle',
+    'Normal lens',
+    'Zoomed in, telephoto',
+    'Strongly zoomed in, flattened',
+  ]),
+  'scene.camera.move': choice(
+    'How does the camera move? Keep it still unless the moment needs movement.',
+    CAMERA_MOVES,
+  ),
 });
 
+// Asked on every request.
 export function sceneQuestions() {
   return {
-    'scene.place.setting': choice('What kind of place is this scene in? When the text does not say, infer it from who is there and what they are doing; only when nothing hints at a place, no place.',
-      Object.fromEntries(settings.map(s => [s.id, s.label + ': ' + s.describe]))),
+    'scene.place.setting': choice(
+      'What kind of place is this scene in? When the text does not say, infer it from who is there and what they are doing; only when nothing hints at a place, no place.',
+      Object.fromEntries(settings.map(s => [s.id, s.label + ': ' + s.describe])),
+    ),
     'scene.lighting.sky': choice('How light is the sky? When the text does not say, infer the most likely.', SKIES),
     'scene.lighting.direction': choice('Where should the main light come from?', LIGHT_DIRECTIONS),
-    'scene.lighting.spotlight': noul('Should a theatre-style spotlight pick out the main subject, with the rest darker? Only for a stage, a show or a dramatic reveal; sunlight, moonlight and lamps are not spotlights.'),
-    ...CAMERA_DIRECTED && cameraQuestions(),
-    'scene.look.glow': score('How much should lights and bright things glow?', ['No glow', 'Subtle', 'Soft glow', 'Strong glow', 'Dreamy, blooming']),
-    'scene.fog.density': score('How foggy or hazy is the air? Clear unless the text says or clearly implies fog, mist, haze or smoke.', ['Clear air', 'Slight haze', 'Misty', 'Foggy', 'Dense fog']),
-    'scene.fog.ground': noul('Does the text say or clearly imply low mist lying on the ground (a misty morning, a foggy moor)?'),
-    'scene.sky.clouds': score('How cloudy should the visible sky be (clear when no sky is visible)?', ['Clear sky', 'A few clouds', 'Partly cloudy', 'Mostly cloudy', 'Completely overcast']),
+    'scene.lighting.spotlight': noul(
+      'Should a theatre-style spotlight pick out the main subject, with the rest darker? Only for a stage, a show or a dramatic reveal; sunlight, moonlight and lamps are not spotlights.',
+    ),
+    ...(CAMERA_DIRECTED && cameraQuestions()),
+    'scene.look.glow': score('How much should lights and bright things glow?', [
+      'No glow',
+      'Subtle',
+      'Soft glow',
+      'Strong glow',
+      'Dreamy, blooming',
+    ]),
+    'scene.fog.density': score(
+      'How foggy or hazy is the air? Clear unless the text says or clearly implies fog, mist, haze or smoke.',
+      ['Clear air', 'Slight haze', 'Misty', 'Foggy', 'Dense fog'],
+    ),
+    'scene.fog.ground': noul(
+      'Does the text say or clearly imply low mist lying on the ground (a misty morning, a foggy moor)?',
+    ),
+    'scene.sky.clouds': score('How cloudy should the visible sky be (clear when no sky is visible)?', [
+      'Clear sky',
+      'A few clouds',
+      'Partly cloudy',
+      'Mostly cloudy',
+      'Completely overcast',
+    ]),
     'scene.sky.stars': noul('Should stars show in the visible sky?'),
     'scene.sky.shooting_stars': noul('Should shooting stars cross the visible sky?'),
-    ...Object.fromEntries(Object.entries(PRECIPITATION).map(([name, ask]) => ['scene.precipitation.' + name, noul(ask)])),
-    'scene.precipitation.amount': score('How heavy is the rain, snow or hail?', ['None', 'Light', 'Moderate', 'Heavy', 'Downpour or blizzard']),
+    ...Object.fromEntries(
+      Object.entries(PRECIPITATION).map(([name, ask]) => ['scene.precipitation.' + name, noul(ask)]),
+    ),
+    'scene.precipitation.amount': score('How heavy is the rain, snow or hail?', [
+      'None',
+      'Light',
+      'Moderate',
+      'Heavy',
+      'Downpour or blizzard',
+    ]),
     'scene.precipitation.lightning': noul('Is there thunder and lightning?'),
-    'scene.wind.strength': score('How windy should it be?', ['Still air', 'Light breeze', 'Steady wind', 'Strong wind', 'Storm or gale']),
+    'scene.wind.strength': score('How windy should it be?', [
+      'Still air',
+      'Light breeze',
+      'Steady wind',
+      'Strong wind',
+      'Storm or gale',
+    ]),
     ...Object.fromEntries(Object.entries(PARTICLES).map(([name, ask]) => ['scene.particles.' + name, noul(ask)])),
-    'scene.ground.snow': score('How much snow should lie on the ground?', ['None', 'A light dusting', 'Patchy snow', 'Snow-covered', 'Deep snow']),
-    'scene.ground.puddles': score('How wet should the ground be?', ['Dry', 'Damp', 'A few puddles', 'Many puddles', 'Flooded']),
-    'scene.ground.current': score('If there is a river or stream, how fast does it flow?', ['Still', 'Slow', 'Gently flowing', 'Fast', 'Rushing rapids']),
-    'cast.unlisted': noul('Does the text name a person, creature or object to show that none of these models could stand for: ' +
-      subjects.map(s => s.label).join(', ') + '? The place, ground, water, sky (sun, moon, stars, clouds), light and weather don\'t count.'),
+    'scene.ground.snow': score('How much snow should lie on the ground?', [
+      'None',
+      'A light dusting',
+      'Patchy snow',
+      'Snow-covered',
+      'Deep snow',
+    ]),
+    'scene.ground.puddles': score('How wet should the ground be?', [
+      'Dry',
+      'Damp',
+      'A few puddles',
+      'Many puddles',
+      'Flooded',
+    ]),
+    'scene.ground.current': score('If there is a river or stream, how fast does it flow?', [
+      'Still',
+      'Slow',
+      'Gently flowing',
+      'Fast',
+      'Rushing rapids',
+    ]),
+    'cast.unlisted': noul(
+      'Does the text name a person, creature or object to show that none of these models could stand for: ' +
+        subjects.map(s => s.label).join(', ') +
+        "? The place, ground, water, sky (sun, moon, stars, clouds), light and weather don't count.",
+    ),
   };
 }
 
 // The main subject, chosen among the cast (catalog ids) when there is more than one.
 export function mainQuestion(ids) {
   if (ids.length < 2) return {};
-  return { 'scene.camera.main': choice('Each option is a model standing in for someone or something in the text. Which one is the story about at this moment, the character the camera should feature?', Object.fromEntries(ids.map(id => [id, 'the ' + labelOf(id)]))) };
+  return {
+    'scene.camera.main': choice(
+      'Each option is a model standing in for someone or something in the text. Which one is the story about at this moment, the character the camera should feature?',
+      Object.fromEntries(ids.map(id => [id, 'the ' + labelOf(id)])),
+    ),
+  };
 }
 
-/*
- * How the land of a new place lies, asked only when the place changes and only for a
- * place on land: whether water is beside it, how hilly the land is and whether
- * mountains rise in the distance. Its climate and what grows there are its biome's own
- * (shared/catalog/settings.js).
- */
-// Asked when the story has earlier pages: whether this page stays where the last one was. If
-// so the place is kept as built (see chooseSetting in interpret.js) rather than chosen afresh.
-export const samePlaceQuestion = (moment = false) => ({ 'scene.place.same': noul(moment ? 'Does this moment take place in the same place as the moment before it (going inside or outside is a new place)?' : 'Does this page take place in the same place as the previous page?') });
+// How one step changes the scene. pageStart: the step opens its page; sceneBreak: the author asked for a new
+// scene; before: ids on stage before the step; onStage: those that may stay.
+export function stepQuestions({ pageStart, sceneBreak, before, onStage }) {
+  const keep = id =>
+    sceneBreak
+      ? 'The author requested a NEW SCENE. Is the previous scene’s ' +
+        byId.get(id).label +
+        ' explicitly included in ONLY the current page step? Earlier story mentions do not count. Do not keep an unnamed bystander or prop. Otherwise answer no.'
+      : 'At a scene cut or location change, is the existing ' +
+        byId.get(id).label +
+        ' present at the destination? Keep everyone named in this step as actor, recipient, target or companion, and items they hold; an approached target must be present before the approach. Do not bring old furniture or bystanders along. A separate vignette leaves previous bystanders and props behind even in the same biome. On a continuous update, answer yes.';
+  return {
+    ...(pageStart && {
+      'sequence.scene': choice(
+        'Does this authored page open a separate scene, or continue the current scene? A cut can switch to another character group elsewhere in the SAME biome. Leave old scene props behind. Adding an object or continuing the same participants means continue. Judge only the current step against world.present and the preceding scene.',
+        {
+          continue: 'Continue the established scene',
+          cut: 'Start a separate scene with its own cast and layout',
+        },
+      ),
+    }),
+    'sequence.location': noul(
+      'Compared with world.setting, does ONLY this step request a different physical location? A new named setting counts even without a travel verb. A new beach, city, room or forest means yes. Weather, time, camera, a new object, or movement within the current place means no. Earlier story locations are context, not current locations.',
+    ),
+    'sequence.environment': noul(
+      'Does this current step explicitly change the existing background, weather, lighting, camera or atmospheric particles (petals, fireflies, sparkles)? A participant action alone means no.',
+    ),
+    'sequence.lighting': noul(
+      'Does ONLY this step explicitly change time of day, sky lighting, light direction or a light source? Adding fireflies, petals or another object alone does not change the established time or lighting.',
+    ),
+    ...Object.fromEntries(
+      Object.keys(PARTICLES).map(name => [
+        'sequence.particles.' + name,
+        noul(
+          'Does ONLY this step explicitly add, remove or change the atmospheric ' +
+            name +
+            ' effect? Unmentioned existing effects stay unchanged.',
+        ),
+      ]),
+    ),
+    ...(CAMERA_DIRECTED && {
+      'sequence.camera': noul(
+        'Does ONLY this step explicitly request a different camera position, angle, lens or camera movement? Character actions, introductions, scenery and weather alone mean no.',
+      ),
+    }),
+    ...Object.fromEntries(before.map(id => ['sequence.keep.' + id, noul(keep(id))])),
+    ...Object.fromEntries(
+      onStage.map(id => [
+        'sequence.change.' + id,
+        noul(
+          'Does ONLY the current step change the action, state or appearance of the existing ' +
+            byId.get(id).label +
+            '? Unrelated or merely present means no.',
+        ),
+      ]),
+    ),
+  };
+}
 
+// Who starts this step's action, among the humanoids in `ids`.
+export function actorQuestion(ids) {
+  const actors = ids.filter(id => byId.get(id).actions === 'humanoid');
+  if (!actors.length) return {};
+  return {
+    'sequence.actor': choice(
+      'Who INITIATES the action in ONLY this step? Choose the giver, thrower, kicker or moving participant, never the recipient or person being hit. Sitting down on furniture is an initiating action: choose its sitter. None only for scenery or an idle stationary introduction.',
+      {
+        none: 'No initiating participant',
+        ...Object.fromEntries(actors.map(id => [id, byId.get(id).label])),
+      },
+    ),
+  };
+}
+
+// Whether this page stays where the last one was; if so, the place is kept as built (interpret.js
+// chooseSetting).
+export const samePlaceQuestion = () => ({
+  'scene.place.same': noul('Does this page take place in the same place as the previous page?'),
+});
+
+// How a new place's land lies. Its climate and plants are its biome's (shared/catalog/settings.js).
 export function placeQuestions(setting) {
   const place = byId.get(setting);
   if (!place?.biome || place.land === false) return {};
   return {
     'scene.place.water': choice('Is the scene beside water?', WATERS),
-    'scene.place.hills': score('How hilly is the land around the scene?', ['Flat', 'Gently rolling', 'Hilly', 'Steep hills', 'Mountainous']),
+    'scene.place.hills': score('How hilly is the land around the scene?', [
+      'Flat',
+      'Gently rolling',
+      'Hilly',
+      'Steep hills',
+      'Mountainous',
+    ]),
     'scene.place.mountains': noul('Do mountains rise in the distance?'),
   };
 }
 
 /*
- * Casting, in two rounds. First, for every catalog category, whether the page is about
- * anything of that kind. Then, for each category that may be: one yes/no per model (any
- * number can be yes: a dog and a wolf); how many different things of that kind the page
- * is about, as two models can both fit one thing ("her dog" is a husky and a shiba); and
- * which model fits best, which ranks the yeses and shows a thing named only by its general
- * word ("a bird").
+ * Casting, in two rounds. First, for every category: is the page about anything of that kind? Then, for each
+ * that may be:
+ * - a yes/no per model (a dog and a wolf can both be yes)
+ * - how many different things of that kind there are ("her dog" fits both a husky and a shiba)
+ * - which model fits best: ranks the yeses, and shows a thing named only by its general word ("a bird")
  */
 export const CATEGORY_IDS = Object.keys(CATEGORIES);
 export const membersOf = category => subjects.filter(s => s.category === category);
 const HOW_MANY = ['One', 'Two', 'Three', 'Four', 'Five or more'];
 
 /*
- * Who each character model plays. With two characters on stage ("anna" a girl, "elsa" a woman),
- * "the girl" alone could be either, so every question would be answered for both. Jev names each
- * character model by a word of the text (characterQuestions), and while questions are built
- * with those roles (withRoles) a model is called by its role too: "the girl (anna)".
+ * Who each character model plays. With "anna" a girl and "elsa" a woman on stage, "the girl" could be either,
+ * so questions would be answered for both. Jev names each model by a word of the text (characterQuestions);
+ * questions built with those roles (withRoles) then say "the girl (anna)".
  */
 let roles = {};
-export const labelOf = (id, label = byId.get(id)?.label ?? id) => label + (roles[id] ? ` (${roles[id]})` : '');
+const labelOf = (id, label = byId.get(id)?.label ?? id) => label + (roles[id] ? ` (${roles[id]})` : '');
 export function withRoles(given, build) {
   const before = roles;
   roles = given && typeof given === 'object' ? given : {};
-  try { return build(); } finally { roles = before; }
+  try {
+    return build();
+  } finally {
+    roles = before;
+  }
 }
 // Models that play a character: people and animals.
 export const isCharacter = id => /^(people|animals)\//.test(byId.get(id)?.category ?? '');
 
-// The words of the text a character could be named by, the page's first: lower case, at most MAX_NAME_WORDS.
-export const MAX_NAME_WORDS = 80;
-const NOT_NAMES = new Set('the and then that this with from into onto over under who whom whose which what when where while was were are is has had have his her hers him she they them their its for but not all one two very too also out off away back down just only who'.split(' '));
+// Words of the text a character could be named by, the page's first: lower case, at most MAX_NAME_WORDS.
+const MAX_NAME_WORDS = 80;
+const NOT_NAMES = new Set(
+  'the and then that this with from into onto over under who whom whose which what when where while was were are is has had have his her hers him she they them their its for but not all one two very too also out off away back down just only who'.split(
+    ' ',
+  ),
+);
 export function nameWords(texts) {
   const words = new Set();
-  for (const text of texts) for (const word of String(text ?? '').toLowerCase().match(/\p{L}[\p{L}'’-]*/gu) ?? [])
-    if (word.length > 2 && word.length <= 30 && !NOT_NAMES.has(word) && words.size < MAX_NAME_WORDS) words.add(word.replace(/['’]s$/u, ''));
+  for (const text of texts)
+    for (const word of String(text ?? '')
+      .toLowerCase()
+      .match(/\p{L}[\p{L}'’-]*/gu) ?? [])
+      if (word.length > 2 && word.length <= 30 && !NOT_NAMES.has(word) && words.size < MAX_NAME_WORDS)
+        words.add(word.replace(/['’]s$/u, ''));
   return [...words];
 }
-// Each model's role from its answer: the likeliest pairs first, one word per model and one model
-// per word, so of two models Jev both thinks most likely "anna", the likelier is anna and the other takes its next choice.
-export const ROLE_CHANCE = .1;
+// Each model's role: the likeliest pairs first, one word per model and one model per word.
+const ROLE_CHANCE = 0.1;
 export function assignRoles(ids, answers, taken = {}) {
-  const pairs = ids.flatMap(id => Object.entries(answers[id + '.character']?.probabilities ??
-    (answers[id + '.character']?.choice ? { [answers[id + '.character'].choice]: 1 } : {})).map(([word, chance]) => ({ id, word, chance })))
-    .filter(pair => pair.word !== 'none' && pair.chance >= ROLE_CHANCE).sort((a, b) => b.chance - a.chance);
-  const roles = {}, used = new Set(Object.values(taken));
-  for (const { id, word } of pairs) if (!roles[id] && !used.has(word)) { roles[id] = word; used.add(word); }
+  const pairs = ids
+    .flatMap(id =>
+      Object.entries(
+        answers[id + '.character']?.probabilities ??
+          (answers[id + '.character']?.choice ? { [answers[id + '.character'].choice]: 1 } : {}),
+      ).map(([word, chance]) => ({ id, word, chance })),
+    )
+    .filter(pair => pair.word !== 'none' && pair.chance >= ROLE_CHANCE)
+    .sort((a, b) => b.chance - a.chance);
+  const roles = {},
+    used = new Set(Object.values(taken));
+  for (const { id, word } of pairs)
+    if (!roles[id] && !used.has(word)) {
+      roles[id] = word;
+      used.add(word);
+    }
   return roles;
 }
-// before: the roles from the moment or page before, which a model keeps unless the text changes who it is.
+// before: the roles so far, which a model keeps unless the text changes who it is.
 export function characterQuestions(ids, words, before = {}) {
   const all = [...new Set([...Object.values(before).filter(word => typeof word === 'string'), ...words])];
   if (!all.length) return {};
   const options = { none: 'No one the text names', ...Object.fromEntries(all.map(word => [word, word])) };
-  return Object.fromEntries(ids.map(id => [id + '.character', choice(`The ${byId.get(id).label} model plays one of the characters. Which word of the text names the character it plays in this scene (a name, or a noun such as "farmer"; for one called only "she" or "he" here, the name the earlier pages give)? Each character is played by only one model.` +
-    (before[id] ? ` Just before, it played "${before[id]}": the same unless that character has left and the model now plays someone else.` : ''), options)]));
+  return Object.fromEntries(
+    ids.map(id => [
+      id + '.character',
+      choice(
+        `The ${byId.get(id).label} model plays one of the characters. Which word of the text names the character it plays in this scene (a name, or a noun such as "farmer"; for one called only "she" or "he" here, the name the earlier pages give)? Each character is played by only one model.` +
+          (before[id]
+            ? ` Just before, it played "${before[id]}": the same unless that character has left and the model now plays someone else.`
+            : ''),
+        options,
+      ),
+    ]),
+  );
 }
 
-// A kind the text may leave unstated (UNSTATED) is asked about apart: "is anyone whose gender
-// the text doesn't give on the page?", and its kinds' own questions leave that one out.
+// Someone whose kind the text leaves unstated (UNSTATED) is asked about apart, and left out of those kinds'
+// questions.
 export function categoryQuestions() {
   const unstated = category => Object.values(UNSTATED).find(group => group.kinds.includes(category));
   return {
-    ...Object.fromEntries(CATEGORY_IDS.map(category => ['cast.' + category + '.any', noul(
-      `Is any ${CATEGORIES[category]} (such as ${membersOf(category).map(s => s.label).join(', ')}) one of who or what the page is about, not only part of the place?` +
-      (unstated(category) ? ` Only one the text gives as a ${CATEGORIES[category]}, not one whose ${unstated(category).aspect} it does not give.` : ''))])),
-    ...Object.fromEntries(Object.entries(UNSTATED).map(([group, { word, aspect, examples, kinds }]) => ['cast.' + group + '.unstated', noul(
-      `Is any ${word} whose ${aspect} the text does not give (${examples}) one of who or what the page is about? ` +
-      `Not one these models show by what they are, whatever their ${aspect}: ${kinds.flatMap(membersOf).map(s => s.label).join(', ')}.`)])),
+    ...Object.fromEntries(
+      CATEGORY_IDS.map(category => [
+        'cast.' + category + '.any',
+        noul(
+          `Is any ${CATEGORIES[category]} (such as ${membersOf(category)
+            .map(s => s.label)
+            .join(', ')}) one of who or what the page is about, not only part of the place?` +
+            (unstated(category)
+              ? ` Only one the text gives as a ${CATEGORIES[category]}, not one whose ${unstated(category).aspect} it does not give.`
+              : ''),
+        ),
+      ]),
+    ),
+    ...Object.fromEntries(
+      Object.entries(UNSTATED).map(([group, { word, aspect, examples, kinds }]) => [
+        'cast.' + group + '.unstated',
+        noul(
+          `Is any ${word} whose ${aspect} the text does not give (${examples}) one of who or what the page is about? ` +
+            `Not one these models show by what they are, whatever their ${aspect}: ${kinds
+              .flatMap(membersOf)
+              .map(s => s.label)
+              .join(', ')}.`,
+        ),
+      ]),
+    ),
   };
 }
 
-export function presenceQuestion(subject) {
+// Whether one catalog model is the closest fit for someone or something the page is about.
+function presenceQuestion(subject) {
   const group = Object.values(UNSTATED).find(g => g.kinds.includes(subject.category));
-  let text = `Is the ${subject.label} (model: ${subject.describe}) the closest model for one of who or what the page is about? Yes even when details differ (breed, clothing, species).` +
+  const text =
+    `Is the ${subject.label} (model: ${subject.describe}) the closest model for one of who or what the page is about? Yes even when details differ (breed, clothing, species).` +
     (group ? ` Not for one whose ${group.aspect} the text does not give.` : '');
-  if (subject.reacts) text += ` Also yes when the text is a personal message to someone; the ${subject.label} then shows its recipient's reaction.`;
   return { [subject.id + '.present']: noul(text) };
 }
 
 // The model questions of the given categories.
 export function castQuestions(categories) {
-  return Object.assign({}, ...categories.map(category => {
-    const members = membersOf(category), word = CATEGORIES[category];
-    return Object.assign(members.length > 1 ? {
-      ['cast.' + category + '.count']: score(`How many different kinds of ${word} is the page about? A group of one kind (three dogs, a flock of geese) counts as one.`, HOW_MANY.slice(0, members.length)),
-      ['cast.' + category + '.best']: choice(`Which of these models best shows the ${word} the page is about?`, Object.fromEntries(members.map(s => [s.id, s.label]))),
-    } : {}, ...members.map(presenceQuestion));
-  }));
+  return Object.assign(
+    {},
+    ...categories.map(category => {
+      const members = membersOf(category),
+        word = CATEGORIES[category];
+      return Object.assign(
+        members.length > 1
+          ? {
+              ['cast.' + category + '.count']: score(
+                `How many different kinds of ${word} is the page about? A group of one kind (three dogs, a flock of geese) counts as one.`,
+                HOW_MANY.slice(0, members.length),
+              ),
+              ['cast.' + category + '.best']: choice(
+                `Which of these models best shows the ${word} the page is about?`,
+                Object.fromEntries(members.map(s => [s.id, s.label])),
+              ),
+            }
+          : {},
+        ...members.map(presenceQuestion),
+      );
+    }),
+  );
 }
 
 const clipNames = subject => Object.keys(subject.clips ?? {});
 export const moves = subject => Boolean(subject.clips || subject.travel || subject.spin || subject.rock);
 
-// The object interaction questions. cast: the ids drawn on this page, so the target
-// is chosen among them (default: the whole catalog, for the debug panel).
+// The interaction questions. cast: the ids on this page, to choose the target from (default: the whole
+// catalog, for the readings panel).
 export function workQuestions(subject, cast = subjects.map(s => s.id)) {
-  const id = subject.id, name = 'the ' + labelOf(id, subject.label), q = {};
+  const id = subject.id,
+    name = 'the ' + labelOf(id, subject.label),
+    q = {};
   if (!(subject.actions === 'humanoid' && CONTACT_RIGS.includes(subject.rig))) return q;
-  q[id + '.work'] = choice(`Which current object interaction does ${name} INITIATE as the actor? An action done TO this person is not their action: receiving an object, being approached, hugged or kicked means none. Later words override earlier ones. Use stop for an explicit stop, put_down for releasing a held tool. Casting a spell alone MUST use none, even if a later step creates something. Unpaired actions (walking, dancing, talking, sitting on the ground) use none: their animation is handled by motion questions; sit requires seating furniture. Use none for absent or negated actions; unsupported for a different object interaction.`, {
-    none: 'Not the actor; no current action, or only receiving/being acted on', create:'This step explicitly makes a named object appear; never a spell without a named result', mount:'Get on a horse or board a carrier', ride:'Travel while mounted on a carrier', dismount:'Get off the carrier', stop: 'Explicitly stop the current action', stand: 'Stop sitting and stand up', put_down: 'Put down the tool currently held', chop: 'Chop a tree with an axe', pick_up: 'Pick up an object and keep holding it', sit: 'Sit on a seat', carry: 'Carry an object to a place the text names, or keep holding it', kick: 'Kick an object', punch: 'Punch someone or something', water: 'Water a plant or aim the hand at an object', push: 'Push an object', throw: 'Throw an object', give: 'Give an object to someone or something', hug: 'Hug someone or hold them close', open: 'Open or close something', unsupported: 'Another object interaction',
-  });
+  q[id + '.work'] = choice(
+    `Which current object interaction does ${name} INITIATE as the actor? An action done TO this person is not their action: receiving an object, being approached, hugged or kicked means none. Later words override earlier ones. Use stop for an explicit stop, put_down for releasing a held tool. Casting a spell alone MUST use none, even if a later step creates something. Unpaired actions (walking, dancing, talking, sitting on the ground) use none: their animation is handled by motion questions; sit requires seating furniture. Use none for absent or negated actions; unsupported for a different object interaction.`,
+    {
+      none: 'Not the actor; no current action, or only receiving/being acted on',
+      create: 'This step explicitly makes a named object appear; never a spell without a named result',
+      mount: 'Get on a horse or board a carrier',
+      ride: 'Travel while mounted on a carrier',
+      dismount: 'Get off the carrier',
+      stop: 'Explicitly stop the current action',
+      stand: 'Stop sitting and stand up',
+      put_down: 'Put down the tool currently held',
+      chop: 'Chop a tree with an axe',
+      pick_up: 'Pick up an object and keep holding it',
+      sit: 'Sit on a seat',
+      carry: 'Carry an object to a place the text names, or keep holding it',
+      kick: 'Kick an object',
+      punch: 'Punch someone or something',
+      water: 'Water a plant or aim the hand at an object',
+      push: 'Push an object',
+      throw: 'Throw an object',
+      give: 'Give an object to someone or something',
+      hug: 'Hug someone or hold them close',
+      open: 'Open or close something',
+      unsupported: 'Another object interaction',
+    },
+  );
   const others = cast.filter(c => c !== id && byId.has(c));
   const named = Object.fromEntries(others.map(c => [c, labelOf(c)]));
-  q[id+'.holding']=choice(`Which object is in ${name}'s hand NOW in the current step? If page explicitly says holding an object, choose it even when world.holding is empty: an empty world is unknown, not a denial. Otherwise keep achieved world.holding. Do not choose an item only approached or held by someone else.`,
-    {none:'No held object',...Object.fromEntries(others.filter(c=>byId.get(c).category.startsWith('objects/')&&!byId.get(c).category.startsWith('objects/furniture/')).map(c=>[c,labelOf(c)]))});
+  q[id + '.holding'] = choice(
+    `Which object is in ${name}'s hand NOW in the current step? If page explicitly says holding an object, choose it even when world.holding is empty: an empty world is unknown, not a denial. Otherwise keep achieved world.holding. Do not choose an item only approached or held by someone else.`,
+    {
+      none: 'No held object',
+      ...Object.fromEntries(
+        others
+          .filter(
+            c => byId.get(c).category.startsWith('objects/') && !byId.get(c).category.startsWith('objects/furniture/'),
+          )
+          .map(c => [c, labelOf(c)]),
+      ),
+    },
+  );
   const surfaces = Object.fromEntries(others.map(c => [c, 'On the ' + labelOf(c)]));
-  q[id + '.work_target'] = choice(`Which model does ${name} act on: the seat, the plant, the carrier being mounted, ridden or dismounted, the person being hugged, the object picked up, carried, kicked, pushed, thrown, given, or opened, or the object made to appear? For carrying or giving, use the item held by this actor in world.holding. Never the surface or recipient the object is moved to.`,
-    {none:'No target',...named});
-  q[id + '.work_support'] = choice(`What is that object resting on before it is moved? Ground unless the text says it is already on a surface. A place it is carried to is not this.`, {
-    ground:'On the ground, or no surface named',...surfaces,unsupported:'On a surface that is not one of these models',
-  });
-  q[id + '.work_destination'] = choice(`Where is the object released? For carry, choose none while the actor keeps holding it, even when walking toward someone or somewhere; choose a surface ONLY when explicitly setting the object down there. For give, choose its recipient. For kick, push or throw, choose the explicitly named destination. Never the object itself.`, {
-    none:'No place named',...surfaces,
-  });
-  q[id + '.work_distance'] = score(`How far does the action send or carry the object? Normal unless the text says it barely moves, goes a short way, goes far, or crosses the scene. A gentle action stays closer; a hard one sends it farther.`, [
-    'Barely moves, stays by the hand or foot', 'A short way', 'A normal distance', 'Far', 'Across the scene',
-  ]);
-  q[id + '.work_height'] = choice(`How high does the object rise on its way? A normal rise unless the text says it stays low or goes up high. Added to a kick, a push, a throw, or a give.`, {
-    level: 'A normal rise', low: 'Low, skimming its path', high: 'High into the air',
-  });
-  q[id + '.work_bearing'] = choice(`Which way does the object go when no place is named? Forward unless the text says left, right, or back.`, {
-    forward: 'Forward, the way the action faces', left: 'To the left', right: 'To the right', back: 'Back the other way',
-  });
+  q[id + '.work_target'] = choice(
+    `Which model does ${name} act on: the seat, the plant, the carrier being mounted, ridden or dismounted, the person being hugged, the object picked up, carried, kicked, pushed, thrown, given, or opened, or the object made to appear? For carrying or giving, use the item held by this actor in world.holding. Never the surface or recipient the object is moved to.`,
+    { none: 'No target', ...named },
+  );
+  q[id + '.work_support'] = choice(
+    `What is that object resting on before it is moved? Ground unless the text says it is already on a surface. A place it is carried to is not this.`,
+    {
+      ground: 'On the ground, or no surface named',
+      ...surfaces,
+      unsupported: 'On a surface that is not one of these models',
+    },
+  );
+  q[id + '.work_destination'] = choice(
+    `Where is the object released? For carry, choose none while the actor keeps holding it, even when walking toward someone or somewhere; choose a surface ONLY when explicitly setting the object down there. For give, choose its recipient. For kick, push or throw, choose the explicitly named destination. Never the object itself.`,
+    {
+      none: 'No place named',
+      ...surfaces,
+    },
+  );
+  q[id + '.work_distance'] = score(
+    `How far does the action send or carry the object? Normal unless the text says it barely moves, goes a short way, goes far, or crosses the scene. A gentle action stays closer; a hard one sends it farther.`,
+    ['Barely moves, stays by the hand or foot', 'A short way', 'A normal distance', 'Far', 'Across the scene'],
+  );
+  q[id + '.work_height'] = choice(
+    `How high does the object rise on its way? A normal rise unless the text says it stays low or goes up high. Added to a kick, a push, a throw, or a give.`,
+    {
+      level: 'A normal rise',
+      low: 'Low, skimming its path',
+      high: 'High into the air',
+    },
+  );
+  q[id + '.work_bearing'] = choice(
+    `Which way does the object go when no place is named? Forward unless the text says left, right, or back.`,
+    {
+      forward: 'Forward, the way the action faces',
+      left: 'To the left',
+      right: 'To the right',
+      back: 'Back the other way',
+    },
+  );
   return q;
 }
 
-// Where a subject stands relative to the rest of the cast (the ids drawn on this page):
-// on top of one, right beside one, turned toward one. Asked only when there is another.
-export const BESIDE = { front: 'At its front: the side it faces or is used from', back: 'At its back', left: 'At its left side', right: 'At its right side' };
+// Where a subject stands relative to another: on it, beside it, turned toward it.
+const BESIDE = {
+  front: 'At its front: the side it faces or is used from',
+  back: 'At its back',
+  left: 'At its left side',
+  right: 'At its right side',
+};
 export function placementQuestions(subject, cast = []) {
-  const id = subject.id, name = 'the ' + labelOf(id, subject.label);
+  const id = subject.id,
+    name = 'the ' + labelOf(id, subject.label);
   const others = cast.filter(c => c !== id && byId.has(c)).map(c => [c, 'the ' + labelOf(c)]);
   if (!others.length) return {};
   return {
-    [id + '.on']: choice(`What is ${name} on or in? The ground, unless they are explicitly on top of something or riding in it. By, beside, near, or standing up from a place do not put them on top of that model. A place an object is only carried to is not this.`, { ground: 'The ground or floor, or nothing (it flies, swims or hangs)', ...Object.fromEntries(others.map(([c, label]) => [c, 'On top of ' + label])) }),
-    [id + '.by']: choice(`Which model is ${name} right beside? None unless the text puts them together, they move together, or they belong together (a chair at a desk).`, { none: 'None', ...Object.fromEntries(others) }),
+    [id + '.on']: choice(
+      `What is ${name} on or in? The ground, unless they are explicitly on top of something or riding in it. By, beside, near, or standing up from a place do not put them on top of that model. A place an object is only carried to is not this.`,
+      {
+        ground: 'The ground or floor, or nothing (it flies, swims or hangs)',
+        ...Object.fromEntries(others.map(([c, label]) => [c, 'On top of ' + label])),
+      },
+    ),
+    [id + '.by']: choice(
+      `Which model is ${name} right beside? None unless the text puts them together, they move together, or they belong together (a chair at a desk).`,
+      { none: 'None', ...Object.fromEntries(others) },
+    ),
     [id + '.by_side']: choice(`On which side of that model is ${name}?`, BESIDE),
-    [id + '.faces']: choice(`Which model does ${name} face or turn toward? None unless the text or the action says so.`, { none: 'None', ...Object.fromEntries(others) }),
+    [id + '.faces']: choice(
+      `Which model does ${name} face or turn toward? None unless the text or the action says so.`,
+      { none: 'None', ...Object.fromEntries(others) },
+    ),
   };
 }
 
-export function movementQuestions(subject,cast=subjects.map(s=>s.id)){
-  const id=subject.id,name='the '+labelOf(id,subject.label),q={};
+// Whether a subject that walks goes up to or follows another model on the page.
+export function movementQuestions(subject, cast = subjects.map(s => s.id)) {
+  const id = subject.id,
+    name = 'the ' + labelOf(id, subject.label),
+    q = {};
   if (subject.travel === 'line' && Object.values(subject.clips ?? {}).some(c => c.speed > 0)) {
-    q[id + '.interaction'] = choice(`What is the current movement instruction for ${name}? Walking or running to, toward or up to a named object is approach: go to it, then stop. The motion questions choose the speed. Following a moving target is follow. Use none if absent, negated or later cancelled.`, {
-      none: 'No approach or follow instruction', approach: 'Walk up to another object, then stop beside it', follow: 'Keep following another object as it moves',
+    q[id + '.interaction'] = choice(
+      `What is the current movement instruction for ${name}? Walking or running to, toward or up to a named object is approach: go to it, then stop. The motion questions choose the speed. Following a moving target is follow. Use none if absent, negated or later cancelled.`,
+      {
+        none: 'No approach or follow instruction',
+        approach: 'Walk up to another object, then stop beside it',
+        follow: 'Keep following another object as it moves',
+      },
+    );
+    q[id + '.target'] = choice(`Which object does ${name} approach or follow? Choose none if it does neither.`, {
+      none: 'No target',
+      ...Object.fromEntries(subjects.filter(s => s.id !== id && cast.includes(s.id)).map(s => [s.id, s.label])),
     });
-    q[id + '.target'] = choice(`Which object does ${name} approach or follow? Choose none if it does neither.`,
-      { none: 'No target', ...Object.fromEntries(subjects.filter(s => s.id !== id&&cast.includes(s.id)).map(s => [s.id, s.label])) });
   }
   return q;
 }
 
-export function detailQuestions(subject, {work = false, cast} = {}) {
-  const id = subject.id, name = 'the ' + labelOf(id, subject.label), q = {};
-  Object.assign(q, assetStateQuestions(subject, {work}));
-  if (!subject.single) q[id + '.count'] = choice(`How many of ${roles[id] ? name : subject.label} does the scene show? One unless the text says otherwise.`, COUNTS);
+// Everything asked about one subject on stage, with its interaction questions if `work`, and its placement if
+// `cast` is given.
+export function detailQuestions(subject, { work = false, cast } = {}) {
+  const id = subject.id,
+    name = 'the ' + labelOf(id, subject.label),
+    q = {};
+  Object.assign(q, assetStateQuestions(subject, { work }));
+  if (!subject.single)
+    q[id + '.count'] = choice(
+      `How many of ${roles[id] ? name : subject.label} does the scene show? One unless the text says otherwise.`,
+      COUNTS,
+    );
   q[id + '.side'] = choice(`Where is ${name} placed horizontally in the picture?`, SIDES);
   q[id + '.depth'] = choice(`How near or far is ${name}?`, DEPTHS);
   q[id + '.size'] = score(`How big is ${name} compared with its normal real-world size?`, SIZES);
   q[id + '.facing'] = choice(`Which way is ${name} facing or heading?`, FACINGS);
-  if (clipNames(subject).length > 1) q[id + '.motion'] = choice(`What is ${name} doing?`,
-    Object.fromEntries(Object.entries(subject.clips).map(([clip, spec]) => [clip, spec.describe])));
-  if (subject.clips?.sit && subject.clips?.idle) q[id + '.posture'] = choice(`If ${name} is on or in something, are they sitting or standing? Sitting when that thing is ridden or sat on, such as a horse or a seat. Standing when it is a deck or a floor, such as a boat. Standing unless the text says they sit.`, {
-    stand: 'Standing on it', sit: 'Sitting on it',
-  });
+  if (clipNames(subject).length > 1)
+    q[id + '.motion'] = choice(
+      `What is ${name} doing?`,
+      Object.fromEntries(Object.entries(subject.clips).map(([clip, spec]) => [clip, spec.describe])),
+    );
+  if (subject.clips?.sit && subject.clips?.idle)
+    q[id + '.posture'] = choice(
+      `If ${name} is on or in something, are they sitting or standing? Sitting when that thing is ridden or sat on, such as a horse or a seat. Standing when it is a deck or a floor, such as a boat. Standing unless the text says they sit.`,
+      {
+        stand: 'Standing on it',
+        sit: 'Sitting on it',
+      },
+    );
   if (moves(subject)) q[id + '.pace'] = score(`How fast or energetically does ${name} move?`, PACES);
-  if (subject.travel === 'line') q[id + '.travel'] = noul(`Is ${name} moving through the scene from place to place (walking, running, swimming, driving along), rather than staying in one spot?`);
-  Object.assign(q,movementQuestions(subject,cast));
+  if (subject.travel === 'line')
+    q[id + '.travel'] = noul(
+      `Is ${name} moving through the scene from place to place (walking, running, swimming, driving along), rather than staying in one spot?`,
+    );
+  Object.assign(q, movementQuestions(subject, cast));
   if (work) Object.assign(q, workQuestions(subject, cast));
   if (cast) Object.assign(q, placementQuestions(subject, cast));
-  if (subject.gestures) q[id + '.gesture'] = choice(`Which gesture or posture does ${name} add?`, { none: 'No particular gesture', ...subject.gestures });
-  if (subject.colors) q[id + '.color'] = choice(`What color does the text ask for ${name}? Use original when no color is stated for this ${subject.label}, even if other things have colors.`, COLORS);
-  if (subject.variants) q[id + '.variant'] = choice(`Which color scheme fits ${name}?`, subject.variants);
+  if (subject.colors)
+    q[id + '.color'] = choice(
+      `What color does the text ask for ${name}? Use original when no color is stated for this ${subject.label}, even if other things have colors.`,
+      COLORS,
+    );
   if (subject.toggle) q[id + '.toggle'] = noul(subject.toggle.ask);
   q[id + '.light'] = choice(`Does ${name} give off light (lit, switched on, burning, glowing)?`, SUBJECT_LIGHTS);
   q[id + '.emit'] = choice(`Does ${name} give anything off?`, SUBJECT_EMISSIONS);
   if (subject.spin) q[id + '.spin'] = noul(subject.spin.ask);
   if (subject.rock) q[id + '.rock'] = noul(subject.rock.ask);
   if (subject.bob) q[id + '.afloat'] = noul(subject.bob.ask);
-  if (subject.forms) q[id + '.form'] = choice(`Which version of ${name} fits the scene (season, state)?`,
-    Object.fromEntries(Object.entries(subject.forms).map(([form, spec]) => [form, spec.describe])));
-  if (subject.emotions) {
-    q[id + '.emotion'] = choice(`Which emotion does ${name} express?` +
-      (subject.reacts ? ' If the text is a personal message to someone, the emotion its recipient would feel reading it.' : ''), EMOTIONS);
-    q[id + '.intensity'] = score(`How strongly does ${name} show that emotion?`, INTENSITY);
-  }
+  if (subject.forms)
+    q[id + '.form'] = choice(
+      `Which version of ${name} fits the scene (season, state)?`,
+      Object.fromEntries(Object.entries(subject.forms).map(([form, spec]) => [form, spec.describe])),
+    );
   return q;
 }

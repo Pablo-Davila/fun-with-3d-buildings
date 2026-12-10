@@ -1,8 +1,7 @@
-// Where each /vendor/ URL folder lives in node_modules. The dev server serves these folders
-// whole; `npm run build` (scripts/build.js) copies from them only the files the pages reach.
+// Where each /vendor/ folder lives in node_modules. The dev server serves them whole; the build copies only
+// what the pages use.
 export const VENDOR = {
   '/vendor/three/': 'node_modules/three/',
-  '/vendor/three-vrm/': 'node_modules/@pixiv/three-vrm/',
   '/vendor/quarks/': 'node_modules/three.quarks/dist/',
   '/vendor/quarks.core/': 'node_modules/quarks.core/dist/',
   '/vendor/threejs-heightfield/': 'node_modules/threejs-heightfield/dist/',

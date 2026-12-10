@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Scene and sequence evaluation</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./scene-eval.css" />
+    <link rel="stylesheet" href="./nav.css" />
+  </head>
+  <body>
+    <main>
+      <p class="eyebrow">SCENE AND SEQUENCE EVALUATION</p>
+      <h1>What should happen as the story grows?</h1>
+      <p>
+        Each scene defines participants, desired fields, interaction roles, local execution rules, and checks after each
+        story beat.
+      </p>
+      <p id="summary" role="status">Loading results…</p>
+      <p class="scope">
+        Offline results feed authored fields into the actual agent controller and geometry tools. They measure neither
+        Jev's language accuracy nor complete scene success. Missing controllers remain unsupported.
+      </p>
+      <div class="toolbar">
+        <label>Scene<select id="scene"></select></label><button id="download">Download all cases and results</button>
+      </div>
+      <section aria-label="Story timeline">
+        <h2>Story beats</h2>
+        <nav id="timeline"></nav>
+      </section>
+      <article id="detail"></article>
+      <section>
+        <h2>Test Jev's interpretation separately</h2>
+        <p>
+          This optional check sends this scene's growing story text through the existing backend. It compares the
+          returned fields afterwards. It uses your configured Jev credit, makes one scene request per beat (additional
+          model calls may be needed for subject and scenery details), and does not animate the scene.
+        </p>
+        <button id="live" disabled>Test this scene with Jev</button>
+        <p id="backend" role="status">Checking backend…</p>
+        <pre id="live-results">No live semantic checks have run.</pre>
+      </section>
+    </main>
+    <script type="module" src="./scene-eval.js"></script>
+    <script type="module" src="./nav.js"></script>
+  </body>
+</html>

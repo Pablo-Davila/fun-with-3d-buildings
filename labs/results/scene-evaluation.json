@@ -1,0 +1,6091 @@
+{
+  "contracts": {
+    "chop": {
+      "roles": [
+        "actor",
+        "target",
+        "tool"
+      ],
+      "jevChoice": "chop",
+      "profile": "strike",
+      "adapter": "agent",
+      "parameters": {
+        "pace": "Jev, positive scalar",
+        "repeat": "loop until cancelled or target falls"
+      },
+      "execution": {
+        "clip": "chop",
+        "contact": "axe edge → wood",
+        "phase": "forward downswing",
+        "rootAxes": "x,z,yaw",
+        "maxGapM": 0.05,
+        "maxCycleTipDepthM": 0.03
+      },
+      "effects": [
+        "actor performs chop; tree stays standing unless falling is explicitly requested"
+      ]
+    },
+    "pick_up": {
+      "roles": [
+        "actor",
+        "target"
+      ],
+      "optionalRoles": [
+        "support"
+      ],
+      "jevChoice": "pick_up",
+      "profile": "grasp",
+      "adapter": "agent",
+      "parameters": {
+        "pace": "Jev, positive scalar",
+        "hand": "right",
+        "support": "ground, normal-size crate or coffee table"
+      },
+      "execution": {
+        "clip": "pick_up",
+        "contact": "palm proxy → item centre",
+        "phase": "descending reach nearest item height",
+        "rootAxes": "x,z,yaw; ground height fixed",
+        "maxGapM": 0.03,
+        "maxGroundErrorM": 0.08
+      },
+      "effects": [
+        "attach once after reachable grasp",
+        "retain ownership after clip ends"
+      ]
+    },
+    "sit": {
+      "roles": [
+        "actor",
+        "target"
+      ],
+      "jevChoice": "sit",
+      "profile": "support",
+      "adapter": "agent",
+      "parameters": {
+        "pace": "Jev, positive scalar",
+        "footSupport": "ground"
+      },
+      "execution": {
+        "clip": "sit",
+        "contact": "pelvis proxy → seat patch",
+        "phase": "stable loop",
+        "rootAxes": "x,y,z,yaw",
+        "maxGapM": 0.03,
+        "maxGroundErrorM": 0.08
+      },
+      "effects": [
+        "seated pose; feet must satisfy configured ground proxy"
+      ]
+    },
+    "holding": {
+      "roles": [
+        "actor",
+        "target"
+      ],
+      "adapter": "derived",
+      "parameters": {
+        "hand": "right"
+      },
+      "execution": {
+        "constraint": "hand-relative prop transform"
+      },
+      "effects": [
+        "one owner; preserve attached item"
+      ]
+    },
+    "approach": {
+      "roles": [
+        "actor",
+        "target"
+      ],
+      "adapter": "main_demo_only",
+      "parameters": {
+        "stopRegion": "beside target"
+      },
+      "execution": {
+        "controller": "existing movement controller"
+      },
+      "effects": [
+        "arrival then idle"
+      ]
+    },
+    "follow": {
+      "roles": [
+        "actor",
+        "target"
+      ],
+      "adapter": "main_demo_only",
+      "parameters": {
+        "distanceM": 1
+      },
+      "execution": {
+        "controller": "existing movement controller"
+      },
+      "effects": [
+        "maintain separation while target moves"
+      ]
+    },
+    "carry": {
+      "roles": [
+        "actor",
+        "target",
+        "destination"
+      ],
+      "adapter": "missing",
+      "parameters": {
+        "hand": "right",
+        "pace": 1
+      },
+      "execution": {
+        "requires": [
+          "cross-action ownership",
+          "locomotion with attachment"
+        ]
+      },
+      "effects": [
+        "same prop ID at destination"
+      ]
+    },
+    "put_down": {
+      "roles": [
+        "actor",
+        "target",
+        "support"
+      ],
+      "adapter": "missing",
+      "parameters": {
+        "hand": "right"
+      },
+      "execution": {
+        "requires": [
+          "release timing",
+          "support contact"
+        ]
+      },
+      "effects": [
+        "remove holding relation only after supported release"
+      ]
+    },
+    "open": {
+      "roles": [
+        "actor",
+        "target"
+      ],
+      "adapter": "native_toggle_only",
+      "parameters": {
+        "open": true
+      },
+      "execution": {
+        "requires": [
+          "handle tracking",
+          "door sweep checks"
+        ]
+      },
+      "effects": [
+        "target.open = true"
+      ]
+    },
+    "insert": {
+      "roles": [
+        "actor",
+        "target",
+        "container"
+      ],
+      "adapter": "missing",
+      "parameters": {
+        "hand": "right"
+      },
+      "execution": {
+        "requires": [
+          "interior/rim geometry",
+          "supported release"
+        ]
+      },
+      "effects": [
+        "target inside container; no duplicate prop"
+      ]
+    },
+    "close": {
+      "roles": [
+        "actor",
+        "target"
+      ],
+      "adapter": "native_toggle_only",
+      "parameters": {
+        "open": false
+      },
+      "execution": {
+        "requires": [
+          "handle tracking",
+          "door sweep checks"
+        ]
+      },
+      "effects": [
+        "target.open = false"
+      ]
+    },
+    "handover": {
+      "roles": [
+        "actor",
+        "receiver",
+        "target"
+      ],
+      "adapter": "missing",
+      "parameters": {
+        "hand": "right"
+      },
+      "execution": {
+        "requires": [
+          "two grip frames",
+          "synchronized release"
+        ]
+      },
+      "effects": [
+        "ownership changes once from giver to receiver"
+      ]
+    },
+    "shared_carry": {
+      "roles": [
+        "actor",
+        "partner",
+        "target"
+      ],
+      "adapter": "missing",
+      "parameters": {
+        "pace": 1
+      },
+      "execution": {
+        "requires": [
+          "two simultaneous grips",
+          "one shared prop transform"
+        ]
+      },
+      "effects": [
+        "one prop, both carriers constrained"
+      ]
+    },
+    "perched_on": {
+      "roles": [
+        "actor",
+        "target"
+      ],
+      "adapter": "missing",
+      "parameters": {
+        "region": "branch",
+        "onSupportChange": "stay_attached"
+      },
+      "execution": {
+        "requires": [
+          "perch anchor",
+          "dependency update on tree motion"
+        ]
+      },
+      "effects": [
+        "bird follows its supporting branch unless explicitly detached"
+      ]
+    },
+    "stand_up": {
+      "roles": [
+        "actor",
+        "target"
+      ],
+      "adapter": "missing",
+      "parameters": {
+        "pose": "standing"
+      },
+      "execution": {
+        "requires": [
+          "stand transition",
+          "foot support"
+        ]
+      },
+      "effects": [
+        "remove sitting constraint; preserve seat"
+      ]
+    },
+    "hug": {
+      "roles": [
+        "actor",
+        "target"
+      ],
+      "adapter": "missing",
+      "parameters": {
+        "durationS": 2
+      },
+      "execution": {
+        "requires": [
+          "two-body contact adaptation"
+        ]
+      },
+      "effects": [
+        "paired pose without body intersection"
+      ]
+    }
+  },
+  "cases": [
+    {
+      "id": "chop-fall-persist",
+      "title": "Chop → tree falls → descriptive update",
+      "objects": [
+        {
+          "id": "person",
+          "asset": "farmer",
+          "fields": {
+            "scale": 1
+          }
+        },
+        {
+          "id": "tree",
+          "asset": "oak_tree",
+          "fields": {
+            "scale": 1,
+            "form": "summer",
+            "posture": "standing"
+          }
+        },
+        {
+          "id": "axe",
+          "asset": "axe",
+          "fields": {
+            "scale": 1
+          }
+        }
+      ],
+      "beats": [
+        {
+          "id": "chop",
+          "text": "A farmer chops an oak tree.",
+          "interactions": [
+            {
+              "id": "chop:person:tree",
+              "type": "chop",
+              "roles": {
+                "actor": "person",
+                "target": "tree",
+                "tool": "axe"
+              },
+              "parameters": {
+                "pace": 1
+              }
+            }
+          ],
+          "fields": {},
+          "checks": [
+            {
+              "kind": "phase",
+              "equals": "acting"
+            },
+            {
+              "kind": "field",
+              "entity": "tree",
+              "field": "posture",
+              "equals": "standing"
+            },
+            {
+              "kind": "rendered",
+              "entities": [
+                "person",
+                "tree",
+                "axe"
+              ]
+            }
+          ],
+          "settleS": 2.4,
+          "expectPlanner": "ready"
+        },
+        {
+          "id": "fall",
+          "text": "A farmer chops an oak tree. The tree fell down.",
+          "interactions": [],
+          "fields": {
+            "tree": {
+              "posture": "fallen"
+            }
+          },
+          "checks": [
+            {
+              "kind": "phase",
+              "equals": "completed"
+            },
+            {
+              "kind": "field",
+              "entity": "tree",
+              "field": "posture",
+              "equals": "fallen"
+            },
+            {
+              "kind": "preparations",
+              "equals": 1
+            }
+          ],
+          "settleS": 2.4,
+          "expectPlanner": null
+        },
+        {
+          "id": "persist",
+          "text": "A farmer chops an oak tree. The tree fell down. It was a quiet afternoon.",
+          "interactions": [],
+          "fields": {
+            "tree": {
+              "posture": "fallen"
+            }
+          },
+          "checks": [
+            {
+              "kind": "field",
+              "entity": "tree",
+              "field": "posture",
+              "equals": "fallen"
+            },
+            {
+              "kind": "preparations",
+              "equals": 1
+            }
+          ],
+          "settleS": 2.4,
+          "expectPlanner": null
+        }
+      ],
+      "mode": "scene"
+    },
+    {
+      "id": "tree-alone",
+      "title": "Tree state without a character",
+      "objects": [
+        {
+          "id": "tree",
+          "asset": "oak_tree",
+          "fields": {
+            "scale": 1,
+            "form": "summer",
+            "posture": "standing"
+          }
+        }
+      ],
+      "beats": [
+        {
+          "id": "fall",
+          "text": "An oak tree fell over.",
+          "interactions": [],
+          "fields": {
+            "tree": {
+              "posture": "fallen"
+            }
+          },
+          "checks": [
+            {
+              "kind": "field",
+              "entity": "tree",
+              "field": "posture",
+              "equals": "fallen"
+            },
+            {
+              "kind": "rendered",
+              "entities": [
+                "tree"
+              ]
+            }
+          ],
+          "settleS": 2.4,
+          "expectPlanner": null
+        },
+        {
+          "id": "hold",
+          "text": "The oak tree is still lying on the ground.",
+          "interactions": [],
+          "fields": {
+            "tree": {
+              "posture": "fallen"
+            }
+          },
+          "checks": [
+            {
+              "kind": "field",
+              "entity": "tree",
+              "field": "posture",
+              "equals": "fallen"
+            },
+            {
+              "kind": "preparations",
+              "equals": 1
+            }
+          ],
+          "settleS": 2.4,
+          "expectPlanner": null
+        }
+      ],
+      "mode": "scene"
+    },
+    {
+      "id": "rewrite-fall",
+      "title": "Revise fallen → standing",
+      "objects": [
+        {
+          "id": "person",
+          "asset": "farmer",
+          "fields": {
+            "scale": 1
+          }
+        },
+        {
+          "id": "tree",
+          "asset": "oak_tree",
+          "fields": {
+            "scale": 1,
+            "form": "summer",
+            "posture": "standing"
+          }
+        },
+        {
+          "id": "axe",
+          "asset": "axe",
+          "fields": {
+            "scale": 1
+          }
+        }
+      ],
+      "beats": [
+        {
+          "id": "fall",
+          "text": "A farmer stands by an oak tree. The tree fell down.",
+          "interactions": [],
+          "fields": {
+            "tree": {
+              "posture": "fallen"
+            }
+          },
+          "checks": [
+            {
+              "kind": "field",
+              "entity": "tree",
+              "field": "posture",
+              "equals": "fallen"
+            }
+          ],
+          "settleS": 2.4,
+          "expectPlanner": null
+        },
+        {
+          "id": "revision",
+          "text": "A farmer stands by an oak tree. The tree did not fall.",
+          "interactions": [],
+          "fields": {
+            "tree": {
+              "posture": "standing"
+            }
+          },
+          "checks": [
+            {
+              "kind": "field",
+              "entity": "tree",
+              "field": "posture",
+              "equals": "standing"
+            },
+            {
+              "kind": "preparations",
+              "equals": 1
+            }
+          ],
+          "settleS": 2.4,
+          "expectPlanner": null
+        }
+      ],
+      "mode": "scene"
+    },
+    {
+      "id": "autumn-oak",
+      "title": "Season and tree posture are independent fields",
+      "objects": [
+        {
+          "id": "person",
+          "asset": "farmer",
+          "fields": {
+            "scale": 1
+          }
+        },
+        {
+          "id": "tree",
+          "asset": "oak_tree",
+          "fields": {
+            "scale": 1,
+            "form": "autumn",
+            "posture": "standing"
+          }
+        },
+        {
+          "id": "axe",
+          "asset": "axe",
+          "fields": {
+            "scale": 1
+          }
+        }
+      ],
+      "beats": [
+        {
+          "id": "chop",
+          "text": "A farmer chops an autumn oak tree.",
+          "interactions": [
+            {
+              "id": "chop:person:tree",
+              "type": "chop",
+              "roles": {
+                "actor": "person",
+                "target": "tree",
+                "tool": "axe"
+              },
+              "parameters": {
+                "pace": 1
+              }
+            }
+          ],
+          "fields": {},
+          "checks": [
+            {
+              "kind": "field",
+              "entity": "tree",
+              "field": "posture",
+              "equals": "standing"
+            }
+          ],
+          "settleS": 2.4,
+          "expectPlanner": "ready"
+        },
+        {
+          "id": "fall",
+          "text": "A farmer chops an autumn oak tree. It falls over.",
+          "interactions": [],
+          "fields": {
+            "tree": {
+              "posture": "fallen"
+            }
+          },
+          "checks": [
+            {
+              "kind": "field",
+              "entity": "tree",
+              "field": "posture",
+              "equals": "fallen"
+            },
+            {
+              "kind": "field",
+              "entity": "tree",
+              "field": "form",
+              "equals": "autumn"
+            }
+          ],
+          "settleS": 2.4,
+          "expectPlanner": null
+        }
+      ],
+      "mode": "scene"
+    },
+    {
+      "id": "rig-birch",
+      "title": "Different rig and larger birch",
+      "objects": [
+        {
+          "id": "person",
+          "asset": "dancer",
+          "fields": {
+            "scale": 1
+          }
+        },
+        {
+          "id": "tree",
+          "asset": "birch_tree",
+          "fields": {
+            "scale": 1.3,
+            "posture": "standing"
+          }
+        },
+        {
+          "id": "axe",
+          "asset": "axe",
+          "fields": {
+            "scale": 1
+          }
+        }
+      ],
+      "beats": [
+        {
+          "id": "chop",
+          "text": "A young woman chops a large birch tree.",
+          "interactions": [
+            {
+              "id": "chop:person:tree",
+              "type": "chop",
+              "roles": {
+                "actor": "person",
+                "target": "tree",
+                "tool": "axe"
+              },
+              "parameters": {
+                "pace": 1
+              }
+            }
+          ],
+          "fields": {},
+          "checks": [
+            {
+              "kind": "phase",
+              "equals": "acting"
+            },
+            {
+              "kind": "field",
+              "entity": "tree",
+              "field": "posture",
+              "equals": "standing"
+            }
+          ],
+          "settleS": 2.4,
+          "expectPlanner": "ready"
+        },
+        {
+          "id": "fall",
+          "text": "A young woman chops a large birch tree. The birch falls.",
+          "interactions": [],
+          "fields": {
+            "tree": {
+              "posture": "fallen"
+            }
+          },
+          "checks": [
+            {
+              "kind": "field",
+              "entity": "tree",
+              "field": "posture",
+              "equals": "fallen"
+            }
+          ],
+          "settleS": 2.4,
+          "expectPlanner": null
+        }
+      ],
+      "mode": "scene"
+    },
+    {
+      "id": "pace-update",
+      "title": "Change pace without restarting the action",
+      "objects": [
+        {
+          "id": "person",
+          "asset": "farmer",
+          "fields": {
+            "scale": 1
+          }
+        },
+        {
+          "id": "tree",
+          "asset": "oak_tree",
+          "fields": {
+            "scale": 1,
+            "form": "summer",
+            "posture": "standing"
+          }
+        },
+        {
+          "id": "axe",
+          "asset": "axe",
+          "fields": {
+            "scale": 1
+          }
+        }
+      ],
+      "beats": [
+        {
+          "id": "slow",
+          "text": "A farmer slowly chops an oak tree.",
+          "interactions": [
+            {
+              "id": "chop:person:tree",
+              "type": "chop",
+              "roles": {
+                "actor": "person",
+                "target": "tree",
+                "tool": "axe"
+              },
+              "parameters": {
+                "pace": 0.7
+              }
+            }
+          ],
+          "fields": {},
+          "checks": [
+            {
+              "kind": "phase",
+              "equals": "acting"
+            }
+          ],
+          "settleS": 0.3,
+          "expectPlanner": "ready"
+        },
+        {
+          "id": "fast",
+          "text": "A farmer chops the oak tree quickly.",
+          "interactions": [
+            {
+              "id": "chop:person:tree",
+              "type": "chop",
+              "roles": {
+                "actor": "person",
+                "target": "tree",
+                "tool": "axe"
+              },
+              "parameters": {
+                "pace": 1.6
+              }
+            }
+          ],
+          "fields": {},
+          "checks": [
+            {
+              "kind": "phase",
+              "equals": "acting"
+            },
+            {
+              "kind": "preparations",
+              "equals": 1
+            },
+            {
+              "kind": "pace",
+              "equals": 1.6
+            }
+          ],
+          "settleS": 0.3,
+          "expectPlanner": "ready"
+        }
+      ],
+      "mode": "scene"
+    },
+    {
+      "id": "cancel-chop",
+      "title": "Cancel chopping without an accidental fall",
+      "objects": [
+        {
+          "id": "person",
+          "asset": "farmer",
+          "fields": {
+            "scale": 1
+          }
+        },
+        {
+          "id": "tree",
+          "asset": "oak_tree",
+          "fields": {
+            "scale": 1,
+            "form": "summer",
+            "posture": "standing"
+          }
+        },
+        {
+          "id": "axe",
+          "asset": "axe",
+          "fields": {
+            "scale": 1
+          }
+        }
+      ],
+      "beats": [
+        {
+          "id": "start",
+          "text": "A farmer chops an oak tree.",
+          "interactions": [
+            {
+              "id": "chop:person:tree",
+              "type": "chop",
+              "roles": {
+                "actor": "person",
+                "target": "tree",
+                "tool": "axe"
+              },
+              "parameters": {
+                "pace": 1
+              }
+            }
+          ],
+          "fields": {},
+          "checks": [
+            {
+              "kind": "phase",
+              "equals": "acting"
+            }
+          ],
+          "settleS": 2.4,
+          "expectPlanner": "ready"
+        },
+        {
+          "id": "stop",
+          "text": "The farmer no longer chops the oak tree.",
+          "interactions": [],
+          "fields": {},
+          "checks": [
+            {
+              "kind": "phase",
+              "equals": "completed"
+            },
+            {
+              "kind": "field",
+              "entity": "tree",
+              "field": "posture",
+              "equals": "standing"
+            },
+            {
+              "kind": "field",
+              "entity": "person",
+              "field": "pose",
+              "equals": "standing"
+            },
+            {
+              "kind": "preparations",
+              "equals": 1
+            }
+          ],
+          "settleS": 2.4,
+          "expectPlanner": null
+        }
+      ],
+      "mode": "scene"
+    },
+    {
+      "id": "late-response",
+      "title": "A late old reply cannot undo a newer state",
+      "objects": [
+        {
+          "id": "person",
+          "asset": "farmer",
+          "fields": {
+            "scale": 1
+          }
+        },
+        {
+          "id": "tree",
+          "asset": "oak_tree",
+          "fields": {
+            "scale": 1,
+            "form": "summer",
+            "posture": "standing"
+          }
+        },
+        {
+          "id": "axe",
+          "asset": "axe",
+          "fields": {
+            "scale": 1
+          }
+        }
+      ],
+      "beats": [
+        {
+          "id": "chop",
+          "text": "A farmer chops an oak tree.",
+          "interactions": [
+            {
+              "id": "chop:person:tree",
+              "type": "chop",
+              "roles": {
+                "actor": "person",
+                "target": "tree",
+                "tool": "axe"
+              },
+              "parameters": {
+                "pace": 1
+              }
+            }
+          ],
+          "fields": {},
+          "checks": [
+            {
+              "kind": "field",
+              "entity": "tree",
+              "field": "posture",
+              "equals": "standing"
+            }
+          ],
+          "settleS": 2.4,
+          "expectPlanner": "ready"
+        },
+        {
+          "id": "fall",
+          "text": "The oak tree fell down beside the farmer.",
+          "interactions": [],
+          "fields": {
+            "tree": {
+              "posture": "fallen"
+            }
+          },
+          "checks": [
+            {
+              "kind": "field",
+              "entity": "tree",
+              "field": "posture",
+              "equals": "fallen"
+            },
+            {
+              "kind": "preparations",
+              "equals": 1
+            }
+          ],
+          "settleS": 2.4,
+          "expectPlanner": null,
+          "lateReplyFrom": "chop"
+        }
+      ],
+      "mode": "scene"
+    },
+    {
+      "id": "pickup-persist",
+      "title": "Pickup → descriptive text → item stays held",
+      "objects": [
+        {
+          "id": "person",
+          "asset": "farmer",
+          "fields": {
+            "scale": 1
+          }
+        },
+        {
+          "id": "fruit",
+          "asset": "apple",
+          "fields": {
+            "scale": 1
+          }
+        },
+        {
+          "id": "crate",
+          "asset": "crate",
+          "fields": {
+            "scale": 1
+          }
+        }
+      ],
+      "beats": [
+        {
+          "id": "grasp",
+          "text": "A farmer picks up an apple from a wooden crate.",
+          "interactions": [
+            {
+              "id": "pick_up:person:fruit",
+              "type": "pick_up",
+              "roles": {
+                "actor": "person",
+                "target": "fruit",
+                "support": "crate"
+              },
+              "parameters": {
+                "pace": 1
+              }
+            }
+          ],
+          "fields": {},
+          "checks": [
+            {
+              "kind": "phase",
+              "equals": "completed"
+            },
+            {
+              "kind": "holding",
+              "actor": "person",
+              "target": "fruit"
+            },
+            {
+              "kind": "rendered",
+              "entities": [
+                "person",
+                "fruit",
+                "crate"
+              ]
+            }
+          ],
+          "settleS": 2.4,
+          "expectPlanner": "ready"
+        },
+        {
+          "id": "hold",
+          "text": "The farmer has picked up the apple from the wooden crate and keeps holding it.",
+          "interactions": [
+            {
+              "id": "pick_up:person:fruit",
+              "type": "pick_up",
+              "roles": {
+                "actor": "person",
+                "target": "fruit",
+                "support": "crate"
+              },
+              "parameters": {
+                "pace": 1
+              }
+            }
+          ],
+          "fields": {},
+          "checks": [
+            {
+              "kind": "holding",
+              "actor": "person",
+              "target": "fruit"
+            },
+            {
+              "kind": "preparations",
+              "equals": 1
+            }
+          ],
+          "settleS": 2.4,
+          "expectPlanner": "ready"
+        }
+      ],
+      "mode": "scene"
+    },
+    {
+      "id": "ground-pickup",
+      "title": "Ground fruit is reached by deepening the kneel",
+      "objects": [
+        {
+          "id": "person",
+          "asset": "farmer",
+          "fields": {
+            "scale": 1
+          }
+        },
+        {
+          "id": "fruit",
+          "asset": "apple",
+          "fields": {
+            "scale": 1
+          }
+        }
+      ],
+      "beats": [
+        {
+          "id": "grasp",
+          "text": "A farmer picks up an apple from the ground.",
+          "interactions": [
+            {
+              "id": "pick_up:person:fruit",
+              "type": "pick_up",
+              "roles": {
+                "actor": "person",
+                "target": "fruit"
+              },
+              "parameters": {
+                "pace": 1
+              }
+            }
+          ],
+          "fields": {},
+          "checks": [
+            {
+              "kind": "phase",
+              "equals": "completed"
+            },
+            {
+              "kind": "holding",
+              "actor": "person",
+              "target": "fruit"
+            }
+          ],
+          "settleS": 2.4,
+          "expectPlanner": "ready"
+        }
+      ],
+      "mode": "scene",
+      "note": "The kneel is deepened with planted feet; the apple stays on the ground until hand contact."
+    },
+    {
+      "id": "rig-pickup",
+      "title": "Real Mixamo pickup and persistent ownership",
+      "objects": [
+        {
+          "id": "person",
+          "asset": "dancer",
+          "fields": {
+            "scale": 1
+          }
+        },
+        {
+          "id": "fruit",
+          "asset": "apple",
+          "fields": {
+            "scale": 1
+          }
+        },
+        {
+          "id": "crate",
+          "asset": "crate",
+          "fields": {
+            "scale": 1
+          }
+        }
+      ],
+      "beats": [
+        {
+          "id": "grasp",
+          "text": "A young woman picks up an apple from a wooden crate.",
+          "interactions": [
+            {
+              "id": "pick_up:person:fruit",
+              "type": "pick_up",
+              "roles": {
+                "actor": "person",
+                "target": "fruit",
+                "support": "crate"
+              },
+              "parameters": {
+                "pace": 1
+              }
+            }
+          ],
+          "fields": {},
+          "checks": [
+            {
+              "kind": "holding",
+              "actor": "person",
+              "target": "fruit"
+            },
+            {
+              "kind": "phase",
+              "equals": "completed"
+            }
+          ],
+          "settleS": 2.4,
+          "expectPlanner": "ready"
+        }
+      ],
+      "mode": "scene"
+    },
+    {
+      "id": "small-pickup",
+      "title": "Participant size affects fitting",
+      "objects": [
+        {
+          "id": "person",
+          "asset": "farmer",
+          "fields": {
+            "scale": 0.75
+          }
+        },
+        {
+          "id": "fruit",
+          "asset": "apple",
+          "fields": {
+            "scale": 1
+          }
+        },
+        {
+          "id": "crate",
+          "asset": "crate",
+          "fields": {
+            "scale": 1
+          }
+        }
+      ],
+      "beats": [
+        {
+          "id": "grasp",
+          "text": "A small farmer picks up an apple from a wooden crate.",
+          "interactions": [
+            {
+              "id": "pick_up:person:fruit",
+              "type": "pick_up",
+              "roles": {
+                "actor": "person",
+                "target": "fruit",
+                "support": "crate"
+              },
+              "parameters": {
+                "pace": 1
+              }
+            }
+          ],
+          "fields": {},
+          "checks": [
+            {
+              "kind": "holding",
+              "actor": "person",
+              "target": "fruit"
+            },
+            {
+              "kind": "field",
+              "entity": "person",
+              "field": "scale",
+              "equals": 0.75
+            }
+          ],
+          "settleS": 2.4,
+          "expectPlanner": "ready"
+        }
+      ],
+      "mode": "scene"
+    },
+    {
+      "id": "sit-chair",
+      "title": "Seated contact and ground support",
+      "objects": [
+        {
+          "id": "person",
+          "asset": "dancer",
+          "fields": {
+            "scale": 1
+          }
+        },
+        {
+          "id": "seat",
+          "asset": "wooden_chair",
+          "fields": {
+            "scale": 1
+          }
+        }
+      ],
+      "beats": [
+        {
+          "id": "sit",
+          "text": "A young woman sits on a dining chair.",
+          "interactions": [
+            {
+              "id": "sit:person:seat",
+              "type": "sit",
+              "roles": {
+                "actor": "person",
+                "target": "seat"
+              },
+              "parameters": {
+                "pace": 1,
+                "footSupport": "ground"
+              }
+            }
+          ],
+          "fields": {},
+          "checks": [
+            {
+              "kind": "phase",
+              "equals": "acting"
+            },
+            {
+              "kind": "field",
+              "entity": "person",
+              "field": "pose",
+              "equals": "seated"
+            },
+            {
+              "kind": "rendered",
+              "entities": [
+                "person",
+                "seat"
+              ]
+            }
+          ],
+          "settleS": 2.4,
+          "expectPlanner": "ready"
+        }
+      ],
+      "mode": "scene"
+    },
+    {
+      "id": "high-stool",
+      "title": "Sitting on a high stool, feet on its footrest",
+      "objects": [
+        {
+          "id": "person",
+          "asset": "farmer",
+          "fields": {
+            "scale": 1
+          }
+        },
+        {
+          "id": "seat",
+          "asset": "bar_stool",
+          "fields": {
+            "scale": 1
+          }
+        }
+      ],
+      "beats": [
+        {
+          "id": "sit",
+          "text": "A farmer sits on a high stool.",
+          "interactions": [
+            {
+              "id": "sit:person:seat",
+              "type": "sit",
+              "roles": {
+                "actor": "person",
+                "target": "seat"
+              },
+              "parameters": {
+                "pace": 1,
+                "footSupport": "ground"
+              }
+            }
+          ],
+          "fields": {},
+          "checks": [
+            {
+              "kind": "phase",
+              "equals": "acting"
+            },
+            {
+              "kind": "field",
+              "entity": "person",
+              "field": "pose",
+              "equals": "seated"
+            },
+            {
+              "kind": "rendered",
+              "entities": [
+                "person",
+                "seat"
+              ]
+            }
+          ],
+          "settleS": 2.4,
+          "expectPlanner": "ready"
+        }
+      ],
+      "mode": "scene"
+    },
+    {
+      "id": "invalid-target",
+      "title": "Chopping an apple has no compatible adapter",
+      "objects": [
+        {
+          "id": "person",
+          "asset": "farmer",
+          "fields": {
+            "scale": 1
+          }
+        },
+        {
+          "id": "fruit",
+          "asset": "apple",
+          "fields": {
+            "scale": 1
+          }
+        },
+        {
+          "id": "axe",
+          "asset": "axe",
+          "fields": {
+            "scale": 1
+          }
+        }
+      ],
+      "beats": [
+        {
+          "id": "bad",
+          "text": "A farmer chops an apple with an axe.",
+          "interactions": [
+            {
+              "id": "chop:person:fruit",
+              "type": "chop",
+              "roles": {
+                "actor": "person",
+                "target": "fruit",
+                "tool": "axe"
+              },
+              "parameters": {
+                "pace": 1
+              }
+            }
+          ],
+          "fields": {},
+          "checks": [
+            {
+              "kind": "phase",
+              "equals": "blocked"
+            }
+          ],
+          "settleS": 2.4,
+          "expectPlanner": "blocked"
+        }
+      ],
+      "mode": "negative"
+    },
+    {
+      "id": "negated-action",
+      "title": "A negated action must not execute",
+      "objects": [
+        {
+          "id": "person",
+          "asset": "farmer",
+          "fields": {
+            "scale": 1
+          }
+        },
+        {
+          "id": "tree",
+          "asset": "oak_tree",
+          "fields": {
+            "scale": 1,
+            "form": "summer",
+            "posture": "standing"
+          }
+        },
+        {
+          "id": "axe",
+          "asset": "axe",
+          "fields": {
+            "scale": 1
+          }
+        }
+      ],
+      "beats": [
+        {
+          "id": "none",
+          "text": "A farmer does not chop the oak tree.",
+          "interactions": [],
+          "fields": {},
+          "checks": [
+            {
+              "kind": "phase",
+              "equals": "completed"
+            },
+            {
+              "kind": "field",
+              "entity": "tree",
+              "field": "posture",
+              "equals": "standing"
+            },
+            {
+              "kind": "field",
+              "entity": "person",
+              "field": "pose",
+              "equals": "standing"
+            }
+          ],
+          "settleS": 2.4,
+          "expectPlanner": "ready"
+        }
+      ],
+      "mode": "negative"
+    },
+    {
+      "id": "two-active-actors",
+      "title": "Concurrent chopping and sitting",
+      "objects": [
+        {
+          "id": "person",
+          "asset": "farmer",
+          "fields": {
+            "scale": 1
+          }
+        },
+        {
+          "id": "witch",
+          "asset": "witch",
+          "fields": {
+            "scale": 1
+          }
+        },
+        {
+          "id": "tree",
+          "asset": "oak_tree",
+          "fields": {
+            "scale": 1,
+            "form": "summer",
+            "posture": "standing"
+          }
+        },
+        {
+          "id": "axe",
+          "asset": "axe",
+          "fields": {
+            "scale": 1
+          }
+        },
+        {
+          "id": "seat",
+          "asset": "wooden_chair",
+          "fields": {
+            "scale": 1
+          }
+        }
+      ],
+      "beats": [
+        {
+          "id": "both",
+          "text": "A farmer chops an oak tree while a witch sits on a chair.",
+          "interactions": [
+            {
+              "id": "chop:person:tree",
+              "type": "chop",
+              "roles": {
+                "actor": "person",
+                "target": "tree",
+                "tool": "axe"
+              },
+              "parameters": {
+                "pace": 1
+              }
+            },
+            {
+              "id": "sit:witch:seat",
+              "type": "sit",
+              "roles": {
+                "actor": "witch",
+                "target": "seat"
+              },
+              "parameters": {
+                "pace": 1
+              }
+            }
+          ],
+          "fields": {},
+          "checks": [
+            {
+              "kind": "field",
+              "entity": "person",
+              "field": "pose",
+              "equals": "chopping"
+            },
+            {
+              "kind": "field",
+              "entity": "witch",
+              "field": "pose",
+              "equals": "seated"
+            },
+            {
+              "kind": "rendered",
+              "entities": [
+                "person",
+                "witch",
+                "tree",
+                "seat"
+              ]
+            }
+          ],
+          "settleS": 2.4,
+          "expectPlanner": "ready",
+          "requires": [
+            "concurrent_interactions"
+          ]
+        }
+      ],
+      "mode": "scene"
+    },
+    {
+      "id": "two-oaks",
+      "title": "Two identical assets need distinct instance bindings",
+      "objects": [
+        {
+          "id": "person",
+          "asset": "farmer",
+          "fields": {
+            "scale": 1
+          }
+        },
+        {
+          "id": "tree_left",
+          "asset": "oak_tree",
+          "fields": {
+            "scale": 1,
+            "form": "summer",
+            "posture": "standing"
+          }
+        },
+        {
+          "id": "tree_right",
+          "asset": "oak_tree",
+          "fields": {
+            "scale": 1,
+            "form": "summer",
+            "posture": "standing"
+          }
+        },
+        {
+          "id": "axe",
+          "asset": "axe",
+          "fields": {
+            "scale": 1
+          }
+        }
+      ],
+      "beats": [
+        {
+          "id": "left",
+          "text": "A farmer chops the oak on the left and leaves the other oak untouched.",
+          "interactions": [
+            {
+              "id": "chop:person:tree_left",
+              "type": "chop",
+              "roles": {
+                "actor": "person",
+                "target": "tree_left",
+                "tool": "axe"
+              },
+              "parameters": {
+                "pace": 1
+              }
+            }
+          ],
+          "fields": {},
+          "checks": [
+            {
+              "kind": "rendered",
+              "entities": [
+                "tree_left",
+                "tree_right"
+              ]
+            },
+            {
+              "kind": "field",
+              "entity": "tree_right",
+              "field": "posture",
+              "equals": "standing"
+            },
+            {
+              "kind": "relation",
+              "type": "chop",
+              "roles": {
+                "actor": "person",
+                "target": "tree_left"
+              },
+              "exists": true
+            }
+          ],
+          "settleS": 2.4,
+          "expectPlanner": "ready",
+          "requires": [
+            "multiple_instances"
+          ]
+        }
+      ],
+      "mode": "scene"
+    },
+    {
+      "id": "perched-bird",
+      "title": "Perched bird depends on its falling support",
+      "objects": [
+        {
+          "id": "person",
+          "asset": "farmer",
+          "fields": {
+            "scale": 1
+          }
+        },
+        {
+          "id": "tree",
+          "asset": "oak_tree",
+          "fields": {
+            "scale": 1,
+            "form": "summer",
+            "posture": "standing"
+          }
+        },
+        {
+          "id": "axe",
+          "asset": "axe",
+          "fields": {
+            "scale": 1
+          }
+        },
+        {
+          "id": "bird",
+          "asset": "parrot",
+          "fields": {
+            "scale": 1
+          }
+        }
+      ],
+      "beats": [
+        {
+          "id": "perch",
+          "text": "A bird sits on the oak while a farmer chops it.",
+          "interactions": [
+            {
+              "id": "chop:person:tree",
+              "type": "chop",
+              "roles": {
+                "actor": "person",
+                "target": "tree",
+                "tool": "axe"
+              },
+              "parameters": {
+                "pace": 1
+              }
+            },
+            {
+              "id": "perched_on:bird:tree",
+              "type": "perched_on",
+              "roles": {
+                "actor": "bird",
+                "target": "tree"
+              },
+              "parameters": {
+                "pace": 1,
+                "region": "branch",
+                "onSupportChange": "stay_attached"
+              }
+            }
+          ],
+          "fields": {},
+          "checks": [
+            {
+              "kind": "rendered",
+              "entities": [
+                "bird",
+                "tree"
+              ]
+            },
+            {
+              "kind": "relation",
+              "type": "perched_on",
+              "roles": {
+                "actor": "bird",
+                "target": "tree"
+              },
+              "exists": true
+            }
+          ],
+          "settleS": 2.4,
+          "expectPlanner": "ready",
+          "requires": [
+            "perching",
+            "bystander_rendering"
+          ]
+        },
+        {
+          "id": "fall",
+          "text": "The oak falls with the bird still perched on its branch.",
+          "interactions": [
+            {
+              "id": "perched_on:bird:tree",
+              "type": "perched_on",
+              "roles": {
+                "actor": "bird",
+                "target": "tree"
+              },
+              "parameters": {
+                "pace": 1,
+                "region": "branch",
+                "onSupportChange": "stay_attached"
+              }
+            }
+          ],
+          "fields": {
+            "tree": {
+              "posture": "fallen"
+            }
+          },
+          "checks": [
+            {
+              "kind": "field",
+              "entity": "tree",
+              "field": "posture",
+              "equals": "fallen"
+            },
+            {
+              "kind": "relation",
+              "type": "perched_on",
+              "roles": {
+                "actor": "bird",
+                "target": "tree"
+              },
+              "exists": true
+            }
+          ],
+          "settleS": 2.4,
+          "expectPlanner": "ready",
+          "requires": [
+            "support_dependencies",
+            "perching",
+            "bystander_rendering"
+          ]
+        }
+      ],
+      "mode": "scene"
+    },
+    {
+      "id": "pickup-carry-place",
+      "title": "Pickup → carry → supported release",
+      "objects": [
+        {
+          "id": "person",
+          "asset": "farmer",
+          "fields": {
+            "scale": 1
+          }
+        },
+        {
+          "id": "fruit",
+          "asset": "apple",
+          "fields": {
+            "scale": 1
+          }
+        },
+        {
+          "id": "crate",
+          "asset": "crate",
+          "fields": {
+            "scale": 1
+          }
+        },
+        {
+          "id": "table",
+          "asset": "dining_table",
+          "fields": {
+            "scale": 1
+          }
+        }
+      ],
+      "beats": [
+        {
+          "id": "pickup",
+          "text": "A farmer picks up an apple from a wooden crate.",
+          "interactions": [
+            {
+              "id": "pick_up:person:fruit",
+              "type": "pick_up",
+              "roles": {
+                "actor": "person",
+                "target": "fruit",
+                "support": "crate"
+              },
+              "parameters": {
+                "pace": 1
+              }
+            }
+          ],
+          "fields": {},
+          "checks": [
+            {
+              "kind": "holding",
+              "actor": "person",
+              "target": "fruit"
+            }
+          ],
+          "settleS": 2.4,
+          "expectPlanner": "ready",
+          "active": [
+            "person",
+            "fruit",
+            "crate"
+          ]
+        },
+        {
+          "id": "carry",
+          "text": "The farmer carries the same apple to the table.",
+          "interactions": [
+            {
+              "id": "carry:person:fruit",
+              "type": "carry",
+              "roles": {
+                "actor": "person",
+                "target": "fruit",
+                "destination": "table"
+              },
+              "parameters": {
+                "pace": 1
+              }
+            }
+          ],
+          "fields": {},
+          "checks": [
+            {
+              "kind": "holding",
+              "actor": "person",
+              "target": "fruit"
+            },
+            {
+              "kind": "relation",
+              "type": "near",
+              "roles": {
+                "actor": "person",
+                "target": "table"
+              },
+              "exists": true
+            }
+          ],
+          "settleS": 2.4,
+          "expectPlanner": "ready",
+          "requires": [
+            "cross_action_ownership",
+            "carry_controller"
+          ]
+        },
+        {
+          "id": "place",
+          "text": "The farmer puts the apple on the table and withdraws his hand.",
+          "interactions": [
+            {
+              "id": "put_down:person:fruit",
+              "type": "put_down",
+              "roles": {
+                "actor": "person",
+                "target": "fruit",
+                "support": "table"
+              },
+              "parameters": {
+                "pace": 1
+              }
+            }
+          ],
+          "fields": {},
+          "checks": [
+            {
+              "kind": "relation",
+              "type": "supported_by",
+              "roles": {
+                "actor": "fruit",
+                "target": "table"
+              },
+              "exists": true
+            },
+            {
+              "kind": "relation",
+              "type": "holding",
+              "roles": {
+                "actor": "person",
+                "target": "fruit"
+              },
+              "exists": false
+            }
+          ],
+          "settleS": 2.4,
+          "expectPlanner": "ready",
+          "requires": [
+            "supported_release"
+          ]
+        }
+      ],
+      "mode": "scene"
+    },
+    {
+      "id": "fridge-story",
+      "title": "Open → insert → close",
+      "objects": [
+        {
+          "id": "person",
+          "asset": "farmer",
+          "fields": {
+            "scale": 1
+          }
+        },
+        {
+          "id": "fridge",
+          "asset": "refrigerator",
+          "fields": {
+            "scale": 1,
+            "open": false
+          }
+        },
+        {
+          "id": "fruit",
+          "asset": "apple",
+          "fields": {
+            "scale": 1
+          }
+        }
+      ],
+      "beats": [
+        {
+          "id": "open",
+          "text": "A farmer opens a refrigerator.",
+          "interactions": [
+            {
+              "id": "open:person:fridge",
+              "type": "open",
+              "roles": {
+                "actor": "person",
+                "target": "fridge"
+              },
+              "parameters": {
+                "pace": 1,
+                "open": true
+              }
+            }
+          ],
+          "fields": {
+            "fridge": {
+              "open": true
+            }
+          },
+          "checks": [
+            {
+              "kind": "field",
+              "entity": "fridge",
+              "field": "open",
+              "equals": true
+            }
+          ],
+          "settleS": 2.4,
+          "expectPlanner": "ready",
+          "requires": [
+            "handle_tracking",
+            "agent_toggle_adapter"
+          ]
+        },
+        {
+          "id": "insert",
+          "text": "He puts an apple inside the open refrigerator.",
+          "interactions": [
+            {
+              "id": "insert:person:fruit",
+              "type": "insert",
+              "roles": {
+                "actor": "person",
+                "target": "fruit",
+                "container": "fridge"
+              },
+              "parameters": {
+                "pace": 1
+              }
+            }
+          ],
+          "fields": {
+            "fridge": {
+              "open": true
+            }
+          },
+          "checks": [
+            {
+              "kind": "relation",
+              "type": "inside",
+              "roles": {
+                "actor": "fruit",
+                "target": "fridge"
+              },
+              "exists": true
+            }
+          ],
+          "settleS": 2.4,
+          "expectPlanner": "ready",
+          "requires": [
+            "interior_release"
+          ]
+        },
+        {
+          "id": "close",
+          "text": "He closes the refrigerator; the apple remains inside.",
+          "interactions": [
+            {
+              "id": "close:person:fridge",
+              "type": "close",
+              "roles": {
+                "actor": "person",
+                "target": "fridge"
+              },
+              "parameters": {
+                "pace": 1,
+                "open": false
+              }
+            }
+          ],
+          "fields": {
+            "fridge": {
+              "open": false
+            }
+          },
+          "checks": [
+            {
+              "kind": "field",
+              "entity": "fridge",
+              "field": "open",
+              "equals": false
+            },
+            {
+              "kind": "relation",
+              "type": "inside",
+              "roles": {
+                "actor": "fruit",
+                "target": "fridge"
+              },
+              "exists": true
+            }
+          ],
+          "settleS": 2.4,
+          "expectPlanner": "ready",
+          "requires": [
+            "handle_tracking",
+            "persistent_container_relation"
+          ]
+        }
+      ],
+      "mode": "scene"
+    },
+    {
+      "id": "handover",
+      "title": "Ownership transfers from giver to receiver",
+      "objects": [
+        {
+          "id": "person",
+          "asset": "farmer",
+          "fields": {
+            "scale": 1
+          }
+        },
+        {
+          "id": "receiver",
+          "asset": "casual_woman",
+          "fields": {
+            "scale": 1
+          }
+        },
+        {
+          "id": "fruit",
+          "asset": "apple",
+          "fields": {
+            "scale": 1
+          }
+        },
+        {
+          "id": "crate",
+          "asset": "crate",
+          "fields": {
+            "scale": 1
+          }
+        }
+      ],
+      "beats": [
+        {
+          "id": "pickup",
+          "text": "A farmer picks up an apple from a wooden crate.",
+          "interactions": [
+            {
+              "id": "pick_up:person:fruit",
+              "type": "pick_up",
+              "roles": {
+                "actor": "person",
+                "target": "fruit",
+                "support": "crate"
+              },
+              "parameters": {
+                "pace": 1
+              }
+            }
+          ],
+          "fields": {},
+          "checks": [
+            {
+              "kind": "holding",
+              "actor": "person",
+              "target": "fruit"
+            }
+          ],
+          "settleS": 2.4,
+          "expectPlanner": "ready",
+          "active": [
+            "person",
+            "fruit",
+            "crate"
+          ]
+        },
+        {
+          "id": "give",
+          "text": "The farmer hands that apple to the woman.",
+          "interactions": [
+            {
+              "id": "handover:person:fruit",
+              "type": "handover",
+              "roles": {
+                "actor": "person",
+                "receiver": "receiver",
+                "target": "fruit"
+              },
+              "parameters": {
+                "pace": 1
+              }
+            }
+          ],
+          "fields": {},
+          "checks": [
+            {
+              "kind": "holding",
+              "actor": "receiver",
+              "target": "fruit"
+            },
+            {
+              "kind": "relation",
+              "type": "holding",
+              "roles": {
+                "actor": "person",
+                "target": "fruit"
+              },
+              "exists": false
+            }
+          ],
+          "settleS": 2.4,
+          "expectPlanner": "ready",
+          "requires": [
+            "handover_controller",
+            "ownership_transfer"
+          ]
+        }
+      ],
+      "mode": "scene"
+    },
+    {
+      "id": "shared-carry",
+      "title": "Two people carry a single shared prop",
+      "objects": [
+        {
+          "id": "person",
+          "asset": "farmer",
+          "fields": {
+            "scale": 1
+          }
+        },
+        {
+          "id": "partner",
+          "asset": "casual_woman",
+          "fields": {
+            "scale": 1
+          }
+        },
+        {
+          "id": "crate",
+          "asset": "crate",
+          "fields": {
+            "scale": 1
+          }
+        }
+      ],
+      "beats": [
+        {
+          "id": "carry",
+          "text": "A farmer and a woman carry one wooden crate together.",
+          "interactions": [
+            {
+              "id": "shared_carry:person:crate",
+              "type": "shared_carry",
+              "roles": {
+                "actor": "person",
+                "partner": "partner",
+                "target": "crate"
+              },
+              "parameters": {
+                "pace": 1
+              }
+            }
+          ],
+          "fields": {},
+          "checks": [
+            {
+              "kind": "relation",
+              "type": "shared_carry",
+              "roles": {
+                "actor": "person",
+                "partner": "partner",
+                "target": "crate"
+              },
+              "exists": true
+            },
+            {
+              "kind": "rendered",
+              "entities": [
+                "person",
+                "partner",
+                "crate"
+              ]
+            }
+          ],
+          "settleS": 2.4,
+          "expectPlanner": "ready",
+          "requires": [
+            "shared_grips",
+            "concurrent_interactions"
+          ]
+        }
+      ],
+      "mode": "scene"
+    },
+    {
+      "id": "sit-then-stand",
+      "title": "Sitting constraint is released before standing",
+      "objects": [
+        {
+          "id": "person",
+          "asset": "dancer",
+          "fields": {
+            "scale": 1
+          }
+        },
+        {
+          "id": "seat",
+          "asset": "wooden_chair",
+          "fields": {
+            "scale": 1
+          }
+        }
+      ],
+      "beats": [
+        {
+          "id": "sit",
+          "text": "A young woman sits on a dining chair.",
+          "interactions": [
+            {
+              "id": "sit:person:seat",
+              "type": "sit",
+              "roles": {
+                "actor": "person",
+                "target": "seat"
+              },
+              "parameters": {
+                "pace": 1,
+                "footSupport": "ground"
+              }
+            }
+          ],
+          "fields": {},
+          "checks": [
+            {
+              "kind": "field",
+              "entity": "person",
+              "field": "pose",
+              "equals": "seated"
+            }
+          ],
+          "settleS": 2.4,
+          "expectPlanner": "ready"
+        },
+        {
+          "id": "stand",
+          "text": "The young woman gets up and stands beside the chair.",
+          "interactions": [
+            {
+              "id": "stand_up:person:seat",
+              "type": "stand_up",
+              "roles": {
+                "actor": "person",
+                "target": "seat"
+              },
+              "parameters": {
+                "pace": 1
+              }
+            }
+          ],
+          "fields": {
+            "person": {
+              "pose": "standing"
+            }
+          },
+          "checks": [
+            {
+              "kind": "field",
+              "entity": "person",
+              "field": "pose",
+              "equals": "standing"
+            },
+            {
+              "kind": "rendered",
+              "entities": [
+                "seat"
+              ]
+            }
+          ],
+          "settleS": 2.4,
+          "expectPlanner": "ready",
+          "requires": [
+            "stand_transition"
+          ]
+        }
+      ],
+      "mode": "scene"
+    },
+    {
+      "id": "fallen-form-change",
+      "title": "Changing season must not replay a completed fall",
+      "objects": [
+        {
+          "id": "person",
+          "asset": "farmer",
+          "fields": {
+            "scale": 1
+          }
+        },
+        {
+          "id": "tree",
+          "asset": "oak_tree",
+          "fields": {
+            "scale": 1,
+            "form": "summer",
+            "posture": "standing"
+          }
+        },
+        {
+          "id": "axe",
+          "asset": "axe",
+          "fields": {
+            "scale": 1
+          }
+        }
+      ],
+      "beats": [
+        {
+          "id": "fall",
+          "text": "An oak tree has fallen beside a farmer.",
+          "interactions": [],
+          "fields": {
+            "tree": {
+              "posture": "fallen"
+            }
+          },
+          "checks": [
+            {
+              "kind": "field",
+              "entity": "tree",
+              "field": "posture",
+              "equals": "fallen"
+            }
+          ],
+          "settleS": 2.4,
+          "expectPlanner": null
+        },
+        {
+          "id": "dead",
+          "text": "The fallen oak has lost its leaves; it stays down.",
+          "interactions": [],
+          "fields": {
+            "tree": {
+              "posture": "fallen",
+              "form": "dead"
+            }
+          },
+          "checks": [
+            {
+              "kind": "field",
+              "entity": "tree",
+              "field": "posture",
+              "equals": "fallen"
+            },
+            {
+              "kind": "noFallReplay"
+            }
+          ],
+          "settleS": 2.4,
+          "expectPlanner": null
+        }
+      ],
+      "mode": "scene"
+    },
+    {
+      "id": "remove-tree",
+      "title": "Removing an entity must remove its rendered instance",
+      "objects": [
+        {
+          "id": "person",
+          "asset": "farmer",
+          "fields": {
+            "scale": 1
+          }
+        },
+        {
+          "id": "tree",
+          "asset": "oak_tree",
+          "fields": {
+            "scale": 1,
+            "form": "summer",
+            "posture": "standing"
+          }
+        },
+        {
+          "id": "axe",
+          "asset": "axe",
+          "fields": {
+            "scale": 1
+          }
+        }
+      ],
+      "beats": [
+        {
+          "id": "chop",
+          "text": "A farmer chops an oak tree.",
+          "interactions": [
+            {
+              "id": "chop:person:tree",
+              "type": "chop",
+              "roles": {
+                "actor": "person",
+                "target": "tree",
+                "tool": "axe"
+              },
+              "parameters": {
+                "pace": 1
+              }
+            }
+          ],
+          "fields": {},
+          "checks": [
+            {
+              "kind": "rendered",
+              "entities": [
+                "tree"
+              ]
+            }
+          ],
+          "settleS": 2.4,
+          "expectPlanner": "ready"
+        },
+        {
+          "id": "remove",
+          "text": "The oak tree disappears, leaving only the farmer.",
+          "interactions": [],
+          "fields": {},
+          "checks": [
+            {
+              "kind": "absent",
+              "entity": "tree"
+            }
+          ],
+          "settleS": 2.4,
+          "expectPlanner": null,
+          "active": [
+            "person"
+          ]
+        }
+      ],
+      "mode": "scene"
+    },
+    {
+      "id": "approach-follow",
+      "title": "Approach → follow a moving participant",
+      "objects": [
+        {
+          "id": "person",
+          "asset": "farmer",
+          "fields": {
+            "scale": 1
+          }
+        },
+        {
+          "id": "leader",
+          "asset": "casual_woman",
+          "fields": {
+            "scale": 1
+          }
+        }
+      ],
+      "beats": [
+        {
+          "id": "approach",
+          "text": "A farmer approaches a woman.",
+          "interactions": [
+            {
+              "id": "approach:person:leader",
+              "type": "approach",
+              "roles": {
+                "actor": "person",
+                "target": "leader"
+              },
+              "parameters": {
+                "pace": 1,
+                "stopRegion": "beside target"
+              }
+            }
+          ],
+          "fields": {},
+          "checks": [
+            {
+              "kind": "relation",
+              "type": "near",
+              "roles": {
+                "actor": "person",
+                "target": "leader"
+              },
+              "exists": true
+            }
+          ],
+          "settleS": 2.4,
+          "expectPlanner": "ready"
+        },
+        {
+          "id": "follow",
+          "text": "The woman walks away and the farmer follows her, staying one metre behind.",
+          "interactions": [
+            {
+              "id": "follow:person:leader",
+              "type": "follow",
+              "roles": {
+                "actor": "person",
+                "target": "leader"
+              },
+              "parameters": {
+                "pace": 1,
+                "distanceM": 1
+              }
+            }
+          ],
+          "fields": {},
+          "checks": [
+            {
+              "kind": "relation",
+              "type": "following",
+              "roles": {
+                "actor": "person",
+                "target": "leader"
+              },
+              "exists": true
+            }
+          ],
+          "settleS": 2.4,
+          "expectPlanner": "ready"
+        }
+      ],
+      "mode": "scene"
+    },
+    {
+      "id": "paired-hug",
+      "title": "Two participants need synchronized contact",
+      "objects": [
+        {
+          "id": "person",
+          "asset": "farmer",
+          "fields": {
+            "scale": 1
+          }
+        },
+        {
+          "id": "partner",
+          "asset": "casual_woman",
+          "fields": {
+            "scale": 1
+          }
+        }
+      ],
+      "beats": [
+        {
+          "id": "hug",
+          "text": "A farmer hugs a woman for two seconds.",
+          "interactions": [
+            {
+              "id": "hug:person:partner",
+              "type": "hug",
+              "roles": {
+                "actor": "person",
+                "target": "partner"
+              },
+              "parameters": {
+                "pace": 1,
+                "durationS": 2
+              }
+            }
+          ],
+          "fields": {},
+          "checks": [
+            {
+              "kind": "relation",
+              "type": "hug",
+              "roles": {
+                "actor": "person",
+                "target": "partner"
+              },
+              "exists": true
+            },
+            {
+              "kind": "rendered",
+              "entities": [
+                "person",
+                "partner"
+              ]
+            }
+          ],
+          "settleS": 2.4,
+          "expectPlanner": "ready"
+        }
+      ],
+      "mode": "scene"
+    }
+  ],
+  "schemaVersion": 1,
+  "description": "Authored gold scene fields drive the actual agent executor. Jev semantic extraction is not measured by this offline run.",
+  "summary": {
+    "scenes": 28,
+    "sequentialScenes": 17,
+    "beats": 48,
+    "executed": 33,
+    "passedBeats": 31,
+    "failedBeats": 2,
+    "unsupported": 15,
+    "achievedGoals": 30,
+    "safeRejections": 0,
+    "measuredJevScenes": 0,
+    "measuredFullScenes": 0
+  },
+  "limitations": [
+    "These are visible development scenarios, not a held-out benchmark.",
+    "Gold planner inputs bypass language interpretation; optional live Jev field checks are separate.",
+    "Execution uses the same asset preparer, contact profiles and agent controller as the live planner page. Textures are omitted offline.",
+    "Unsupported relations and parameters are reported, not simulated into passing outcomes.",
+    "Contact, support and tree-ground tests use existing proxies; visual realism and full physical safety are not certified."
+  ],
+  "results": [
+    {
+      "id": "chop-fall-persist",
+      "title": "Chop → tree falls → descriptive update",
+      "mode": "scene",
+      "status": "pass",
+      "semantic": "unmeasured",
+      "fullScene": "unmeasured",
+      "beats": [
+        {
+          "beatId": "chop",
+          "text": "A farmer chops an oak tree.",
+          "planner": "ready",
+          "resolvedPlan": {
+            "status": "ready",
+            "key": "{\"action\":\"chop\",\"profile\":\"strike\",\"actorId\":\"farmer\",\"targetId\":\"oak_tree\",\"actorScale\":1,\"targetScale\":1,\"form\":\"summer\"}",
+            "intent": {
+              "action": "chop",
+              "profile": "strike",
+              "actorId": "farmer",
+              "targetId": "oak_tree",
+              "actorScale": 1,
+              "targetScale": 1,
+              "form": "summer"
+            },
+            "pace": 1
+          },
+          "execution": "pass",
+          "semantic": "unmeasured",
+          "checks": [
+            {
+              "kind": "planner",
+              "expected": "ready",
+              "actual": "ready",
+              "pass": true
+            },
+            {
+              "kind": "phase",
+              "equals": "acting",
+              "actual": "acting",
+              "pass": true
+            },
+            {
+              "kind": "field",
+              "entity": "tree",
+              "field": "posture",
+              "equals": "standing",
+              "actual": "standing",
+              "pass": true
+            },
+            {
+              "kind": "rendered",
+              "entities": [
+                "person",
+                "tree",
+                "axe"
+              ],
+              "actual": [
+                true,
+                true,
+                true
+              ],
+              "pass": true
+            }
+          ],
+          "actual": {
+            "phase": "acting",
+            "preparations": 1,
+            "objects": {
+              "person": {
+                "rendered": true,
+                "scale": 1,
+                "pose": "chopping"
+              },
+              "tree": {
+                "rendered": true,
+                "scale": 1,
+                "form": "summer",
+                "posture": "standing"
+              },
+              "axe": {
+                "rendered": true
+              }
+            },
+            "holding": null,
+            "geometry": {
+              "status": "pass",
+              "gapM": 1.1457372517703787e-15,
+              "cycleDepthM": 3.3306690738754696e-15,
+              "groundErrorM": null,
+              "attachmentDriftM": null,
+              "eventPhase": 0.275,
+              "scope": "Strike placement and penetration proxies only."
+            },
+            "pace": 1.0000000000000009,
+            "replayedFall": false
+          },
+          "goalAchieved": true,
+          "expectedSafetyBlock": false,
+          "scope": "Gold-input controller/geometry execution, not language accuracy."
+        },
+        {
+          "beatId": "fall",
+          "text": "A farmer chops an oak tree. The tree fell down.",
+          "planner": "ready",
+          "resolvedPlan": {
+            "status": "ready",
+            "key": "{\"action\":\"tree_state\",\"profile\":\"world\",\"targetId\":\"oak_tree\",\"targetScale\":1,\"form\":\"summer\",\"actorId\":\"farmer\",\"actorScale\":1}",
+            "intent": {
+              "action": "tree_state",
+              "profile": "world",
+              "targetId": "oak_tree",
+              "targetScale": 1,
+              "form": "summer",
+              "actorId": "farmer",
+              "actorScale": 1
+            },
+            "pace": 1,
+            "worldState": "fallen"
+          },
+          "execution": "pass",
+          "semantic": "unmeasured",
+          "checks": [
+            {
+              "kind": "phase",
+              "equals": "completed",
+              "actual": "completed",
+              "pass": true
+            },
+            {
+              "kind": "field",
+              "entity": "tree",
+              "field": "posture",
+              "equals": "fallen",
+              "actual": "fallen",
+              "pass": true
+            },
+            {
+              "kind": "preparations",
+              "equals": 1,
+              "actual": 1,
+              "pass": true
+            }
+          ],
+          "actual": {
+            "phase": "completed",
+            "preparations": 1,
+            "objects": {
+              "person": {
+                "rendered": true,
+                "scale": 1,
+                "pose": "standing"
+              },
+              "tree": {
+                "rendered": true,
+                "scale": 0.9999999999999999,
+                "form": "summer",
+                "posture": "fallen"
+              },
+              "axe": {
+                "rendered": true
+              }
+            },
+            "holding": null,
+            "geometry": {
+              "status": "pass",
+              "gapM": 1.1457372517703787e-15,
+              "cycleDepthM": 3.3306690738754696e-15,
+              "groundErrorM": null,
+              "attachmentDriftM": null,
+              "eventPhase": 0.275,
+              "scope": "Strike placement and penetration proxies only."
+            },
+            "pace": 1.0000000000000009,
+            "replayedFall": false
+          },
+          "goalAchieved": true,
+          "expectedSafetyBlock": false,
+          "scope": "Gold-input controller/geometry execution, not language accuracy."
+        },
+        {
+          "beatId": "persist",
+          "text": "A farmer chops an oak tree. The tree fell down. It was a quiet afternoon.",
+          "planner": "ready",
+          "resolvedPlan": {
+            "status": "ready",
+            "key": "{\"action\":\"tree_state\",\"profile\":\"world\",\"targetId\":\"oak_tree\",\"targetScale\":1,\"form\":\"summer\",\"actorId\":\"farmer\",\"actorScale\":1}",
+            "intent": {
+              "action": "tree_state",
+              "profile": "world",
+              "targetId": "oak_tree",
+              "targetScale": 1,
+              "form": "summer",
+              "actorId": "farmer",
+              "actorScale": 1
+            },
+            "pace": 1,
+            "worldState": "fallen"
+          },
+          "execution": "pass",
+          "semantic": "unmeasured",
+          "checks": [
+            {
+              "kind": "field",
+              "entity": "tree",
+              "field": "posture",
+              "equals": "fallen",
+              "actual": "fallen",
+              "pass": true
+            },
+            {
+              "kind": "preparations",
+              "equals": 1,
+              "actual": 1,
+              "pass": true
+            }
+          ],
+          "actual": {
+            "phase": "completed",
+            "preparations": 1,
+            "objects": {
+              "person": {
+                "rendered": true,
+                "scale": 1,
+                "pose": "standing"
+              },
+              "tree": {
+                "rendered": true,
+                "scale": 0.9999999999999999,
+                "form": "summer",
+                "posture": "fallen"
+              },
+              "axe": {
+                "rendered": true
+              }
+            },
+            "holding": null,
+            "geometry": {
+              "status": "pass",
+              "gapM": 1.1457372517703787e-15,
+              "cycleDepthM": 3.3306690738754696e-15,
+              "groundErrorM": null,
+              "attachmentDriftM": null,
+              "eventPhase": 0.275,
+              "scope": "Strike placement and penetration proxies only."
+            },
+            "pace": 1.0000000000000009,
+            "replayedFall": false
+          },
+          "goalAchieved": true,
+          "expectedSafetyBlock": false,
+          "scope": "Gold-input controller/geometry execution, not language accuracy."
+        }
+      ]
+    },
+    {
+      "id": "tree-alone",
+      "title": "Tree state without a character",
+      "mode": "scene",
+      "status": "pass",
+      "semantic": "unmeasured",
+      "fullScene": "unmeasured",
+      "beats": [
+        {
+          "beatId": "fall",
+          "text": "An oak tree fell over.",
+          "planner": "ready",
+          "resolvedPlan": {
+            "status": "ready",
+            "key": "{\"action\":\"tree_state\",\"profile\":\"world\",\"targetId\":\"oak_tree\",\"targetScale\":1,\"form\":\"summer\"}",
+            "intent": {
+              "action": "tree_state",
+              "profile": "world",
+              "targetId": "oak_tree",
+              "targetScale": 1,
+              "form": "summer"
+            },
+            "pace": 1,
+            "worldState": "fallen"
+          },
+          "execution": "pass",
+          "semantic": "unmeasured",
+          "checks": [
+            {
+              "kind": "field",
+              "entity": "tree",
+              "field": "posture",
+              "equals": "fallen",
+              "actual": "fallen",
+              "pass": true
+            },
+            {
+              "kind": "rendered",
+              "entities": [
+                "tree"
+              ],
+              "actual": [
+                true
+              ],
+              "pass": true
+            }
+          ],
+          "actual": {
+            "phase": "completed",
+            "preparations": 1,
+            "objects": {
+              "tree": {
+                "rendered": true,
+                "scale": 1,
+                "form": "summer",
+                "posture": "fallen"
+              }
+            },
+            "holding": null,
+            "geometry": {
+              "status": "pass",
+              "scope": "Procedural tree posture, not contact, fracture or physics validation."
+            },
+            "pace": 1.0000000000000009,
+            "replayedFall": false
+          },
+          "goalAchieved": true,
+          "expectedSafetyBlock": false,
+          "scope": "Gold-input controller/geometry execution, not language accuracy."
+        },
+        {
+          "beatId": "hold",
+          "text": "The oak tree is still lying on the ground.",
+          "planner": "ready",
+          "resolvedPlan": {
+            "status": "ready",
+            "key": "{\"action\":\"tree_state\",\"profile\":\"world\",\"targetId\":\"oak_tree\",\"targetScale\":1,\"form\":\"summer\"}",
+            "intent": {
+              "action": "tree_state",
+              "profile": "world",
+              "targetId": "oak_tree",
+              "targetScale": 1,
+              "form": "summer"
+            },
+            "pace": 1,
+            "worldState": "fallen"
+          },
+          "execution": "pass",
+          "semantic": "unmeasured",
+          "checks": [
+            {
+              "kind": "field",
+              "entity": "tree",
+              "field": "posture",
+              "equals": "fallen",
+              "actual": "fallen",
+              "pass": true
+            },
+            {
+              "kind": "preparations",
+              "equals": 1,
+              "actual": 1,
+              "pass": true
+            }
+          ],
+          "actual": {
+            "phase": "completed",
+            "preparations": 1,
+            "objects": {
+              "tree": {
+                "rendered": true,
+                "scale": 1,
+                "form": "summer",
+                "posture": "fallen"
+              }
+            },
+            "holding": null,
+            "geometry": {
+              "status": "pass",
+              "scope": "Procedural tree posture, not contact, fracture or physics validation."
+            },
+            "pace": 1.0000000000000009,
+            "replayedFall": false
+          },
+          "goalAchieved": true,
+          "expectedSafetyBlock": false,
+          "scope": "Gold-input controller/geometry execution, not language accuracy."
+        }
+      ]
+    },
+    {
+      "id": "rewrite-fall",
+      "title": "Revise fallen → standing",
+      "mode": "scene",
+      "status": "pass",
+      "semantic": "unmeasured",
+      "fullScene": "unmeasured",
+      "beats": [
+        {
+          "beatId": "fall",
+          "text": "A farmer stands by an oak tree. The tree fell down.",
+          "planner": "ready",
+          "resolvedPlan": {
+            "status": "ready",
+            "key": "{\"action\":\"tree_state\",\"profile\":\"world\",\"targetId\":\"oak_tree\",\"targetScale\":1,\"form\":\"summer\",\"actorId\":\"farmer\",\"actorScale\":1}",
+            "intent": {
+              "action": "tree_state",
+              "profile": "world",
+              "targetId": "oak_tree",
+              "targetScale": 1,
+              "form": "summer",
+              "actorId": "farmer",
+              "actorScale": 1
+            },
+            "pace": 1,
+            "worldState": "fallen"
+          },
+          "execution": "pass",
+          "semantic": "unmeasured",
+          "checks": [
+            {
+              "kind": "field",
+              "entity": "tree",
+              "field": "posture",
+              "equals": "fallen",
+              "actual": "fallen",
+              "pass": true
+            }
+          ],
+          "actual": {
+            "phase": "completed",
+            "preparations": 1,
+            "objects": {
+              "person": {
+                "rendered": true,
+                "scale": 1,
+                "pose": "standing"
+              },
+              "tree": {
+                "rendered": true,
+                "scale": 1,
+                "form": "summer",
+                "posture": "fallen"
+              }
+            },
+            "holding": null,
+            "geometry": {
+              "status": "pass",
+              "scope": "Procedural tree posture, not contact, fracture or physics validation."
+            },
+            "pace": 1.0000000000000009,
+            "replayedFall": false
+          },
+          "goalAchieved": true,
+          "expectedSafetyBlock": false,
+          "scope": "Gold-input controller/geometry execution, not language accuracy."
+        },
+        {
+          "beatId": "revision",
+          "text": "A farmer stands by an oak tree. The tree did not fall.",
+          "planner": "ready",
+          "resolvedPlan": {
+            "status": "ready",
+            "key": "{\"action\":\"tree_state\",\"profile\":\"world\",\"targetId\":\"oak_tree\",\"targetScale\":1,\"form\":\"summer\",\"actorId\":\"farmer\",\"actorScale\":1}",
+            "intent": {
+              "action": "tree_state",
+              "profile": "world",
+              "targetId": "oak_tree",
+              "targetScale": 1,
+              "form": "summer",
+              "actorId": "farmer",
+              "actorScale": 1
+            },
+            "pace": 1,
+            "worldState": "standing"
+          },
+          "execution": "pass",
+          "semantic": "unmeasured",
+          "checks": [
+            {
+              "kind": "field",
+              "entity": "tree",
+              "field": "posture",
+              "equals": "standing",
+              "actual": "standing",
+              "pass": true
+            },
+            {
+              "kind": "preparations",
+              "equals": 1,
+              "actual": 1,
+              "pass": true
+            }
+          ],
+          "actual": {
+            "phase": "completed",
+            "preparations": 1,
+            "objects": {
+              "person": {
+                "rendered": true,
+                "scale": 1,
+                "pose": "standing"
+              },
+              "tree": {
+                "rendered": true,
+                "scale": 1,
+                "form": "summer",
+                "posture": "standing"
+              }
+            },
+            "holding": null,
+            "geometry": {
+              "status": "pass",
+              "scope": "Procedural tree posture, not contact, fracture or physics validation."
+            },
+            "pace": 1.0000000000000009,
+            "replayedFall": false
+          },
+          "goalAchieved": true,
+          "expectedSafetyBlock": false,
+          "scope": "Gold-input controller/geometry execution, not language accuracy."
+        }
+      ]
+    },
+    {
+      "id": "autumn-oak",
+      "title": "Season and tree posture are independent fields",
+      "mode": "scene",
+      "status": "pass",
+      "semantic": "unmeasured",
+      "fullScene": "unmeasured",
+      "beats": [
+        {
+          "beatId": "chop",
+          "text": "A farmer chops an autumn oak tree.",
+          "planner": "ready",
+          "resolvedPlan": {
+            "status": "ready",
+            "key": "{\"action\":\"chop\",\"profile\":\"strike\",\"actorId\":\"farmer\",\"targetId\":\"oak_tree\",\"actorScale\":1,\"targetScale\":1,\"form\":\"autumn\"}",
+            "intent": {
+              "action": "chop",
+              "profile": "strike",
+              "actorId": "farmer",
+              "targetId": "oak_tree",
+              "actorScale": 1,
+              "targetScale": 1,
+              "form": "autumn"
+            },
+            "pace": 1
+          },
+          "execution": "pass",
+          "semantic": "unmeasured",
+          "checks": [
+            {
+              "kind": "planner",
+              "expected": "ready",
+              "actual": "ready",
+              "pass": true
+            },
+            {
+              "kind": "field",
+              "entity": "tree",
+              "field": "posture",
+              "equals": "standing",
+              "actual": "standing",
+              "pass": true
+            }
+          ],
+          "actual": {
+            "phase": "acting",
+            "preparations": 1,
+            "objects": {
+              "person": {
+                "rendered": true,
+                "scale": 1,
+                "pose": "chopping"
+              },
+              "tree": {
+                "rendered": true,
+                "scale": 1,
+                "form": "autumn",
+                "posture": "standing"
+              },
+              "axe": {
+                "rendered": true
+              }
+            },
+            "holding": null,
+            "geometry": {
+              "status": "pass",
+              "gapM": 2.3714374201337736e-16,
+              "cycleDepthM": 0,
+              "groundErrorM": null,
+              "attachmentDriftM": null,
+              "eventPhase": 0.275,
+              "scope": "Strike placement and penetration proxies only."
+            },
+            "pace": 1.0000000000000009,
+            "replayedFall": false
+          },
+          "goalAchieved": true,
+          "expectedSafetyBlock": false,
+          "scope": "Gold-input controller/geometry execution, not language accuracy."
+        },
+        {
+          "beatId": "fall",
+          "text": "A farmer chops an autumn oak tree. It falls over.",
+          "planner": "ready",
+          "resolvedPlan": {
+            "status": "ready",
+            "key": "{\"action\":\"tree_state\",\"profile\":\"world\",\"targetId\":\"oak_tree\",\"targetScale\":1,\"form\":\"autumn\",\"actorId\":\"farmer\",\"actorScale\":1}",
+            "intent": {
+              "action": "tree_state",
+              "profile": "world",
+              "targetId": "oak_tree",
+              "targetScale": 1,
+              "form": "autumn",
+              "actorId": "farmer",
+              "actorScale": 1
+            },
+            "pace": 1,
+            "worldState": "fallen"
+          },
+          "execution": "pass",
+          "semantic": "unmeasured",
+          "checks": [
+            {
+              "kind": "field",
+              "entity": "tree",
+              "field": "posture",
+              "equals": "fallen",
+              "actual": "fallen",
+              "pass": true
+            },
+            {
+              "kind": "field",
+              "entity": "tree",
+              "field": "form",
+              "equals": "autumn",
+              "actual": "autumn",
+              "pass": true
+            }
+          ],
+          "actual": {
+            "phase": "completed",
+            "preparations": 1,
+            "objects": {
+              "person": {
+                "rendered": true,
+                "scale": 1,
+                "pose": "standing"
+              },
+              "tree": {
+                "rendered": true,
+                "scale": 1,
+                "form": "autumn",
+                "posture": "fallen"
+              },
+              "axe": {
+                "rendered": true
+              }
+            },
+            "holding": null,
+            "geometry": {
+              "status": "pass",
+              "gapM": 2.3714374201337736e-16,
+              "cycleDepthM": 0,
+              "groundErrorM": null,
+              "attachmentDriftM": null,
+              "eventPhase": 0.275,
+              "scope": "Strike placement and penetration proxies only."
+            },
+            "pace": 1.0000000000000009,
+            "replayedFall": false
+          },
+          "goalAchieved": true,
+          "expectedSafetyBlock": false,
+          "scope": "Gold-input controller/geometry execution, not language accuracy."
+        }
+      ]
+    },
+    {
+      "id": "rig-birch",
+      "title": "Different rig and larger birch",
+      "mode": "scene",
+      "status": "pass",
+      "semantic": "unmeasured",
+      "fullScene": "unmeasured",
+      "beats": [
+        {
+          "beatId": "chop",
+          "text": "A young woman chops a large birch tree.",
+          "planner": "ready",
+          "resolvedPlan": {
+            "status": "ready",
+            "key": "{\"action\":\"chop\",\"profile\":\"strike\",\"actorId\":\"dancer\",\"targetId\":\"birch_tree\",\"actorScale\":1,\"targetScale\":1.3}",
+            "intent": {
+              "action": "chop",
+              "profile": "strike",
+              "actorId": "dancer",
+              "targetId": "birch_tree",
+              "actorScale": 1,
+              "targetScale": 1.3
+            },
+            "pace": 1
+          },
+          "execution": "pass",
+          "semantic": "unmeasured",
+          "checks": [
+            {
+              "kind": "planner",
+              "expected": "ready",
+              "actual": "ready",
+              "pass": true
+            },
+            {
+              "kind": "phase",
+              "equals": "acting",
+              "actual": "acting",
+              "pass": true
+            },
+            {
+              "kind": "field",
+              "entity": "tree",
+              "field": "posture",
+              "equals": "standing",
+              "actual": "standing",
+              "pass": true
+            }
+          ],
+          "actual": {
+            "phase": "acting",
+            "preparations": 1,
+            "objects": {
+              "person": {
+                "rendered": true,
+                "scale": 1,
+                "pose": "chopping"
+              },
+              "tree": {
+                "rendered": true,
+                "scale": 1.3,
+                "posture": "standing"
+              },
+              "axe": {
+                "rendered": true
+              }
+            },
+            "holding": null,
+            "geometry": {
+              "status": "pass",
+              "gapM": 3.065703529144609e-16,
+              "cycleDepthM": 3.3306690738754696e-15,
+              "groundErrorM": null,
+              "attachmentDriftM": null,
+              "eventPhase": 0.16666666666666669,
+              "scope": "Strike placement and penetration proxies only."
+            },
+            "pace": 1.0000000000000009,
+            "replayedFall": false
+          },
+          "goalAchieved": true,
+          "expectedSafetyBlock": false,
+          "scope": "Gold-input controller/geometry execution, not language accuracy."
+        },
+        {
+          "beatId": "fall",
+          "text": "A young woman chops a large birch tree. The birch falls.",
+          "planner": "ready",
+          "resolvedPlan": {
+            "status": "ready",
+            "key": "{\"action\":\"tree_state\",\"profile\":\"world\",\"targetId\":\"birch_tree\",\"targetScale\":1.3,\"actorId\":\"dancer\",\"actorScale\":1}",
+            "intent": {
+              "action": "tree_state",
+              "profile": "world",
+              "targetId": "birch_tree",
+              "targetScale": 1.3,
+              "actorId": "dancer",
+              "actorScale": 1
+            },
+            "pace": 1,
+            "worldState": "fallen"
+          },
+          "execution": "pass",
+          "semantic": "unmeasured",
+          "checks": [
+            {
+              "kind": "field",
+              "entity": "tree",
+              "field": "posture",
+              "equals": "fallen",
+              "actual": "fallen",
+              "pass": true
+            }
+          ],
+          "actual": {
+            "phase": "completed",
+            "preparations": 1,
+            "objects": {
+              "person": {
+                "rendered": true,
+                "scale": 1,
+                "pose": "standing"
+              },
+              "tree": {
+                "rendered": true,
+                "scale": 1.3000000000000003,
+                "posture": "fallen"
+              },
+              "axe": {
+                "rendered": true
+              }
+            },
+            "holding": null,
+            "geometry": {
+              "status": "pass",
+              "gapM": 3.065703529144609e-16,
+              "cycleDepthM": 3.3306690738754696e-15,
+              "groundErrorM": null,
+              "attachmentDriftM": null,
+              "eventPhase": 0.16666666666666669,
+              "scope": "Strike placement and penetration proxies only."
+            },
+            "pace": 1.0000000000000009,
+            "replayedFall": false
+          },
+          "goalAchieved": true,
+          "expectedSafetyBlock": false,
+          "scope": "Gold-input controller/geometry execution, not language accuracy."
+        }
+      ]
+    },
+    {
+      "id": "pace-update",
+      "title": "Change pace without restarting the action",
+      "mode": "scene",
+      "status": "pass",
+      "semantic": "unmeasured",
+      "fullScene": "unmeasured",
+      "beats": [
+        {
+          "beatId": "slow",
+          "text": "A farmer slowly chops an oak tree.",
+          "planner": "ready",
+          "resolvedPlan": {
+            "status": "ready",
+            "key": "{\"action\":\"chop\",\"profile\":\"strike\",\"actorId\":\"farmer\",\"targetId\":\"oak_tree\",\"actorScale\":1,\"targetScale\":1,\"form\":\"summer\"}",
+            "intent": {
+              "action": "chop",
+              "profile": "strike",
+              "actorId": "farmer",
+              "targetId": "oak_tree",
+              "actorScale": 1,
+              "targetScale": 1,
+              "form": "summer"
+            },
+            "pace": 0.7
+          },
+          "execution": "pass",
+          "semantic": "unmeasured",
+          "checks": [
+            {
+              "kind": "planner",
+              "expected": "ready",
+              "actual": "ready",
+              "pass": true
+            },
+            {
+              "kind": "phase",
+              "equals": "acting",
+              "actual": "acting",
+              "pass": true
+            }
+          ],
+          "actual": {
+            "phase": "acting",
+            "preparations": 1,
+            "objects": {
+              "person": {
+                "rendered": true,
+                "scale": 1,
+                "pose": "chopping"
+              },
+              "tree": {
+                "rendered": true,
+                "scale": 1,
+                "form": "summer",
+                "posture": "standing"
+              },
+              "axe": {
+                "rendered": true
+              }
+            },
+            "holding": null,
+            "geometry": {
+              "status": "pass",
+              "gapM": 1.1457372517703787e-15,
+              "cycleDepthM": 3.3306690738754696e-15,
+              "groundErrorM": null,
+              "attachmentDriftM": null,
+              "eventPhase": 0.275,
+              "scope": "Strike placement and penetration proxies only."
+            },
+            "pace": 0.7000000000000006,
+            "replayedFall": false
+          },
+          "goalAchieved": true,
+          "expectedSafetyBlock": false,
+          "scope": "Gold-input controller/geometry execution, not language accuracy."
+        },
+        {
+          "beatId": "fast",
+          "text": "A farmer chops the oak tree quickly.",
+          "planner": "ready",
+          "resolvedPlan": {
+            "status": "ready",
+            "key": "{\"action\":\"chop\",\"profile\":\"strike\",\"actorId\":\"farmer\",\"targetId\":\"oak_tree\",\"actorScale\":1,\"targetScale\":1,\"form\":\"summer\"}",
+            "intent": {
+              "action": "chop",
+              "profile": "strike",
+              "actorId": "farmer",
+              "targetId": "oak_tree",
+              "actorScale": 1,
+              "targetScale": 1,
+              "form": "summer"
+            },
+            "pace": 1.6
+          },
+          "execution": "pass",
+          "semantic": "unmeasured",
+          "checks": [
+            {
+              "kind": "planner",
+              "expected": "ready",
+              "actual": "ready",
+              "pass": true
+            },
+            {
+              "kind": "phase",
+              "equals": "acting",
+              "actual": "acting",
+              "pass": true
+            },
+            {
+              "kind": "preparations",
+              "equals": 1,
+              "actual": 1,
+              "pass": true
+            },
+            {
+              "kind": "pace",
+              "equals": 1.6,
+              "actual": 1.6000000000000014,
+              "pass": true
+            }
+          ],
+          "actual": {
+            "phase": "acting",
+            "preparations": 1,
+            "objects": {
+              "person": {
+                "rendered": true,
+                "scale": 1,
+                "pose": "chopping"
+              },
+              "tree": {
+                "rendered": true,
+                "scale": 1,
+                "form": "summer",
+                "posture": "standing"
+              },
+              "axe": {
+                "rendered": true
+              }
+            },
+            "holding": null,
+            "geometry": {
+              "status": "pass",
+              "gapM": 1.1457372517703787e-15,
+              "cycleDepthM": 3.3306690738754696e-15,
+              "groundErrorM": null,
+              "attachmentDriftM": null,
+              "eventPhase": 0.275,
+              "scope": "Strike placement and penetration proxies only."
+            },
+            "pace": 1.6000000000000014,
+            "replayedFall": false
+          },
+          "goalAchieved": true,
+          "expectedSafetyBlock": false,
+          "scope": "Gold-input controller/geometry execution, not language accuracy."
+        }
+      ]
+    },
+    {
+      "id": "cancel-chop",
+      "title": "Cancel chopping without an accidental fall",
+      "mode": "scene",
+      "status": "pass",
+      "semantic": "unmeasured",
+      "fullScene": "unmeasured",
+      "beats": [
+        {
+          "beatId": "start",
+          "text": "A farmer chops an oak tree.",
+          "planner": "ready",
+          "resolvedPlan": {
+            "status": "ready",
+            "key": "{\"action\":\"chop\",\"profile\":\"strike\",\"actorId\":\"farmer\",\"targetId\":\"oak_tree\",\"actorScale\":1,\"targetScale\":1,\"form\":\"summer\"}",
+            "intent": {
+              "action": "chop",
+              "profile": "strike",
+              "actorId": "farmer",
+              "targetId": "oak_tree",
+              "actorScale": 1,
+              "targetScale": 1,
+              "form": "summer"
+            },
+            "pace": 1
+          },
+          "execution": "pass",
+          "semantic": "unmeasured",
+          "checks": [
+            {
+              "kind": "planner",
+              "expected": "ready",
+              "actual": "ready",
+              "pass": true
+            },
+            {
+              "kind": "phase",
+              "equals": "acting",
+              "actual": "acting",
+              "pass": true
+            }
+          ],
+          "actual": {
+            "phase": "acting",
+            "preparations": 1,
+            "objects": {
+              "person": {
+                "rendered": true,
+                "scale": 1,
+                "pose": "chopping"
+              },
+              "tree": {
+                "rendered": true,
+                "scale": 1,
+                "form": "summer",
+                "posture": "standing"
+              },
+              "axe": {
+                "rendered": true
+              }
+            },
+            "holding": null,
+            "geometry": {
+              "status": "pass",
+              "gapM": 1.1457372517703787e-15,
+              "cycleDepthM": 3.3306690738754696e-15,
+              "groundErrorM": null,
+              "attachmentDriftM": null,
+              "eventPhase": 0.275,
+              "scope": "Strike placement and penetration proxies only."
+            },
+            "pace": 1.0000000000000009,
+            "replayedFall": false
+          },
+          "goalAchieved": true,
+          "expectedSafetyBlock": false,
+          "scope": "Gold-input controller/geometry execution, not language accuracy."
+        },
+        {
+          "beatId": "stop",
+          "text": "The farmer no longer chops the oak tree.",
+          "planner": "ready",
+          "resolvedPlan": {
+            "status": "ready",
+            "key": "{\"action\":\"tree_state\",\"profile\":\"world\",\"targetId\":\"oak_tree\",\"targetScale\":1,\"form\":\"summer\",\"actorId\":\"farmer\",\"actorScale\":1}",
+            "intent": {
+              "action": "tree_state",
+              "profile": "world",
+              "targetId": "oak_tree",
+              "targetScale": 1,
+              "form": "summer",
+              "actorId": "farmer",
+              "actorScale": 1
+            },
+            "pace": 1,
+            "worldState": "standing"
+          },
+          "execution": "pass",
+          "semantic": "unmeasured",
+          "checks": [
+            {
+              "kind": "phase",
+              "equals": "completed",
+              "actual": "completed",
+              "pass": true
+            },
+            {
+              "kind": "field",
+              "entity": "tree",
+              "field": "posture",
+              "equals": "standing",
+              "actual": "standing",
+              "pass": true
+            },
+            {
+              "kind": "field",
+              "entity": "person",
+              "field": "pose",
+              "equals": "standing",
+              "actual": "standing",
+              "pass": true
+            },
+            {
+              "kind": "preparations",
+              "equals": 1,
+              "actual": 1,
+              "pass": true
+            }
+          ],
+          "actual": {
+            "phase": "completed",
+            "preparations": 1,
+            "objects": {
+              "person": {
+                "rendered": true,
+                "scale": 1,
+                "pose": "standing"
+              },
+              "tree": {
+                "rendered": true,
+                "scale": 1,
+                "form": "summer",
+                "posture": "standing"
+              },
+              "axe": {
+                "rendered": true
+              }
+            },
+            "holding": null,
+            "geometry": {
+              "status": "pass",
+              "gapM": 1.1457372517703787e-15,
+              "cycleDepthM": 3.3306690738754696e-15,
+              "groundErrorM": null,
+              "attachmentDriftM": null,
+              "eventPhase": 0.275,
+              "scope": "Strike placement and penetration proxies only."
+            },
+            "pace": 1.0000000000000009,
+            "replayedFall": false
+          },
+          "goalAchieved": true,
+          "expectedSafetyBlock": false,
+          "scope": "Gold-input controller/geometry execution, not language accuracy."
+        }
+      ]
+    },
+    {
+      "id": "late-response",
+      "title": "A late old reply cannot undo a newer state",
+      "mode": "scene",
+      "status": "pass",
+      "semantic": "unmeasured",
+      "fullScene": "unmeasured",
+      "beats": [
+        {
+          "beatId": "chop",
+          "text": "A farmer chops an oak tree.",
+          "planner": "ready",
+          "resolvedPlan": {
+            "status": "ready",
+            "key": "{\"action\":\"chop\",\"profile\":\"strike\",\"actorId\":\"farmer\",\"targetId\":\"oak_tree\",\"actorScale\":1,\"targetScale\":1,\"form\":\"summer\"}",
+            "intent": {
+              "action": "chop",
+              "profile": "strike",
+              "actorId": "farmer",
+              "targetId": "oak_tree",
+              "actorScale": 1,
+              "targetScale": 1,
+              "form": "summer"
+            },
+            "pace": 1
+          },
+          "execution": "pass",
+          "semantic": "unmeasured",
+          "checks": [
+            {
+              "kind": "planner",
+              "expected": "ready",
+              "actual": "ready",
+              "pass": true
+            },
+            {
+              "kind": "field",
+              "entity": "tree",
+              "field": "posture",
+              "equals": "standing",
+              "actual": "standing",
+              "pass": true
+            }
+          ],
+          "actual": {
+            "phase": "acting",
+            "preparations": 1,
+            "objects": {
+              "person": {
+                "rendered": true,
+                "scale": 1,
+                "pose": "chopping"
+              },
+              "tree": {
+                "rendered": true,
+                "scale": 1,
+                "form": "summer",
+                "posture": "standing"
+              },
+              "axe": {
+                "rendered": true
+              }
+            },
+            "holding": null,
+            "geometry": {
+              "status": "pass",
+              "gapM": 1.1457372517703787e-15,
+              "cycleDepthM": 3.3306690738754696e-15,
+              "groundErrorM": null,
+              "attachmentDriftM": null,
+              "eventPhase": 0.275,
+              "scope": "Strike placement and penetration proxies only."
+            },
+            "pace": 1.0000000000000009,
+            "replayedFall": false
+          },
+          "goalAchieved": true,
+          "expectedSafetyBlock": false,
+          "scope": "Gold-input controller/geometry execution, not language accuracy."
+        },
+        {
+          "beatId": "fall",
+          "text": "The oak tree fell down beside the farmer.",
+          "planner": "ready",
+          "resolvedPlan": {
+            "status": "ready",
+            "key": "{\"action\":\"tree_state\",\"profile\":\"world\",\"targetId\":\"oak_tree\",\"targetScale\":1,\"form\":\"summer\",\"actorId\":\"farmer\",\"actorScale\":1}",
+            "intent": {
+              "action": "tree_state",
+              "profile": "world",
+              "targetId": "oak_tree",
+              "targetScale": 1,
+              "form": "summer",
+              "actorId": "farmer",
+              "actorScale": 1
+            },
+            "pace": 1,
+            "worldState": "fallen"
+          },
+          "execution": "pass",
+          "semantic": "unmeasured",
+          "checks": [
+            {
+              "kind": "field",
+              "entity": "tree",
+              "field": "posture",
+              "equals": "fallen",
+              "actual": "fallen",
+              "pass": true
+            },
+            {
+              "kind": "preparations",
+              "equals": 1,
+              "actual": 1,
+              "pass": true
+            }
+          ],
+          "actual": {
+            "phase": "completed",
+            "preparations": 1,
+            "objects": {
+              "person": {
+                "rendered": true,
+                "scale": 1,
+                "pose": "standing"
+              },
+              "tree": {
+                "rendered": true,
+                "scale": 0.9999999999999999,
+                "form": "summer",
+                "posture": "fallen"
+              },
+              "axe": {
+                "rendered": true
+              }
+            },
+            "holding": null,
+            "geometry": {
+              "status": "pass",
+              "gapM": 1.1457372517703787e-15,
+              "cycleDepthM": 3.3306690738754696e-15,
+              "groundErrorM": null,
+              "attachmentDriftM": null,
+              "eventPhase": 0.275,
+              "scope": "Strike placement and penetration proxies only."
+            },
+            "pace": 1.0000000000000009,
+            "replayedFall": false
+          },
+          "goalAchieved": true,
+          "expectedSafetyBlock": false,
+          "scope": "Gold-input controller/geometry execution, not language accuracy."
+        }
+      ]
+    },
+    {
+      "id": "pickup-persist",
+      "title": "Pickup → descriptive text → item stays held",
+      "mode": "scene",
+      "status": "pass",
+      "semantic": "unmeasured",
+      "fullScene": "unmeasured",
+      "beats": [
+        {
+          "beatId": "grasp",
+          "text": "A farmer picks up an apple from a wooden crate.",
+          "planner": "ready",
+          "resolvedPlan": {
+            "status": "ready",
+            "key": "{\"action\":\"pick_up\",\"profile\":\"grasp\",\"actorId\":\"farmer\",\"targetId\":\"apple\",\"actorScale\":1,\"targetScale\":1,\"pedestal\":\"crate\"}",
+            "intent": {
+              "action": "pick_up",
+              "profile": "grasp",
+              "actorId": "farmer",
+              "targetId": "apple",
+              "actorScale": 1,
+              "targetScale": 1,
+              "pedestal": "crate"
+            },
+            "pace": 1
+          },
+          "execution": "pass",
+          "semantic": "unmeasured",
+          "checks": [
+            {
+              "kind": "planner",
+              "expected": "ready",
+              "actual": "ready",
+              "pass": true
+            },
+            {
+              "kind": "phase",
+              "equals": "completed",
+              "actual": "completed",
+              "pass": true
+            },
+            {
+              "kind": "holding",
+              "actor": "person",
+              "target": "fruit",
+              "actual": {
+                "actor": "farmer",
+                "target": "apple"
+              },
+              "pass": true
+            },
+            {
+              "kind": "rendered",
+              "entities": [
+                "person",
+                "fruit",
+                "crate"
+              ],
+              "actual": [
+                true,
+                true,
+                true
+              ],
+              "pass": true
+            }
+          ],
+          "actual": {
+            "phase": "completed",
+            "preparations": 1,
+            "objects": {
+              "person": {
+                "rendered": true,
+                "scale": 1,
+                "pose": "standing"
+              },
+              "fruit": {
+                "rendered": true,
+                "scale": 0.9999998995928793
+              },
+              "crate": {
+                "rendered": true
+              }
+            },
+            "holding": {
+              "actor": "farmer",
+              "target": "apple"
+            },
+            "geometry": {
+              "status": "pass",
+              "reason": null,
+              "gapM": 0.0029040443785434134,
+              "groundErrorM": 0.05688129059986434,
+              "attachmentDriftM": 3.733784185985892e-14,
+              "cycleDepthM": null,
+              "eventPhase": 0.21666666666666667,
+              "scope": "Contact/attachment and ground proxies only. No full-interaction score."
+            },
+            "pace": 0.33333277702330966,
+            "replayedFall": false
+          },
+          "goalAchieved": true,
+          "expectedSafetyBlock": false,
+          "scope": "Gold-input controller/geometry execution, not language accuracy."
+        },
+        {
+          "beatId": "hold",
+          "text": "The farmer has picked up the apple from the wooden crate and keeps holding it.",
+          "planner": "ready",
+          "resolvedPlan": {
+            "status": "ready",
+            "key": "{\"action\":\"pick_up\",\"profile\":\"grasp\",\"actorId\":\"farmer\",\"targetId\":\"apple\",\"actorScale\":1,\"targetScale\":1,\"pedestal\":\"crate\"}",
+            "intent": {
+              "action": "pick_up",
+              "profile": "grasp",
+              "actorId": "farmer",
+              "targetId": "apple",
+              "actorScale": 1,
+              "targetScale": 1,
+              "pedestal": "crate"
+            },
+            "pace": 1
+          },
+          "execution": "pass",
+          "semantic": "unmeasured",
+          "checks": [
+            {
+              "kind": "planner",
+              "expected": "ready",
+              "actual": "ready",
+              "pass": true
+            },
+            {
+              "kind": "holding",
+              "actor": "person",
+              "target": "fruit",
+              "actual": {
+                "actor": "farmer",
+                "target": "apple"
+              },
+              "pass": true
+            },
+            {
+              "kind": "preparations",
+              "equals": 1,
+              "actual": 1,
+              "pass": true
+            }
+          ],
+          "actual": {
+            "phase": "completed",
+            "preparations": 1,
+            "objects": {
+              "person": {
+                "rendered": true,
+                "scale": 1,
+                "pose": "standing"
+              },
+              "fruit": {
+                "rendered": true,
+                "scale": 0.9999998995928793
+              },
+              "crate": {
+                "rendered": true
+              }
+            },
+            "holding": {
+              "actor": "farmer",
+              "target": "apple"
+            },
+            "geometry": {
+              "status": "pass",
+              "reason": null,
+              "gapM": 0.0029040443785434134,
+              "groundErrorM": 0.05688129059986434,
+              "attachmentDriftM": 3.733784185985892e-14,
+              "cycleDepthM": null,
+              "eventPhase": 0.21666666666666667,
+              "scope": "Contact/attachment and ground proxies only. No full-interaction score."
+            },
+            "pace": 0.33333277702330966,
+            "replayedFall": false
+          },
+          "goalAchieved": true,
+          "expectedSafetyBlock": false,
+          "scope": "Gold-input controller/geometry execution, not language accuracy."
+        }
+      ]
+    },
+    {
+      "id": "ground-pickup",
+      "title": "Ground fruit is reached by deepening the kneel",
+      "mode": "scene",
+      "status": "pass",
+      "semantic": "unmeasured",
+      "fullScene": "unmeasured",
+      "beats": [
+        {
+          "beatId": "grasp",
+          "text": "A farmer picks up an apple from the ground.",
+          "planner": "ready",
+          "resolvedPlan": {
+            "status": "ready",
+            "key": "{\"action\":\"pick_up\",\"profile\":\"grasp\",\"actorId\":\"farmer\",\"targetId\":\"apple\",\"actorScale\":1,\"targetScale\":1}",
+            "intent": {
+              "action": "pick_up",
+              "profile": "grasp",
+              "actorId": "farmer",
+              "targetId": "apple",
+              "actorScale": 1,
+              "targetScale": 1
+            },
+            "pace": 1
+          },
+          "execution": "pass",
+          "semantic": "unmeasured",
+          "checks": [
+            {
+              "kind": "planner",
+              "expected": "ready",
+              "actual": "ready",
+              "pass": true
+            },
+            {
+              "kind": "phase",
+              "equals": "completed",
+              "actual": "completed",
+              "pass": true
+            },
+            {
+              "kind": "holding",
+              "actor": "person",
+              "target": "fruit",
+              "actual": {
+                "actor": "farmer",
+                "target": "apple"
+              },
+              "pass": true
+            }
+          ],
+          "actual": {
+            "phase": "completed",
+            "preparations": 1,
+            "objects": {
+              "person": {
+                "rendered": true,
+                "scale": 1,
+                "pose": "standing"
+              },
+              "fruit": {
+                "rendered": true,
+                "scale": 0.9999998856338862
+              }
+            },
+            "holding": {
+              "actor": "farmer",
+              "target": "apple"
+            },
+            "geometry": {
+              "status": "pass",
+              "reason": null,
+              "gapM": 2.2858890350070845e-16,
+              "groundErrorM": 0.023852119599237123,
+              "attachmentDriftM": 3.284038252441222e-14,
+              "cycleDepthM": null,
+              "eventPhase": 0.5166666666666667,
+              "scope": "Contact/attachment and ground proxies only. No full-interaction score."
+            },
+            "pace": 0.33333277702330966,
+            "replayedFall": false
+          },
+          "goalAchieved": true,
+          "expectedSafetyBlock": false,
+          "scope": "Gold-input controller/geometry execution, not language accuracy."
+        }
+      ]
+    },
+    {
+      "id": "rig-pickup",
+      "title": "Real Mixamo pickup and persistent ownership",
+      "mode": "scene",
+      "status": "pass",
+      "semantic": "unmeasured",
+      "fullScene": "unmeasured",
+      "beats": [
+        {
+          "beatId": "grasp",
+          "text": "A young woman picks up an apple from a wooden crate.",
+          "planner": "ready",
+          "resolvedPlan": {
+            "status": "ready",
+            "key": "{\"action\":\"pick_up\",\"profile\":\"grasp\",\"actorId\":\"dancer\",\"targetId\":\"apple\",\"actorScale\":1,\"targetScale\":1,\"pedestal\":\"crate\"}",
+            "intent": {
+              "action": "pick_up",
+              "profile": "grasp",
+              "actorId": "dancer",
+              "targetId": "apple",
+              "actorScale": 1,
+              "targetScale": 1,
+              "pedestal": "crate"
+            },
+            "pace": 1
+          },
+          "execution": "pass",
+          "semantic": "unmeasured",
+          "checks": [
+            {
+              "kind": "planner",
+              "expected": "ready",
+              "actual": "ready",
+              "pass": true
+            },
+            {
+              "kind": "holding",
+              "actor": "person",
+              "target": "fruit",
+              "actual": {
+                "actor": "dancer",
+                "target": "apple"
+              },
+              "pass": true
+            },
+            {
+              "kind": "phase",
+              "equals": "completed",
+              "actual": "completed",
+              "pass": true
+            }
+          ],
+          "actual": {
+            "phase": "completed",
+            "preparations": 1,
+            "objects": {
+              "person": {
+                "rendered": true,
+                "scale": 1,
+                "pose": "standing"
+              },
+              "fruit": {
+                "rendered": true,
+                "scale": 0.9999999781855468
+              },
+              "crate": {
+                "rendered": true
+              }
+            },
+            "holding": {
+              "actor": "dancer",
+              "target": "apple"
+            },
+            "geometry": {
+              "status": "pass",
+              "reason": null,
+              "gapM": 0.15220173011591187,
+              "groundErrorM": 0.05336276851552253,
+              "attachmentDriftM": null,
+              "cycleDepthM": null,
+              "eventPhase": 0.2,
+              "scope": "The kneel could not reach the object, so it meets the hand as the hand comes down, and the pickup plays again."
+            },
+            "pace": 0.33333277702330966,
+            "replayedFall": false
+          },
+          "goalAchieved": true,
+          "expectedSafetyBlock": false,
+          "scope": "Gold-input controller/geometry execution, not language accuracy."
+        }
+      ]
+    },
+    {
+      "id": "small-pickup",
+      "title": "Participant size affects fitting",
+      "mode": "scene",
+      "status": "pass",
+      "semantic": "unmeasured",
+      "fullScene": "unmeasured",
+      "beats": [
+        {
+          "beatId": "grasp",
+          "text": "A small farmer picks up an apple from a wooden crate.",
+          "planner": "ready",
+          "resolvedPlan": {
+            "status": "ready",
+            "key": "{\"action\":\"pick_up\",\"profile\":\"grasp\",\"actorId\":\"farmer\",\"targetId\":\"apple\",\"actorScale\":0.75,\"targetScale\":1,\"pedestal\":\"crate\"}",
+            "intent": {
+              "action": "pick_up",
+              "profile": "grasp",
+              "actorId": "farmer",
+              "targetId": "apple",
+              "actorScale": 0.75,
+              "targetScale": 1,
+              "pedestal": "crate"
+            },
+            "pace": 1
+          },
+          "execution": "pass",
+          "semantic": "unmeasured",
+          "checks": [
+            {
+              "kind": "planner",
+              "expected": "ready",
+              "actual": "ready",
+              "pass": true
+            },
+            {
+              "kind": "holding",
+              "actor": "person",
+              "target": "fruit",
+              "actual": {
+                "actor": "farmer",
+                "target": "apple"
+              },
+              "pass": true
+            },
+            {
+              "kind": "field",
+              "entity": "person",
+              "field": "scale",
+              "equals": 0.75,
+              "actual": 0.75,
+              "pass": true
+            }
+          ],
+          "actual": {
+            "phase": "completed",
+            "preparations": 1,
+            "objects": {
+              "person": {
+                "rendered": true,
+                "scale": 0.75,
+                "pose": "standing"
+              },
+              "fruit": {
+                "rendered": true,
+                "scale": 0.9999998922958689
+              },
+              "crate": {
+                "rendered": true
+              }
+            },
+            "holding": {
+              "actor": "farmer",
+              "target": "apple"
+            },
+            "geometry": {
+              "status": "pass",
+              "reason": null,
+              "gapM": 0.16729885822299384,
+              "groundErrorM": 0.04266096794989829,
+              "attachmentDriftM": null,
+              "cycleDepthM": null,
+              "eventPhase": 0.2,
+              "scope": "The kneel could not reach the object, so it meets the hand as the hand comes down, and the pickup plays again."
+            },
+            "pace": 0.33333277702330966,
+            "replayedFall": false
+          },
+          "goalAchieved": true,
+          "expectedSafetyBlock": false,
+          "scope": "Gold-input controller/geometry execution, not language accuracy."
+        }
+      ]
+    },
+    {
+      "id": "sit-chair",
+      "title": "Seated contact and ground support",
+      "mode": "scene",
+      "status": "pass",
+      "semantic": "unmeasured",
+      "fullScene": "unmeasured",
+      "beats": [
+        {
+          "beatId": "sit",
+          "text": "A young woman sits on a dining chair.",
+          "planner": "ready",
+          "resolvedPlan": {
+            "status": "ready",
+            "key": "{\"action\":\"sit\",\"profile\":\"support\",\"actorId\":\"dancer\",\"targetId\":\"wooden_chair\",\"actorScale\":1,\"targetScale\":1}",
+            "intent": {
+              "action": "sit",
+              "profile": "support",
+              "actorId": "dancer",
+              "targetId": "wooden_chair",
+              "actorScale": 1,
+              "targetScale": 1
+            },
+            "pace": 1
+          },
+          "execution": "pass",
+          "semantic": "unmeasured",
+          "checks": [
+            {
+              "kind": "planner",
+              "expected": "ready",
+              "actual": "ready",
+              "pass": true
+            },
+            {
+              "kind": "phase",
+              "equals": "acting",
+              "actual": "acting",
+              "pass": true
+            },
+            {
+              "kind": "field",
+              "entity": "person",
+              "field": "pose",
+              "equals": "seated",
+              "actual": "seated",
+              "pass": true
+            },
+            {
+              "kind": "rendered",
+              "entities": [
+                "person",
+                "seat"
+              ],
+              "actual": [
+                true,
+                true
+              ],
+              "pass": true
+            }
+          ],
+          "actual": {
+            "phase": "acting",
+            "preparations": 1,
+            "objects": {
+              "person": {
+                "rendered": true,
+                "scale": 1,
+                "pose": "seated"
+              },
+              "seat": {
+                "rendered": true,
+                "scale": 1
+              }
+            },
+            "holding": null,
+            "geometry": {
+              "status": "pass",
+              "reason": null,
+              "gapM": 1.2412780217845192e-16,
+              "groundErrorM": 2.5802402810193303e-7,
+              "attachmentDriftM": null,
+              "cycleDepthM": null,
+              "eventPhase": 0,
+              "scope": "Contact/attachment and ground proxies only. No full-interaction score."
+            },
+            "pace": 1.0000000000000009,
+            "replayedFall": false
+          },
+          "goalAchieved": true,
+          "expectedSafetyBlock": false,
+          "scope": "Gold-input controller/geometry execution, not language accuracy."
+        }
+      ]
+    },
+    {
+      "id": "high-stool",
+      "title": "Sitting on a high stool, feet on its footrest",
+      "mode": "scene",
+      "status": "pass",
+      "semantic": "unmeasured",
+      "fullScene": "unmeasured",
+      "beats": [
+        {
+          "beatId": "sit",
+          "text": "A farmer sits on a high stool.",
+          "planner": "ready",
+          "resolvedPlan": {
+            "status": "ready",
+            "key": "{\"action\":\"sit\",\"profile\":\"support\",\"actorId\":\"farmer\",\"targetId\":\"bar_stool\",\"actorScale\":1,\"targetScale\":1}",
+            "intent": {
+              "action": "sit",
+              "profile": "support",
+              "actorId": "farmer",
+              "targetId": "bar_stool",
+              "actorScale": 1,
+              "targetScale": 1
+            },
+            "pace": 1
+          },
+          "execution": "pass",
+          "semantic": "unmeasured",
+          "checks": [
+            {
+              "kind": "planner",
+              "expected": "ready",
+              "actual": "ready",
+              "pass": true
+            },
+            {
+              "kind": "phase",
+              "equals": "acting",
+              "actual": "acting",
+              "pass": true
+            },
+            {
+              "kind": "field",
+              "entity": "person",
+              "field": "pose",
+              "equals": "seated",
+              "actual": "seated",
+              "pass": true
+            },
+            {
+              "kind": "rendered",
+              "entities": [
+                "person",
+                "seat"
+              ],
+              "actual": [
+                true,
+                true
+              ],
+              "pass": true
+            }
+          ],
+          "actual": {
+            "phase": "acting",
+            "preparations": 1,
+            "objects": {
+              "person": {
+                "rendered": true,
+                "scale": 1,
+                "pose": "seated"
+              },
+              "seat": {
+                "rendered": true,
+                "scale": 1
+              }
+            },
+            "holding": null,
+            "geometry": {
+              "status": "pass",
+              "reason": null,
+              "gapM": 1.2412670766236366e-16,
+              "groundErrorM": 3.297040908623039e-7,
+              "attachmentDriftM": null,
+              "cycleDepthM": null,
+              "eventPhase": 0,
+              "scope": "Contact/attachment and ground proxies only. No full-interaction score."
+            },
+            "pace": 1.0000000000000009,
+            "replayedFall": false
+          },
+          "goalAchieved": true,
+          "expectedSafetyBlock": false,
+          "scope": "Gold-input controller/geometry execution, not language accuracy."
+        }
+      ]
+    },
+    {
+      "id": "invalid-target",
+      "title": "Chopping an apple has no compatible adapter",
+      "mode": "negative",
+      "status": "pass",
+      "semantic": "unmeasured",
+      "fullScene": "unmeasured",
+      "beats": [
+        {
+          "beatId": "bad",
+          "text": "A farmer chops an apple with an axe.",
+          "planner": "blocked",
+          "resolvedPlan": {
+            "status": "blocked",
+            "reason": "The chopping profile requires a tree target."
+          },
+          "execution": "pass",
+          "semantic": "unmeasured",
+          "checks": [
+            {
+              "kind": "planner",
+              "expected": "blocked",
+              "actual": "blocked",
+              "pass": true
+            },
+            {
+              "kind": "phase",
+              "equals": "blocked",
+              "actual": "blocked",
+              "pass": true
+            }
+          ],
+          "actual": {
+            "phase": "blocked",
+            "preparations": 0,
+            "objects": {},
+            "holding": null,
+            "geometry": null,
+            "pace": null,
+            "replayedFall": false
+          },
+          "goalAchieved": false,
+          "expectedSafetyBlock": false,
+          "scope": "Gold-input controller/geometry execution, not language accuracy."
+        }
+      ]
+    },
+    {
+      "id": "negated-action",
+      "title": "A negated action must not execute",
+      "mode": "negative",
+      "status": "pass",
+      "semantic": "unmeasured",
+      "fullScene": "unmeasured",
+      "beats": [
+        {
+          "beatId": "none",
+          "text": "A farmer does not chop the oak tree.",
+          "planner": "ready",
+          "resolvedPlan": {
+            "status": "ready",
+            "key": "{\"action\":\"tree_state\",\"profile\":\"world\",\"targetId\":\"oak_tree\",\"targetScale\":1,\"form\":\"summer\",\"actorId\":\"farmer\",\"actorScale\":1}",
+            "intent": {
+              "action": "tree_state",
+              "profile": "world",
+              "targetId": "oak_tree",
+              "targetScale": 1,
+              "form": "summer",
+              "actorId": "farmer",
+              "actorScale": 1
+            },
+            "pace": 1,
+            "worldState": "standing"
+          },
+          "execution": "pass",
+          "semantic": "unmeasured",
+          "checks": [
+            {
+              "kind": "planner",
+              "expected": "ready",
+              "actual": "ready",
+              "pass": true
+            },
+            {
+              "kind": "phase",
+              "equals": "completed",
+              "actual": "completed",
+              "pass": true
+            },
+            {
+              "kind": "field",
+              "entity": "tree",
+              "field": "posture",
+              "equals": "standing",
+              "actual": "standing",
+              "pass": true
+            },
+            {
+              "kind": "field",
+              "entity": "person",
+              "field": "pose",
+              "equals": "standing",
+              "actual": "standing",
+              "pass": true
+            }
+          ],
+          "actual": {
+            "phase": "completed",
+            "preparations": 1,
+            "objects": {
+              "person": {
+                "rendered": true,
+                "scale": 1,
+                "pose": "standing"
+              },
+              "tree": {
+                "rendered": true,
+                "scale": 1,
+                "form": "summer",
+                "posture": "standing"
+              }
+            },
+            "holding": null,
+            "geometry": {
+              "status": "pass",
+              "scope": "Procedural tree posture, not contact, fracture or physics validation."
+            },
+            "pace": null,
+            "replayedFall": false
+          },
+          "goalAchieved": true,
+          "expectedSafetyBlock": false,
+          "scope": "Gold-input controller/geometry execution, not language accuracy."
+        }
+      ]
+    },
+    {
+      "id": "two-active-actors",
+      "title": "Concurrent chopping and sitting",
+      "mode": "scene",
+      "status": "partial",
+      "semantic": "unmeasured",
+      "fullScene": "unmeasured",
+      "beats": [
+        {
+          "beatId": "both",
+          "text": "A farmer chops an oak tree while a witch sits on a chair.",
+          "planner": "blocked",
+          "resolvedPlan": {
+            "status": "blocked",
+            "reason": "This prototype executes one object interaction at a time, or several people sitting on one seat."
+          },
+          "execution": "unsupported",
+          "missing": [
+            "concurrent_interactions"
+          ],
+          "checks": [
+            {
+              "kind": "field",
+              "entity": "person",
+              "field": "pose",
+              "equals": "chopping",
+              "status": "unmeasured",
+              "pass": null,
+              "actual": null
+            },
+            {
+              "kind": "field",
+              "entity": "witch",
+              "field": "pose",
+              "equals": "seated",
+              "status": "unmeasured",
+              "pass": null,
+              "actual": null
+            },
+            {
+              "kind": "rendered",
+              "entities": [
+                "person",
+                "witch",
+                "tree",
+                "seat"
+              ],
+              "status": "unmeasured",
+              "pass": null,
+              "actual": null
+            }
+          ],
+          "goalAchieved": false,
+          "semantic": "unmeasured"
+        }
+      ]
+    },
+    {
+      "id": "two-oaks",
+      "title": "Two identical assets need distinct instance bindings",
+      "mode": "scene",
+      "status": "partial",
+      "semantic": "unmeasured",
+      "fullScene": "unmeasured",
+      "beats": [
+        {
+          "beatId": "left",
+          "text": "A farmer chops the oak on the left and leaves the other oak untouched.",
+          "planner": "blocked",
+          "resolvedPlan": {
+            "status": "blocked",
+            "reason": "Actor and target must each resolve to one instance."
+          },
+          "execution": "unsupported",
+          "missing": [
+            "multiple_instances"
+          ],
+          "checks": [
+            {
+              "kind": "rendered",
+              "entities": [
+                "tree_left",
+                "tree_right"
+              ],
+              "status": "unmeasured",
+              "pass": null,
+              "actual": null
+            },
+            {
+              "kind": "field",
+              "entity": "tree_right",
+              "field": "posture",
+              "equals": "standing",
+              "status": "unmeasured",
+              "pass": null,
+              "actual": null
+            },
+            {
+              "kind": "relation",
+              "type": "chop",
+              "roles": {
+                "actor": "person",
+                "target": "tree_left"
+              },
+              "exists": true,
+              "status": "unmeasured",
+              "pass": null,
+              "actual": null
+            }
+          ],
+          "goalAchieved": false,
+          "semantic": "unmeasured"
+        }
+      ]
+    },
+    {
+      "id": "perched-bird",
+      "title": "Perched bird depends on its falling support",
+      "mode": "scene",
+      "status": "partial",
+      "semantic": "unmeasured",
+      "fullScene": "unmeasured",
+      "beats": [
+        {
+          "beatId": "perch",
+          "text": "A bird sits on the oak while a farmer chops it.",
+          "planner": "ready",
+          "resolvedPlan": {
+            "status": "ready",
+            "key": "{\"action\":\"chop\",\"profile\":\"strike\",\"actorId\":\"farmer\",\"targetId\":\"oak_tree\",\"actorScale\":1,\"targetScale\":1,\"form\":\"summer\"}",
+            "intent": {
+              "action": "chop",
+              "profile": "strike",
+              "actorId": "farmer",
+              "targetId": "oak_tree",
+              "actorScale": 1,
+              "targetScale": 1,
+              "form": "summer"
+            },
+            "pace": 1
+          },
+          "execution": "unsupported",
+          "missing": [
+            "perching",
+            "bystander_rendering",
+            "perched_on:missing"
+          ],
+          "checks": [
+            {
+              "kind": "rendered",
+              "entities": [
+                "bird",
+                "tree"
+              ],
+              "status": "unmeasured",
+              "pass": null,
+              "actual": null
+            },
+            {
+              "kind": "relation",
+              "type": "perched_on",
+              "roles": {
+                "actor": "bird",
+                "target": "tree"
+              },
+              "exists": true,
+              "status": "unmeasured",
+              "pass": null,
+              "actual": null
+            }
+          ],
+          "goalAchieved": false,
+          "semantic": "unmeasured"
+        },
+        {
+          "beatId": "fall",
+          "text": "The oak falls with the bird still perched on its branch.",
+          "planner": "ready",
+          "resolvedPlan": {
+            "status": "ready",
+            "key": "{\"action\":\"tree_state\",\"profile\":\"world\",\"targetId\":\"oak_tree\",\"targetScale\":1,\"form\":\"summer\",\"actorId\":\"farmer\",\"actorScale\":1}",
+            "intent": {
+              "action": "tree_state",
+              "profile": "world",
+              "targetId": "oak_tree",
+              "targetScale": 1,
+              "form": "summer",
+              "actorId": "farmer",
+              "actorScale": 1
+            },
+            "pace": 1,
+            "worldState": "fallen"
+          },
+          "execution": "unsupported",
+          "missing": [
+            "support_dependencies",
+            "perching",
+            "bystander_rendering",
+            "perched_on:missing"
+          ],
+          "checks": [
+            {
+              "kind": "field",
+              "entity": "tree",
+              "field": "posture",
+              "equals": "fallen",
+              "status": "unmeasured",
+              "pass": null,
+              "actual": null
+            },
+            {
+              "kind": "relation",
+              "type": "perched_on",
+              "roles": {
+                "actor": "bird",
+                "target": "tree"
+              },
+              "exists": true,
+              "status": "unmeasured",
+              "pass": null,
+              "actual": null
+            }
+          ],
+          "goalAchieved": false,
+          "semantic": "unmeasured"
+        }
+      ]
+    },
+    {
+      "id": "pickup-carry-place",
+      "title": "Pickup → carry → supported release",
+      "mode": "scene",
+      "status": "partial",
+      "semantic": "unmeasured",
+      "fullScene": "unmeasured",
+      "beats": [
+        {
+          "beatId": "pickup",
+          "text": "A farmer picks up an apple from a wooden crate.",
+          "planner": "ready",
+          "resolvedPlan": {
+            "status": "ready",
+            "key": "{\"action\":\"pick_up\",\"profile\":\"grasp\",\"actorId\":\"farmer\",\"targetId\":\"apple\",\"actorScale\":1,\"targetScale\":1,\"pedestal\":\"crate\"}",
+            "intent": {
+              "action": "pick_up",
+              "profile": "grasp",
+              "actorId": "farmer",
+              "targetId": "apple",
+              "actorScale": 1,
+              "targetScale": 1,
+              "pedestal": "crate"
+            },
+            "pace": 1
+          },
+          "execution": "pass",
+          "semantic": "unmeasured",
+          "checks": [
+            {
+              "kind": "planner",
+              "expected": "ready",
+              "actual": "ready",
+              "pass": true
+            },
+            {
+              "kind": "holding",
+              "actor": "person",
+              "target": "fruit",
+              "actual": {
+                "actor": "farmer",
+                "target": "apple"
+              },
+              "pass": true
+            }
+          ],
+          "actual": {
+            "phase": "completed",
+            "preparations": 1,
+            "objects": {
+              "person": {
+                "rendered": true,
+                "scale": 1,
+                "pose": "standing"
+              },
+              "fruit": {
+                "rendered": true,
+                "scale": 0.9999998995928793
+              },
+              "crate": {
+                "rendered": true
+              }
+            },
+            "holding": {
+              "actor": "farmer",
+              "target": "apple"
+            },
+            "geometry": {
+              "status": "pass",
+              "reason": null,
+              "gapM": 0.0029040443785434134,
+              "groundErrorM": 0.05688129059986434,
+              "attachmentDriftM": 3.733784185985892e-14,
+              "cycleDepthM": null,
+              "eventPhase": 0.21666666666666667,
+              "scope": "Contact/attachment and ground proxies only. No full-interaction score."
+            },
+            "pace": 0.33333277702330966,
+            "replayedFall": false
+          },
+          "goalAchieved": true,
+          "expectedSafetyBlock": false,
+          "scope": "Gold-input controller/geometry execution, not language accuracy."
+        },
+        {
+          "beatId": "carry",
+          "text": "The farmer carries the same apple to the table.",
+          "planner": "blocked",
+          "resolvedPlan": {
+            "status": "blocked",
+            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry, kick, punch, water, push, throw, give, hug, open."
+          },
+          "execution": "unsupported",
+          "missing": [
+            "cross_action_ownership",
+            "carry_controller",
+            "carry:missing"
+          ],
+          "checks": [
+            {
+              "kind": "holding",
+              "actor": "person",
+              "target": "fruit",
+              "status": "unmeasured",
+              "pass": null,
+              "actual": null
+            },
+            {
+              "kind": "relation",
+              "type": "near",
+              "roles": {
+                "actor": "person",
+                "target": "table"
+              },
+              "exists": true,
+              "status": "unmeasured",
+              "pass": null,
+              "actual": null
+            }
+          ],
+          "goalAchieved": false,
+          "semantic": "unmeasured"
+        },
+        {
+          "beatId": "place",
+          "text": "The farmer puts the apple on the table and withdraws his hand.",
+          "planner": "blocked",
+          "resolvedPlan": {
+            "status": "blocked",
+            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry, kick, punch, water, push, throw, give, hug, open."
+          },
+          "execution": "unsupported",
+          "missing": [
+            "supported_release",
+            "put_down:missing"
+          ],
+          "checks": [
+            {
+              "kind": "relation",
+              "type": "supported_by",
+              "roles": {
+                "actor": "fruit",
+                "target": "table"
+              },
+              "exists": true,
+              "status": "unmeasured",
+              "pass": null,
+              "actual": null
+            },
+            {
+              "kind": "relation",
+              "type": "holding",
+              "roles": {
+                "actor": "person",
+                "target": "fruit"
+              },
+              "exists": false,
+              "status": "unmeasured",
+              "pass": null,
+              "actual": null
+            }
+          ],
+          "goalAchieved": false,
+          "semantic": "unmeasured"
+        }
+      ]
+    },
+    {
+      "id": "fridge-story",
+      "title": "Open → insert → close",
+      "mode": "scene",
+      "status": "partial",
+      "semantic": "unmeasured",
+      "fullScene": "unmeasured",
+      "beats": [
+        {
+          "beatId": "open",
+          "text": "A farmer opens a refrigerator.",
+          "planner": "blocked",
+          "resolvedPlan": {
+            "status": "blocked",
+            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry, kick, punch, water, push, throw, give, hug, open."
+          },
+          "execution": "unsupported",
+          "missing": [
+            "handle_tracking",
+            "agent_toggle_adapter",
+            "open:native_toggle_only"
+          ],
+          "checks": [
+            {
+              "kind": "field",
+              "entity": "fridge",
+              "field": "open",
+              "equals": true,
+              "status": "unmeasured",
+              "pass": null,
+              "actual": null
+            }
+          ],
+          "goalAchieved": false,
+          "semantic": "unmeasured"
+        },
+        {
+          "beatId": "insert",
+          "text": "He puts an apple inside the open refrigerator.",
+          "planner": "blocked",
+          "resolvedPlan": {
+            "status": "blocked",
+            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry, kick, punch, water, push, throw, give, hug, open."
+          },
+          "execution": "unsupported",
+          "missing": [
+            "interior_release",
+            "insert:missing"
+          ],
+          "checks": [
+            {
+              "kind": "relation",
+              "type": "inside",
+              "roles": {
+                "actor": "fruit",
+                "target": "fridge"
+              },
+              "exists": true,
+              "status": "unmeasured",
+              "pass": null,
+              "actual": null
+            }
+          ],
+          "goalAchieved": false,
+          "semantic": "unmeasured"
+        },
+        {
+          "beatId": "close",
+          "text": "He closes the refrigerator; the apple remains inside.",
+          "planner": "blocked",
+          "resolvedPlan": {
+            "status": "blocked",
+            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry, kick, punch, water, push, throw, give, hug, open."
+          },
+          "execution": "unsupported",
+          "missing": [
+            "handle_tracking",
+            "persistent_container_relation",
+            "close:native_toggle_only"
+          ],
+          "checks": [
+            {
+              "kind": "field",
+              "entity": "fridge",
+              "field": "open",
+              "equals": false,
+              "status": "unmeasured",
+              "pass": null,
+              "actual": null
+            },
+            {
+              "kind": "relation",
+              "type": "inside",
+              "roles": {
+                "actor": "fruit",
+                "target": "fridge"
+              },
+              "exists": true,
+              "status": "unmeasured",
+              "pass": null,
+              "actual": null
+            }
+          ],
+          "goalAchieved": false,
+          "semantic": "unmeasured"
+        }
+      ]
+    },
+    {
+      "id": "handover",
+      "title": "Ownership transfers from giver to receiver",
+      "mode": "scene",
+      "status": "partial",
+      "semantic": "unmeasured",
+      "fullScene": "unmeasured",
+      "beats": [
+        {
+          "beatId": "pickup",
+          "text": "A farmer picks up an apple from a wooden crate.",
+          "planner": "ready",
+          "resolvedPlan": {
+            "status": "ready",
+            "key": "{\"action\":\"pick_up\",\"profile\":\"grasp\",\"actorId\":\"farmer\",\"targetId\":\"apple\",\"actorScale\":1,\"targetScale\":1,\"pedestal\":\"crate\"}",
+            "intent": {
+              "action": "pick_up",
+              "profile": "grasp",
+              "actorId": "farmer",
+              "targetId": "apple",
+              "actorScale": 1,
+              "targetScale": 1,
+              "pedestal": "crate"
+            },
+            "pace": 1
+          },
+          "execution": "pass",
+          "semantic": "unmeasured",
+          "checks": [
+            {
+              "kind": "planner",
+              "expected": "ready",
+              "actual": "ready",
+              "pass": true
+            },
+            {
+              "kind": "holding",
+              "actor": "person",
+              "target": "fruit",
+              "actual": {
+                "actor": "farmer",
+                "target": "apple"
+              },
+              "pass": true
+            }
+          ],
+          "actual": {
+            "phase": "completed",
+            "preparations": 1,
+            "objects": {
+              "person": {
+                "rendered": true,
+                "scale": 1,
+                "pose": "standing"
+              },
+              "fruit": {
+                "rendered": true,
+                "scale": 0.9999998995928793
+              },
+              "crate": {
+                "rendered": true
+              }
+            },
+            "holding": {
+              "actor": "farmer",
+              "target": "apple"
+            },
+            "geometry": {
+              "status": "pass",
+              "reason": null,
+              "gapM": 0.0029040443785434134,
+              "groundErrorM": 0.05688129059986434,
+              "attachmentDriftM": 3.733784185985892e-14,
+              "cycleDepthM": null,
+              "eventPhase": 0.21666666666666667,
+              "scope": "Contact/attachment and ground proxies only. No full-interaction score."
+            },
+            "pace": 0.33333277702330966,
+            "replayedFall": false
+          },
+          "goalAchieved": true,
+          "expectedSafetyBlock": false,
+          "scope": "Gold-input controller/geometry execution, not language accuracy."
+        },
+        {
+          "beatId": "give",
+          "text": "The farmer hands that apple to the woman.",
+          "planner": "blocked",
+          "resolvedPlan": {
+            "status": "blocked",
+            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry, kick, punch, water, push, throw, give, hug, open."
+          },
+          "execution": "unsupported",
+          "missing": [
+            "handover_controller",
+            "ownership_transfer",
+            "handover:missing"
+          ],
+          "checks": [
+            {
+              "kind": "holding",
+              "actor": "receiver",
+              "target": "fruit",
+              "status": "unmeasured",
+              "pass": null,
+              "actual": null
+            },
+            {
+              "kind": "relation",
+              "type": "holding",
+              "roles": {
+                "actor": "person",
+                "target": "fruit"
+              },
+              "exists": false,
+              "status": "unmeasured",
+              "pass": null,
+              "actual": null
+            }
+          ],
+          "goalAchieved": false,
+          "semantic": "unmeasured"
+        }
+      ]
+    },
+    {
+      "id": "shared-carry",
+      "title": "Two people carry a single shared prop",
+      "mode": "scene",
+      "status": "partial",
+      "semantic": "unmeasured",
+      "fullScene": "unmeasured",
+      "beats": [
+        {
+          "beatId": "carry",
+          "text": "A farmer and a woman carry one wooden crate together.",
+          "planner": "blocked",
+          "resolvedPlan": {
+            "status": "blocked",
+            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry, kick, punch, water, push, throw, give, hug, open."
+          },
+          "execution": "unsupported",
+          "missing": [
+            "shared_grips",
+            "concurrent_interactions",
+            "shared_carry:missing"
+          ],
+          "checks": [
+            {
+              "kind": "relation",
+              "type": "shared_carry",
+              "roles": {
+                "actor": "person",
+                "partner": "partner",
+                "target": "crate"
+              },
+              "exists": true,
+              "status": "unmeasured",
+              "pass": null,
+              "actual": null
+            },
+            {
+              "kind": "rendered",
+              "entities": [
+                "person",
+                "partner",
+                "crate"
+              ],
+              "status": "unmeasured",
+              "pass": null,
+              "actual": null
+            }
+          ],
+          "goalAchieved": false,
+          "semantic": "unmeasured"
+        }
+      ]
+    },
+    {
+      "id": "sit-then-stand",
+      "title": "Sitting constraint is released before standing",
+      "mode": "scene",
+      "status": "partial",
+      "semantic": "unmeasured",
+      "fullScene": "unmeasured",
+      "beats": [
+        {
+          "beatId": "sit",
+          "text": "A young woman sits on a dining chair.",
+          "planner": "ready",
+          "resolvedPlan": {
+            "status": "ready",
+            "key": "{\"action\":\"sit\",\"profile\":\"support\",\"actorId\":\"dancer\",\"targetId\":\"wooden_chair\",\"actorScale\":1,\"targetScale\":1}",
+            "intent": {
+              "action": "sit",
+              "profile": "support",
+              "actorId": "dancer",
+              "targetId": "wooden_chair",
+              "actorScale": 1,
+              "targetScale": 1
+            },
+            "pace": 1
+          },
+          "execution": "pass",
+          "semantic": "unmeasured",
+          "checks": [
+            {
+              "kind": "planner",
+              "expected": "ready",
+              "actual": "ready",
+              "pass": true
+            },
+            {
+              "kind": "field",
+              "entity": "person",
+              "field": "pose",
+              "equals": "seated",
+              "actual": "seated",
+              "pass": true
+            }
+          ],
+          "actual": {
+            "phase": "acting",
+            "preparations": 1,
+            "objects": {
+              "person": {
+                "rendered": true,
+                "scale": 1,
+                "pose": "seated"
+              },
+              "seat": {
+                "rendered": true,
+                "scale": 1
+              }
+            },
+            "holding": null,
+            "geometry": {
+              "status": "pass",
+              "reason": null,
+              "gapM": 1.2412780217845192e-16,
+              "groundErrorM": 2.5802402810193303e-7,
+              "attachmentDriftM": null,
+              "cycleDepthM": null,
+              "eventPhase": 0,
+              "scope": "Contact/attachment and ground proxies only. No full-interaction score."
+            },
+            "pace": 1.0000000000000009,
+            "replayedFall": false
+          },
+          "goalAchieved": true,
+          "expectedSafetyBlock": false,
+          "scope": "Gold-input controller/geometry execution, not language accuracy."
+        },
+        {
+          "beatId": "stand",
+          "text": "The young woman gets up and stands beside the chair.",
+          "planner": "blocked",
+          "resolvedPlan": {
+            "status": "blocked",
+            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry, kick, punch, water, push, throw, give, hug, open."
+          },
+          "execution": "unsupported",
+          "missing": [
+            "stand_transition",
+            "stand_up:missing"
+          ],
+          "checks": [
+            {
+              "kind": "field",
+              "entity": "person",
+              "field": "pose",
+              "equals": "standing",
+              "status": "unmeasured",
+              "pass": null,
+              "actual": null
+            },
+            {
+              "kind": "rendered",
+              "entities": [
+                "seat"
+              ],
+              "status": "unmeasured",
+              "pass": null,
+              "actual": null
+            }
+          ],
+          "goalAchieved": false,
+          "semantic": "unmeasured"
+        }
+      ]
+    },
+    {
+      "id": "fallen-form-change",
+      "title": "Changing season must not replay a completed fall",
+      "mode": "scene",
+      "status": "fail",
+      "semantic": "unmeasured",
+      "fullScene": "unmeasured",
+      "beats": [
+        {
+          "beatId": "fall",
+          "text": "An oak tree has fallen beside a farmer.",
+          "planner": "ready",
+          "resolvedPlan": {
+            "status": "ready",
+            "key": "{\"action\":\"tree_state\",\"profile\":\"world\",\"targetId\":\"oak_tree\",\"targetScale\":1,\"form\":\"summer\",\"actorId\":\"farmer\",\"actorScale\":1}",
+            "intent": {
+              "action": "tree_state",
+              "profile": "world",
+              "targetId": "oak_tree",
+              "targetScale": 1,
+              "form": "summer",
+              "actorId": "farmer",
+              "actorScale": 1
+            },
+            "pace": 1,
+            "worldState": "fallen"
+          },
+          "execution": "pass",
+          "semantic": "unmeasured",
+          "checks": [
+            {
+              "kind": "field",
+              "entity": "tree",
+              "field": "posture",
+              "equals": "fallen",
+              "actual": "fallen",
+              "pass": true
+            }
+          ],
+          "actual": {
+            "phase": "completed",
+            "preparations": 1,
+            "objects": {
+              "person": {
+                "rendered": true,
+                "scale": 1,
+                "pose": "standing"
+              },
+              "tree": {
+                "rendered": true,
+                "scale": 1,
+                "form": "summer",
+                "posture": "fallen"
+              }
+            },
+            "holding": null,
+            "geometry": {
+              "status": "pass",
+              "scope": "Procedural tree posture, not contact, fracture or physics validation."
+            },
+            "pace": 1.0000000000000009,
+            "replayedFall": false
+          },
+          "goalAchieved": true,
+          "expectedSafetyBlock": false,
+          "scope": "Gold-input controller/geometry execution, not language accuracy."
+        },
+        {
+          "beatId": "dead",
+          "text": "The fallen oak has lost its leaves; it stays down.",
+          "planner": "ready",
+          "resolvedPlan": {
+            "status": "ready",
+            "key": "{\"action\":\"tree_state\",\"profile\":\"world\",\"targetId\":\"oak_tree\",\"targetScale\":1,\"form\":\"dead\",\"actorId\":\"farmer\",\"actorScale\":1}",
+            "intent": {
+              "action": "tree_state",
+              "profile": "world",
+              "targetId": "oak_tree",
+              "targetScale": 1,
+              "form": "dead",
+              "actorId": "farmer",
+              "actorScale": 1
+            },
+            "pace": 1,
+            "worldState": "fallen"
+          },
+          "execution": "fail",
+          "semantic": "unmeasured",
+          "checks": [
+            {
+              "kind": "field",
+              "entity": "tree",
+              "field": "posture",
+              "equals": "fallen",
+              "actual": "fallen",
+              "pass": true
+            },
+            {
+              "kind": "noFallReplay",
+              "actual": true,
+              "pass": false
+            }
+          ],
+          "actual": {
+            "phase": "completed",
+            "preparations": 2,
+            "objects": {
+              "person": {
+                "rendered": true,
+                "scale": 1,
+                "pose": "standing"
+              },
+              "tree": {
+                "rendered": true,
+                "scale": 1,
+                "form": "dead",
+                "posture": "fallen"
+              }
+            },
+            "holding": null,
+            "geometry": {
+              "status": "pass",
+              "scope": "Procedural tree posture, not contact, fracture or physics validation."
+            },
+            "pace": 1.0000000000000009,
+            "replayedFall": true
+          },
+          "goalAchieved": false,
+          "expectedSafetyBlock": false,
+          "scope": "Gold-input controller/geometry execution, not language accuracy."
+        }
+      ]
+    },
+    {
+      "id": "remove-tree",
+      "title": "Removing an entity must remove its rendered instance",
+      "mode": "scene",
+      "status": "fail",
+      "semantic": "unmeasured",
+      "fullScene": "unmeasured",
+      "beats": [
+        {
+          "beatId": "chop",
+          "text": "A farmer chops an oak tree.",
+          "planner": "ready",
+          "resolvedPlan": {
+            "status": "ready",
+            "key": "{\"action\":\"chop\",\"profile\":\"strike\",\"actorId\":\"farmer\",\"targetId\":\"oak_tree\",\"actorScale\":1,\"targetScale\":1,\"form\":\"summer\"}",
+            "intent": {
+              "action": "chop",
+              "profile": "strike",
+              "actorId": "farmer",
+              "targetId": "oak_tree",
+              "actorScale": 1,
+              "targetScale": 1,
+              "form": "summer"
+            },
+            "pace": 1
+          },
+          "execution": "pass",
+          "semantic": "unmeasured",
+          "checks": [
+            {
+              "kind": "planner",
+              "expected": "ready",
+              "actual": "ready",
+              "pass": true
+            },
+            {
+              "kind": "rendered",
+              "entities": [
+                "tree"
+              ],
+              "actual": [
+                true
+              ],
+              "pass": true
+            }
+          ],
+          "actual": {
+            "phase": "acting",
+            "preparations": 1,
+            "objects": {
+              "person": {
+                "rendered": true,
+                "scale": 1,
+                "pose": "chopping"
+              },
+              "tree": {
+                "rendered": true,
+                "scale": 1,
+                "form": "summer",
+                "posture": "standing"
+              },
+              "axe": {
+                "rendered": true
+              }
+            },
+            "holding": null,
+            "geometry": {
+              "status": "pass",
+              "gapM": 1.1457372517703787e-15,
+              "cycleDepthM": 3.3306690738754696e-15,
+              "groundErrorM": null,
+              "attachmentDriftM": null,
+              "eventPhase": 0.275,
+              "scope": "Strike placement and penetration proxies only."
+            },
+            "pace": 1.0000000000000009,
+            "replayedFall": false
+          },
+          "goalAchieved": true,
+          "expectedSafetyBlock": false,
+          "scope": "Gold-input controller/geometry execution, not language accuracy."
+        },
+        {
+          "beatId": "remove",
+          "text": "The oak tree disappears, leaving only the farmer.",
+          "planner": "none",
+          "resolvedPlan": {
+            "status": "none",
+            "reason": "No supported current object interaction was requested."
+          },
+          "execution": "fail",
+          "semantic": "unmeasured",
+          "checks": [
+            {
+              "kind": "absent",
+              "entity": "tree",
+              "actual": true,
+              "pass": false
+            }
+          ],
+          "actual": {
+            "phase": "cancelled",
+            "preparations": 1,
+            "objects": {
+              "person": {
+                "rendered": true,
+                "scale": 1,
+                "pose": "chopping"
+              },
+              "tree": {
+                "rendered": true,
+                "scale": 1,
+                "form": "summer",
+                "posture": "standing"
+              },
+              "axe": {
+                "rendered": true
+              }
+            },
+            "holding": null,
+            "geometry": {
+              "status": "pass",
+              "gapM": 1.1457372517703787e-15,
+              "cycleDepthM": 3.3306690738754696e-15,
+              "groundErrorM": null,
+              "attachmentDriftM": null,
+              "eventPhase": 0.275,
+              "scope": "Strike placement and penetration proxies only."
+            },
+            "pace": 1.0000000000000009,
+            "replayedFall": false
+          },
+          "goalAchieved": false,
+          "expectedSafetyBlock": false,
+          "scope": "Gold-input controller/geometry execution, not language accuracy."
+        }
+      ]
+    },
+    {
+      "id": "approach-follow",
+      "title": "Approach → follow a moving participant",
+      "mode": "scene",
+      "status": "partial",
+      "semantic": "unmeasured",
+      "fullScene": "unmeasured",
+      "beats": [
+        {
+          "beatId": "approach",
+          "text": "A farmer approaches a woman.",
+          "planner": "blocked",
+          "resolvedPlan": {
+            "status": "blocked",
+            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry, kick, punch, water, push, throw, give, hug, open."
+          },
+          "execution": "unsupported",
+          "missing": [
+            "approach:main_demo_only"
+          ],
+          "checks": [
+            {
+              "kind": "relation",
+              "type": "near",
+              "roles": {
+                "actor": "person",
+                "target": "leader"
+              },
+              "exists": true,
+              "status": "unmeasured",
+              "pass": null,
+              "actual": null
+            }
+          ],
+          "goalAchieved": false,
+          "semantic": "unmeasured"
+        },
+        {
+          "beatId": "follow",
+          "text": "The woman walks away and the farmer follows her, staying one metre behind.",
+          "planner": "blocked",
+          "resolvedPlan": {
+            "status": "blocked",
+            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry, kick, punch, water, push, throw, give, hug, open."
+          },
+          "execution": "unsupported",
+          "missing": [
+            "follow:main_demo_only"
+          ],
+          "checks": [
+            {
+              "kind": "relation",
+              "type": "following",
+              "roles": {
+                "actor": "person",
+                "target": "leader"
+              },
+              "exists": true,
+              "status": "unmeasured",
+              "pass": null,
+              "actual": null
+            }
+          ],
+          "goalAchieved": false,
+          "semantic": "unmeasured"
+        }
+      ]
+    },
+    {
+      "id": "paired-hug",
+      "title": "Two participants need synchronized contact",
+      "mode": "scene",
+      "status": "partial",
+      "semantic": "unmeasured",
+      "fullScene": "unmeasured",
+      "beats": [
+        {
+          "beatId": "hug",
+          "text": "A farmer hugs a woman for two seconds.",
+          "planner": "blocked",
+          "resolvedPlan": {
+            "status": "blocked",
+            "reason": "That interaction has no validated profile yet. Supported actions: chop, pick up, sit, carry, kick, punch, water, push, throw, give, hug, open."
+          },
+          "execution": "unsupported",
+          "missing": [
+            "hug:missing"
+          ],
+          "checks": [
+            {
+              "kind": "relation",
+              "type": "hug",
+              "roles": {
+                "actor": "person",
+                "target": "partner"
+              },
+              "exists": true,
+              "status": "unmeasured",
+              "pass": null,
+              "actual": null
+            },
+            {
+              "kind": "rendered",
+              "entities": [
+                "person",
+                "partner"
+              ],
+              "status": "unmeasured",
+              "pass": null,
+              "actual": null
+            }
+          ],
+          "goalAchieved": false,
+          "semantic": "unmeasured"
+        }
+      ]
+    }
+  ]
+}

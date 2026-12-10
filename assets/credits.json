@@ -14,20 +14,10 @@
   "credit": "mirada for ro.me, as redistributed in the three.js examples",
   "page": "https://github.com/mrdoob/three.js/tree/r180/examples/models/gltf"
  },
- "models/animals/critters/bee.glb": {
-  "label": "bee",
-  "credit": "Quaternius (quaternius.com), CC0 1.0",
-  "page": "https://quaternius.com"
- },
  "models/animals/critters/butterfly.glb": {
   "label": "butterfly",
   "credit": "sirkitree, CC-BY 3.0, via Poly Pizza",
   "page": "https://poly.pizza/m/fv6J8XW4hvC"
- },
- "models/animals/critters/crab.glb": {
-  "label": "crab",
-  "credit": "Quaternius (quaternius.com), CC0 1.0",
-  "page": "https://quaternius.com"
  },
  "models/animals/critters/frog.glb": {
   "label": "green frog",
@@ -196,56 +186,6 @@
  },
  "models/animals/mammals/wolf.glb": {
   "label": "grey wolf",
-  "credit": "Quaternius (quaternius.com), CC0 1.0",
-  "page": "https://quaternius.com"
- },
- "models/animals/sea/anemone.glb": {
-  "label": "sea anemone",
-  "credit": "Poly by Google, CC-BY 3.0, via Poly Pizza",
-  "page": "https://poly.pizza/m/5mWGVL6VgMd"
- },
- "models/animals/sea/clownfish.glb": {
-  "label": "clownfish",
-  "credit": "Quaternius (quaternius.com), CC0 1.0",
-  "page": "https://quaternius.com"
- },
- "models/animals/sea/dolphin.glb": {
-  "label": "dolphin",
-  "credit": "Quaternius (quaternius.com), CC0 1.0",
-  "page": "https://quaternius.com"
- },
- "models/animals/sea/goldfish.glb": {
-  "label": "goldfish",
-  "credit": "Quaternius (quaternius.com), CC0 1.0",
-  "page": "https://quaternius.com"
- },
- "models/animals/sea/koi.glb": {
-  "label": "koi carp",
-  "credit": "Quaternius (quaternius.com), CC0 1.0",
-  "page": "https://quaternius.com"
- },
- "models/animals/sea/manta_ray.glb": {
-  "label": "manta ray",
-  "credit": "Quaternius (quaternius.com), CC0 1.0",
-  "page": "https://quaternius.com"
- },
- "models/animals/sea/pufferfish.glb": {
-  "label": "pufferfish",
-  "credit": "Quaternius (quaternius.com), CC0 1.0",
-  "page": "https://quaternius.com"
- },
- "models/animals/sea/shark.glb": {
-  "label": "shark",
-  "credit": "Quaternius (quaternius.com), CC0 1.0",
-  "page": "https://quaternius.com"
- },
- "models/animals/sea/swordfish.glb": {
-  "label": "swordfish",
-  "credit": "Quaternius (quaternius.com), CC0 1.0",
-  "page": "https://quaternius.com"
- },
- "models/animals/sea/whale.glb": {
-  "label": "whale",
   "credit": "Quaternius (quaternius.com), CC0 1.0",
   "page": "https://quaternius.com"
  },
@@ -834,11 +774,6 @@
   "credit": "Quaternius (quaternius.com), CC0 1.0",
   "page": "https://quaternius.com"
  },
- "models/people/men/knight.glb": {
-  "label": "knight",
-  "credit": "Quaternius (quaternius.com), CC0 1.0",
-  "page": "https://quaternius.com"
- },
  "models/people/men/lumberjack.glb": {
   "label": "man in a plaid shirt",
   "credit": "Microsoft Rocketbox avatars, MIT License",
@@ -868,16 +803,6 @@
   "label": "soldier",
   "credit": "Microsoft Rocketbox avatars, MIT License",
   "page": "https://github.com/microsoft/Microsoft-Rocketbox"
- },
- "models/people/others/mannequin.glb": {
-  "label": "mannequin figure",
-  "credit": "Mixamo (mixamo.com), as redistributed in the three.js examples",
-  "page": "https://github.com/mrdoob/three.js/tree/r180/examples/models/gltf"
- },
- "models/people/others/robot.glb": {
-  "label": "cartoon robot",
-  "credit": "Tomás Laulhé (CC0), modifications by Don McCurdy (CC0)",
-  "page": "https://github.com/mrdoob/three.js/tree/r180/examples/models/gltf"
  },
  "models/people/women/businesswoman.glb": {
   "label": "woman in a suit",
@@ -910,7 +835,7 @@
   "page": "https://github.com/microsoft/Microsoft-Rocketbox"
  },
  "models/people/women/ice_queen.glb": {
-  "label": "ice queen",
+  "label": "ice queen Elsa",
   "credit": "\"Ruby character\" by dafna290, CC BY 4.0; rigged with Mixamo",
   "page": "https://sketchfab.com/3d-models/ruby-character-b931ac3a10ca4ae7a9bb5bf3ac04d93e"
  },
@@ -925,7 +850,7 @@
   "page": "https://github.com/microsoft/Microsoft-Rocketbox"
  },
  "models/people/women/princess.glb": {
-  "label": "princess",
+  "label": "princess Anna",
   "credit": "\"Rigged Female Fashion Character in Ruffle Dress\" by florah, CC BY 4.0",
   "page": "https://sketchfab.com/3d-models/rigged-female-fashion-character-in-ruffle-dress-8290d9dbb229407592e4a0209d4a3e12"
  },

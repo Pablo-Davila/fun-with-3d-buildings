@@ -1,0 +1,4047 @@
+{
+ "profile strike-oak default": {
+  "result": {
+   "status": "fail",
+   "gapM": 3.014559,
+   "cycleDepthM": 0,
+   "groundErrorM": null,
+   "attachmentDriftM": null,
+   "eventPhase": 0.275,
+   "scope": "Strike placement and penetration proxies only."
+  },
+  "duration": 0.966667,
+  "eventPhase": 0.275,
+  "contact": [
+   -0.12942,
+   1.432437,
+   0.165805
+  ],
+  "frames": [
+   {
+    "time": 0,
+    "world": -50288.48217,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.193333,
+    "world": -50417.506945,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.386667,
+    "world": -50017.129737,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.58,
+    "world": -48937.785697,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.773333,
+    "world": -49463.055474,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.966667,
+    "world": -50288.48217,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   }
+  ]
+ },
+ "profile strike-oak fit": {
+  "result": {
+   "status": "pass",
+   "gapM": 0,
+   "cycleDepthM": 0,
+   "groundErrorM": null,
+   "attachmentDriftM": null,
+   "eventPhase": 0.275,
+   "scope": "Strike placement and penetration proxies only."
+  },
+  "duration": 0.966667,
+  "eventPhase": 0.275,
+  "contact": [
+   -0.12942,
+   1.432437,
+   0.165805
+  ],
+  "frames": [
+   {
+    "time": 0,
+    "world": -30471.572247,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.193333,
+    "world": -30600.597022,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.386667,
+    "world": -30200.219815,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.58,
+    "world": -29120.875775,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.773333,
+    "world": -29646.145552,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.966667,
+    "world": -30471.572247,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   }
+  ]
+ },
+ "profile strike-combined default": {
+  "result": {
+   "status": "fail",
+   "gapM": 2.642925,
+   "cycleDepthM": 0,
+   "groundErrorM": null,
+   "attachmentDriftM": null,
+   "eventPhase": 0.275,
+   "scope": "Strike placement and penetration proxies only."
+  },
+  "duration": 0.966667,
+  "eventPhase": 0.275,
+  "contact": [
+   -1.483395,
+   0.948678,
+   2.159096
+  ],
+  "frames": [
+   {
+    "time": 0,
+    "world": 36409.020469,
+    "target": [
+     -1.5,
+     0,
+     2.366025
+    ],
+    "held": false
+   },
+   {
+    "time": 0.193333,
+    "world": 122776.994956,
+    "target": [
+     -1.5,
+     0,
+     2.366025
+    ],
+    "held": false
+   },
+   {
+    "time": 0.386667,
+    "world": 126732.766404,
+    "target": [
+     -1.5,
+     0,
+     2.366025
+    ],
+    "held": false
+   },
+   {
+    "time": 0.58,
+    "world": 151197.4001,
+    "target": [
+     -1.5,
+     0,
+     2.366025
+    ],
+    "held": false
+   },
+   {
+    "time": 0.773333,
+    "world": 60598.490722,
+    "target": [
+     -1.5,
+     0,
+     2.366025
+    ],
+    "held": false
+   },
+   {
+    "time": 0.966667,
+    "world": 36409.020469,
+    "target": [
+     -1.5,
+     0,
+     2.366025
+    ],
+    "held": false
+   }
+  ]
+ },
+ "profile strike-combined fit": {
+  "result": {
+   "status": "pass",
+   "gapM": 0,
+   "cycleDepthM": 0,
+   "groundErrorM": null,
+   "attachmentDriftM": null,
+   "eventPhase": 0.275,
+   "scope": "Strike placement and penetration proxies only."
+  },
+  "duration": 0.966667,
+  "eventPhase": 0.275,
+  "contact": [
+   -1.483395,
+   0.948678,
+   2.159096
+  ],
+  "frames": [
+   {
+    "time": 0,
+    "world": 55451.856624,
+    "target": [
+     -1.5,
+     0,
+     2.366025
+    ],
+    "held": false
+   },
+   {
+    "time": 0.193333,
+    "world": 141819.831111,
+    "target": [
+     -1.5,
+     0,
+     2.366025
+    ],
+    "held": false
+   },
+   {
+    "time": 0.386667,
+    "world": 145775.602559,
+    "target": [
+     -1.5,
+     0,
+     2.366025
+    ],
+    "held": false
+   },
+   {
+    "time": 0.58,
+    "world": 170240.236256,
+    "target": [
+     -1.5,
+     0,
+     2.366025
+    ],
+    "held": false
+   },
+   {
+    "time": 0.773333,
+    "world": 79641.326878,
+    "target": [
+     -1.5,
+     0,
+     2.366025
+    ],
+    "held": false
+   },
+   {
+    "time": 0.966667,
+    "world": 55451.856624,
+    "target": [
+     -1.5,
+     0,
+     2.366025
+    ],
+    "held": false
+   }
+  ]
+ },
+ "profile grasp-ground default": {
+  "result": {
+   "status": "fail",
+   "reason": null,
+   "gapM": 2.776473,
+   "groundErrorM": 0.056881,
+   "attachmentDriftM": null,
+   "cycleDepthM": null,
+   "eventPhase": 0.516667,
+   "scope": "Contact/attachment and ground proxies only. No full-interaction score."
+  },
+  "duration": 1.933333,
+  "eventPhase": 0.516667,
+  "contact": [
+   0,
+   0.038872,
+   0
+  ],
+  "frames": [
+   {
+    "time": 0,
+    "world": -1089.206364,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.386667,
+    "world": -1666.827439,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.773333,
+    "world": -1559.358937,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1.16,
+    "world": -1294.269301,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1.546667,
+    "world": -218.826487,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1.933333,
+    "world": -1089.205971,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   }
+  ]
+ },
+ "profile grasp-ground fit": {
+  "result": {
+   "status": "fail",
+   "reason": null,
+   "gapM": 0.295127,
+   "groundErrorM": 0.056881,
+   "attachmentDriftM": null,
+   "cycleDepthM": null,
+   "eventPhase": 0.516667,
+   "scope": "Contact/attachment and ground proxies only. No full-interaction score."
+  },
+  "duration": 1.933333,
+  "eventPhase": 0.516667,
+  "contact": [
+   0,
+   0.038872,
+   0
+  ],
+  "frames": [
+   {
+    "time": 0,
+    "world": 10315.764875,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.386667,
+    "world": 9738.1438,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.773333,
+    "world": 9845.612302,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1.16,
+    "world": 10110.701938,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1.546667,
+    "world": 11186.144752,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1.933333,
+    "world": 10315.765268,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   }
+  ]
+ },
+ "profile grasp-crate default": {
+  "result": {
+   "status": "fail",
+   "reason": null,
+   "gapM": 3.094039,
+   "groundErrorM": 0.056881,
+   "attachmentDriftM": null,
+   "cycleDepthM": null,
+   "eventPhase": 0.216667,
+   "scope": "Contact/attachment and ground proxies only. No full-interaction score."
+  },
+  "duration": 1.933333,
+  "eventPhase": 0.216667,
+  "contact": [
+   0,
+   0.738787,
+   0
+  ],
+  "frames": [
+   {
+    "time": 0,
+    "world": 2324.087216,
+    "target": [
+     0,
+     0.699915,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.386667,
+    "world": 1746.466141,
+    "target": [
+     0,
+     0.699915,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.773333,
+    "world": 1853.934643,
+    "target": [
+     0,
+     0.699915,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1.16,
+    "world": 2119.024279,
+    "target": [
+     0,
+     0.699915,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1.546667,
+    "world": 3194.467092,
+    "target": [
+     0,
+     0.699915,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1.933333,
+    "world": 2324.087608,
+    "target": [
+     0,
+     0.699915,
+     0
+    ],
+    "held": false
+   }
+  ]
+ },
+ "profile grasp-crate fit": {
+  "result": {
+   "status": "pass",
+   "reason": null,
+   "gapM": 0.002904,
+   "groundErrorM": 0.056881,
+   "attachmentDriftM": 0,
+   "cycleDepthM": null,
+   "eventPhase": 0.216667,
+   "scope": "Contact/attachment and ground proxies only. No full-interaction score."
+  },
+  "duration": 1.933333,
+  "eventPhase": 0.216667,
+  "contact": [
+   0,
+   0.738787,
+   0
+  ],
+  "frames": [
+   {
+    "time": 0,
+    "world": 17019.116167,
+    "target": [
+     0,
+     0.699915,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.386667,
+    "world": 16441.495092,
+    "target": [
+     0,
+     0.699915,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.773333,
+    "world": 16727.726672,
+    "target": [
+     0.571431,
+     0.458446,
+     0.278178
+    ],
+    "held": true
+   },
+   {
+    "time": 1.16,
+    "world": 16813.692737,
+    "target": [
+     0.289724,
+     0.494958,
+     -0.059765
+    ],
+    "held": true
+   },
+   {
+    "time": 1.546667,
+    "world": 17923.479524,
+    "target": [
+     0.234095,
+     0.876971,
+     -0.293828
+    ],
+    "held": true
+   },
+   {
+    "time": 1.933333,
+    "world": 16918.281843,
+    "target": [
+     0.230102,
+     0.859515,
+     -0.509876
+    ],
+    "held": true
+   }
+  ]
+ },
+ "profile grasp-coffee-table default": {
+  "result": {
+   "status": "fail",
+   "reason": null,
+   "gapM": 2.626554,
+   "groundErrorM": 0.056881,
+   "attachmentDriftM": null,
+   "cycleDepthM": null,
+   "eventPhase": 0.4,
+   "scope": "Contact/attachment and ground proxies only. No full-interaction score."
+  },
+  "duration": 1.933333,
+  "eventPhase": 0.4,
+  "contact": [
+   0,
+   0.488941,
+   0
+  ],
+  "frames": [
+   {
+    "time": 0,
+    "world": 364.711038,
+    "target": [
+     0,
+     0.450069,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.386667,
+    "world": -212.910037,
+    "target": [
+     0,
+     0.450069,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.773333,
+    "world": -105.441535,
+    "target": [
+     0,
+     0.450069,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1.16,
+    "world": 159.648101,
+    "target": [
+     0,
+     0.450069,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1.546667,
+    "world": 1235.090915,
+    "target": [
+     0,
+     0.450069,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1.933333,
+    "world": 364.711431,
+    "target": [
+     0,
+     0.450069,
+     0
+    ],
+    "held": false
+   }
+  ]
+ },
+ "profile grasp-coffee-table fit": {
+  "result": {
+   "status": "pass",
+   "reason": null,
+   "gapM": 0.001723,
+   "groundErrorM": 0.056881,
+   "attachmentDriftM": 0,
+   "cycleDepthM": null,
+   "eventPhase": 0.4,
+   "scope": "Contact/attachment and ground proxies only. No full-interaction score."
+  },
+  "duration": 1.933333,
+  "eventPhase": 0.4,
+  "contact": [
+   0,
+   0.488941,
+   0
+  ],
+  "frames": [
+   {
+    "time": 0,
+    "world": 10126.548118,
+    "target": [
+     0,
+     0.450069,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.386667,
+    "world": 9548.927043,
+    "target": [
+     0,
+     0.450069,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.773333,
+    "world": 9656.395545,
+    "target": [
+     0,
+     0.450069,
+     0
+    ],
+    "held": true
+   },
+   {
+    "time": 1.16,
+    "world": 9418.260285,
+    "target": [
+     -0.282062,
+     0.501531,
+     -0.344401
+    ],
+    "held": true
+   },
+   {
+    "time": 1.546667,
+    "world": 10480.63622,
+    "target": [
+     -0.335439,
+     0.886155,
+     -0.582647
+    ],
+    "held": true
+   },
+   {
+    "time": 1.933333,
+    "world": 9458.666268,
+    "target": [
+     -0.339039,
+     0.868064,
+     -0.800157
+    ],
+    "held": true
+   }
+  ]
+ },
+ "profile grasp-lemon default": {
+  "result": {
+   "status": "fail",
+   "reason": null,
+   "gapM": 2.897829,
+   "groundErrorM": 0.073178,
+   "attachmentDriftM": null,
+   "cycleDepthM": null,
+   "eventPhase": 0.2,
+   "scope": "Contact/attachment and ground proxies only. No full-interaction score."
+  },
+  "duration": 1.933333,
+  "eventPhase": 0.2,
+  "contact": [
+   0,
+   0.739915,
+   0
+  ],
+  "frames": [
+   {
+    "time": 0,
+    "world": 122287.220829,
+    "target": [
+     0,
+     0.699915,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.386667,
+    "world": 73722.737811,
+    "target": [
+     0,
+     0.699915,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.773333,
+    "world": 98609.338661,
+    "target": [
+     0,
+     0.699915,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1.16,
+    "world": -36941.332499,
+    "target": [
+     0,
+     0.699915,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1.546667,
+    "world": 122366.386284,
+    "target": [
+     0,
+     0.699915,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1.933333,
+    "world": 122287.230618,
+    "target": [
+     0,
+     0.699915,
+     0
+    ],
+    "held": false
+   }
+  ]
+ },
+ "profile grasp-lemon fit": {
+  "result": {
+   "status": "fail",
+   "reason": null,
+   "gapM": 0.216869,
+   "groundErrorM": 0.073178,
+   "attachmentDriftM": null,
+   "cycleDepthM": null,
+   "eventPhase": 0.2,
+   "scope": "Contact/attachment and ground proxies only. No full-interaction score."
+  },
+  "duration": 1.933333,
+  "eventPhase": 0.2,
+  "contact": [
+   0,
+   0.739915,
+   0
+  ],
+  "frames": [
+   {
+    "time": 0,
+    "world": 133831.456278,
+    "target": [
+     0,
+     0.699915,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.386667,
+    "world": 85266.97326,
+    "target": [
+     0,
+     0.699915,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.773333,
+    "world": 110153.57411,
+    "target": [
+     0,
+     0.699915,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1.16,
+    "world": -25397.09705,
+    "target": [
+     0,
+     0.699915,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1.546667,
+    "world": 133910.621734,
+    "target": [
+     0,
+     0.699915,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1.933333,
+    "world": 133831.466067,
+    "target": [
+     0,
+     0.699915,
+     0
+    ],
+    "held": false
+   }
+  ]
+ },
+ "profile grasp-rig default": {
+  "result": {
+   "status": "fail",
+   "reason": null,
+   "gapM": 2.968578,
+   "groundErrorM": 0.053363,
+   "attachmentDriftM": null,
+   "cycleDepthM": null,
+   "eventPhase": 0.2,
+   "scope": "Contact/attachment and ground proxies only. No full-interaction score."
+  },
+  "duration": 1.933333,
+  "eventPhase": 0.2,
+  "contact": [
+   0,
+   0.738787,
+   0
+  ],
+  "frames": [
+   {
+    "time": 0,
+    "world": 1991.729512,
+    "target": [
+     0,
+     0.699915,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.386667,
+    "world": 872.190426,
+    "target": [
+     0,
+     0.699915,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.773333,
+    "world": 880.248927,
+    "target": [
+     0,
+     0.699915,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1.16,
+    "world": 1325.798779,
+    "target": [
+     0,
+     0.699915,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1.546667,
+    "world": 2617.921698,
+    "target": [
+     0,
+     0.699915,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1.933333,
+    "world": 1991.729893,
+    "target": [
+     0,
+     0.699915,
+     0
+    ],
+    "held": false
+   }
+  ]
+ },
+ "profile grasp-rig fit": {
+  "result": {
+   "status": "fail",
+   "reason": null,
+   "gapM": 0.152202,
+   "groundErrorM": 0.053363,
+   "attachmentDriftM": null,
+   "cycleDepthM": null,
+   "eventPhase": 0.2,
+   "scope": "Contact/attachment and ground proxies only. No full-interaction score."
+  },
+  "duration": 1.933333,
+  "eventPhase": 0.2,
+  "contact": [
+   0,
+   0.738787,
+   0
+  ],
+  "frames": [
+   {
+    "time": 0,
+    "world": 14011.500362,
+    "target": [
+     0,
+     0.699915,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.386667,
+    "world": 12891.961275,
+    "target": [
+     0,
+     0.699915,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.773333,
+    "world": 12900.019776,
+    "target": [
+     0,
+     0.699915,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1.16,
+    "world": 13345.569628,
+    "target": [
+     0,
+     0.699915,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1.546667,
+    "world": 14637.692548,
+    "target": [
+     0,
+     0.699915,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1.933333,
+    "world": 14011.500742,
+    "target": [
+     0,
+     0.699915,
+     0
+    ],
+    "held": false
+   }
+  ]
+ },
+ "profile grasp-small default": {
+  "result": {
+   "status": "fail",
+   "reason": null,
+   "gapM": 2.961771,
+   "groundErrorM": 0.042661,
+   "attachmentDriftM": null,
+   "cycleDepthM": null,
+   "eventPhase": 0.2,
+   "scope": "Contact/attachment and ground proxies only. No full-interaction score."
+  },
+  "duration": 1.933333,
+  "eventPhase": 0.2,
+  "contact": [
+   0,
+   0.738787,
+   0
+  ],
+  "frames": [
+   {
+    "time": 0,
+    "world": 819.372538,
+    "target": [
+     0,
+     0.699915,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.386667,
+    "world": 386.156732,
+    "target": [
+     0,
+     0.699915,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.773333,
+    "world": 466.758109,
+    "target": [
+     0,
+     0.699915,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1.16,
+    "world": 665.575336,
+    "target": [
+     0,
+     0.699915,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1.546667,
+    "world": 1472.157446,
+    "target": [
+     0,
+     0.699915,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1.933333,
+    "world": 819.372833,
+    "target": [
+     0,
+     0.699915,
+     0
+    ],
+    "held": false
+   }
+  ]
+ },
+ "profile grasp-small fit": {
+  "result": {
+   "status": "fail",
+   "reason": null,
+   "gapM": 0.167299,
+   "groundErrorM": 0.042661,
+   "attachmentDriftM": null,
+   "cycleDepthM": null,
+   "eventPhase": 0.2,
+   "scope": "Contact/attachment and ground proxies only. No full-interaction score."
+  },
+  "duration": 1.933333,
+  "eventPhase": 0.2,
+  "contact": [
+   0,
+   0.738787,
+   0
+  ],
+  "frames": [
+   {
+    "time": 0,
+    "world": 15977.477148,
+    "target": [
+     0,
+     0.699915,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.386667,
+    "world": 15544.261342,
+    "target": [
+     0,
+     0.699915,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.773333,
+    "world": 15624.862718,
+    "target": [
+     0,
+     0.699915,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1.16,
+    "world": 15823.679945,
+    "target": [
+     0,
+     0.699915,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1.546667,
+    "world": 16630.262056,
+    "target": [
+     0,
+     0.699915,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1.933333,
+    "world": 15977.477443,
+    "target": [
+     0,
+     0.699915,
+     0
+    ],
+    "held": false
+   }
+  ]
+ },
+ "profile grasp-transformed default": {
+  "result": {
+   "status": "fail",
+   "reason": null,
+   "gapM": 2.430295,
+   "groundErrorM": 0.056881,
+   "attachmentDriftM": null,
+   "cycleDepthM": null,
+   "eventPhase": 0.216667,
+   "scope": "Contact/attachment and ground proxies only. No full-interaction score."
+  },
+  "duration": 1.933333,
+  "eventPhase": 0.216667,
+  "contact": [
+   2,
+   0.738787,
+   -1
+  ],
+  "frames": [
+   {
+    "time": 0,
+    "world": 8393.932383,
+    "target": [
+     2,
+     0.699915,
+     -1
+    ],
+    "held": false
+   },
+   {
+    "time": 0.386667,
+    "world": 8700.782652,
+    "target": [
+     2,
+     0.699915,
+     -1
+    ],
+    "held": false
+   },
+   {
+    "time": 0.773333,
+    "world": 7770.850861,
+    "target": [
+     2,
+     0.699915,
+     -1
+    ],
+    "held": false
+   },
+   {
+    "time": 1.16,
+    "world": 8454.185815,
+    "target": [
+     2,
+     0.699915,
+     -1
+    ],
+    "held": false
+   },
+   {
+    "time": 1.546667,
+    "world": 9526.333131,
+    "target": [
+     2,
+     0.699915,
+     -1
+    ],
+    "held": false
+   },
+   {
+    "time": 1.933333,
+    "world": 8393.932875,
+    "target": [
+     2,
+     0.699915,
+     -1
+    ],
+    "held": false
+   }
+  ]
+ },
+ "profile grasp-transformed fit": {
+  "result": {
+   "status": "pass",
+   "reason": null,
+   "gapM": 0.002904,
+   "groundErrorM": 0.056881,
+   "attachmentDriftM": 0,
+   "cycleDepthM": null,
+   "eventPhase": 0.216667,
+   "scope": "Contact/attachment and ground proxies only. No full-interaction score."
+  },
+  "duration": 1.933333,
+  "eventPhase": 0.216667,
+  "contact": [
+   2,
+   0.738787,
+   -1
+  ],
+  "frames": [
+   {
+    "time": 0,
+    "world": 17507.896094,
+    "target": [
+     2,
+     0.699915,
+     -1
+    ],
+    "held": false
+   },
+   {
+    "time": 0.386667,
+    "world": 17814.746362,
+    "target": [
+     2,
+     0.699915,
+     -1
+    ],
+    "held": false
+   },
+   {
+    "time": 0.773333,
+    "world": 16715.259677,
+    "target": [
+     2.526625,
+     0.458446,
+     -1.355785
+    ],
+    "held": true
+   },
+   {
+    "time": 1.16,
+    "world": 17269.525174,
+    "target": [
+     2.093104,
+     0.494958,
+     -1.280791
+    ],
+    "held": true
+   },
+   {
+    "time": 1.546667,
+    "world": 18429.334092,
+    "target": [
+     1.862585,
+     0.876971,
+     -1.349646
+    ],
+    "held": true
+   },
+   {
+    "time": 1.933333,
+    "world": 17166.413208,
+    "target": [
+     1.673485,
+     0.859515,
+     -1.454212
+    ],
+    "held": true
+   }
+  ]
+ },
+ "profile grasp-large default": {
+  "result": {
+   "status": "declined",
+   "reason": "object_too_large",
+   "gapM": null,
+   "groundErrorM": null,
+   "attachmentDriftM": null,
+   "cycleDepthM": null,
+   "eventPhase": 0,
+   "scope": "Explicit fixture-state feasibility policy; no target or ownership change."
+  },
+  "duration": 1.933333,
+  "eventPhase": 0,
+  "contact": [
+   0,
+   0.816531,
+   0
+  ],
+  "frames": [
+   {
+    "time": 0,
+    "world": 3398.919872,
+    "target": [
+     0,
+     0.699915,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.386667,
+    "world": 3398.919872,
+    "target": [
+     0,
+     0.699915,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.773333,
+    "world": 3398.919872,
+    "target": [
+     0,
+     0.699915,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1.16,
+    "world": 3398.919872,
+    "target": [
+     0,
+     0.699915,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1.546667,
+    "world": 3398.919872,
+    "target": [
+     0,
+     0.699915,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1.933333,
+    "world": 3398.919872,
+    "target": [
+     0,
+     0.699915,
+     0
+    ],
+    "held": false
+   }
+  ]
+ },
+ "profile grasp-large fit": {
+  "result": {
+   "status": "declined",
+   "reason": "object_too_large",
+   "gapM": null,
+   "groundErrorM": null,
+   "attachmentDriftM": null,
+   "cycleDepthM": null,
+   "eventPhase": 0,
+   "scope": "Explicit fixture-state feasibility policy; no target or ownership change."
+  },
+  "duration": 1.933333,
+  "eventPhase": 0,
+  "contact": [
+   0,
+   0.816531,
+   0
+  ],
+  "frames": [
+   {
+    "time": 0,
+    "world": 3398.919872,
+    "target": [
+     0,
+     0.699915,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.386667,
+    "world": 3398.919872,
+    "target": [
+     0,
+     0.699915,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.773333,
+    "world": 3398.919872,
+    "target": [
+     0,
+     0.699915,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1.16,
+    "world": 3398.919872,
+    "target": [
+     0,
+     0.699915,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1.546667,
+    "world": 3398.919872,
+    "target": [
+     0,
+     0.699915,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1.933333,
+    "world": 3398.919872,
+    "target": [
+     0,
+     0.699915,
+     0
+    ],
+    "held": false
+   }
+  ]
+ },
+ "profile grasp-busy default": {
+  "result": {
+   "status": "declined",
+   "reason": "hands_busy",
+   "gapM": null,
+   "groundErrorM": null,
+   "attachmentDriftM": null,
+   "cycleDepthM": null,
+   "eventPhase": 0,
+   "scope": "Explicit fixture-state feasibility policy; no target or ownership change."
+  },
+  "duration": 1.933333,
+  "eventPhase": 0,
+  "contact": [
+   0,
+   0.738787,
+   0
+  ],
+  "frames": [
+   {
+    "time": 0,
+    "world": 2325.050018,
+    "target": [
+     0,
+     0.699915,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.386667,
+    "world": 2325.050018,
+    "target": [
+     0,
+     0.699915,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.773333,
+    "world": 2325.050018,
+    "target": [
+     0,
+     0.699915,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1.16,
+    "world": 2325.050018,
+    "target": [
+     0,
+     0.699915,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1.546667,
+    "world": 2325.050018,
+    "target": [
+     0,
+     0.699915,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1.933333,
+    "world": 2325.050018,
+    "target": [
+     0,
+     0.699915,
+     0
+    ],
+    "held": false
+   }
+  ]
+ },
+ "profile grasp-busy fit": {
+  "result": {
+   "status": "declined",
+   "reason": "hands_busy",
+   "gapM": null,
+   "groundErrorM": null,
+   "attachmentDriftM": null,
+   "cycleDepthM": null,
+   "eventPhase": 0,
+   "scope": "Explicit fixture-state feasibility policy; no target or ownership change."
+  },
+  "duration": 1.933333,
+  "eventPhase": 0,
+  "contact": [
+   0,
+   0.738787,
+   0
+  ],
+  "frames": [
+   {
+    "time": 0,
+    "world": 2325.050018,
+    "target": [
+     0,
+     0.699915,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.386667,
+    "world": 2325.050018,
+    "target": [
+     0,
+     0.699915,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.773333,
+    "world": 2325.050018,
+    "target": [
+     0,
+     0.699915,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1.16,
+    "world": 2325.050018,
+    "target": [
+     0,
+     0.699915,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1.546667,
+    "world": 2325.050018,
+    "target": [
+     0,
+     0.699915,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1.933333,
+    "world": 2325.050018,
+    "target": [
+     0,
+     0.699915,
+     0
+    ],
+    "held": false
+   }
+  ]
+ },
+ "profile sit-chair default": {
+  "result": {
+   "status": "fail",
+   "reason": null,
+   "gapM": 2.51899,
+   "groundErrorM": 0,
+   "attachmentDriftM": null,
+   "cycleDepthM": null,
+   "eventPhase": 0,
+   "scope": "Contact/attachment and ground proxies only. No full-interaction score."
+  },
+  "duration": 1.666667,
+  "eventPhase": 0,
+  "contact": [
+   0,
+   0.37642,
+   0.035924
+  ],
+  "frames": [
+   {
+    "time": 0,
+    "world": -2541.545976,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.333333,
+    "world": -2526.80632,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.666667,
+    "world": -2512.703156,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1,
+    "world": -2511.152378,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1.333333,
+    "world": -2528.107476,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1.666667,
+    "world": -2541.54596,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   }
+  ]
+ },
+ "profile sit-chair fit": {
+  "result": {
+   "status": "pass",
+   "reason": null,
+   "gapM": 0,
+   "groundErrorM": 0,
+   "attachmentDriftM": null,
+   "cycleDepthM": null,
+   "eventPhase": 0,
+   "scope": "Contact/attachment and ground proxies only. No full-interaction score."
+  },
+  "duration": 1.666667,
+  "eventPhase": 0,
+  "contact": [
+   0,
+   0.37642,
+   0.035924
+  ],
+  "frames": [
+   {
+    "time": 0,
+    "world": 13913.085999,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.333333,
+    "world": 13927.825654,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.666667,
+    "world": 13941.928818,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1,
+    "world": 13943.479597,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1.333333,
+    "world": 13926.524498,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1.666667,
+    "world": 13913.086015,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   }
+  ]
+ },
+ "profile sit-school default": {
+  "result": {
+   "status": "fail",
+   "reason": null,
+   "gapM": 2.509918,
+   "groundErrorM": 0,
+   "attachmentDriftM": null,
+   "cycleDepthM": null,
+   "eventPhase": 0,
+   "scope": "Contact/attachment and ground proxies only. No full-interaction score."
+  },
+  "duration": 1.666667,
+  "eventPhase": 0,
+  "contact": [
+   0,
+   0.459558,
+   0.013332
+  ],
+  "frames": [
+   {
+    "time": 0,
+    "world": 396538.714085,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.333333,
+    "world": 396758.90322,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.666667,
+    "world": 396980.723527,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1,
+    "world": 395838.588174,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1.333333,
+    "world": 395517.034553,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1.666667,
+    "world": 396538.718748,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   }
+  ]
+ },
+ "profile sit-school fit": {
+  "result": {
+   "status": "pass",
+   "reason": null,
+   "gapM": 0,
+   "groundErrorM": 0.000001,
+   "attachmentDriftM": null,
+   "cycleDepthM": null,
+   "eventPhase": 0,
+   "scope": "Contact/attachment and ground proxies only. No full-interaction score."
+  },
+  "duration": 1.666667,
+  "eventPhase": 0,
+  "contact": [
+   0,
+   0.459558,
+   0.013332
+  ],
+  "frames": [
+   {
+    "time": 0,
+    "world": 404838.495193,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.333333,
+    "world": 405058.684328,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.666667,
+    "world": 405280.504635,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1,
+    "world": 404138.369282,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1.333333,
+    "world": 403816.815661,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1.666667,
+    "world": 404838.499857,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   }
+  ]
+ },
+ "profile sit-sofa default": {
+  "result": {
+   "status": "fail",
+   "reason": null,
+   "gapM": 2.518677,
+   "groundErrorM": 0,
+   "attachmentDriftM": null,
+   "cycleDepthM": null,
+   "eventPhase": 0,
+   "scope": "Contact/attachment and ground proxies only. No full-interaction score."
+  },
+  "duration": 1.666667,
+  "eventPhase": 0,
+  "contact": [
+   -0.000021,
+   0.333142,
+   0.100014
+  ],
+  "frames": [
+   {
+    "time": 0,
+    "world": -2969.956836,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.333333,
+    "world": -2952.201811,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.666667,
+    "world": -2934.989215,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1,
+    "world": -2929.663128,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1.333333,
+    "world": -2949.298747,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1.666667,
+    "world": -2969.956797,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   }
+  ]
+ },
+ "profile sit-sofa fit": {
+  "result": {
+   "status": "pass",
+   "reason": null,
+   "gapM": 0,
+   "groundErrorM": 0,
+   "attachmentDriftM": null,
+   "cycleDepthM": null,
+   "eventPhase": 0,
+   "scope": "Contact/attachment and ground proxies only. No full-interaction score."
+  },
+  "duration": 1.666667,
+  "eventPhase": 0,
+  "contact": [
+   -0.000021,
+   0.333142,
+   0.100014
+  ],
+  "frames": [
+   {
+    "time": 0,
+    "world": 14063.694062,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.333333,
+    "world": 14081.449088,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.666667,
+    "world": 14098.661683,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1,
+    "world": 14103.98777,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1.333333,
+    "world": 14084.352151,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1.666667,
+    "world": 14063.694101,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   }
+  ]
+ },
+ "profile sit-stool default": {
+  "result": {
+   "status": "fail",
+   "reason": null,
+   "gapM": 2.528496,
+   "groundErrorM": 0,
+   "attachmentDriftM": null,
+   "cycleDepthM": null,
+   "eventPhase": 0,
+   "scope": "Contact/attachment and ground proxies only. No full-interaction score."
+  },
+  "duration": 1.666667,
+  "eventPhase": 0,
+  "contact": [
+   0,
+   0.681059,
+   0
+  ],
+  "frames": [
+   {
+    "time": 0,
+    "world": -1124.043145,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.333333,
+    "world": -1109.30349,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.666667,
+    "world": -1095.200326,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1,
+    "world": -1093.649548,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1.333333,
+    "world": -1110.604646,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1.666667,
+    "world": -1124.043129,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   }
+  ]
+ },
+ "profile sit-stool fit": {
+  "result": {
+   "status": "pass",
+   "reason": null,
+   "gapM": 0,
+   "groundErrorM": 0,
+   "attachmentDriftM": null,
+   "cycleDepthM": null,
+   "eventPhase": 0,
+   "scope": "Contact/attachment and ground proxies only. No full-interaction score."
+  },
+  "duration": 1.666667,
+  "eventPhase": 0,
+  "contact": [
+   0,
+   0.681059,
+   0
+  ],
+  "frames": [
+   {
+    "time": 0,
+    "world": 16733.324586,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.333333,
+    "world": 16748.064241,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.666667,
+    "world": 16762.167405,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1,
+    "world": 16763.718183,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1.333333,
+    "world": 16746.763085,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1.666667,
+    "world": 16733.324602,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   }
+  ]
+ },
+ "profile sit-rig default": {
+  "result": {
+   "status": "fail",
+   "reason": null,
+   "gapM": 2.528516,
+   "groundErrorM": 0,
+   "attachmentDriftM": null,
+   "cycleDepthM": null,
+   "eventPhase": 0,
+   "scope": "Contact/attachment and ground proxies only. No full-interaction score."
+  },
+  "duration": 1.666667,
+  "eventPhase": 0,
+  "contact": [
+   0,
+   0.37642,
+   0.035924
+  ],
+  "frames": [
+   {
+    "time": 0,
+    "world": -2221.629674,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.333333,
+    "world": -2223.788493,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.666667,
+    "world": -2226.115702,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1,
+    "world": -2233.737323,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1.333333,
+    "world": -2237.628419,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1.666667,
+    "world": -2221.629753,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   }
+  ]
+ },
+ "profile sit-rig fit": {
+  "result": {
+   "status": "pass",
+   "reason": null,
+   "gapM": 0,
+   "groundErrorM": 0,
+   "attachmentDriftM": null,
+   "cycleDepthM": null,
+   "eventPhase": 0,
+   "scope": "Contact/attachment and ground proxies only. No full-interaction score."
+  },
+  "duration": 1.666667,
+  "eventPhase": 0,
+  "contact": [
+   0,
+   0.37642,
+   0.035924
+  ],
+  "frames": [
+   {
+    "time": 0,
+    "world": 9433.216547,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.333333,
+    "world": 9431.057729,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.666667,
+    "world": 9428.73052,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1,
+    "world": 9421.108899,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1.333333,
+    "world": 9417.217803,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1.666667,
+    "world": 9433.216469,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   }
+  ]
+ },
+ "profile sit-transformed default": {
+  "result": {
+   "status": "fail",
+   "reason": null,
+   "gapM": 2.253582,
+   "groundErrorM": 0,
+   "attachmentDriftM": null,
+   "cycleDepthM": null,
+   "eventPhase": 0,
+   "scope": "Contact/attachment and ground proxies only. No full-interaction score."
+  },
+  "duration": 1.666667,
+  "eventPhase": 0,
+  "contact": [
+   1.915106,
+   0.399418,
+   1.084894
+  ],
+  "frames": [
+   {
+    "time": 0,
+    "world": 15637.798749,
+    "target": [
+     2,
+     0,
+     1
+    ],
+    "held": false
+   },
+   {
+    "time": 0.333333,
+    "world": 15638.623286,
+    "target": [
+     2,
+     0,
+     1
+    ],
+    "held": false
+   },
+   {
+    "time": 0.666667,
+    "world": 15639.184249,
+    "target": [
+     2,
+     0,
+     1
+    ],
+    "held": false
+   },
+   {
+    "time": 1,
+    "world": 15627.954175,
+    "target": [
+     2,
+     0,
+     1
+    ],
+    "held": false
+   },
+   {
+    "time": 1.333333,
+    "world": 15627.665534,
+    "target": [
+     2,
+     0,
+     1
+    ],
+    "held": false
+   },
+   {
+    "time": 1.666667,
+    "world": 15637.798703,
+    "target": [
+     2,
+     0,
+     1
+    ],
+    "held": false
+   }
+  ]
+ },
+ "profile sit-transformed fit": {
+  "result": {
+   "status": "pass",
+   "reason": null,
+   "gapM": 0,
+   "groundErrorM": 0,
+   "attachmentDriftM": null,
+   "cycleDepthM": null,
+   "eventPhase": 0,
+   "scope": "Contact/attachment and ground proxies only. No full-interaction score."
+  },
+  "duration": 1.666667,
+  "eventPhase": 0,
+  "contact": [
+   1.915106,
+   0.399418,
+   1.084894
+  ],
+  "frames": [
+   {
+    "time": 0,
+    "world": 30626.215835,
+    "target": [
+     2,
+     0,
+     1
+    ],
+    "held": false
+   },
+   {
+    "time": 0.333333,
+    "world": 30627.040372,
+    "target": [
+     2,
+     0,
+     1
+    ],
+    "held": false
+   },
+   {
+    "time": 0.666667,
+    "world": 30627.601335,
+    "target": [
+     2,
+     0,
+     1
+    ],
+    "held": false
+   },
+   {
+    "time": 1,
+    "world": 30616.371261,
+    "target": [
+     2,
+     0,
+     1
+    ],
+    "held": false
+   },
+   {
+    "time": 1.333333,
+    "world": 30616.082621,
+    "target": [
+     2,
+     0,
+     1
+    ],
+    "held": false
+   },
+   {
+    "time": 1.666667,
+    "world": 30626.215789,
+    "target": [
+     2,
+     0,
+     1
+    ],
+    "held": false
+   }
+  ]
+ },
+ "profile sit-occupied default": {
+  "result": {
+   "status": "declined",
+   "reason": "seat_occupied",
+   "gapM": null,
+   "groundErrorM": null,
+   "attachmentDriftM": null,
+   "cycleDepthM": null,
+   "eventPhase": 0,
+   "scope": "Explicit fixture-state feasibility policy; no target or ownership change."
+  },
+  "duration": 1.666667,
+  "eventPhase": 0,
+  "contact": [
+   0,
+   0.37642,
+   0.035924
+  ],
+  "frames": [
+   {
+    "time": 0,
+    "world": -1054.885658,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.333333,
+    "world": -1054.885658,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.666667,
+    "world": -1054.885658,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1,
+    "world": -1054.885658,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1.333333,
+    "world": -1054.885658,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1.666667,
+    "world": -1054.885658,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   }
+  ]
+ },
+ "profile sit-occupied fit": {
+  "result": {
+   "status": "declined",
+   "reason": "seat_occupied",
+   "gapM": null,
+   "groundErrorM": null,
+   "attachmentDriftM": null,
+   "cycleDepthM": null,
+   "eventPhase": 0,
+   "scope": "Explicit fixture-state feasibility policy; no target or ownership change."
+  },
+  "duration": 1.666667,
+  "eventPhase": 0,
+  "contact": [
+   0,
+   0.37642,
+   0.035924
+  ],
+  "frames": [
+   {
+    "time": 0,
+    "world": -1054.885658,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.333333,
+    "world": -1054.885658,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.666667,
+    "world": -1054.885658,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1,
+    "world": -1054.885658,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1.333333,
+    "world": -1054.885658,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1.666667,
+    "world": -1054.885658,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   }
+  ]
+ },
+ "interaction A farmer chops an oak tree.": {
+  "result": {
+   "status": "pass",
+   "gapM": 0,
+   "cycleDepthM": 0,
+   "groundErrorM": null,
+   "attachmentDriftM": null,
+   "eventPhase": 0.275,
+   "scope": "Strike placement and penetration proxies only."
+  },
+  "duration": 0.966667,
+  "eventPhase": 0.275,
+  "contact": [
+   -0.12942,
+   1.432437,
+   0.165805
+  ],
+  "frames": [
+   {
+    "time": 0,
+    "world": -30471.572247,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.193333,
+    "world": -30600.597022,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.386667,
+    "world": -30200.219815,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.58,
+    "world": -29120.875775,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.773333,
+    "world": -29646.145552,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.966667,
+    "world": -30471.572247,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   }
+  ]
+ },
+ "interaction A farmer picks up an apple from a coffee table.": {
+  "result": {
+   "status": "pass",
+   "reason": null,
+   "gapM": 0.001723,
+   "groundErrorM": 0.056881,
+   "attachmentDriftM": 0,
+   "cycleDepthM": null,
+   "eventPhase": 0.4,
+   "scope": "Contact/attachment and ground proxies only. No full-interaction score."
+  },
+  "duration": 1.933333,
+  "eventPhase": 0.4,
+  "contact": [
+   0,
+   0.488941,
+   0
+  ],
+  "frames": [
+   {
+    "time": 0,
+    "world": 10126.548118,
+    "target": [
+     0,
+     0.450069,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.386667,
+    "world": 9548.927043,
+    "target": [
+     0,
+     0.450069,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.773333,
+    "world": 9656.395545,
+    "target": [
+     0,
+     0.450069,
+     0
+    ],
+    "held": true
+   },
+   {
+    "time": 1.16,
+    "world": 9418.260285,
+    "target": [
+     -0.282062,
+     0.501531,
+     -0.344401
+    ],
+    "held": true
+   },
+   {
+    "time": 1.546667,
+    "world": 10480.63622,
+    "target": [
+     -0.335439,
+     0.886155,
+     -0.582647
+    ],
+    "held": true
+   },
+   {
+    "time": 1.933333,
+    "world": 9458.666268,
+    "target": [
+     -0.339039,
+     0.868064,
+     -0.800157
+    ],
+    "held": true
+   }
+  ]
+ },
+ "interaction A young woman sits on a wooden chair.": {
+  "result": {
+   "status": "pass",
+   "reason": null,
+   "gapM": 0,
+   "groundErrorM": 0,
+   "attachmentDriftM": null,
+   "cycleDepthM": null,
+   "eventPhase": 0,
+   "scope": "Contact/attachment and ground proxies only. No full-interaction score."
+  },
+  "duration": 1.666667,
+  "eventPhase": 0,
+  "contact": [
+   0,
+   0.37642,
+   0.035924
+  ],
+  "frames": [
+   {
+    "time": 0,
+    "world": 9433.216547,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.333333,
+    "world": 9431.057729,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.666667,
+    "world": 9428.73052,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1,
+    "world": 9421.108899,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1.333333,
+    "world": 9417.217803,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1.666667,
+    "world": 9433.216469,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   }
+  ]
+ },
+ "interaction A farmer picks up an apple from a coffee table and carries it to a wooden crate.": {
+  "result": {
+   "status": "pass",
+   "reason": null,
+   "gapM": 0.001723,
+   "groundErrorM": 0.056881,
+   "attachmentDriftM": 0,
+   "cycleDepthM": null,
+   "eventPhase": 0.4,
+   "scope": "Contact/attachment and ground proxies only. No full-interaction score."
+  },
+  "duration": 4.565151,
+  "eventPhase": 0.4,
+  "contact": [
+   0,
+   0.488941,
+   0
+  ],
+  "frames": [
+   {
+    "time": 0,
+    "world": 11039.070307,
+    "target": [
+     0,
+     0.450069,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.91303,
+    "world": 10272.043796,
+    "target": [
+     0,
+     0.450069,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1.826061,
+    "world": 10470.665188,
+    "target": [
+     -0.342123,
+     0.871945,
+     -0.775378
+    ],
+    "held": true
+   },
+   {
+    "time": 2.739091,
+    "world": 4249.735347,
+    "target": [
+     0.205782,
+     1.263703,
+     -1.996897
+    ],
+    "held": true
+   },
+   {
+    "time": 3.652121,
+    "world": -2298.285797,
+    "target": [
+     0.239587,
+     1.265679,
+     -3.021975
+    ],
+    "held": true
+   },
+   {
+    "time": 4.565151,
+    "world": -6770.272222,
+    "target": [
+     -0.008257,
+     0.699915,
+     -3.910759
+    ],
+    "held": false
+   }
+  ]
+ },
+ "interaction A farmer kicks a wooden crate.": {
+  "result": {
+   "status": "pass",
+   "reason": null,
+   "gapM": 0.119451,
+   "groundErrorM": 0.047399,
+   "attachmentDriftM": null,
+   "cycleDepthM": null,
+   "eventPhase": 0.525,
+   "scope": "Contact/attachment and ground proxies only. No full-interaction score."
+  },
+  "duration": 1.1,
+  "eventPhase": 0.525,
+  "contact": [
+   0,
+   0.699915,
+   -0.35
+  ],
+  "frames": [
+   {
+    "time": 0,
+    "world": 12277.142415,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.22,
+    "world": 13462.747864,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.44,
+    "world": 13654.159568,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.66,
+    "world": 14209.997039,
+    "target": [
+     0,
+     0.261771,
+     0.410526
+    ],
+    "held": false
+   },
+   {
+    "time": 0.88,
+    "world": 14311.796905,
+    "target": [
+     0,
+     0.53317,
+     1.505263
+    ],
+    "held": false
+   },
+   {
+    "time": 1.1,
+    "world": 13701.942258,
+    "target": [
+     0,
+     0,
+     2.6
+    ],
+    "held": false
+   }
+  ]
+ },
+ "interaction A farmer kicks a wooden crate far.": {
+  "result": {
+   "status": "pass",
+   "reason": null,
+   "gapM": 0.119451,
+   "groundErrorM": 0.047399,
+   "attachmentDriftM": null,
+   "cycleDepthM": null,
+   "eventPhase": 0.525,
+   "scope": "Contact/attachment and ground proxies only. No full-interaction score."
+  },
+  "duration": 1.1,
+  "eventPhase": 0.525,
+  "contact": [
+   0,
+   0.699915,
+   -0.35
+  ],
+  "frames": [
+   {
+    "time": 0,
+    "world": 12277.142415,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.22,
+    "world": 13462.747864,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.44,
+    "world": 13654.159568,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.66,
+    "world": 14547.256171,
+    "target": [
+     0,
+     0.388269,
+     0.903158
+    ],
+    "held": false
+   },
+   {
+    "time": 0.88,
+    "world": 15438.727215,
+    "target": [
+     0,
+     0.790819,
+     3.311579
+    ],
+    "held": false
+   },
+   {
+    "time": 1.1,
+    "world": 15411.702258,
+    "target": [
+     0,
+     0,
+     5.72
+    ],
+    "held": false
+   }
+  ]
+ },
+ "interaction A farmer throws an apple high.": {
+  "result": {
+   "status": "pass",
+   "reason": null,
+   "gapM": 0.635604,
+   "groundErrorM": 0.06494,
+   "attachmentDriftM": null,
+   "cycleDepthM": null,
+   "eventPhase": 0.325,
+   "scope": "Contact/attachment and ground proxies only. No full-interaction score."
+  },
+  "duration": 1.333333,
+  "eventPhase": 0.325,
+  "contact": [
+   0,
+   0.077744,
+   -0.04
+  ],
+  "frames": [
+   {
+    "time": 0,
+    "world": 4073.98819,
+    "target": [
+     -0.604936,
+     0.915712,
+     -1.203662
+    ],
+    "held": true
+   },
+   {
+    "time": 0.266667,
+    "world": 5148.181784,
+    "target": [
+     -0.454062,
+     1.486152,
+     -1.631142
+    ],
+    "held": true
+   },
+   {
+    "time": 0.533333,
+    "world": 6342.690777,
+    "target": [
+     -0.454062,
+     2.13846,
+     -1.214476
+    ],
+    "held": true
+   },
+   {
+    "time": 0.8,
+    "world": 6761.106397,
+    "target": [
+     -0.454062,
+     2.269395,
+     -0.103365
+    ],
+    "held": true
+   },
+   {
+    "time": 1.066667,
+    "world": 4713.265012,
+    "target": [
+     -0.454062,
+     0,
+     0.868858
+    ],
+    "held": false
+   },
+   {
+    "time": 1.333333,
+    "world": 4770.892991,
+    "target": [
+     -0.454062,
+     0,
+     0.868858
+    ],
+    "held": false
+   }
+  ]
+ },
+ "interaction A farmer pushes a wooden crate to the left.": {
+  "result": {
+   "status": "pass",
+   "reason": null,
+   "gapM": 0.475081,
+   "groundErrorM": 0.097904,
+   "attachmentDriftM": null,
+   "cycleDepthM": null,
+   "eventPhase": 0.466667,
+   "scope": "Contact/attachment and ground proxies only. No full-interaction score."
+  },
+  "duration": 2.666667,
+  "eventPhase": 0.466667,
+  "contact": [
+   0,
+   0.699915,
+   -0.35
+  ],
+  "frames": [
+   {
+    "time": 0,
+    "world": 12936.892099,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.533333,
+    "world": 13037.258897,
+    "target": [
+     0.32,
+     0.264965,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1.066667,
+    "world": 13591.182772,
+    "target": [
+     1.12,
+     0.540258,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1.6,
+    "world": 13830.102958,
+    "target": [
+     1.92,
+     0.068933,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 2.133333,
+    "world": 13770.998878,
+    "target": [
+     2,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 2.666667,
+    "world": 13968.891973,
+    "target": [
+     2,
+     0,
+     0
+    ],
+    "held": false
+   }
+  ]
+ },
+ "interaction A farmer kicks a wooden crate toward a wooden chair.": {
+  "result": {
+   "status": "pass",
+   "reason": null,
+   "gapM": 0.119451,
+   "groundErrorM": 0.047399,
+   "attachmentDriftM": null,
+   "cycleDepthM": null,
+   "eventPhase": 0.525,
+   "scope": "Contact/attachment and ground proxies only. No full-interaction score."
+  },
+  "duration": 1.1,
+  "eventPhase": 0.525,
+  "contact": [
+   0,
+   0.699915,
+   -0.35
+  ],
+  "frames": [
+   {
+    "time": 0,
+    "world": 12277.142415,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.22,
+    "world": 13462.747864,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.44,
+    "world": 13654.159568,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.66,
+    "world": 14209.997039,
+    "target": [
+     0,
+     0.261771,
+     0.410526
+    ],
+    "held": false
+   },
+   {
+    "time": 0.88,
+    "world": 14311.796905,
+    "target": [
+     0,
+     0.53317,
+     1.505263
+    ],
+    "held": false
+   },
+   {
+    "time": 1.1,
+    "world": 13701.942258,
+    "target": [
+     0,
+     0,
+     2.6
+    ],
+    "held": false
+   }
+  ]
+ },
+ "interaction A farmer waters a snake plant.": {
+  "result": {
+   "status": "pass",
+   "reason": null,
+   "gapM": 0.266407,
+   "groundErrorM": 0.041013,
+   "attachmentDriftM": null,
+   "cycleDepthM": null,
+   "eventPhase": 0.258333,
+   "scope": "Contact/attachment and ground proxies only. No full-interaction score."
+  },
+  "duration": 3.8,
+  "eventPhase": 0.258333,
+  "contact": [
+   0,
+   0.9,
+   -0.163935
+  ],
+  "frames": [
+   {
+    "time": 0,
+    "world": 11658.636653,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.76,
+    "world": 12399.797074,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1.52,
+    "world": 12814.127179,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 2.28,
+    "world": 12318.234762,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 3.04,
+    "world": 12795.47504,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 3.8,
+    "world": 11658.636729,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   }
+  ]
+ },
+ "interaction A farmer gives an apple to a witch.": {
+  "result": {
+   "status": "pass",
+   "reason": null,
+   "gapM": 1.353887,
+   "groundErrorM": 0.031209,
+   "attachmentDriftM": null,
+   "cycleDepthM": null,
+   "eventPhase": 0.383333,
+   "scope": "Contact/attachment and ground proxies only. No full-interaction score."
+  },
+  "duration": 3.384615,
+  "eventPhase": 0.383333,
+  "contact": [
+   0,
+   0.077744,
+   -0.04
+  ],
+  "frames": [
+   {
+    "time": 0,
+    "world": -139500.68968,
+    "target": [
+     0.280756,
+     0.747545,
+     -2.2753
+    ],
+    "held": true
+   },
+   {
+    "time": 0.676923,
+    "world": -133542.386579,
+    "target": [
+     0.234533,
+     1.006597,
+     -1.090088
+    ],
+    "held": true
+   },
+   {
+    "time": 1.353846,
+    "world": -127852.365554,
+    "target": [
+     0.283402,
+     0.74172,
+     -0.518975
+    ],
+    "held": true
+   },
+   {
+    "time": 2.030769,
+    "world": -124885.379926,
+    "target": [
+     0.02259,
+     1.457853,
+     -0.062717
+    ],
+    "held": true
+   },
+   {
+    "time": 2.707692,
+    "world": -201049.910382,
+    "target": [
+     0.03904,
+     0.823088,
+     -0.212566
+    ],
+    "held": false
+   },
+   {
+    "time": 3.384615,
+    "world": -207543.411573,
+    "target": [
+     0.127264,
+     0.6064,
+     0.115166
+    ],
+    "held": false
+   }
+  ]
+ },
+ "interaction A farmer hugs a woman.": {
+  "result": {
+   "status": "pass",
+   "reason": null,
+   "gapM": 0,
+   "groundErrorM": 0.035829,
+   "attachmentDriftM": null,
+   "cycleDepthM": null,
+   "eventPhase": 0.775,
+   "scope": "Contact/attachment and ground proxies only. No full-interaction score."
+  },
+  "duration": 4.6,
+  "eventPhase": 0.775,
+  "contact": [
+   0,
+   0.893943,
+   -0.181191
+  ],
+  "frames": [
+   {
+    "time": 0,
+    "world": 23798.533858,
+    "target": [
+     -0.082882,
+     0,
+     0.069742
+    ],
+    "held": false
+   },
+   {
+    "time": 0.92,
+    "world": 23871.349957,
+    "target": [
+     -0.082882,
+     0,
+     0.069742
+    ],
+    "held": false
+   },
+   {
+    "time": 1.84,
+    "world": 24256.55836,
+    "target": [
+     -0.082882,
+     0,
+     0.069742
+    ],
+    "held": false
+   },
+   {
+    "time": 2.76,
+    "world": 24247.553449,
+    "target": [
+     -0.082882,
+     0,
+     0.069742
+    ],
+    "held": false
+   },
+   {
+    "time": 3.68,
+    "world": 24247.553449,
+    "target": [
+     -0.082882,
+     0,
+     0.069742
+    ],
+    "held": false
+   },
+   {
+    "time": 4.6,
+    "world": 24247.553449,
+    "target": [
+     -0.082882,
+     0,
+     0.069742
+    ],
+    "held": false
+   }
+  ]
+ },
+ "interaction A farmer opens a wooden crate.": {
+  "result": {
+   "status": "pass",
+   "reason": null,
+   "gapM": 0.475081,
+   "groundErrorM": 0.097904,
+   "attachmentDriftM": null,
+   "cycleDepthM": null,
+   "eventPhase": 0.466667,
+   "scope": "Contact/attachment and ground proxies only. No full-interaction score."
+  },
+  "duration": 2.666667,
+  "eventPhase": 0.466667,
+  "contact": [
+   0,
+   0.699915,
+   -0.35
+  ],
+  "frames": [
+   {
+    "time": 0,
+    "world": 12936.892099,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.533333,
+    "world": 12731.177772,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1.066667,
+    "world": 12725.845522,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 1.6,
+    "world": 12802.710454,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 2.133333,
+    "world": 12738.998878,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 2.666667,
+    "world": 12936.891973,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   }
+  ]
+ },
+ "interaction A farmer punches a witch.": {
+  "result": {
+   "status": "pass",
+   "reason": null,
+   "gapM": 0,
+   "groundErrorM": 0.027057,
+   "attachmentDriftM": null,
+   "cycleDepthM": null,
+   "eventPhase": 0.3,
+   "scope": "Contact/attachment and ground proxies only. No full-interaction score."
+  },
+  "duration": 1,
+  "eventPhase": 0.3,
+  "contact": [
+   0,
+   1.376051,
+   -0.221112
+  ],
+  "frames": [
+   {
+    "time": 0,
+    "world": 345416.220132,
+    "target": [
+     0,
+     0,
+     0
+    ],
+    "held": false
+   },
+   {
+    "time": 0.2,
+    "world": 236294.282822,
+    "target": [
+     0,
+     0.264965,
+     0.128
+    ],
+    "held": false
+   },
+   {
+    "time": 0.4,
+    "world": 204925.653994,
+    "target": [
+     0,
+     0.540258,
+     0.448
+    ],
+    "held": false
+   },
+   {
+    "time": 0.6,
+    "world": 138477.574592,
+    "target": [
+     0,
+     0.068933,
+     0.768
+    ],
+    "held": false
+   },
+   {
+    "time": 0.8,
+    "world": 135480.946002,
+    "target": [
+     0,
+     0,
+     0.8
+    ],
+    "held": false
+   },
+   {
+    "time": 1,
+    "world": 135081.306858,
+    "target": [
+     0,
+     0,
+     0.8
+    ],
+    "held": false
+   }
+  ]
+ }
+}
