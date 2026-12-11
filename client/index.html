@@ -214,7 +214,10 @@
               <path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z" />
             </svg>
           </button>
-          <label id="scene-break-label" class="pill" title="Start a separate scene, even in the same setting"
+          <label
+            id="scene-break-label"
+            class="pill"
+            title="Start a separate scene: earlier pages, their place and cast are left behind (before the page's first word)"
             ><input id="scene-break" type="checkbox" /> New scene</label
           >
           <button class="new-story" type="button">+ New story</button>
@@ -237,13 +240,7 @@
           <path class="track" />
           <path class="ink" />
         </svg>
-        <div id="status">
-          <i class="dot"></i><span id="status-text">loading…</span>
-          <details id="status-steps" hidden>
-            <summary>Steps</summary>
-            <ol></ol>
-          </details>
-        </div>
+        <div id="status"><i class="dot"></i><span id="status-text">loading…</span></div>
         <button id="mic" type="button" aria-label="Speak this page">
           <svg
             viewBox="0 0 24 24"

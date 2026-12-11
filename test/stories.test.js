@@ -1,6 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { storybookFile, storybookFileName, parseStorybook, mergeStories, FORMAT } from '../client/app/stories.js';
+import {
+  storybookFile,
+  storybookFileName,
+  parseStorybook,
+  mergeStories,
+  sceneStory,
+  FORMAT,
+} from '../client/app/stories.js';
 
 const story = (id, ...texts) => ({
   id,
@@ -89,4 +96,13 @@ test('an explicit scene break survives export/import without including rendered 
   assert.equal(page.sceneBreak, true);
   assert.equal(page.plan, null);
   assert.ok(!saved.includes('setting'));
+});
+
+test('a page follows on from the pages since the latest new scene, and a new scene from none', () => {
+  const pages = [{ text: 'Snow in a forest.' }, { text: 'A fox runs.' }, { text: 'A girl.', sceneBreak: true }];
+  assert.deepEqual(sceneStory(pages, 2, false), ['Snow in a forest.', 'A fox runs.']);
+  assert.deepEqual(sceneStory(pages, 2, true), []);
+  assert.deepEqual(sceneStory(pages, 3, false), ['A girl.']);
+  assert.deepEqual(sceneStory([...pages, { text: 'She walks.' }], 4, false), ['A girl.', 'She walks.']);
+  assert.deepEqual(sceneStory(pages, 0, false), []);
 });

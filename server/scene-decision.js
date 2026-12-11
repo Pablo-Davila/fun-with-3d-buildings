@@ -215,9 +215,10 @@ function jevState(input, { page, context, setting, onStage, roles }) {
         Object.entries(input.world?.[k] ?? {}).filter(([item, owner]) => byId.has(item) && byId.has(owner)),
       ),
     ]);
-    state.world = { ...Object.fromEntries(facts), setting, present: onStage };
-    state.pageStart = input.pageStart === true;
     state.sceneBreak = input.sceneBreak === true;
+    // A new scene starts with no place: Jev infers one from its own words.
+    state.world = { ...Object.fromEntries(facts), setting: state.sceneBreak ? null : setting, present: onStage };
+    state.pageStart = input.pageStart === true;
     if (state.sceneBreak) task.push(NEW_SCENE_TASK);
   }
   state.roles = roles;

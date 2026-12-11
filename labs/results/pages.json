@@ -1,10 +1,10 @@
 {
-  "date": "2026-12-10",
+  "date": "2026-12-11",
   "summary": {
     "pages": 43,
-    "pagesRight": 41,
+    "pagesRight": 43,
     "checks": 129,
-    "checksRight": 127
+    "checksRight": 129
   },
   "pages": {
     "Seven sheep graze in a meadow.": {
@@ -108,11 +108,9 @@
       "wrong": []
     },
     "At night, a tractor drives past with its headlights on.": {
-      "passed": 5,
+      "passed": 6,
       "of": 6,
-      "wrong": [
-        "a dark sky; got light"
-      ]
+      "wrong": []
     },
     "A girl rides a donkey to the village.": {
       "passed": 2,
@@ -195,11 +193,9 @@
       "wrong": []
     },
     "In the morning, a girl finds its tracks on a beach.": {
-      "passed": 3,
+      "passed": 4,
       "of": 4,
-      "wrong": [
-        "dry; got rain"
-      ]
+      "wrong": []
     },
     "A woman walks her dog.": {
       "passed": 3,

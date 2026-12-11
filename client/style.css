@@ -279,11 +279,14 @@ body.panel-open #composer {
   display: flex;
   gap: 6px;
   align-items: center;
+  left: 16px;
+  justify-content: flex-end;
   color: var(--muted);
   font-size: 11px;
   pointer-events: none;
 }
 #status .dot {
+  flex: none;
   width: 6px;
   height: 6px;
   border-radius: 50%;
@@ -299,48 +302,11 @@ body.panel-open #composer {
 #status.error .dot {
   background: #f06a6a;
 }
-#status-steps {
-  position: relative;
-  pointer-events: auto;
-}
-#status-steps summary {
-  cursor: pointer;
-  list-style: none;
-  user-select: none;
-}
-#status-steps summary::-webkit-details-marker {
-  display: none;
-}
-#status-steps summary::before {
-  content: '· ';
-}
-#status-steps summary::after {
-  content: ' ▸';
-  display: inline-block;
-  transition: transform 0.15s;
-}
-#status-steps[open] summary::after {
-  transform: rotate(-90deg);
-}
-#status-steps summary:hover {
-  color: var(--ink);
-}
-#status-steps ol {
-  position: absolute;
-  right: 0;
-  bottom: calc(100% + 8px);
-  width: max-content;
-  max-width: min(420px, 70vw);
-  margin: 0;
-  padding: 8px 12px;
-  list-style: none;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: var(--paper);
-  color: var(--ink);
-  font-size: 12px;
-  line-height: 1.45;
-  box-shadow: 0 6px 20px #0002;
+#status-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 @keyframes pulse {
   50% {
@@ -602,6 +568,11 @@ body.veiled #veil {
   color: var(--accent);
   background: #7cc4ff15;
   border-color: var(--accent);
+}
+#scene-break-label:has(:disabled) {
+  opacity: 0.45;
+  cursor: default;
+  pointer-events: none;
 }
 #scene-break-label:has(:focus-visible) {
   outline: 2px solid var(--accent);

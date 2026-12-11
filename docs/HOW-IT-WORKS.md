@@ -43,19 +43,18 @@ A page often tells several actions, and one scene can't show them all. So a smal
   Page 1: There was a deer in a forest.
   World:                                   who is there, and who holds, sits on or rides what
   {"setting":"forest","present":["deer","girl"],…}
-  Page 2 so far (already played):          only when words are added to a drawn page
-  A girl ran towards the deer.
-  Its steps (already played):
+  Page 2, as written so far:
+  A girl ran towards the deer, then she sat.
+  Its steps (already played):               only when some have played
   The girl runs to the deer.
-  New words of page 2. …
-  then she sat.
+  The steps for the rest of page 2. …
   ```
 
   Each page appears once, as written, and steps only for the page being drawn. The world comes from `shared/sequence-state.js`.
 
 - A group stays together, with its number ("six goats").
 - It writes only what the page says. Between two events it adds only what the second can't happen without (standing up before walking away), often nothing. It adds no object, tool or place the page doesn't mention: what an action is done with is Jev's answer.
-- Words added to a page already drawn are expanded on their own, so the scene continues. Any other change plays the page again from its start.
+- When words are added to a page already drawn (its words so far are the start of the new text, compared word by word, whatever the punctuation), the whole page is sent with the steps already played, and the LLM answers only the rest, so the scene continues. Any other change plays the page again from its start. Text with no new words (a full stop typed) asks nothing.
 - A page still being typed waits while its last sentence is unfinished ("the deer is next to the"): Jev answers whether it breaks off (`draftQuestion`, about 70 ms), since the LLM would finish the sentence itself. Words with no step to show ("The end.") change nothing, and are sent again with the words that follow. Enter draws the page as it stands.
 - One page is drawn at a time; others wait. Changing the text cancels the steps left to play.
 

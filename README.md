@@ -66,7 +66,7 @@ You need Node 22.12 or later.
 - Pause while typing and the page is drawn, once its last sentence is complete. Add words and the scene continues from where it is.
 - **Enter** adds the page and turns to the next; **Shift+Enter** makes a new line.
 - Later pages can say "she" or "the dog": earlier pages are context.
-- Tick **New scene** to leave the last page's cast and props behind.
+- Tick **New scene** before writing a page to start afresh: the earlier pages, their place and cast are left behind (characters keep their models).
 - The mic button writes down what you say.
 
 **Read**

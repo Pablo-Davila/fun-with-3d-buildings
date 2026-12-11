@@ -14,8 +14,10 @@ import { createCast } from '../client/stage/cast.js';
 import { keepFacing } from '../client/stage/facing.js';
 import { layoutSubjects, rideAlong } from '../client/stage/layout.js';
 import { meetingDistance, updateInteractions } from '../client/stage/movement.js';
+import { bodyRadius } from '../client/stage/navigation.js';
 import { Subject } from '../client/stage/subject.js';
 import { loadModel } from './helpers/load-model.js';
+import { sectionAt } from '../client/interaction/contact-fit.js';
 
 const cache = new Map(),
   load = file => cache.get(file) ?? cache.set(file, loadModel(file)).get(file);
@@ -695,4 +697,70 @@ test('one who has just walked up to another can walk on with them', async () => 
   assert.ok(b.distanceTo(from) > 2, 'they set off');
   assert.ok(a.distanceTo(b) < 1.5, `they are ${a.distanceTo(b)} m apart`);
   dispose(subjects);
+});
+
+test('a tool let go of mid-action lies beside its holder, not inside what it was used on, on its side if held by one end', async t => {
+  for (const intent of [
+    { profile: 'strike', targetId: 'oak_tree', tool: 'sledgehammer', hold: 'swing' },
+    { profile: 'strike', targetId: 'oak_tree', tool: 'axe', hold: 'swing' },
+    { profile: 'use', targetId: 'fern', tool: 'watering_can', hold: 'upright', clip: 'water_plants' },
+  ].map(i => ({ ...i, actorId: 'farmer' }))) {
+    const at = `the ${intent.tool} used on the ${intent.targetId}`,
+      stage = createScene(t),
+      plan = interpret(present('farmer', intent.targetId, intent.tool)),
+      form = plan.subjects.find(s => s.id === intent.targetId).form;
+    if (form) intent.form = form;
+    await stage.show(plan, { intent });
+    stage.work.hold({ [intent.tool]: 'farmer' });
+    const rig = await stage.mount(intent);
+    let time = 0;
+    stage.work.setTick(dt => {
+      if (stage.work.bring()) rig.pose((time = Math.min(rig.duration, time + dt)));
+    });
+    for (let n = 0; n < 1200 && time < rig.duration * rig.eventPhase; n++) stage.frame();
+    assert.ok(time >= rig.duration * rig.eventPhase, `${at}: the action never lands`);
+    // What it was used on, where it meets the ground: its solid part (a tree's trunk), or all of it (a fern).
+    const target = stage.work.nodeOf(intent.targetId),
+      bounds = new THREE.Box3().setFromObject(target),
+      { center, radius } = (() => {
+        try {
+          return sectionAt(target, bounds.min.y + 0.05);
+        } catch {
+          const size = bounds.getSize(new THREE.Vector3());
+          return { center: bounds.getCenter(new THREE.Vector3()), radius: Math.min(size.x, size.z) / 2 };
+        }
+      })(),
+      farmer = stage.where('farmer'),
+      yaw = yawOf(stage.work.nodeOf('farmer'));
+    stage.work.release(intent.tool);
+    stage.cast.pin(intent.tool);
+    await stage.work.mount(null);
+    for (let n = 0; n < 60; n++) stage.frame();
+    const box = new THREE.Box3().setFromObject(stage.work.nodeOf(intent.tool)),
+      gap = Math.hypot(
+        center.x - THREE.MathUtils.clamp(center.x, box.min.x, box.max.x),
+        center.z - THREE.MathUtils.clamp(center.z, box.min.z, box.max.z),
+      ),
+      off = stage.where(intent.tool).sub(farmer),
+      right = -off.x * Math.cos(yaw) + off.z * Math.sin(yaw);
+    assert.ok(
+      gap > radius,
+      `${at}: it reaches ${gap.toFixed(2)} m from the middle of it (${radius.toFixed(2)} m wide)`,
+    );
+    assert.ok(right > bodyRadius(stage.subjects.get('farmer')), `${at}: it lies ${right.toFixed(2)} m to the right`);
+    assert.ok(Math.hypot(off.x, off.z) < 1, `${at}: it lies ${Math.hypot(off.x, off.z).toFixed(2)} m away`);
+    const size = box.getSize(new THREE.Vector3()),
+      standing = stage.subjects.get(intent.tool).size.y * (stage.subjects.get(intent.tool).plan.scale ?? 1);
+    if (intent.hold === 'swing')
+      assert.ok(size.y <= Math.min(size.x, size.z) + 1e-3, `${at}: it lies ${size.toArray().map(v => v.toFixed(2))}`);
+    else assert.ok(Math.abs(size.y - standing) < 0.05, `${at}: it stands ${size.y.toFixed(2)} m, not ${standing}`);
+    assert.ok(Math.abs(box.min.y) < 0.03, `${at}: it is ${box.min.y.toFixed(2)} m off the ground`);
+    // Taken up again, it is as it stands.
+    stage.work.hold({ [intent.tool]: 'farmer' });
+    const model = stage.subjects.get(intent.tool).instances[0].model;
+    const { standing: rest } = model.userData;
+    assert.ok(!rest || model.quaternion.equals(rest.quaternion), `${at}: it is still lying in the hand`);
+    rig.dispose();
+    dispose(stage.subjects);
+  }
 });

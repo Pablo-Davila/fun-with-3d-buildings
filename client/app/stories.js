@@ -7,6 +7,14 @@ import { upgradeWork } from '../../shared/work-plan.js';
 
 const KEY = 'jev-and-3d.stories';
 
+// The texts of the earlier pages that page `index` follows on from: those since the latest new scene, that page
+// included. A page that opens a new scene follows on from none.
+export function sceneStory(pages, index, newScene) {
+  if (newScene) return [];
+  const start = pages.slice(0, index).findLastIndex(page => page.sceneBreak);
+  return pages.slice(Math.max(0, start), index).map(page => page.text);
+}
+
 // A saved page with its actions in the current shape.
 const upgradePage = page => ({
   ...page,

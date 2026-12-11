@@ -19,8 +19,7 @@ test('an expansion sends the prompt, examples and context, and returns the steps
   assert.equal(sent.messages[0].content, PROMPT);
   const context = sent.messages.at(-1).content;
   assert.ok(context.startsWith('Earlier pages (already played):\nPage 1: ' + input.story[0] + '\nWorld:\n'));
-  assert.ok(context.includes('\nNew words of page 2. '));
-  assert.ok(context.endsWith('\n' + input.page));
+  assert.ok(context.includes('\nPage 2:\n' + input.page + '\nThe steps of page 2. '));
   assert.ok(
     EXAMPLES.filter(m => m.role === 'user').every(m =>
       /^(Earlier pages \(already played\):\n(Page \d+: .*\n)+)?World:\n/.test(m.content),
@@ -75,12 +74,11 @@ test('invalid pages never contact the LLM', async () => {
     );
 });
 
-test('words added to a page receive the page so far, its steps and the achieved state; played lines are removed', async () => {
+test('a page whose first steps have played is sent whole, with those steps and the state they left', async () => {
   const input = {
-    page: 'and makes a lantern appear.',
+    page: 'A witch casts a spell and makes a lantern appear.',
     story: ['Night falls.'],
     number: 4,
-    drawn: 'A witch casts a spell',
     played: ['The witch casts a spell.'],
     world: { setting: 'taiga', present: ['witch'], holding: {}, seated: {} },
   };
@@ -89,14 +87,21 @@ test('words added to a page receive the page so far, its steps and the achieved 
     request: async (url, options) => {
       const context = JSON.parse(options.body).messages.at(-1).content;
       assert.ok(context.startsWith('Earlier pages (already played):\nPage 3: Night falls.\n'));
-      assert.ok(context.includes('Page 4 so far (already played):\n' + input.drawn));
-      assert.ok(context.includes('Its steps (already played):\n' + input.played[0]));
+      assert.ok(context.includes('Page 4, as written so far:\n' + input.page + '\n'));
+      assert.ok(
+        context.includes('Its steps (already played):\n' + input.played[0] + '\nThe steps for the rest of page 4. '),
+      );
       assert.ok(context.includes('World:\n' + JSON.stringify(input.world)));
-      assert.ok(context.endsWith(input.page));
-      return reply('The witch casts a spell.\nA lantern appears in front of the witch.');
+      return reply('A lantern appears in front of the witch.');
     },
   });
   assert.equal(result.output, 'A lantern appears in front of the witch.');
+  // What the page says twice is played twice.
+  const again = await expandPage(
+    { page: 'The bird sings. The bird sings.', played: ['The bird sings.'] },
+    { key: 'test', request: async () => reply('The bird sings.') },
+  );
+  assert.equal(again.output, 'The bird sings.');
 });
 
 test('a page that shows nothing has no steps', async () => {
@@ -108,7 +113,7 @@ test('a page that shows nothing has no steps', async () => {
 });
 
 test('a draft that breaks off waits; one that does not, or an added page, is split', async () => {
-  const input = { page: 'and the fox runs to', drawn: 'An owl sings', story: ['Night falls.'] };
+  const input = { page: 'An owl sings and the fox runs to', story: ['Night falls.'] };
   const expand = async (more, noul) => {
     const asked = [];
     const { output } = await expandPage(

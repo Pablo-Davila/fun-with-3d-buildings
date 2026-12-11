@@ -63,6 +63,17 @@ export function inferTool(root) {
   return { shaft: axis(long, upright ? 1 : -1), front, butt, length, tip: middle(edge) };
 }
 
+// How an object held by one end lies on the ground: on its side, its shaft level along its own z and the flat of
+// its head facing up. `turn` and then `shift` put it there in its own frame; `width` is how wide it lies across.
+export function lyingPose(root) {
+  const { shaft, front } = inferTool(root),
+    side = shaft.clone().cross(front),
+    turn = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(front, side, shaft).transpose()),
+    box = boxOf(vertices(root).map(p => p.applyQuaternion(turn))),
+    center = box.getCenter(V());
+  return { turn, shift: V().set(-center.x, -box.min.y, -center.z), width: box.max.x - box.min.x };
+}
+
 // How an object is held as it stands: pointing `out` with what reaches farthest from its foot (a spout, its `tip`),
 // and held by the side away from that (`back`, its points).
 export function inferStanding(root) {

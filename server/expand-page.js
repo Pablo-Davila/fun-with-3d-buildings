@@ -8,7 +8,7 @@ import { askLlm, llmKey } from './llm.js';
 const NOTHING = 'NONE';
 
 export const PROMPT = `\
-Split the new words of a storybook page into the steps that act them out: short sentences, one action per line, in order.
+Split a storybook page into the steps that act it out: short sentences, one action per line, in order. When some of its steps have already played, answer only the steps for the rest of it.
 
 What happens is only what the words say.
 - Write every event they tell, with its place, time, effects and manner (runs, sneaks, gently).
@@ -29,10 +29,10 @@ How to write a step.
 - A group is one participant: keep its number.
 - Keep weather effects together. A spell comes before its result.
 
-The earlier pages, and this page so far with its steps, have already been played: never repeat them. World is how things stand before your first step.
+The earlier pages, and the steps of this page already played, have been played: never repeat them. World is how things stand before your first step.
 Answer with only the sentences: at most 12 lines and 1500 characters.`;
 
-// Worked examples, sent before the request: [request, steps]. `drawn`: the page so far, which `page` adds words to.
+// Worked examples, sent before the request: [request, steps]. `played`: the steps of the page already played.
 const EXAMPLE_PAIRS = [
   [
     { story: ['A fox stands beside a horse in a meadow.'], page: 'An oak tree is in the background.' },
@@ -144,14 +144,13 @@ const EXAMPLE_PAIRS = [
     { story: [], page: 'A sailor runs to a boat and boards it. She sails into the night.' },
     ['The sailor runs to the boat.', 'The sailor boards the boat.', 'The sailor sails the boat into the night.'],
   ],
-  // Words added to a drawn page.
+  // Words added to a page whose first steps have played.
   [
     {
       story: [],
       played: ['A boy skips beside a well.'],
       world: { present: ['boy', 'well'] },
-      drawn: 'A boy skips beside a well.',
-      page: 'the goose is near the well as well.',
+      page: 'A boy skips beside a well. the goose is near the well as well.',
     },
     ['The goose is near the well.'],
   ],
@@ -160,8 +159,7 @@ const EXAMPLE_PAIRS = [
       story: ['A nurse sits on a bench.'],
       played: ['A kite lies on the grass.'],
       world: { present: ['nurse', 'bench', 'kite'], seated: { nurse: 'bench' } },
-      drawn: 'A kite lies on the grass.',
-      page: 'She picks it up.',
+      page: 'A kite lies on the grass. She picks it up.',
     },
     ['The nurse stands up from the bench.', 'The nurse walks to the kite.', 'The nurse picks up the kite.'],
   ],
@@ -170,8 +168,7 @@ const EXAMPLE_PAIRS = [
       story: ['A nurse sits on a bench.'],
       played: ['A kite lies on the grass.'],
       world: { present: ['nurse', 'bench', 'kite'], seated: { nurse: 'bench' } },
-      drawn: 'A kite lies on the grass.',
-      page: 'Suddenly, it starts to snow.',
+      page: 'A kite lies on the grass. Suddenly, it starts to snow.',
     },
     ['It starts to snow.'],
   ],
@@ -180,8 +177,7 @@ const EXAMPLE_PAIRS = [
       story: [],
       played: ['A cook holds a melon.'],
       world: { present: ['cook', 'melon'], holding: { melon: 'cook' }, seated: {} },
-      drawn: 'A cook holds a melon',
-      page: 'and gives it to a camel',
+      page: 'A cook holds a melon and gives it to a camel',
     },
     ['The cook walks to the camel.', 'The cook gives the melon to the camel.'],
   ],
@@ -216,21 +212,19 @@ function validInput(input) {
     (input.story == null || strings(input.story, Infinity)) &&
     (input.played == null || strings(input.played, 48)) &&
     (input.number == null || (Number.isInteger(input.number) && input.number >= 1)) &&
-    (input.world == null || validWorld(input.world)) &&
-    (input.drawn == null || isText(input.drawn))
+    (input.world == null || validWorld(input.world))
   );
 }
 
-// The user message: the earlier pages, numbered, the world now, then the words to split. Words added to a drawn page
-// come with that page and its steps, for what they refer to.
-const requestText = ({ page, story, number = story.length + 1, played = [], world, drawn }) => `\
+// The user message: the earlier pages, numbered, the world now, then the page as written, with its steps already
+// played, if any.
+const requestText = ({ page, story, number = story.length + 1, played = [], world }) => `\
 ${story.length ? `Earlier pages (already played):\n${numberedPages(story, number)}\n` : ''}\
 World:
 ${JSON.stringify(world ?? {})}
-${drawn?.trim() ? `Page ${number} so far (already played):\n${drawn.trim()}\n` : ''}\
-${played.length ? `Its steps (already played):\n${played.join('\n')}\n` : ''}\
-New words of page ${number}. ONLY those they mention do anything; add no object, tool or place they do not mention:
-${page.trim()}`;
+Page ${number}${played.length ? ', as written so far' : ''}:
+${page.trim()}
+${played.length ? `Its steps (already played):\n${played.join('\n')}\nThe steps for the rest of page ${number}` : `The steps of page ${number}`}. ONLY those it mentions do anything; add no object, tool or place it does not mention.`;
 
 // The examples look just like a request.
 export const EXAMPLES = EXAMPLE_PAIRS.flatMap(([request, steps]) => [
@@ -238,23 +232,17 @@ export const EXAMPLES = EXAMPLE_PAIRS.flatMap(([request, steps]) => [
   { role: 'assistant', content: steps.join('\n') || NOTHING },
 ]);
 
-const canonical = line =>
-  line
-    .trim()
-    .replace(/[.!?]+$/, '')
-    .toLowerCase();
-
 // Whether a page still being typed stops in the middle of a sentence. Jev judges it: the LLM would finish the sentence.
 // The earlier pages and this one are sent as one text, as a reader would meet them.
-async function breaksOff({ page, drawn = '', story = [] }, key, request = fetch) {
-  const text = [...recentPages(story), `${drawn} ${page}`.trim()].join('\n'),
+async function breaksOff({ page, story = [] }, key, request = fetch) {
+  const text = [...recentPages(story), page.trim()].join('\n'),
     [status, { answers, error }] = await askJev({ page: text }, draftQuestion(), key, request, 'jev: draft');
   if (status !== 200) throw Error(error);
   return answers['page.unfinished'].noul >= 0.5;
 }
 
 /*
- * page        the words to split, added to `drawn`, the page so far, if any
+ * page        the page as written so far
  * draft       the page is still being typed: nothing is made of it while it breaks off
  * story       the earlier pages, oldest first, and `number`, this page's number
  * played      the steps of this page already played
@@ -283,10 +271,9 @@ export async function expandPage(input, { request, key = llmKey(), jevKey = proc
     timeout: 30000,
   });
   if (text.length > PAGE_CHARS) throw Error('Expansion LLM returned incomplete or oversized text.');
-  const done = new Set([NOTHING, ...played].map(canonical)),
-    output = text
-      .split('\n')
-      .filter(line => line.trim() && !done.has(canonical(line)))
-      .join('\n');
+  const output = text
+    .split('\n')
+    .filter(line => line.trim() && line.trim() !== NOTHING)
+    .join('\n');
   return { input: page, output, model, ms };
 }

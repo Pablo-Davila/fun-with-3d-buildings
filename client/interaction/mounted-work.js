@@ -1,14 +1,16 @@
 import * as THREE from 'three/webgpu';
 import { describeSubject, gripFrame, RIGS } from '../stage/retarget.js';
 import { createPropAttachments } from './prop-attachments.js';
-import { createGrip } from './hold.js';
+import { createGrip, lyingPose } from './hold.js';
 import { standing } from '../stage/facing.js';
 import { canGo } from '../stage/movement.js';
+import { bodyRadius } from '../stage/navigation.js';
 import { placeWorkRig, stanceFor, copyBonePose } from './work-placement.js';
 
 // Hands a prop back from a retired rig to its ordinary model, keeping its height and orientation.
 export function placeObject(subject, node) {
   if (!subject || !node) return;
+  setLying(subject, null);
   const point = subject.root.worldToLocal(node.getWorldPosition(node.position.clone()));
   const q = subject.root
     .getWorldQuaternion(node.quaternion.clone())
@@ -30,12 +32,37 @@ export function placeParticipant(subject, node) {
   if (!subject || !node) return;
   const point = node.getWorldPosition(node.position.clone()),
     direction = node.getWorldDirection(node.position.clone());
-  subject.home.set(point.x, 0, point.z);
-  subject.heading = Math.atan2(direction.x, direction.z);
-  Object.assign(subject.state, { x: point.x, y: 0, z: point.z, yaw: subject.heading, travel: 0 });
+  placeOnGround(subject, point.x, point.z, Math.atan2(direction.x, direction.z));
+}
+
+function placeOnGround(subject, x, z, yaw) {
+  setLying(subject, null);
+  subject.home.set(x, 0, z);
+  subject.heading = yaw;
+  Object.assign(subject.state, { x, y: 0, z, yaw, travel: 0 });
   subject.travelled = 0;
   subject.interaction = null;
-  for (const instance of subject.instances) instance.pivot.position.set(point.x, 0, point.z);
+  for (const instance of subject.instances) instance.pivot.position.set(x, 0, z);
+}
+
+// The gap between a put-down object and whoever let go of it (metres).
+const PUT_DOWN_GAP = 0.08;
+
+// Lays each copy of a subject down as `pose` (hold.js lyingPose) has it, or with none, stands it as its model does.
+function setLying(subject, pose) {
+  for (const { model } of subject.instances) {
+    if (!model || !(pose || model.userData.standing)) continue; // never laid down: as it stands
+    const standing = (model.userData.standing ??= {
+      position: model.position.clone(),
+      quaternion: model.quaternion.clone(),
+    });
+    model.position.copy(standing.position);
+    model.quaternion.copy(standing.quaternion);
+    if (pose) {
+      model.quaternion.premultiply(pose.turn);
+      model.position.applyQuaternion(pose.turn).add(pose.shift);
+    }
+  }
 }
 
 /*
@@ -54,6 +81,9 @@ export function createMountedWork({ scene, subjects, compile, onBegin = () => {}
     holding = {},
     along = {}, // what the action needs in hand, carried on the way to it
     tick = () => {};
+  const lying = new WeakMap(); // how each subject lies down (hold.js lyingPose), measured once
+  const lieDown = subject =>
+    lying.get(subject) ?? lying.set(subject, lyingPose(subject.instances[0].pivot)).get(subject);
 
   // The node that draws a subject now: its part of the rig, or its own first copy.
   function nodeOf(id) {
@@ -278,14 +308,27 @@ export function createMountedWork({ scene, subjects, compile, onBegin = () => {}
     },
     // Who holds what.
     hold(next) {
+      for (const id of Object.keys(next)) if (subjects.get(id)) setLying(subjects.get(id), null);
       holding = { ...next };
       syncHeld();
     },
-    // Puts a held object down where it is now.
+    // Puts a held object down at its holder's right side, along them: under the hand it could be inside what
+    // they worked on. One held by one end lies on its side. Held by no one, it is put down where it is now.
     release(id) {
       const subject = subjects.get(id);
       if (!subject) throw Error('The released object is not in the scene.');
-      placeParticipant(subject, nodeOf(id) ?? subject.instances[0]?.pivot);
+      const holderId = holding[id] ?? (id === rig?.scenario.tool ? rig.scenario.actorId : null),
+        holder = subjects.get(holderId),
+        by = holder && at(holderId),
+        how = subject.plan.hold ?? (id === rig?.scenario.tool ? rig.scenario.hold : null);
+      if (by) {
+        setLying(subject, null);
+        const pose = ['swing', 'down'].includes(how) && subject.instances.length ? lieDown(subject) : null,
+          width = pose ? pose.width * (subject.plan.scale ?? 1) : subject.body.width,
+          side = bodyRadius(holder) + width / 2 + PUT_DOWN_GAP;
+        placeOnGround(subject, by.x - Math.cos(by.yaw) * side, by.z + Math.sin(by.yaw) * side, by.yaw);
+        setLying(subject, pose);
+      } else placeParticipant(subject, nodeOf(id) ?? subject.instances[0]?.pivot);
       if (rig?.scenario.targetId === id) rig.target.visible = false;
       if (rig?.scenario.tool === id) rig.tool.visible = false;
       delete holding[id];

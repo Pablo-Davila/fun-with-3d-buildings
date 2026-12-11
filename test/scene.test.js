@@ -395,7 +395,7 @@ test('newcomers are asked about in a world that includes them, and those who sta
   assert.deepEqual((await worlds(0.95)).at(-1), ['bench', 'girl'], 'a move leaves the old cast behind');
 });
 
-test('an explicit scene cut starts a fresh cast but still asks which old props to leave behind', async () => {
+test('an explicit scene cut starts a fresh cast and place but still asks which old props to leave behind', async () => {
   const requests = [];
   const request = async (url, options) => {
     const body = JSON.parse(options.body);
@@ -428,6 +428,7 @@ test('an explicit scene cut starts a fresh cast but still asks which old props t
   assert.equal(status, 200);
   assert.equal(body.answers['sequence.scene'].choice, 'cut');
   assert.deepEqual(requests[0].state.world.present, []);
+  assert.equal(requests[0].state.world.setting, null, 'the old place is not given');
   assert.ok(requests[0].questions['sequence.keep.snowman']);
   assert.ok(requests[0].questions['sequence.keep.ice_queen']);
   assert.equal(body.answers['sequence.keep.snowman'].noul, 0.02);

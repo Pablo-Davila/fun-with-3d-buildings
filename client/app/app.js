@@ -28,7 +28,7 @@ import { createPanel } from './panel.js';
 import { createGallery } from './gallery.js';
 import { createLibrary } from './library.js';
 import { playOpening } from './opening.js';
-import { saveStory, newStoryId } from './stories.js';
+import { saveStory, newStoryId, sceneStory } from './stories.js';
 import { startSpan } from './trace.js';
 import { singlesOut, storySceneBody, workParticipants } from './story-work.js';
 
@@ -117,16 +117,10 @@ function showWork(work, revision, preserve = false) {
   return workAgent.apply(work, revision);
 }
 
-// `steps`: what drawing a page went through, listed under a toggle beside the status.
-function setStatus(state, text, steps = []) {
+// The status line under the page: its dot (`state`: pending, done or error) and what it says.
+function setStatus(state, text) {
   status.className = state;
   status.querySelector('#status-text').textContent = text;
-  const toggle = status.querySelector('#status-steps');
-  toggle.hidden = !steps.length;
-  if (!steps.length) toggle.open = false;
-  toggle
-    .querySelector('ol')
-    .replaceChildren(...steps.map(step => Object.assign(document.createElement('li'), { textContent: step })));
 }
 // The scene centres in the space left by the readings panel and the composer.
 function updateInsets() {
@@ -169,17 +163,10 @@ const pager = createPager(stage, { story: () => generation });
 const pages = () => story.pages;
 const draft = () => input.value.trim();
 // What to draw: the draft (the page after the last), or the page at `index`.
-const job = (text, index = pages().length) => ({
-  text,
-  index,
-  newScene: index === pages().length ? sceneBreakInput.checked : Boolean(pages()[index]?.sceneBreak),
-  story: recentPages(
-    pages()
-      .slice(0, index)
-      .map(p => p.text),
-  ),
-  generation,
-});
+function job(text, index = pages().length) {
+  const newScene = index === pages().length ? sceneBreakInput.checked : Boolean(pages()[index]?.sceneBreak);
+  return { text, index, newScene, story: recentPages(sceneStory(pages(), index, newScene)), generation };
+}
 // A job already running or waiting its turn.
 const pending = j => sameJob(running, j) || queue.some(q => sameJob(q, j));
 
@@ -264,23 +251,26 @@ async function evaluate(next) {
   liveRun = { next, controller, run };
   try {
     const progress = beginPage(run);
-    if (!progress.page) {
+    if (!progress.added) {
       endTrace(run);
       return finishUnchanged(run);
     }
-    run.note('LLM expanding…');
-    run.expansion = await post(
-      '/api/expand',
-      {
-        page: progress.page,
-        drawn: progress.source || undefined,
-        draft: !pages()[next.index],
-        story: recentPages(next.story),
-        number: next.index + 1,
-        played: stepsPlayed(run),
-        world: sequenceState.snapshot(run.plan),
-      },
-      { signal: run.signal, span: run.span },
+    run.note('Splitting the page into steps…');
+    run.expansion = await run.decide(
+      post(
+        '/api/expand',
+        {
+          page: next.text,
+          draft: !pages()[next.index],
+          story: recentPages(next.story),
+          number: next.index + 1,
+          played: stepsPlayed(run),
+          // A new scene starts with no place and nobody on stage.
+          world:
+            next.newScene && !progress.source && !progress.completed.length ? {} : sequenceState.snapshot(run.plan),
+        },
+        { signal: run.signal, span: run.span },
+      ),
     );
     // Words without a step are sent again with those that follow.
     if (!run.expansion.output) {
@@ -290,11 +280,13 @@ async function evaluate(next) {
     await playSentences(
       run.expansion.output,
       async (sentence, { index, total }) => {
-        run.note(`Step ${index + 1}/${total} · Jev: ${sentence}`);
+        const of = `Step ${index + 1} of ${total}`;
+        run.note(`${of} · Jev is deciding…`);
         run.step = startStep(run, sentence, index);
         const step = await decideStep(run, progress, sentence, index);
+        run.note(`${of} · Setting the scene…`);
         await stageStep(run, step);
-        run.note(`Step ${index + 1}/${total} · Playing: ${sentence}`);
+        run.note(`${of} · Playing…`);
         await waitForPlayed(run, step);
         recordStep(run, step);
         run.step.end();
@@ -303,8 +295,7 @@ async function evaluate(next) {
     );
     pageProgress.finish(next.index, next.text);
     drawn = { ...drawn, ...next };
-    run.log.push(`${run.trace.length} ${run.trace.length === 1 ? 'step' : 'steps'} played`);
-    setStatus('done', run.elapsed(), run.log);
+    setStatus('done', run.elapsed());
     endTrace(run);
   } catch (error) {
     if (!run.signal.aborted) failRun(run, error);
@@ -327,7 +318,9 @@ function startRun(next, signal) {
   const plan = continued ? drawn.plan : (pages()[next.index - 1]?.plan ?? null);
   previous = remember(plan ?? EMPTY_PLAN);
   const log = [];
-  const elapsed = () => `${Math.round(performance.now() - started)} ms`;
+  // The time the models took to decide (splitting the page and each step), not to load, play or render it.
+  let deciding = 0;
+  const elapsed = () => `${Math.round(deciding)} ms`;
   return {
     next,
     signal,
@@ -335,6 +328,18 @@ function startRun(next, signal) {
     plan,
     log,
     elapsed,
+    get deciding() {
+      return deciding;
+    },
+    // Resolves as `request` does, counting the time it took.
+    async decide(request) {
+      const start = performance.now();
+      try {
+        return await request;
+      } finally {
+        deciding += performance.now() - start;
+      }
+    },
     trace: [],
     beats: [],
     expansion: null,
@@ -344,10 +349,10 @@ function startRun(next, signal) {
       input: { page: next.text, story: next.story, newScene: next.newScene },
     }),
     step: null, // the step's part of the trace
-    // Each update goes under the status's toggle; the status itself shows only the time taken.
+    // What it is doing now, shown after the time the models took so far (and kept for the trace).
     note: text => {
       log.push(text);
-      setStatus('pending', elapsed(), log);
+      setStatus('pending', `${elapsed()} · ${text}`);
     },
   };
 }
@@ -450,19 +455,21 @@ async function decideStep(run, progress, sentence, index) {
   const { next, signal } = run;
   // Only the page's own first step opens it, and with it the author's new scene; words added later continue it.
   const pageStart = index === 0 && !progress.source && !progress.completed.length;
-  const body = await post(
-    '/api/scene',
-    {
-      ...storySceneBody({ ...next, text: sentence }, previous),
-      number: next.index + 1,
-      played: stepsPlayed(run),
-      sequence: true,
-      sceneBreak: Boolean(next.newScene) && pageStart,
-      pageStart,
-      pageRequest: next.text,
-      world: sequenceState.snapshot(run.plan),
-    },
-    { signal, span: run.step },
+  const body = await run.decide(
+    post(
+      '/api/scene',
+      {
+        ...storySceneBody({ ...next, text: sentence }, previous),
+        number: next.index + 1,
+        played: stepsPlayed(run),
+        sequence: true,
+        sceneBreak: Boolean(next.newScene) && pageStart,
+        pageStart,
+        pageRequest: next.text,
+        world: sequenceState.snapshot(run.plan),
+      },
+      { signal, span: run.step },
+    ),
   );
   signal.throwIfAborted();
   const stepAnswers = currentStepAnswers(run.plan, body.answers);
@@ -488,7 +495,7 @@ async function decideStep(run, progress, sentence, index) {
   run.step.work = work;
   if (work.status === 'blocked') {
     const sequence = [...run.trace, { sentence, status: 'blocked', work }];
-    panel.render({ ...body, expansion: run.expansion, sequence }, run.plan, performance.now() - run.started);
+    panel.render({ ...body, expansion: run.expansion, sequence }, run.plan, run.deciding);
     throw Error(`${sentence} ${work.reason}`);
   }
   return { sentence, body, stepAnswers, locationChange, work };
@@ -512,7 +519,7 @@ async function stageStep(run, step) {
   drawn = { ...next, plan, work, beats: run.beats };
   await show(plan, !locationChange, work);
   run.report = { ...body, expansion: run.expansion, sequence: run.trace };
-  panel.render(run.report, plan, performance.now() - run.started);
+  panel.render(run.report, plan, run.deciding);
   // Newly cast objects must exist before the controller can approach or release them.
   await waitForStep(() => castReady(plan.subjects, id => stage.participantState(id)), signal);
   step.retained = continuingWork(work, workAgent.plan, plan, body.answers, locationChange);
@@ -599,7 +606,7 @@ function recordStep(run, step) {
     page.beats = [...run.beats];
     persist();
   }
-  panel.render(run.report, plan, performance.now() - run.started);
+  panel.render(run.report, plan, run.deciding);
 }
 
 // Stops the interaction, records where the step failed, and tells the reader (who may be on the next page, writing).
@@ -615,7 +622,7 @@ function failRun(run, error) {
       camera: stage.cameraState(),
       participants: plan.subjects.map(p => ({ id: p.id, ...stage.participantState(p.id) })),
     };
-    if (run.report) panel.render({ ...run.report, sequence: run.trace }, plan, performance.now() - run.started);
+    if (run.report) panel.render({ ...run.report, sequence: run.trace }, plan, run.deciding);
   }
   if (next.generation === generation) {
     panel.fail(error.message);
@@ -850,7 +857,7 @@ function drawDraft() {
     });
     return;
   }
-  setStatus('pending', 'Jev is deciding…');
+  setStatus('pending', 'Waiting for a pause…');
   debounce = setTimeout(() => {
     // The first page: as Jev is asked, the start screen gives way to blank paper (pager.js).
     if (pager.page === null) pager.blank(current);
@@ -868,6 +875,8 @@ function onInput() {
     workAgent.cancel();
   }
   send.disabled = !text;
+  // A new scene is chosen before the page's first word.
+  sceneBreakInput.disabled = Boolean(text);
   if (!text) queue = queue.filter(j => j.index < count);
   // Typing turns the book to the next page, blank until its scene comes in.
   if (count) {
@@ -922,11 +931,6 @@ function addPage() {
   onInput();
 }
 
-sceneBreakInput.addEventListener('change', () => {
-  clearTimeout(debounce);
-  liveRun?.controller.abort();
-  if (draft()) drawDraft();
-});
 // Opens a saved story at its latest page, or a blank one.
 function openStory(saved, keepLibrary = false) {
   generation++;

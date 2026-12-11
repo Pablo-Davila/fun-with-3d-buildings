@@ -106,22 +106,21 @@ export function createSequenceState() {
   };
 }
 
-// A terminal full stop can be removed while the writer extends a sentence.
-const sourceText = text =>
-  text
-    .trim()
-    .replace(/[.!?…]+$/, '')
-    .trimEnd();
+// The words of a text, as the browser's word segmenter finds them: punctuation and spacing are not words.
+const WORDS = new Intl.Segmenter('en', { granularity: 'word' });
+const words = text => [...WORDS.segment(text)].filter(part => part.isWordLike).map(part => part.segment);
+// Whether `after` goes on from `before`: it starts with all of its words.
 export function extendsSource(before, after) {
-  const a = sourceText(before),
-    b = sourceText(after);
-  return Boolean(a) && b.startsWith(a) && (b.length === a.length || /[\s,;:.!?]/.test(b[a.length]));
+  const a = words(before),
+    b = words(after);
+  return a.length > 0 && a.length <= b.length && a.every((word, i) => word === b[i]);
 }
 
 // Which steps of a page have played in this session. A correction starts the page afresh.
 export function createPageProgress() {
   const pages = new Map();
   return {
+    // `added`: the text has words its steps were not yet made from.
     begin(index, text, checkpoint) {
       let page = pages.get(index);
       const revised = Boolean(
@@ -135,11 +134,7 @@ export function createPageProgress() {
       page.request = text;
       return {
         restore: revised ? baseline : null,
-        page: page.source
-          ? sourceText(text)
-              .slice(sourceText(page.source).length)
-              .replace(/^[\s,;:.!?]+/, '')
-          : text,
+        added: words(text).length > words(page.source).length,
         source: page.source,
         completed: [...page.completed],
       };

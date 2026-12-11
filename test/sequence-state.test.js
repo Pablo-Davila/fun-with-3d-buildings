@@ -106,19 +106,22 @@ test('completed steps cross page boundaries and clear with the story', () => {
   assert.deepEqual(state.completed, []);
 });
 
-test('append-only spell extension requests only its suffix and retains the completed spell', () => {
+test('words added to a page keep its completed steps; the same words, however punctuated, add nothing', () => {
   const progress = createPageProgress(),
     text = 'Elsa casts a magic spell.';
-  assert.equal(progress.begin(3, text).page, text);
+  assert.equal(progress.begin(3, text).added, true);
   progress.complete(3, 'Elsa casts a magic spell.');
   progress.finish(3, text);
   const extension = 'Elsa casts a magic spell and makes a snowman.';
   const next = progress.begin(3, extension);
-  assert.equal(next.page, 'and makes a snowman');
+  assert.equal(next.added, true);
+  assert.equal(next.restore, null);
   assert.deepEqual(next.completed, ['Elsa casts a magic spell.']);
   progress.complete(3, 'A snowman appears in front of Elsa.');
   progress.finish(3, extension);
-  assert.equal(progress.begin(3, extension).page, '', 'an unchanged page is a no-op');
+  assert.equal(progress.begin(3, extension).added, false, 'an unchanged page is a no-op');
+  for (const same of ['Elsa casts a magic spell and makes a snowman', 'Elsa casts a magic spell, and makes a snowman!'])
+    assert.equal(progress.begin(3, same).added, false, `${same}: no words were added`);
   assert.deepEqual(progress.begin(4, 'Anna enters the forest.').completed, [], 'new page has independent progress');
   assert.deepEqual(
     progress.begin(3, 'Elsa runs away instead.').completed,
@@ -126,7 +129,10 @@ test('append-only spell extension requests only its suffix and retains the compl
     'a correction starts a new interpretation',
   );
   assert.equal(extendsSource('Elsa runs', 'Elsa runs toward Anna.'), true);
+  assert.equal(extendsSource('Elsa runs.', 'Elsa runs slowly.'), true, 'a full stop the writer types past');
   assert.equal(extendsSource('Elsa runs', 'Elsa runslowly'), false);
+  assert.equal(extendsSource('A girl', 'A girls'), false);
+  assert.equal(extendsSource('Elsa runs. Anna waits.', 'Elsa walks. Anna waits.'), false, 'a word changed earlier on');
   progress.clear();
   assert.deepEqual(progress.begin(3, text).completed, []);
 });
@@ -138,7 +144,7 @@ test('an interrupted expansion retains completed prerequisites but does not comm
   const retry = progress.begin(1, 'Anna gives the apple. Elsa throws it.');
   assert.equal(retry.source, '');
   assert.deepEqual(retry.completed, ['Anna gives the apple to Elsa.']);
-  assert.match(retry.page, /gives/, 'the LLM receives the uncommitted input plus explicit completed events');
+  assert.equal(retry.added, true, 'the whole page is asked about again, with the steps completed');
 });
 
 test('what someone uses is in their hand, and takes the place of what they held', () => {
