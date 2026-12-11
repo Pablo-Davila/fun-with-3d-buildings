@@ -233,7 +233,11 @@ export async function createStage(canvas) {
   // Draws the picture, and copies it for those waiting: it can be copied only in the task that drew it.
   function drawPicture() {
     if (turning) pageTurn.render(view, STYLE);
-    else post.render({ bloom: now.glow * 1.5, style: STYLE });
+    else {
+      // An indoor room is drawn on its own, as the camera now sees it, behind the cast (place.js).
+      scene.backgroundNode = place.drawRoom();
+      post.render({ bloom: now.glow * 1.5, style: STYLE });
+    }
     for (const { target, resolve } of snapshots.splice(0)) {
       if (!target) {
         resolve(true);

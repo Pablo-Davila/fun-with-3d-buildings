@@ -28,7 +28,8 @@ import draco3d from 'draco3dgltf';
 import sharp from 'sharp';
 import { Matrix4, Vector3, Quaternion } from 'three';
 import { readFbx } from './fbx-to-gltf.js';
-import { modelFiles, textures, HUMANOID_ACTIONS, HUMANOID_SOURCES } from '../shared/catalog/index.js';
+import { splatToSpz } from './splat-to-spz.js';
+import { settings, modelFiles, textures, HUMANOID_ACTIONS, HUMANOID_SOURCES } from '../shared/catalog/index.js';
 
 const root = new URL('../assets/', import.meta.url);
 const force = process.argv.includes('--force');
@@ -363,6 +364,22 @@ for (const { file, source } of Object.values(textures)) {
     process.exitCode = 1;
   }
 }
+// Rooms captured as Gaussian splats (indoor settings), from their PLY in assets/downloads/.
+for (const { splat } of settings.filter(s => s.splat)) {
+  const target = new URL('models/' + splat.file, root);
+  if (!force && (await exists(target))) continue;
+  try {
+    const path = new URL('downloads/' + splat.downloaded, root);
+    if (!(await exists(path))) throw new Error(`save the capture's PLY as assets/downloads/${splat.downloaded}`);
+    const { spz, count, of } = splatToSpz(await readFile(path), splat.place);
+    await mkdir(new URL('.', target), { recursive: true });
+    await writeFile(target, spz);
+    console.log('splat', splat.file, `${count} of ${of} splats, ${(spz.length / 1e6).toFixed(1)} MB`);
+  } catch (error) {
+    console.error('FAILED', splat.file, error.message);
+    process.exitCode = 1;
+  }
+}
 
 // By path under assets/; docs/ASSETS.md is built from credits.json.
 const credits = {};
@@ -372,6 +389,8 @@ for (const { file, source, subject } of modelFiles)
     credit: source.credit,
     page: source.page,
   };
+for (const { label, splat } of settings.filter(s => s.splat))
+  credits['models/' + splat.file] = { label, credit: splat.credit, page: splat.page };
 for (const { file, source } of Object.values(textures))
   credits['textures/' + file] = { label: file, credit: source.credit, page: source.page ?? source.url };
 const sorted = Object.fromEntries(Object.entries(credits).sort(([a], [b]) => a.localeCompare(b)));

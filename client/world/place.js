@@ -1,5 +1,7 @@
 import * as THREE from 'three/webgpu';
-import { texture, uv } from 'three/tsl';
+import { texture, uv, screenUV } from 'three/tsl';
+import { SPZLoader } from 'three/addons/loaders/SPZLoader.js';
+import { GaussianSplat } from 'three/addons/objects/GaussianSplat.js';
 import { Scatter, disposeLayers, fitLodBudget } from 'threejs-scatter';
 import { createVegetationLayers, setTreeEnvironment, species, rocks, triangleCount } from 'threejs-trees';
 import { WIND_DIRECTION } from '../stage/effects.js';
@@ -290,6 +292,37 @@ export function createPlace(scene, { camera, sun: light, environment, renderer, 
   root.add(scatter.object);
   const cull = createCuller();
 
+  // Indoor places: a real room captured as Gaussian splats (shared/catalog/settings.js `splat`), fetched the
+  // first time it is chosen. The cast stands at its origin, on its floor, and the room turns so its audience
+  // side (+z) faces the shot's side, as a new outdoor place puts its water opposite the camera. The room is
+  // drawn on its own into one picture that the stage shows as its background (drawRoom): its millions of
+  // see-through splats then blend into one target, not into each of the stage pass's targets (post.js), which
+  // is several times faster, and the cast always stands in front of it.
+  const rooms = new Map(),
+    roomScene = new THREE.Scene(),
+    roomSize = new THREE.Vector2();
+  let roomShown = null;
+  const roomTarget = new THREE.RenderTarget(1, 1, { type: THREE.HalfFloatType });
+  // The picture, laid over the screen as it was drawn (as a plain background it would show upside down).
+  const roomPicture = texture(roomTarget.texture, screenUV);
+  function roomFor(setting) {
+    if (!rooms.has(setting.id)) {
+      const entry = { splat: null };
+      rooms.set(setting.id, entry);
+      new SPZLoader()
+        .loadAsync(new URL('../../assets/models/' + setting.splat.file, import.meta.url).href)
+        .then(async geometry => {
+          const splat = new GaussianSplat(geometry);
+          splat.visible = false;
+          roomScene.add(splat);
+          await renderer.compileAsync(splat, camera, roomScene);
+          entry.splat = splat;
+        })
+        .catch(error => console.warn('Room not loaded', setting.id, error));
+    }
+    return rooms.get(setting.id).splat;
+  }
+
   const state = { snow: 0, wet: 0 };
   const makeLand = () => (land ??= createLand(scene, { camera, renderer, sun: light, environment }));
   return {
@@ -316,8 +349,26 @@ export function createPlace(scene, { camera, sun: light, environment, renderer, 
     get building() {
       return root.visible && Boolean(land?.building);
     },
+    // Draws the room in view (if any) as the camera sees it now, and returns the picture for the stage's
+    // background (a node for scene.backgroundNode); null with no room. After the camera has moved this frame.
+    drawRoom() {
+      if (!roomShown) return null;
+      renderer.getDrawingBufferSize(roomSize);
+      if (roomTarget.width !== roomSize.x || roomTarget.height !== roomSize.y)
+        roomTarget.setSize(roomSize.x, roomSize.y);
+      const previous = { target: renderer.getRenderTarget(), mrt: renderer.getMRT() };
+      renderer.setRenderTarget(roomTarget);
+      renderer.setMRT(null);
+      try {
+        renderer.render(roomScene, camera);
+      } finally {
+        renderer.setRenderTarget(previous.target);
+        renderer.setMRT(previous.mrt);
+      }
+      return roomPicture;
+    },
     /*
-     * Draws the place for this frame; returns whether there is one.
+     * Draws the place for this frame; returns whether there is an outdoor one (an indoor room shows no sky).
      *
      * setting      the place's catalog entry (shared/catalog/settings.js), or null
      * build        how its land lies (plan.build: water, hills, mountains), or null for its defaults
@@ -340,6 +391,11 @@ export function createPlace(scene, { camera, sun: light, environment, renderer, 
     ) {
       const outdoors = Boolean(setting?.biome);
       root.visible = outdoors;
+      const room = setting?.splat ? roomFor(setting) : null;
+      // The stage end stays behind the cast: the room turns with the shot's side (not its orbit).
+      if (room) room.rotation.y = side;
+      for (const { splat } of rooms.values()) if (splat) splat.visible = splat === room;
+      roomShown = room;
       land?.update(dt, {
         visible: outdoors,
         snow: state.snow,

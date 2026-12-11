@@ -944,6 +944,11 @@
   "credit": "Quaternius, CC0 1.0, via Poly Pizza",
   "page": "https://poly.pizza/m/HifQHnKf4h"
  },
+ "models/scenery/classroom.spz": {
+  "label": "classroom",
+  "credit": "Lecture hall captured by the jev-and-3d team (Nerfstudio splatfacto)",
+  "page": "captured by the jev-and-3d team"
+ },
  "models/scenery/leaf.glb": {
   "label": "falling leaf",
   "credit": "jeremy, CC-BY 3.0, via Poly Pizza",

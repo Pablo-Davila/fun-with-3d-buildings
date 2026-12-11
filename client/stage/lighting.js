@@ -253,6 +253,10 @@ export function createLighting(renderer, scene) {
         if (!source) return;
         light.position.copy(source.position);
         light.color.copy(source.color);
+        // Its shadow is as dark as its share of the light: a faint glow by day casts only a faint one (the
+        // shadow catcher would otherwise show it as dark as the sun's).
+        if (i === 0)
+          light.shadow.intensity = light.intensity / (light.intensity + key.intensity + moonlight.moon.light.intensity);
         if (i === 0 && Math.abs(light.shadow.camera.near - Math.max(0.05, source.radius)) > 1e-3) {
           light.shadow.camera.near = Math.max(0.05, source.radius);
           light.shadow.camera.updateProjectionMatrix();

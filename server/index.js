@@ -31,6 +31,7 @@ const TYPES = {
   png: 'image/png',
   bin: 'application/octet-stream',
   glb: 'model/gltf-binary',
+  spz: 'application/octet-stream',
 };
 
 // The file a URL path names, or null for one outside the served folders.

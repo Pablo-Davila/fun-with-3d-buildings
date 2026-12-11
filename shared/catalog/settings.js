@@ -1,5 +1,11 @@
 // The places Jev chooses between (`scene.place.setting`). Each is a threejs-biomes biome; `city` adds
 // three.js's CityGenerator, `land: false` is open water, and `none` is blank paper.
+//
+// Indoor places are real rooms captured as Gaussian splats (`splat`): `npm run assets` reads the
+// capture's PLY from assets/downloads/ and writes assets/models/<file> (scripts/splat-to-spz.js),
+// turned so the cast stands at the origin on the room's floor, its audience side toward +z.
+// `place` describes the capture itself: where its across (x) and up (y) axes point, the capture
+// point on the floor the cast stands on, metres per capture unit, and what is kept.
 export default {
   outdoors: [
     {
@@ -74,6 +80,28 @@ export default {
       city: true,
       label: 'city street',
       describe: 'a street among tall city buildings',
+    },
+  ],
+  indoors: [
+    {
+      id: 'classroom',
+      label: 'classroom',
+      describe: 'a school lecture hall: rows of seats facing a wooden stage with a lectern and a projector screen',
+      splat: {
+        downloaded: 'classroom.ply',
+        file: 'scenery/classroom.spz',
+        page: 'captured by the jev-and-3d team',
+        credit: 'Lecture hall captured by the jev-and-3d team (Nerfstudio splatfacto)',
+        place: {
+          x: [0.9978, -0.0264, -0.0613],
+          y: [0.041, -0.4827, 0.8748],
+          origin: [0.0162, 0.6101, 0.2302],
+          scale: 12,
+          crop: { min: [-14, -3, -6], max: [14, 6.5, 20] },
+          opacity: 0.3,
+          largest: 2.5,
+        },
+      },
     },
   ],
   none: [{ id: 'none', label: 'no place', describe: 'nothing in the story says or suggests where this is' }],

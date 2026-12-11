@@ -6,7 +6,7 @@ A model belongs in the catalog only if it helps stories play out: it moves, or m
 
 **Look**
 
-- Stylized, with a clear silhouette and a medium level of detail. Not blocky low-poly, not a photo-scan.
+- Stylized, with a clear silhouette and a medium level of detail. Not blocky low-poly, not a photo-scan (except rooms we captured ourselves as Gaussian splats: see SCENERY.md).
 - Suitable for children.
 
 **Motion**
