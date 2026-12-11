@@ -5,10 +5,10 @@ Avery Lee, Ethan Waikin Diec, Pablo Davila Herrero, Rishbha Jain, Yu-Ching Lai
 A storybook that draws itself as you write it. Type a page of a children's story and it becomes a live 3D scene, in which animated characters act the page out.
 
 ```
-page ──► LLM splits it ──► steps ──► for each step: Jev answers ──► plan ──► three.js plays it
-         (one action each)           typed questions (who, where,
-                                     doing what, light, weather);
-                                     the LLM counts how many
+page ──► Jev: one step a ──► steps ──► for each step: Jev answers ──► plan ──► three.js plays it
+         sentence? if not,            typed questions (who, where,
+         the LLM splits it            doing what, light, weather);
+         (one action each)            the LLM counts how many
               ▲                             ▲
               └── earlier pages, numbered; this page's steps so far; the world now
 ```
@@ -19,7 +19,7 @@ Hosted version: https://fun-with-3d-buildings-navigation.vercel.app
 
 [Jev](https://typesafe.ai) is a model that answers typed questions (yes/no, pick one, or a score) with probabilities. It makes the choices about what a scene shows; the code turns its answers into 3D.
 
-1. **Split.** A small LLM splits the words just written into steps, one action each, adding only what someone must do first to be ready (stand up, walk over), after a line of reasoning that is kept in the trace. While a page is typed, Jev first checks that it doesn't stop mid-sentence.
+1. **Split.** Jev first checks whether the words just written play as they are, one step a sentence (most do), and while a page is typed, that it doesn't stop mid-sentence. Only when it needs splitting does a small LLM split it into steps, one action each, adding only what someone must do first to be ready (stand up, walk over), after a line of reasoning shown in the readings panel.
 2. **Ask.** For each step, Jev reads the step, the earlier pages (numbered) and the steps of this page already played. It is asked in one to four rounds, each building on the last. Meanwhile the LLM counts how many there are of each, since Jev can only pick from a list.
 3. **Plan.** The answers become a plan, which changes only what the step changes.
 4. **Play.** The characters act it out, and the next step starts when they finish.
@@ -48,12 +48,12 @@ You need Node 22.12 or later.
 
 2. Add your keys to `.env`:
 
-   | Key                                          | For                                                    | Without it                                                      |
-   | -------------------------------------------- | ------------------------------------------------------ | --------------------------------------------------------------- |
-   | `TYPESAFE_API_KEY`                           | Jev (paid, about $0.001 a step)                        | Nothing is drawn                                                |
-   | `EXPANSION_API_KEY`                          | The LLM that splits pages into steps and counts (free) | Each page plays as written, in one step, with one of each thing |
-   | `OPENAI_KEY`                                 | Transcribing voice input                               | The browser's own speech recognition, if any                    |
-   | `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` | A trace of every page drawn, for debugging             | No tracing                                                      |
+   | Key                                          | For                                                    | Without it                                                              |
+   | -------------------------------------------- | ------------------------------------------------------ | ----------------------------------------------------------------------- |
+   | `TYPESAFE_API_KEY`                           | Jev (paid, about $0.001 a step)                        | Nothing is drawn                                                        |
+   | `EXPANSION_API_KEY`                          | The LLM that splits pages into steps and counts (free) | Each page plays as written, one step a sentence, with one of each thing |
+   | `OPENAI_KEY`                                 | Transcribing voice input                               | The browser's own speech recognition, if any                            |
+   | `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` | A trace of every page drawn, for debugging             | No tracing                                                              |
 
    `.env.example` says where to get them. Only the server reads them. Never commit `.env`.
 
@@ -84,12 +84,12 @@ You need Node 22.12 or later.
 - **Stories** (top left) opens, deletes, exports and imports them.
 - They are saved only in this browser. Exported files hold the text, not the scenes, so an imported story is drawn again.
 
-**Look inside** (top right): the readings panel (Jev's answers, tokens, timings), the model gallery, and (bottom left, shown until you hide it) the frame rate.
+**Look inside** (top right): the readings panel (the page's steps and who split them, what happens now, who is there, the setting, and how long each part took and what it cost), the model gallery, and (bottom left, shown until you hide it) the frame rate.
 
 ## Limits
 
 - Only the catalog's models can appear. A note says when a page names something it lacks.
-- There are no indoor places: a scene in a room stands on blank paper.
+- The only room is our lecture hall (the classroom); a scene in any other room stands on blank paper.
 - One object interaction (chop, give, sit, use…) plays at a time, and a page has at most 12 steps. A page shown again plays its saved steps; to change one, write it again. In a group, one takes part and the rest stay as they are.
 - A scene shows at most 40 of one thing.
 - Jev sees the most recent 6,000 characters of earlier pages.
@@ -115,20 +115,36 @@ The snapshot tests compare fitted poses, subjects and the stage with saved value
 ## Architecture
 
 ```
-browser (client/)                   server (server/; api/ on Vercel)              outside
-─────────────────                   ────────────────────────────────              ───────
-app/app.js   ─ /api/expand ───────► expand-page.js: page → steps ───────────────► LLM
-             ─ /api/scene ────────► scene-decision.js: 1–4 rounds of questions ─► Jev
-                                    count-cast.js: how many of each ────────────► LLM
-app/voice.js ─ /api/transcribe ───► transcribe.js ──────────────────────────────► OpenAI
-app/trace.js ─ /api/trace ────────► tracing.js ─────────────────────────────────► Langfuse
-
-shared/interpret.js            answers → plan
-shared/continue-scene.js       what each step changes
-stage/, world/, interaction/   draw the plan and play it
+browser (client/)                   server (server/; api/ on Vercel)               outside
+─────────────────                   ────────────────────────────────               ───────
+app/app.js   ─ /api/expand ───────► expand-page.js: page → steps
+                                      draft check, split check (in parallel) ────► Jev
+                                      split, only if needed ─────────────────────► LLM
+             ─ /api/scene ────────► scene-decision.js: 1–4 rounds of questions ──► Jev
+                                    count-cast.js: how many of each ─────────────► LLM
+app/voice.js ─ /api/transcribe ───► transcribe.js ───────────────────────────────► OpenAI
+app/trace.js ─ /api/trace ────────► tracing.js ──────────────────────────────────► Langfuse
 ```
 
-- `shared/` runs in both: the questions, what the answers mean, and the catalog.
+**One page, as it is drawn** (`client/app/app.js`):
+
+1. **Where to start** (`shared/sequence-state.js`, page progress). New words continue the scene; changed words are a correction, which puts back the scene from before the page and plays it again. Until a step plays, every run starts there.
+2. **Split** (`server/expand-page.js`). Jev checks the new words: is a draft cut off mid-sentence, and does each sentence already make one step? Only if not does the LLM rewrite them into steps. Each sentence or line becomes a step (`shared/sentences.js`, at most 12).
+3. **Decide each step** (`server/scene-decision.js`). Jev answers typed questions about the step, with earlier pages and steps as context; the LLM counts how many of each.
+4. **Plan** (`shared/`). `interpret.js` turns answers into a plan; `continue-scene.js` changes only what the step changes and breaks loops (A beside B while B goes to A); `work-plan.js` picks the object interaction, if any.
+5. **Play** (`client/stage/`, `client/interaction/`). The stage loads models, places the cast, fits hands to what they touch and frames the shot. The next step starts once this one has played.
+6. **Keep.** Each step updates who holds, sits on or rides what. The page saves its plan and steps; older saved plans load through `upgradePlan()`.
+
+**The picture:**
+
+- **Place** (`client/world/`): a threejs-biomes land with its own plants, sea and rivers; the classroom is a Gaussian-splat capture; `none` is blank paper. A new place is shown only once built.
+- **Camera** (`client/stage/framing.js`): frames the main subject with whoever it deals with, never so far that the main subject alone gets small. It glides within a scene and cuts to a new one.
+- **Look**: WebGPU (WebGL 2 fallback), drawn as pencil on paper.
+
+**Rules:**
+
+- Every choice of what appears and how it looks is a Jev answer; code only draws answers.
+- `shared/` runs in the browser and on the server: questions, answer meanings, catalog.
 - Keys stay on the server. Saved stories stay in the browser.
 
 ## Layout
@@ -160,3 +176,4 @@ archive/        earlier projects, unused
 - [ASSETS.md](docs/ASSETS.md): every asset (generated)
 - [labs/README.md](labs/README.md): the interaction experiments and the evaluations
 - [TODO.md](docs/TODO.md): known bugs and planned work
+- [DEMO.md](docs/DEMO.md): stories to show the app with, and how to type them

@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { playSentences, sentences, waitForStep, castReady } from '../client/app/sentence-loop.js';
+import { playSentences, waitForStep, castReady } from '../client/app/sentence-loop.js';
+import { sentences } from '../shared/sentences.js';
 import { continueScene, continuingWork, currentStepAnswers } from '../shared/continue-scene.js';
 import { placeParticipant, placeObject } from '../client/interaction/mounted-work.js';
 import { compileWorkPlan } from '../shared/work-plan.js';
@@ -164,7 +165,7 @@ test('an unrelated inferred fallen tree cannot override an explicitly selected p
 test('a new location drops old furniture while preserving an arriving character’s held apple', () => {
   const anna = { id: 'casual_woman' },
     apple = { id: 'apple', on: 'coffee_table' };
-  const old = { setting: 'city', subjects: [anna, apple, { id: 'coffee_table' }, { id: 'wooden_chair' }] };
+  const old = { setting: 'grassland', subjects: [anna, apple, { id: 'coffee_table' }, { id: 'wooden_chair' }] };
   const next = {
     setting: 'alpineMeadow',
     subjects: [anna, { id: 'noblewoman' }, { id: 'campfire' }, { id: 'wooden_chair' }],

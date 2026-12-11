@@ -130,7 +130,9 @@ export function createPageProgress() {
   return {
     // `added`: the text has words its steps were not yet made from. `since`: steps played after `source`, by a run cut
     // short. A correction (words whose steps have played, changed rather than added to) starts the page afresh;
-    // words only tried, which played nothing (a draft that broke off), are not held against the next text.
+    // words only tried, which played nothing (a draft that broke off), are not held against the next text. What a
+    // correction undoes stays on stage until a step of the page plays, so until then every run starts from the
+    // page's start (`restore`), even when the run that found the correction was cut short.
     begin(index, text, checkpoint) {
       let page = pages.get(index);
       const revised = Boolean(
@@ -146,12 +148,13 @@ export function createPageProgress() {
           settled: 0,
           checkpoint: baseline,
           sceneBreak: checkpoint?.sceneBreak,
+          undoing: revised,
         };
         pages.set(index, page);
       }
       page.request = text;
       return {
-        restore: revised ? baseline : null,
+        restore: page.undoing ? baseline : null,
         added: words(text).length > words(page.source).length,
         source: page.source,
         since: page.completed.slice(page.settled),
@@ -162,6 +165,7 @@ export function createPageProgress() {
       const page = pages.get(index);
       page.completed.push(sentence);
       page.played = page.request;
+      page.undoing = false;
     },
     finish(index, text) {
       const page = pages.get(index);

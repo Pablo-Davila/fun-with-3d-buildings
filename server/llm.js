@@ -13,7 +13,8 @@ const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 export const llmKey = () => process.env.EXPANSION_API_KEY;
 
 /*
- * One request, asked again while the endpoint is busy, as long as `timeout` allows. Traced under `name`. Resolves to { text, model, ms }; throws an Error starting with `who` when it
+ * One request, asked again while the endpoint is busy, as long as `timeout` allows. Traced under `name`. Resolves to
+ * { text, model, ms, tokens (input) }; throws an Error starting with `who` when it
  * fails or the reply is cut short.
  */
 export function askLlm(name, messages, { who, key, request = fetch, maxTokens, timeout, waits = WAITS }) {
@@ -46,14 +47,15 @@ export function askLlm(name, messages, { who, key, request = fetch, maxTokens, t
     }
     if (response.status === BUSY) throw Error(`${who} is busy (too many requests). Try again in a minute.`);
     if (!response.ok) throw Error(`${who} returned HTTP ${response.status}.`);
-    const result = await response.json();
+    const result = await response.json(),
+      tokens = result.usage?.prompt_tokens ?? 0;
     const choice = result.choices?.[0],
       text = choice?.message?.content?.trim();
     generation.update({
       output: text,
-      usageDetails: { input: result.usage?.prompt_tokens ?? 0, output: result.usage?.completion_tokens ?? 0 },
+      usageDetails: { input: tokens, output: result.usage?.completion_tokens ?? 0 },
     });
     if (choice?.finish_reason !== 'stop' || !text) throw Error(`${who} returned incomplete or oversized text.`);
-    return { text, model, ms: Math.round(performance.now() - started) };
+    return { text, model, tokens, ms: Math.round(performance.now() - started) };
   });
 }

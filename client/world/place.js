@@ -412,7 +412,6 @@ export function createPlace(scene, { camera, sun: light, environment, renderer, 
       land.shape(
         {
           biome: setting.biome,
-          city: Boolean(setting.city),
           open: setting.land === false,
           water: likeliest(build?.water ?? { none: 1 }),
           hills: Math.round((build?.hills ?? 0) * 4) / 4,
@@ -421,8 +420,8 @@ export function createPlace(scene, { camera, sun: light, environment, renderer, 
         side,
         seaWind,
       );
-      // Plants grow on open land only: a city has its own street trees, and open water has no land in sight.
-      const planted = !setting.city && setting.land !== false;
+      // Plants grow on land only: open water has no land in sight.
+      const planted = setting.land !== false;
       scatter.object.visible = planted;
       if (planted) {
         if (land.biome && land.biome !== grownFor) grow(land.biome);

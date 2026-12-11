@@ -1,179 +1,273 @@
-import { subjects, byId, CATEGORIES } from '../../shared/catalog/index.js';
-import {
-  sceneQuestions,
-  samePlaceQuestion,
-  categoryQuestions,
-  castQuestions,
-  CATEGORY_IDS,
-  detailQuestions,
-  placeQuestions,
-  placementQuestions,
-  mainQuestion,
-} from '../../shared/questions.js';
+import { byId, settings } from '../../shared/catalog/index.js';
+import { sceneQuestions, placeQuestions } from '../../shared/questions.js';
+import { sentences } from '../../shared/sentences.js';
 import { el } from './dom.js';
 
-// Every question the server can ask, including the optional work questions, so any answer can be labelled.
-const QUESTIONS = {
-  ...sceneQuestions(),
-  ...samePlaceQuestion(),
-  ...categoryQuestions(),
-  ...castQuestions(CATEGORY_IDS),
-  ...placeQuestions(),
-  ...Object.assign({}, ...subjects.map(s => detailQuestions(s, { work: true }))),
-};
+/*
+ * The readings panel (the bug button), for readers: what is happening on the page, in words. The steps the page was
+ * split into, what the step on stage does, who is in the picture and what each is doing, the setting as it is
+ * drawn, and how long it all took.
+ */
+
+const QUESTIONS = { ...sceneQuestions(), ...placeQuestions(settings[0].id) };
 const PRICE_PER_TOKEN = 0.042 / 1e6; // TypeSafe jev-1.14 input price, USD
-const MAX_OPTIONS = 5;
+const MARKS = { completed: '✓', playing: '▸', failed: '✗', blocked: '✗' };
+const UNLISTED = 0.75; // as sure as this that the page names something no model can show
+const FACING = { toward: 'faces', with: 'faces the same way as', away: 'turns away from' };
 
-// Reuses the child with data-key=key so bar widths animate between updates.
-function keyed(parent, key, create) {
-  let node = parent.querySelector(`:scope > [data-key="${CSS.escape(key)}"]`);
-  if (!node) {
-    node = create();
-    node.dataset.key = key;
+const seconds = ms => (ms == null ? '—' : `${(ms / 1000).toFixed(ms < 10000 ? 1 : 0)} s`);
+const words = id =>
+  id
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .replace(/_/g, ' ')
+    .toLowerCase();
+const capital = text => text.charAt(0).toUpperCase() + text.slice(1);
+// The words before a criterion's colon: "Light: a daytime sky" → "Light".
+const short = text => (text ?? '').split(':')[0];
+// A 0–1 level of a score question, named by its criterion ("A few clouds"); `some`: '' for its lowest ("None").
+const levelName = (key, level, some = false) =>
+  (some && Math.round(level * 4) < 1 ? '' : QUESTIONS[key]?.criteria[Math.round(level * 4)]) ?? '';
+// The likeliest of a 0–1 weighting ({ light: .8, dark: .2 }).
+const likeliest = weights => Object.entries(weights ?? {}).reduce((a, b) => (b[1] > a[1] ? b : a), ['', 0])[0];
+
+// How the story calls one on stage: "Anna", "the girl", or the model's own name.
+function nameOf(plan, id) {
+  const role = plan.roles?.[id];
+  if (role) return /^\p{Lu}/u.test(role) ? role : 'the ' + role;
+  return 'the ' + (byId.get(id)?.label ?? words(id));
+}
+// "pick_up" → "picks up".
+function verb(action) {
+  const [first, ...rest] = action.split('_');
+  const third = /(s|sh|ch|x|z)$/.test(first)
+    ? first + 'es'
+    : /[^aeiou]y$/.test(first)
+      ? first.slice(0, -1) + 'ies'
+      : first + 's';
+  return [third, ...rest].join(' ');
+}
+
+// The step's action as a sentence: "The girl picks up the pear", "The farmer chops the oak with the axe".
+function actionText(work, plan) {
+  const i = work?.intent;
+  if (!i?.action || !i.actorId) return null;
+  const actors = (i.actors ?? [i.actorId]).map(id => nameOf(plan, id)).join(' and ');
+  const target =
+    i.targetId && !['stand', 'stop'].includes(i.action)
+      ? ` ${i.profile === 'support' ? 'on ' : ''}${nameOf(plan, i.targetId)}`
+      : '';
+  const tool = i.tool ? ` with ${nameOf(plan, i.tool)}` : '';
+  const to = i.destination ? ` to ${nameOf(plan, i.destination)}` : '';
+  return capital(`${actors} ${verb(i.action)}${target}${tool}${to}`);
+}
+
+// What one on stage is doing, in a few words: "running · follows the man · holds the axe".
+function doing(plan, s, holding) {
+  const def = byId.get(s.id),
+    clip = likeliest(s.clips);
+  const parts = [];
+  // One on another is said to be on it, rather than how its clip describes them (a seat's "sitting on a chair").
+  if (clip && !s.on && def.clips?.[clip]?.describe) parts.push(def.clips[clip].describe);
+  if (s.interaction)
+    parts.push(`${s.interaction.kind === 'follow' ? 'follows' : 'goes to'} ${nameOf(plan, s.interaction.target)}`);
+  if (s.on) parts.push(`on ${nameOf(plan, s.on)}`);
+  else if (s.by?.target) parts.push(`${s.by.along ? 'with' : 'beside'} ${nameOf(plan, s.by.target)}`);
+  const { facing } = s;
+  if (facing?.target && facing.target !== s.interaction?.target && (facing.weight ?? 1) >= 0.5)
+    parts.push(`${FACING[facing.how] ?? 'faces'} ${nameOf(plan, facing.target)}`);
+  const held = Object.entries(holding ?? {})
+    .filter(([, holder]) => holder === s.id)
+    .map(([item]) => nameOf(plan, item));
+  if (held.length) parts.push('holds ' + held.join(' and '));
+  return parts.join(' · ');
+}
+
+// The setting as drawn: [label, value] rows, leaving out what isn't there.
+function settingRows(plan) {
+  const place = settings.find(s => s.id === plan.setting);
+  if (!place || place.id === 'none') return [['Place', 'blank paper']];
+  const rows = [['Place', place.label]];
+  const { build } = plan;
+  if (build) {
+    const water = likeliest(build.water);
+    if (water && water !== 'none') rows.push(['Water', short(QUESTIONS['scene.place.water'].criteria[water])]);
+    const land = [levelName('scene.place.hills', build.hills), build.mountains >= 0.5 && 'mountains']
+      .filter(Boolean)
+      .join(', ');
+    if (land) rows.push(['Land', land]);
   }
-  parent.append(node);
-  return node;
-}
-function prune(parent, keys) {
-  for (const child of [...parent.children]) if (child.dataset.key && !keys.has(child.dataset.key)) child.remove();
-}
-
-function bar(parent, key, label, value, lead) {
-  const row = keyed(parent, key, () => {
-    const r = el('div', 'row');
-    r.append(el('span', 'label'), Object.assign(el('span', 'bar'), { innerHTML: '<i></i>' }), el('span', 'num'));
-    return r;
-  });
-  row.children[0].textContent = label;
-  row.children[1].firstChild.style.width = Math.round(value * 1000) / 10 + '%';
-  row.children[2].textContent = value.toFixed(3);
-  row.classList.toggle('lead', Boolean(lead));
-}
-
-// A collapsible block: a <summary> heading over a body. Keyed reuse keeps its open state across updates.
-function collapsible(className, bodyClass, open = true) {
-  const block = el('details', className);
-  block.open = open;
-  block.append(el('summary'), el('div', bodyClass));
-  return block;
+  const sky = short(QUESTIONS['scene.lighting.sky'].criteria[likeliest(plan.lighting.sky)]);
+  const lights = [plan.sky.stars > 0 && 'stars', plan.sky.shootingStars > 0 && 'shooting stars'];
+  rows.push(['Sky', [sky, ...lights].filter(Boolean).join(', ')]);
+  rows.push(['Light', short(QUESTIONS['scene.lighting.direction'].criteria[likeliest(plan.lighting.direction)])]);
+  rows.push(['Clouds', levelName('scene.sky.clouds', plan.sky.clouds)]);
+  const falling = Object.entries(plan.precipitation ?? {})
+    .filter(([, v]) => v > 0)
+    .map(([k]) => words(k));
+  rows.push(['Weather', falling.length ? falling.join(', ') : 'dry']);
+  rows.push(['Wind', levelName('scene.wind.strength', plan.wind)]);
+  const fog = [levelName('scene.fog.density', plan.fog.density, true), plan.fog.ground > 0 && 'low mist'];
+  if (fog.some(Boolean)) rows.push(['Fog', fog.filter(Boolean).join(', ')]);
+  const air = Object.entries(plan.particles ?? {})
+    .filter(([, v]) => v > 0)
+    .map(([k]) => words(k));
+  if (air.length) rows.push(['In the air', air.join(', ')]);
+  const ground = [
+    levelName('scene.ground.snow', plan.ground?.snow ?? 0, true).toLowerCase(),
+    levelName('scene.ground.puddles', plan.ground?.puddles ?? 0, true).toLowerCase(),
+  ].filter(Boolean);
+  if (ground.length) rows.push(['Ground', ground.join(', ')]);
+  return rows;
 }
 
-// One block per answer, titled with its result ("time → night"), its probability bars collapsed.
-function answerBlock(parent, key, answer) {
-  // The main-subject and placement choices' options are the page's cast.
-  const cast = Object.keys(answer.probabilities ?? {}).filter(id => byId.has(id)),
-    owner = byId.get(key.split('.')[0]);
-  const anyone = /\.(by_side|facing_how)$/.test(key) ? subjects.slice(0, 2).map(s => s.id) : cast;
-  const question = (owner && placementQuestions(owner, anyone)[key]) ?? QUESTIONS[key] ?? mainQuestion(cast)[key];
-  const name = key.split('.').at(-1);
-  const block = keyed(parent, key, () => collapsible('answer', 'bars', false));
-  const [title, bars] = block.children;
-  const shown = new Set();
-  if (!question) {
-    title.textContent = `${name} → ${answer.number ?? answer.choice ?? (answer.noul >= 0.5 ? 'yes' : 'no')}`;
-    block.title = '';
-    prune(bars, shown);
-    return;
-  }
-  if (answer.type === 'noul') {
-    title.textContent = `${name} → ${answer.noul >= 0.5 ? 'yes' : 'no'} ${answer.noul.toFixed(2)}`;
-    bar(bars, 'p', 'yes', answer.noul, answer.noul >= 0.5);
-    shown.add('p');
-  } else {
-    const options =
-      answer.type === 'score' ? question.criteria.map((_, i) => String(i)) : Object.keys(question.criteria);
-    const probabilities = answer.probabilities ?? { [answer.choice ?? Math.round(answer.score)]: 1 };
-    const lead = answer.type === 'score' ? String(Math.round(answer.score)) : answer.choice;
-    const list =
-      options.length > MAX_OPTIONS
-        ? [...options].sort((a, b) => (probabilities[b] ?? 0) - (probabilities[a] ?? 0)).slice(0, MAX_OPTIONS)
-        : options;
-    title.textContent =
-      answer.type === 'score'
-        ? `${name} ${answer.score.toFixed(2)} → ${question.criteria[Math.round(answer.score)]}`
-        : `${name} → ${answer.choice}`;
-    for (const option of list) {
-      const label = answer.type === 'score' ? option + ' · ' + question.criteria[option] : option;
-      bar(bars, option, label, probabilities[option] ?? 0, option === lead);
-      shown.add(option);
-    }
-  }
-  prune(bars, shown);
-  block.title = typeof question.instructions === 'string' ? question.instructions : '';
+// Label → value rows; `about` is shown on hover.
+function facts(parent, rows) {
+  parent.replaceChildren(
+    ...rows.filter(Boolean).map(([label, value, about]) => {
+      const row = el('div', 'fact');
+      row.append(el('span', 'label', label), el('span', 'value', value));
+      if (about) row.title = about;
+      return row;
+    }),
+  );
 }
 
 export function createPanel(root) {
-  const sections = {
-    scene: root.querySelector('#scene-answers'),
-    cast: root.querySelector('#cast'),
-    subjects: root.querySelector('#subject-answers'),
-  };
-  const meta = id => root.querySelector('#' + id);
-  const counters = { requests: 0, failures: 0, tokens: 0 };
+  const part = id => root.querySelector('#' + id);
+  const session = { tokens: 0, counted: new WeakSet() }; // each step counted once, by its answers
+
+  // The page's steps, each marked as it plays, who split them (the LLM, with its line of reasoning, or none needed).
+  function renderPage({ expansion, sequence = [] }) {
+    const steps = sentences(expansion?.output ?? '');
+    const list = el('ol', 'steps');
+    steps.forEach((text, i) => {
+      const status = sequence[i]?.status ?? 'waiting',
+        item = el('li', status);
+      item.append(el('span', 'mark', MARKS[status] ?? '·'), el('span', 'text', text));
+      if (sequence[i]?.error) item.append(el('span', 'error', sequence[i].error));
+      list.append(item);
+    });
+    const how = !expansion?.output
+        ? ''
+        : expansion.ms != null
+          ? `Split into steps by the LLM${expansion.reason ? ': ' + expansion.reason : '.'}`
+          : 'One step per sentence: Jev found no split needed, so the LLM was skipped.',
+      why = how && el('p', 'why', how);
+    part('page-steps').replaceChildren(...[why, list].filter(Boolean));
+    const at = sequence.length;
+    part('step-title').textContent = at && steps.length > 1 ? `now · step ${at} of ${steps.length}` : 'now';
+  }
+
+  // Who acts, what they do, and what the step changes.
+  function renderNow({ answers, work }, plan) {
+    const chosen = answers['sequence.actor']?.choice,
+      actor = plan.subjects.some(s => s.id === chosen) ? chosen : null;
+    // Who else the step changes, besides whoever acts.
+    const changed = plan.subjects
+      .filter(s => s.id !== actor && (answers['sequence.change.' + s.id]?.noul ?? 0) >= 0.5)
+      .map(s => nameOf(plan, s.id));
+    const moved = (answers['sequence.location']?.noul ?? 0) >= 0.5,
+      action = actionText(work, plan);
+    const rows = [
+      action ? ['Action', action] : actor && ['Who acts', capital(nameOf(plan, actor))],
+      work?.status === 'blocked' && ['Can’t play', work.reason],
+      changed.length && [action || actor ? 'Also changes' : 'Changes', changed.join(', ')],
+      moved && ['New place', settings.find(s => s.id === plan.setting)?.label ?? 'blank paper'],
+    ].filter(Boolean);
+    facts(part('step-answers'), rows);
+    part('step-answers').closest('details').hidden = !rows.length;
+  }
+
+  // Each one in the picture: their name, how sure Jev is they are there, and what they are doing.
+  function renderCast({ answers }, plan, holding) {
+    const cast = part('cast');
+    cast.replaceChildren(
+      ...plan.subjects.map(s => {
+        const sure = answers[s.id + '.present']?.noul,
+          who = el('div', 'who'),
+          head = el('div', 'name');
+        const role = plan.roles?.[s.id],
+          label = byId.get(s.id)?.label ?? words(s.id),
+          named = role && role !== label;
+        head.append(el('span', 'called', capital(named ? role : label) + (s.count > 1 ? ` ×${s.count}` : '')));
+        if (named) head.append(el('span', 'model', label));
+        if (sure != null) {
+          const meter = Object.assign(el('span', 'bar'), { innerHTML: '<i></i>', title: `${Math.round(sure * 100)}%` });
+          meter.firstChild.style.width = Math.round(sure * 100) + '%';
+          head.append(meter);
+        }
+        who.append(head);
+        const now = doing(plan, s, holding);
+        if (now) who.append(el('div', 'doing', now));
+        return who;
+      }),
+    );
+    if (!plan.subjects.length) cast.append(el('p', 'note', 'No one yet'));
+    if ((answers['cast.unlisted']?.noul ?? 0) >= UNLISTED)
+      cast.append(el('p', 'note', 'The page names something there is no model for.'));
+  }
+
+  // How long each part took, and what Jev cost.
+  function renderTime(body, deciding) {
+    const { expansion, calls = [], count } = body;
+    if (!session.counted.has(body.answers)) {
+      session.counted.add(body.answers);
+      session.tokens += body.inputTokens ?? 0;
+    }
+    const questions = calls.reduce((sum, c) => sum + c.questions, 0),
+      jevMs = calls.reduce((sum, c) => sum + c.ms, 0),
+      cost = tokens => `$${(tokens * PRICE_PER_TOKEN).toFixed(4)}`;
+    facts(part('timing'), [
+      expansion?.checkMs != null && [
+        'Draft check · Jev',
+        seconds(expansion.checkMs),
+        'Jev checks the page doesn’t stop mid-sentence',
+      ],
+      expansion?.splitMs != null && [
+        'Step check · Jev',
+        seconds(expansion.splitMs),
+        expansion.ms == null
+          ? 'Jev finds each sentence is one step as written'
+          : 'Jev finds the page needs splitting into steps',
+      ],
+      expansion?.ms != null && [
+        'Splitting · LLM',
+        seconds(expansion.ms),
+        'A language model splits the page into steps',
+      ],
+      calls.length && [
+        'Scene · Jev',
+        `${seconds(jevMs)} · ${questions} questions`,
+        `${calls.length} rounds, each building on the last`,
+      ],
+      count && ['Counting · LLM', seconds(count.ms), 'A language model counts how many of each, while Jev answers'],
+      body.roundTripMs != null && ['This step', seconds(body.roundTripMs)],
+      ['This page', seconds(deciding), 'Deciding only: not loading or playing'],
+      [
+        'Cost',
+        `${cost(body.inputTokens ?? 0)} this step · ${cost(session.tokens)} so far`,
+        `${(body.inputTokens ?? 0).toLocaleString('en')} Jev tokens this step`,
+      ],
+    ]);
+  }
 
   return {
-    render(body, plan, latency) {
-      const answers = body.answers;
-      // Scenery grouped by section: scene.lighting.sky → "lighting" › "sky".
-      const sceneKeys = Object.keys(answers).filter(k => k.startsWith('scene.'));
-      const sceneSections = new Set(sceneKeys.map(k => k.split('.')[1]));
-      for (const section of sceneSections) {
-        const group = keyed(sections.scene, section, () => collapsible('group', 'answers'));
-        group.firstChild.textContent = section;
-        const keys = new Set(sceneKeys.filter(k => k.split('.')[1] === section));
-        for (const key of keys) answerBlock(group.lastChild, key, answers[key]);
-        prune(group.lastChild, keys);
-      }
-      prune(sections.scene, sceneSections);
-
-      // Presence of every subject that got any support, strongest first; on-stage ones lead.
-      const active = new Set(plan.subjects.map(s => s.id));
-      const present = subjects
-        .map(s => [s.id, answers[s.id + '.present']?.noul ?? 0])
-        .filter(([id, p]) => p >= 0.1 || active.has(id))
-        .sort((a, b) => b[1] - a[1])
-        .slice(0, 8);
-      const groups = Object.keys(answers)
-        .filter(k => k.startsWith('cast.') && k.endsWith('.any'))
-        .map(k => [k, answers[k].noul])
-        .filter(([, p]) => p >= 0.1);
-      for (const [key, p] of groups) bar(sections.cast, key, 'any ' + CATEGORIES[key.slice(5, -4)], p, p >= 0.5);
-      for (const [id, p] of present) bar(sections.cast, id, byId.get(id).label, p, active.has(id));
-      const unlisted = answers['cast.unlisted']?.noul ?? 0;
-      bar(sections.cast, 'cast.unlisted', 'not in catalog', unlisted, unlisted >= 0.5);
-      prune(sections.cast, new Set([...groups.map(([k]) => k), ...present.map(([id]) => id), 'cast.unlisted']));
-
-      for (const s of plan.subjects) {
-        const group = keyed(sections.subjects, s.id, () => collapsible('group', 'answers'));
-        group.firstChild.textContent = byId.get(s.id).label;
-        const keys = new Set(Object.keys(answers).filter(k => k.startsWith(s.id + '.') && !k.endsWith('.present')));
-        for (const key of keys) answerBlock(group.lastChild, key, answers[key]);
-        prune(group.lastChild, keys);
-      }
-      prune(sections.subjects, active);
-
-      counters.requests += body.calls.length;
-      counters.tokens += body.inputTokens;
-      meta('m-latency').textContent =
-        `${Math.round(latency)} ms (${body.calls.map(c => c.ms + ' ms').join(' + ')} Jev)`;
-      meta('m-calls').textContent = body.calls.map(c => c.questions + ' questions').join(' + ');
-      meta('m-tokens').textContent =
-        `${body.inputTokens} · session ${counters.tokens} ≈ $${(counters.tokens * PRICE_PER_TOKEN).toFixed(4)}`;
-      meta('m-requests').textContent = counters.requests;
-      meta('m-model').textContent = body.model ?? '—';
-      meta('raw-json').textContent = JSON.stringify(body, null, 1);
-    },
-    fail(message) {
-      meta('m-failures').textContent = ++counters.failures;
-      const raw = meta('raw-json');
-      try {
-        raw.textContent = JSON.stringify({ ...JSON.parse(raw.textContent), error: message }, null, 1);
-      } catch {
-        raw.textContent = message;
-      }
+    /*
+     * report   the step's /api/scene reply, with `expansion` (the page's split), `sequence` (the steps played so far),
+     *          `work` (its action) and `holding` (who holds what)
+     * plan     the plan after the step
+     * about    { deciding: the models' time for the page so far }
+     */
+    render(report, plan, { deciding }) {
+      renderPage(report);
+      renderNow(report, plan);
+      renderCast(report, plan, report.holding);
+      facts(part('scene-answers'), settingRows(plan));
+      renderTime(report, deciding);
     },
     clear() {
-      for (const section of Object.values(sections)) section.replaceChildren();
+      for (const id of ['page-steps', 'step-answers', 'cast', 'scene-answers', 'timing']) part(id).replaceChildren();
+      part('step-title').textContent = 'now';
     },
   };
 }

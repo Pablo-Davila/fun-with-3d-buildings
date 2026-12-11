@@ -3,8 +3,8 @@
 ```
  browser                                server                        outside
  ───────                                ──────                        ───────
- page text ───────── /api/expand ─────► expand-page.js ─────────────► expansion LLM
-                                        page → steps, one action each
+ page text ───────── /api/expand ─────► expand-page.js ─────────────► Jev: does it need splitting?
+                                        page → steps, one action each   expansion LLM, only if so
  for each step:
    step text ─────── /api/scene ──────► scene-decision.js ──────────► Jev
                                         1–4 rounds of typed questions
@@ -36,7 +36,8 @@ A page often tells several actions, and one scene can't show them all. So a smal
 > 3. The girl walks to the pear.
 > 4. The girl picks up the pear.
 
-- It is given the story so far as context, the world now, and only the new text:
+- Most pages need no splitting: each sentence is already one step. So Jev is asked first (`splitQuestion`, about 70 ms) whether the new text plays as written, a step a sentence, given the same story and world the LLM would get. Only when it is sure (`AS_WRITTEN`, 0.7) is the LLM skipped; when a sentence tells several actions, someone must first stand up, get off or put something down, the text goes on from the words before it, or shows nothing, the LLM splits it. Steps played since the start (a run cut short) and pages of more than 12 sentences always go to the LLM. Tested on 82 labelled pages, 3 times each: it skipped the LLM for 91% of those that need none, and never for one that needs it.
+- The LLM is given the story so far as context, the world now, and only the new text:
 
   ```
   Story so far (already acted out):
@@ -54,8 +55,8 @@ A page often tells several actions, and one scene can't show them all. So a smal
 
 - It answers first with one line of reasoning ("Why: The new text mentions …": who and what it mentions, the state they are in, and what must come first), then the steps. The reasoning is kept in the trace and never played.
 - It writes only what the new text says, and only those it mentions act. Before an event it adds only what its doer must do to be ready (be where the event needs them and able to do it: stand up, get off, go to it, put a tool down), often nothing. It adds no object, tool or place the text doesn't mention: what an action is done with is Jev's answer. A group stays together, with its number ("six goats").
-- When words are added to a page already drawn (its words so far are the start of the new text, compared word by word, whatever the punctuation), only the words after them are sent (`addedText`), so the scene continues. Changing words whose steps have played plays the page again from its start; words only tried while typing, which played nothing, don't count. Text with no new words (a full stop typed) asks nothing.
-- A page still being typed waits while its last sentence is unfinished ("the deer is next to the"): Jev answers whether it breaks off (`draftQuestion`, about 70 ms), since the LLM would finish the sentence itself. Words with no step to show ("The end.") change nothing, and are sent again with the words that follow. Enter draws the page as it stands.
+- When words are added to a page already drawn (its words so far are the start of the new text, compared word by word, whatever the punctuation), only the words after them are sent (`addedText`), so the scene continues. Changing words whose steps have played plays the page again from its start, and every run starts there until one of its steps plays, so a run cut short by the next keystroke doesn't leave the old scene to build on; words only tried while typing, which played nothing, don't count. Text with no new words (a full stop typed) asks nothing.
+- A page still being typed waits while its last sentence is unfinished ("the deer is next to the"): Jev answers whether it breaks off (`draftQuestion`, about 70 ms, asked alongside `splitQuestion`), since the LLM would finish the sentence itself. Words with no step to show ("The end.") change nothing, and are sent again with the words that follow. Enter draws the page as it stands.
 - One page is drawn at a time; others wait. Changing the text cancels the steps left to play.
 
 ## Asking Jev
@@ -198,7 +199,7 @@ Jev: work, work_target, …  ──►  compileWorkPlan  ──►  prepareWork 
 | `effects.js`                                | What each answer looks like: light presets, wind      |
 | `post.js`, `pencil.js`                      | Fog, glow, tone mapping, then the pencil drawing      |
 
-The place is in `client/world/`: `land.js` (terrain, water, city), `place.js` (plants), and clouds, rain and particles.
+The place is in `client/world/`: `land.js` (terrain, water), `place.js` (plants), and clouds, rain and particles.
 
 **Keeping the frame rate**
 
@@ -224,7 +225,7 @@ With Langfuse keys in `.env`, each page drawn is one trace, and each story a ses
 
 ```
 page 1                 its text → done, failed or cancelled
-├ expand into steps    for a draft, Jev's check that it doesn't break off; the LLM's prompt and reply
+├ expand into steps    Jev's split check; for a draft, its check that it doesn't break off; the LLM's prompt and reply
 ├ step 1               its sentence → the plan, the action, and how it played
 │ └ scene              every Jev round and the count: questions, answers, tokens, time
 └ step 2 …

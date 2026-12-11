@@ -1,15 +1,6 @@
 // Plays a page's steps one at a time, each only once the one before has finished on stage.
 import { byId } from '../../shared/catalog/index.js';
-
-// The most steps a page may be split into.
-const MAX_STEPS = 12;
-
-export function sentences(text) {
-  return [...new Intl.Segmenter('en', { granularity: 'sentence' }).segment(text)]
-    .flatMap(s => s.segment.split('\n'))
-    .map(s => s.trim())
-    .filter(Boolean);
-}
+import { MAX_STEPS, sentences } from '../../shared/sentences.js';
 
 // Interpret only after the preceding action has actually finished playing.
 export async function playSentences(text, play, signal) {

@@ -48,13 +48,7 @@ export const STORIES = [
   [{ text: 'The farmer feeds his twelve sheep.', cast: { sheep: 12 }, does: ['farmer', ['use'], 'sheep'] }],
   [{ text: 'The witch feeds an apple to the fox.', does: ['witch', ['give'], 'apple', 'fox'] }],
   [{ text: 'A boy sits down on a wooden bench in the park.', cast: { boy: 1 }, does: ['boy', ['sit'], 'bench'] }],
-  [
-    {
-      text: 'The footballer kicks a crate across the street.',
-      does: ['footballer', ['kick'], 'crate'],
-      place: ['city'],
-    },
-  ],
+  [{ text: 'The footballer kicks a crate across the street.', does: ['footballer', ['kick'], 'crate'] }],
   [{ text: 'The princess hugs the soldier.', does: ['princess', ['hug'], 'soldier'] }],
   [{ text: 'The nurse opens the refrigerator.', does: ['nurse', ['open'], 'refrigerator'] }],
   [{ text: 'A chef waters the potted monstera.', does: ['chef', ['use'], 'monstera'] }],
@@ -123,7 +117,7 @@ export const STORIES = [
       weather: ['rain'],
     },
   ],
-  [{ text: 'A taxi waits at the traffic light.', cast: { taxi: 1 }, place: ['city'] }],
+  [{ text: 'A taxi waits at the traffic light.', cast: { taxi: 1 } }],
   [{ text: 'A snake slides between the vines.', cast: { snake: 1 }, place: ['jungle', 'temperateRainforest'] }],
   [{ text: 'A snowman stands alone.', cast: { snowman: 1 }, not: ['farmer', 'boy', 'girl'] }],
   [

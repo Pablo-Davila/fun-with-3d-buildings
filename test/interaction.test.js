@@ -6,6 +6,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { byId, fileOf } from '../shared/catalog/index.js';
 import { detailQuestions } from '../shared/questions.js';
 import { interpret } from '../shared/interpret.js';
+import { continueScene } from '../shared/continue-scene.js';
 import { decideScene } from '../server/scene-decision.js';
 import { Subject } from '../client/stage/subject.js';
 import { updateInteractions } from '../client/stage/movement.js';
@@ -51,6 +52,39 @@ test('interaction plans accept valid links and reject missing, elevated and cycl
     );
   const ordinary = interpret(present('fox', 'horse'));
   assert.ok(ordinary.subjects.every(s => !s.interaction));
+});
+
+test('one is never kept beside, or on, someone who is on their way to it', () => {
+  const answer = (value, p) => ({ type: 'choice', choice: value, probabilities: { [value]: p } });
+  const plan = interpret({
+    ...present('fox', 'horse'),
+    ...relation('follow', 'horse'),
+    'fox.travel': { type: 'noul', noul: 0.95 },
+    'horse.travel': { type: 'noul', noul: 0.8 },
+    'horse.by': answer('fox', 0.72),
+    'horse.by_side': answer('front', 0.64),
+  });
+  const [fox, horse] = ['fox', 'horse'].map(id => plan.subjects.find(s => s.id === id));
+  assert.deepEqual(fox.interaction, { kind: 'follow', target: 'horse' });
+  assert.equal(horse.by, undefined, 'the chased one is not carried along by its chaser');
+  assert.ok(horse.travel > 0.5, 'and runs on its own');
+});
+
+test('a way there carried from an earlier step gives way to the step that turns it into a circle', () => {
+  // "A fox walks to a horse." then "The horse follows the fox."
+  const first = interpret(base());
+  const answers = {
+    ...present('fox', 'horse'),
+    'horse.interaction': choice('follow'),
+    'horse.target': choice('fox'),
+    'horse.travel': { type: 'noul', noul: 0.9 },
+    'sequence.change.horse': { type: 'noul', noul: 0.95 },
+    'sequence.change.fox': { type: 'noul', noul: 0.1 },
+  };
+  const plan = continueScene(first, interpret(answers, first), answers);
+  const [fox, horse] = ['fox', 'horse'].map(id => plan.subjects.find(s => s.id === id));
+  assert.deepEqual(horse.interaction, { kind: 'follow', target: 'fox' });
+  assert.equal(fox.interaction, undefined, 'the fox, already there, no longer walks to the horse');
 });
 
 test('questions expose actions and catalog targets only for animated walkers', () => {

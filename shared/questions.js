@@ -180,13 +180,34 @@ export const draftQuestion = () => ({
   ),
 });
 
+// Asked before the page is split (server/expand-page.js): whether each sentence can be played as one step, as
+// written, so the LLM split is not needed.
+export const SPLIT_TASK = oneLine`
+  A children's storybook page is acted out in a live 3D scene while it is typed, one short animation per step.
+  "page" is the new text just written, to be acted out now. "story" is what was already acted out: context only, for
+  who "he", "she" or "it" is. "world" says who is on stage now, and who holds, sits on or rides what, by model id.
+  Each sentence of the page becomes one step, played as written, unless the page must first be rewritten into steps.
+`;
+export const splitQuestion = () => ({
+  'page.split': choice('What must happen before the page can be acted out, one step for each of its sentences?', {
+    as_written: 'Nothing: each sentence is complete, shows something, and tells one action or only describes',
+    several: 'A sentence tells two or more actions, one after another or by different characters',
+    prepare: oneLine`
+      Someone in world.seated (sitting or riding) must first stand up or get off to walk, run, pick up or reach
+      something; or someone must put down what world.holding says they hold to use that hand
+    `,
+    fragment: 'The page is not a complete sentence on its own: it goes on from the words before it',
+    nothing: 'A sentence shows nothing that can be drawn',
+  }),
+});
+
 // Asked on every request.
 export function sceneQuestions() {
   return {
     'scene.place.setting': choice(
       oneLine`
-        What kind of place is this scene in? When the text does not say, infer it from who is there and what they
-        are doing; only when nothing hints at a place, no place.
+        What kind of place is this scene in? When the text does not say, infer it from who is there, what they are
+        doing and the weather (rain, snow or wind are outdoors); only when nothing hints at a place, no place.
       `,
       Object.fromEntries(settings.map(s => [s.id, s.label + ': ' + s.describe])),
     ),

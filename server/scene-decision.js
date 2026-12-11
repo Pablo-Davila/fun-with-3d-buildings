@@ -52,6 +52,7 @@ const details = (ids, options) => Object.assign({}, ...ids.map(id => detailQuest
  */
 export async function decideScene(input = {}, key, request = fetch, count = countCast) {
   input ??= {};
+  const started = performance.now();
   const invalid = check(input, key);
   if (invalid) return invalid;
   const { page, story = [], active = [], setting = null, built = true, roles: given = {} } = input;
@@ -69,7 +70,7 @@ export async function decideScene(input = {}, key, request = fetch, count = coun
   const ask = async (label, questions) => {
     const result = await askJev(state, questions, key, request, 'jev: ' + label);
     if (result[0] === 200)
-      calls.push({ questions: Object.keys(questions).length, tokens: result[1].tokens, ms: result[1].ms });
+      calls.push({ label, questions: Object.keys(questions).length, tokens: result[1].tokens, ms: result[1].ms });
     return result;
   };
   // Who starts the action, asked only for a step whose interactions are asked about.
@@ -118,18 +119,25 @@ export async function decideScene(input = {}, key, request = fetch, count = coun
   const { cast, arriving, aliases } = named;
 
   // Counted while Jev answers the last round.
-  const known = knownCounts(input.counts, onStage);
+  const known = knownCounts(input.counts, onStage),
+    countStarted = performance.now();
+  let countMs = 0;
   const recount = cast.filter(
     id => !known[id] || !sequence || moved || (answers['sequence.number.' + id]?.noul ?? 0) >= 0.5,
   );
-  const counting = count({
-    step: page,
-    page: input.pageRequest ?? page,
-    story: recentPages(pages),
-    ids: recount,
-    cast,
-    roles,
-    now: known,
+  const counting = Promise.resolve(
+    count({
+      step: page,
+      page: input.pageRequest ?? page,
+      story: recentPages(pages),
+      ids: recount,
+      cast,
+      roles,
+      now: known,
+    }),
+  ).then(counted => {
+    countMs = Math.round(performance.now() - countStarted);
+    return counted;
   });
 
   // 3. The details of newcomers. Those on stage are asked again about the main subject, targets and
@@ -160,7 +168,8 @@ export async function decideScene(input = {}, key, request = fetch, count = coun
     if (third[0] !== 200) return third;
     Object.assign(answers, third[1].answers);
   }
-  const counts = { ...known, ...(await counting) };
+  const counted = await counting,
+    counts = { ...known, ...counted };
   for (const id of cast) answers[id + '.count'] = { type: 'number', number: counts[id] ?? 1 };
   return [
     200,
@@ -171,6 +180,9 @@ export async function decideScene(input = {}, key, request = fetch, count = coun
       model: first[1].model,
       calls,
       inputTokens: calls.reduce((sum, call) => sum + call.tokens, 0),
+      // The count runs alongside Jev's last round; `ms` is the whole request's time on the server.
+      count: recount.length ? { ids: recount, counted: Object.keys(counted), ms: countMs } : null,
+      ms: Math.round(performance.now() - started),
     },
   ];
 }

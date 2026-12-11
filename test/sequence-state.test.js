@@ -59,7 +59,7 @@ test('pickup → page change → give → throw respects achieved ownership, not
   state.validate(pickup);
   assert.deepEqual(state.holding, {}, 'planning is not execution');
   state.complete(pickup);
-  assert.deepEqual(state.snapshot({ setting: 'city' }).holding, { apple: 'casual_woman' });
+  assert.deepEqual(state.snapshot({ setting: 'grassland' }).holding, { apple: 'casual_woman' });
   assert.throws(() => state.validate(throwApple), /held by casual_woman/);
   state.validate(give);
   state.complete(give);
@@ -184,6 +184,29 @@ test('words only tried while typing, which played nothing, do not count as a cor
   const corrected = progress.begin(1, 'A boy runs in the park. He jumps.', { world: {} });
   assert.ok(corrected.restore);
   assert.deepEqual(corrected.completed, []);
+});
+
+test('a correction cut short before anything plays still starts the next run from the page’s start', () => {
+  const text = 'A girl walks in a park and waves to a dog.';
+  for (const [tried, final] of [
+    ['A girl walks in a park and waves to a', 'A girl walks in a park and waves.'],
+    ['A girl walks in a park and waves to a', 'A girl walks in a park and waves to a cat.'],
+    ['A girl walks', 'A girl walks in a park.'],
+  ]) {
+    const progress = createPageProgress(),
+      start = { name: 'before the page' };
+    progress.begin(0, text, start);
+    progress.complete(0, text);
+    progress.finish(0, text);
+    assert.equal(progress.begin(0, tried, { name: 'on stage' }).restore, start, `${tried}: a correction`);
+    // Cut short by the next keystroke: nothing played, so the page on stage is still the old one.
+    const next = progress.begin(0, final, { name: 'on stage' });
+    assert.equal(next.restore, start, `${final}: still undone from the page's start`);
+    assert.deepEqual(next.completed, []);
+    progress.complete(0, final);
+    progress.finish(0, final);
+    assert.equal(progress.begin(0, final + ' It rains.').restore, null, 'once a step played, words add on');
+  }
 });
 
 test('what someone uses is in their hand, and takes the place of what they held', () => {

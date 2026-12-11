@@ -1,13 +1,24 @@
 // Splits the words just written on a page into short ordered steps, one action each, with a small LLM (llm.js).
-// Without a key the page is played as written, in one step.
-import { PAGE_CHARS, recentPages, numberedPages, draftQuestion } from '../shared/questions.js';
+// When Jev judges each sentence a step as it is, or without a key, the page is played as written, a step a sentence.
+import {
+  PAGE_CHARS,
+  recentPages,
+  numberedPages,
+  draftQuestion,
+  SPLIT_TASK,
+  splitQuestion,
+} from '../shared/questions.js';
 import { addedText } from '../shared/sequence-state.js';
+import { MAX_STEPS, sentences } from '../shared/sentences.js';
 import { askJev } from './jev.js';
 import { askLlm, llmKey } from './llm.js';
 
 // What the LLM answers when the words give no step, and how its line of reasoning starts.
 const NOTHING = 'NONE',
   WHY = 'Why:';
+// How sure Jev must be that the page plays as written, a step a sentence, to skip the LLM. Wrongly skipping drops a
+// step the scene needs (standing up first); wrongly asking only costs the LLM's time.
+const AS_WRITTEN = 0.7;
 
 export const PROMPT = `\
 Task: act out the NEW TEXT of a children's storybook as steps. Each step plays in order as a short animation in a
@@ -212,7 +223,7 @@ const EXAMPLE_PAIRS = [
   {
     story: ['A nurse sits on a bench.'],
     source: 'A kite lies on the grass.',
-    world: W('city', ['nurse', 'bench', 'kite'], { seated: { nurse: 'bench' } }),
+    world: W('grassland', ['nurse', 'bench', 'kite'], { seated: { nurse: 'bench' } }),
     text: 'She picks it up.',
     why: 'The new text mentions she (the nurse) and it (the kite). World says she sits, so she stands up and goes to the kite first.',
     steps: ['The nurse stands up from the bench.', 'The nurse walks to the kite.', 'The nurse picks up the kite.'],
@@ -234,7 +245,7 @@ const EXAMPLE_PAIRS = [
   },
   {
     story: ['A nurse sits on a bench.'],
-    world: W('city', ['nurse', 'bench'], { seated: { nurse: 'bench' } }),
+    world: W('grassland', ['nurse', 'bench'], { seated: { nurse: 'bench' } }),
     text: 'And that was that.',
     why: 'The new text mentions nothing to show.',
     steps: [],
@@ -278,19 +289,23 @@ function validInput(input) {
   );
 }
 
-// The user message: the story so far (the earlier pages, numbered, the start of this page already played, and any
-// steps played since, by a run cut short), the world now, then the new text.
-const requestText = ({ story = [], source = '', since = [], world, text, number = story.length + 1 }) => {
-  const sofar = [
+// The story so far: the earlier pages, numbered, the start of this page already played, and any steps played since,
+// by a run cut short.
+const storySoFar = ({ story = [], source = '', since = [], number = story.length + 1 }) =>
+  [
     numberedPages(story, number),
     source.trim() && `Page ${number}, so far: ${source.trim()}`,
     since.length && `Then, already acted out: ${since.join(' ')}`,
   ]
     .filter(Boolean)
     .join('\n');
+
+// The user message: the story so far, the world now, then the new text.
+const requestText = ({ world, text, ...input }) => {
+  const number = input.number ?? (input.story ?? []).length + 1;
   return `\
 Story so far (already acted out):
-${sofar || 'Nothing yet.'}
+${storySoFar(input) || 'Nothing yet.'}
 
 World now:
 ${JSON.stringify(world ?? {})}
@@ -309,12 +324,25 @@ export const EXAMPLES = EXAMPLE_PAIRS.flatMap(example => [
 ]);
 
 // Whether a page still being typed stops in the middle of a sentence. Jev judges it: the LLM would finish the sentence.
-// The earlier pages and this one are sent as one text, as a reader would meet them.
+// The earlier pages and this one are sent as one text, as a reader would meet them. Resolves to { unfinished, ms }.
 async function breaksOff({ page, story = [] }, key, request = fetch) {
   const text = [...recentPages(story), page.trim()].join('\n'),
-    [status, { answers, error }] = await askJev({ page: text }, draftQuestion(), key, request, 'jev: draft');
+    [status, { answers, error, ms }] = await askJev({ page: text }, draftQuestion(), key, request, 'jev: draft');
   if (status !== 200) throw Error(error);
-  return answers['page.unfinished'].noul >= 0.5;
+  return { unfinished: answers['page.unfinished'].noul >= 0.5, ms };
+}
+
+// Whether the new text plays as written, each sentence one step, so it needs no LLM: Jev judges it, from the same
+// story and world the LLM would get. Resolves to { asWritten, ms }; when Jev fails, the LLM is asked.
+export async function playsAsWritten({ text, world, ...context }, key, request = fetch) {
+  const story = storySoFar(context),
+    state = { task: SPLIT_TASK, ...(story && { story }), world: world ?? {}, page: text.trim() };
+  try {
+    const [status, { answers, ms }] = await askJev(state, splitQuestion(), key, request, 'jev: split');
+    return { asWritten: status === 200 && answers['page.split'].probabilities?.as_written >= AS_WRITTEN, ms };
+  } catch {
+    return { asWritten: false };
+  }
 }
 
 /*
@@ -325,29 +353,40 @@ async function breaksOff({ page, story = [] }, key, request = fetch) {
  * story       the earlier pages, oldest first, and `number`, this page's number
  * world       who is there, and who holds, sits on or rides what
  *
- * Resolves to { input, output, reason, model, ms }: output is the steps, one per line ('' when there is nothing to
- * play); reason, the LLM's line of reasoning.
+ * Resolves to { input, output, reason, model, ms, tokens, checkMs, splitMs }: output is the steps, one per sentence
+ * or line ('' when there is nothing to play); reason, the LLM's line of reasoning; ms and tokens, the LLM's (absent
+ * when the page plays as written); checkMs, Jev's draft check's; splitMs, Jev's check that the page needs no LLM.
  */
 export async function expandPage(input, { request, key = llmKey(), jevKey = process.env.TYPESAFE_API_KEY } = {}) {
   if (!validInput(input))
     throw Object.assign(Error(`Enter a valid story page of up to ${PAGE_CHARS} characters.`), { status: 400 });
   const { page, story = [], source = '', since = [], draft = false } = input;
-  if (draft && jevKey && (await breaksOff(input, jevKey, request))) return { input: page, output: '' };
-  const text = addedText(source, page);
-  if (!text || !key) return { input: page, output: text };
-  const content = requestText({
-    story: recentPages(story),
-    source,
-    since,
-    world: input.world,
-    text,
-    number: input.number ?? story.length + 1,
-  });
+  const text = addedText(source, page),
+    toSplit = {
+      story: recentPages(story),
+      source,
+      since,
+      world: input.world,
+      text,
+      number: input.number ?? story.length + 1,
+    };
+  // Steps played since `source` are known only to the LLM, which leaves them out; more sentences than steps can't
+  // each be one.
+  const splits = key && jevKey && text && !since.length && sentences(text).length <= MAX_STEPS;
+  const [check, split] = await Promise.all([
+    draft && jevKey ? breaksOff(input, jevKey, request) : null,
+    splits ? playsAsWritten(toSplit, jevKey, request) : null,
+  ]);
+  const checked = { ...(check && { checkMs: check.ms }), ...(split?.ms != null && { splitMs: split.ms }) };
+  if (check?.unfinished) return { input: page, output: '', ...checked };
+  if (!text || !key || split?.asWritten) return { input: page, output: text, ...checked };
+  const content = requestText(toSplit);
   const messages = [{ role: 'system', content: PROMPT }, ...EXAMPLES, { role: 'user', content }];
   const {
     text: reply,
     model,
     ms,
+    tokens,
   } = await askLlm('expand-page', messages, {
     who: 'Expansion LLM',
     key,
@@ -365,5 +404,5 @@ export async function expandPage(input, { request, key = llmKey(), jevKey = proc
     .map(line => line.slice(WHY.length).trim())
     .join(' ');
   const output = lines.filter(line => !line.startsWith(WHY) && line !== NOTHING).join('\n');
-  return { input: page, output, reason, model, ms };
+  return { input: page, output, reason, model, ms, tokens, ...checked };
 }

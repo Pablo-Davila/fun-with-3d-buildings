@@ -456,6 +456,7 @@ async function decideStep(run, progress, sentence, index) {
   const { next, signal } = run;
   // Only the page's own first step opens it, and with it the author's new scene; words added later continue it.
   const pageStart = index === 0 && !progress.source && !progress.completed.length;
+  const asked = performance.now();
   const body = await run.decide(
     post(
       '/api/scene',
@@ -473,6 +474,7 @@ async function decideStep(run, progress, sentence, index) {
     ),
   );
   signal.throwIfAborted();
+  body.roundTripMs = performance.now() - asked;
   const stepAnswers = currentStepAnswers(run.plan, body.answers);
   const locationChange = sceneCut(body.answers);
   const stepPlan = interpret(body.answers, locationChange ? { ...previous, setting: null } : previous);
@@ -495,8 +497,8 @@ async function decideStep(run, progress, sentence, index) {
   run.plan = applyAction(applyTransport(plan, work), work);
   run.step.work = work;
   if (work.status === 'blocked') {
-    const sequence = [...run.trace, { sentence, status: 'blocked', work }];
-    panel.render({ ...body, expansion: run.expansion, sequence }, run.plan, run.deciding);
+    const sequence = [...run.trace, { sentence, status: 'blocked', error: work.reason }];
+    panel.render({ ...body, expansion: run.expansion, sequence, work }, run.plan, readings(run));
     throw Error(`${sentence} ${work.reason}`);
   }
   return { sentence, body, stepAnswers, locationChange, work };
@@ -519,8 +521,8 @@ async function stageStep(run, step) {
   run.trace.push(step.entry);
   drawn = { ...next, plan, work, beats: run.beats };
   await show(plan, !locationChange, work);
-  run.report = { ...body, expansion: run.expansion, sequence: run.trace };
-  panel.render(run.report, plan, run.deciding);
+  run.report = { ...body, expansion: run.expansion, sequence: run.trace, work, holding: step.holding };
+  panel.render(run.report, plan, readings(run));
   // Newly cast objects must exist before the controller can approach or release them.
   await waitForStep(() => castReady(plan.subjects, id => stage.participantState(id)), signal);
   step.retained = continuingWork(work, workAgent.plan, plan, body.answers, locationChange);
@@ -567,6 +569,9 @@ async function waitForPlayed(run, { body, work, visibleAt }) {
   signal.throwIfAborted();
 }
 
+// What the readings panel shows of the page besides its step: the models' time so far.
+const readings = run => ({ deciding: run.deciding });
+
 // Records the step as done, and saves the page's plan and steps so far.
 function recordStep(run, step) {
   const { next } = run;
@@ -607,7 +612,8 @@ function recordStep(run, step) {
     page.beats = [...run.beats];
     persist();
   }
-  panel.render(run.report, plan, run.deciding);
+  run.report = { ...run.report, holding: { ...sequenceState.holding } };
+  panel.render(run.report, plan, readings(run));
 }
 
 // Stops the interaction, records where the step failed, and tells the reader (who may be on the next page, writing).
@@ -623,10 +629,9 @@ function failRun(run, error) {
       camera: stage.cameraState(),
       participants: plan.subjects.map(p => ({ id: p.id, ...stage.participantState(p.id) })),
     };
-    if (run.report) panel.render({ ...run.report, sequence: run.trace }, plan, run.deciding);
+    if (run.report) panel.render({ ...run.report, sequence: run.trace }, plan, readings(run));
   }
   if (next.generation === generation) {
-    panel.fail(error.message);
     setStatus('error', error.message);
   }
 }

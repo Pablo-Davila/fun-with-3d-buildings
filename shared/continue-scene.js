@@ -3,6 +3,7 @@
  * Used by the app (client/app/app.js), the server (server/scene-decision.js) and scripts/draw-page.js.
  */
 import { byId } from './catalog/index.js';
+import { circle } from './interpret.js';
 
 const yes = answer => (answer?.noul ?? 0) >= 0.5;
 
@@ -57,6 +58,7 @@ export function continueScene(old, next, answers, { holding = {}, aliases = {} }
     return { ...own, count: answers[p.id + '.count'] ? n.count : p.count, facing: n.facing };
   });
   subjects.push(...incoming.values());
+  untangle(subjects, changed, new Set(old.subjects.map(p => p.id)));
   // An answer of no keeps the old value; a step that wasn't asked keeps the environment's.
   const kept = key => answers[key] && !yes(answers[key]);
   const environment = yes(answers['sequence.environment']) ? next : old;
@@ -70,6 +72,30 @@ export function continueScene(old, next, answers, { holding = {}, aliases = {} }
     subjects,
     unlisted: next.unlisted,
   };
+}
+
+/*
+ * What one stands on or beside, and whom one goes to, must not run in a circle (a fox still walking to the horse that
+ * now follows it). The step's own ties were untangled by interpret(); a circle left is closed by one carried over
+ * from an earlier step, so that one goes: a place before a way there. `fresh`: those the step changed; `before`: those
+ * already on stage.
+ */
+function untangle(subjects, fresh, before) {
+  const plans = new Map(subjects.map((p, i) => [p.id, i]));
+  const carried = id => before.has(id) && !fresh.has(id);
+  const ties = id => {
+    const p = subjects[plans.get(id)],
+      clear = change => () => (subjects[plans.get(id)] = { ...subjects[plans.get(id)], ...change });
+    return [
+      p.on && { target: p.on, place: true, drop: clear({ on: undefined }) },
+      p.by && { target: p.by.target, place: true, drop: clear({ by: undefined }) },
+      p.interaction && { target: p.interaction.target, place: false, drop: clear({ interaction: undefined }) },
+    ]
+      .filter(tie => tie && plans.has(tie.target))
+      .map(tie => ({ ...tie, carried: carried(id) }));
+  };
+  const weaker = (a, b) => (a.carried !== b.carried ? (b.carried ? b : a) : a.place !== b.place && b.place ? b : a);
+  for (let loop; (loop = circle([...plans.keys()], ties));) loop.reduce(weaker).drop();
 }
 
 // The answers that apply to this step: only its actor (and those riding with them) acts, and a subject the step

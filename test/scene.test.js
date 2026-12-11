@@ -343,7 +343,7 @@ test('sequence decisions receive achieved ownership, limited to catalog particip
     {
       page: 'Anna walks to the campfire.',
       sequence: true,
-      setting: 'city',
+      setting: 'grassland',
       world: { holding: { apple: 'girl', invented: 'girl' }, seated: { girl: 'plain_chair' }, supported: {} },
     },
     'test',
@@ -356,7 +356,7 @@ test('sequence decisions receive achieved ownership, limited to catalog particip
       holding: { apple: 'girl' },
       seated: { girl: 'plain_chair' },
       supported: {},
-      setting: 'city',
+      setting: 'grassland',
       present: [],
     });
 });

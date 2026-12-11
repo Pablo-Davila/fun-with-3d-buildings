@@ -182,10 +182,34 @@ function likeliest(answer, options) {
   );
 }
 
+// The ties (from `ties(id)`, each { target, p }) of one circle among `ids`, or null when none run in a circle.
+export function circle(ids, ties) {
+  const done = new Set(),
+    path = [];
+  const visit = id => {
+    const start = path.findIndex(tie => tie.from === id);
+    if (start >= 0) return path.slice(start);
+    if (done.has(id)) return null;
+    for (const tie of ties(id)) {
+      path.push({ ...tie, from: id });
+      const loop = visit(tie.target);
+      if (loop) return loop;
+      path.pop();
+    }
+    done.add(id);
+    return null;
+  };
+  for (const id of ids) {
+    const loop = visit(id);
+    if (loop) return loop;
+  }
+  return null;
+}
+
 /*
  * Placement among the cast: `on` (on top of another subject) and `by` ({ target, side }: beside it). Each
- * subject hangs off one other at most, `on` before `by`. When links run in a circle, the least certain is
- * dropped.
+ * subject hangs off one other at most, `on` before `by`. When these and approach/follow run in a circle, a place
+ * is dropped before a way there (the walk ends beside them anyway), the least certain first.
  */
 function place(plans, answers) {
   const sure = (key, ids) => {
@@ -218,20 +242,32 @@ function place(plans, answers) {
         });
     }
   }
-  for (;;) {
-    const loop = [...links.keys()]
-      .map(start => {
-        const seen = [];
-        for (let id = start; links.has(id); id = links.get(id).target) {
-          if (seen.includes(id)) return seen.slice(seen.indexOf(id));
-          seen.push(id);
-        }
-        return null;
-      })
-      .find(Boolean);
-    if (!loop) break;
-    links.delete(loop.reduce((a, b) => (links.get(b).p < links.get(a).p ? b : a)));
-  }
+  // What each one's place or path depends on: what it stands on or beside, and whom it goes to (approach, follow).
+  // These must not run in a circle (a dinosaur kept beside the man who chases it). A place goes before a way there,
+  // since the walk ends beside them anyway; among ties of one kind, the least certain.
+  const ties = id => {
+    const plan = plans.find(p => p.id === id),
+      link = links.get(id),
+      going = plan.interaction;
+    return [
+      link && { target: link.target, p: link.p, place: true, drop: () => links.delete(id) },
+      going && {
+        target: going.target,
+        p: answers[id + '.interaction']?.probabilities?.[going.kind] ?? 1,
+        place: false,
+        drop: () => delete plan.interaction,
+      },
+    ].filter(Boolean);
+  };
+  const weaker = (a, b) => (a.place !== b.place ? (b.place ? b : a) : b.p < a.p ? b : a);
+  for (
+    let loop;
+    (loop = circle(
+      plans.map(p => p.id),
+      ties,
+    ));
+  )
+    loop.reduce(weaker).drop();
   // work_support is where a moved object starts; the general resting answer often names where it ends up.
   const moved = new Set(['pick_up', 'carry', 'kick', 'punch', 'push', 'throw', 'use', 'give']);
   for (const actor of plans) {
@@ -334,16 +370,6 @@ export function interpret(answers, previous = {}) {
     )
       plan.interaction = { kind, target };
   }
-  const cyclic = plans.filter(plan => {
-    const seen = new Set();
-    while (plan?.interaction) {
-      if (seen.has(plan.id)) return true;
-      seen.add(plan.id);
-      plan = plans.find(p => p.id === plan.interaction.target);
-    }
-    return false;
-  });
-  for (const plan of cyclic) delete plan.interaction;
   place(plans, answers);
   return {
     setting,
@@ -435,8 +461,9 @@ const RENAMED_SETTINGS = {
   mountain: 'alpineMeadow',
   beach: 'coast',
   lake_dawn: 'grassland',
-  night_street: 'city',
-  courtyard: 'city',
+  night_street: 'none',
+  courtyard: 'none',
+  city: 'none',
   sunset_path: 'grassland',
   storm: 'grassland',
   open_water: 'deepOcean',

@@ -2,17 +2,15 @@
 
 ## Bugs
 
-- **Show replaying a step that changes the place.** Land is now shown only once built (checked on a first page and on forest → beach); replaying such a step hasn't been shown in Chrome yet.
-- **Deleting words leaves their cast on stage.** Recreate: in a new story type "A girl walks in a park and waves to a dog." and let it play (girl + beagle). Delete " to a dog." (Backspace × 10, leaving "…and waves"), let it play, then type ".". The page replays without the dog in its words, yet the beagle stays (walking), and at "The girl waves." a second dog (shiba) is added. Langfuse (2026-12-11): 391e16cd (with the dog), 98fea169 (after deleting), 1b49cc27 (the "."). Cause: a corrected page replays from its start (`pageStart: true`), but Jev is sent the stage's world as it is now (`present: [girl, beagle]`, `roles.beagle: dog`), not the world at the start of the page, so the deleted dog is kept (`sequence.keep.beagle` 0.81) and Jev is torn on dogs (`beagle.present` 0.52, `shiba.present` 0.54).
-
-## Next
-
-- **Placement in a city.** Everyone is always placed in the middle of the road. Where they stand should depend on what the city holds (sidewalks, shops, benches…) and on the story.
-- **Debug panel.** Update the readings panel (bug button) to show what the pipeline decides now.
+- **The free LLM is rate-limited.** Pages fail with "Expansion LLM is busy" or time out (f14da92a), and a failed count silently gives 1 of each ("Two friends walk together on the beach." drew one boy, fb167be2). Add a fallback model or endpoint in server/llm.js; a failed count should keep the number on stage.
+- **The split adds steps the text doesn't have.** "A man chases a dinosaur in the desert." → "The desert is in the distance." first (e065849e); "A boy follows a cat in a park." → "A park." (1322ef17); added words can come back as a fragment ("in the desert.", 105d1f34).
+- **A pickup can lose its target.** "The girl picks up the pear." → "The requested target is missing or ambiguous."
+- **A newcomer isn't always cast.** "A dog runs to them" added no dog.
+- **The castle isn't cast.** "A king and his two horses wait by the castle.": castle presence 0.31 (it passed at daa3ac9).
 
 ## At the end
 
-- **Examples on the start screen.** Choose new demo pages, record each one's real output once (its steps, and every answer for each step), and replay that recording, so an example looks exactly as it was drawn and works without a key.
+- **Examples on the start screen.** Choose demo pages (docs/DEMO.md), record each one's real output once (its steps, and every answer for each step), and replay that recording, so an example looks exactly as it was drawn and works without a key.
 - **README.** Go through it once more when everything else is done.
 
 ## Tried and removed

@@ -1,5 +1,5 @@
-// The places Jev chooses between (`scene.place.setting`). Each is a threejs-biomes biome; `city` adds
-// three.js's CityGenerator, `land: false` is open water, and `none` is blank paper.
+// The places Jev chooses between (`scene.place.setting`). Outdoors, each is a threejs-biomes biome, and
+// `land: false` is open water; `none` is blank paper.
 //
 // Indoor places are real rooms captured as Gaussian splats (`splat`): `npm run assets` reads the
 // capture's PLY from assets/downloads/ and writes assets/models/<file> (scripts/splat-to-spz.js),
@@ -74,13 +74,6 @@ export default {
       label: 'open water',
       describe: 'out on the sea or a big lake, far from any shore',
     },
-    {
-      id: 'city',
-      biome: 'grassland',
-      city: true,
-      label: 'city street',
-      describe: 'a street among tall city buildings',
-    },
   ],
   indoors: [
     {
@@ -104,5 +97,11 @@ export default {
       },
     },
   ],
-  none: [{ id: 'none', label: 'no place', describe: 'nothing in the story says or suggests where this is' }],
+  none: [
+    {
+      id: 'none',
+      label: 'no place',
+      describe: 'nothing in the story says or suggests where this is, not even that it is outdoors',
+    },
+  ],
 };

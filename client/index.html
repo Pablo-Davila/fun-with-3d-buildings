@@ -67,7 +67,13 @@
       <nav id="library-links"><a href="/labs">Labs</a><a href="/credits">Asset credits</a></nav>
     </aside>
 
-    <button id="panel-toggle" aria-label="Toggle Jev readings" aria-controls="panel" aria-expanded="false">
+    <button
+      id="panel-toggle"
+      aria-label="What Jev decided"
+      title="What Jev decided"
+      aria-controls="panel"
+      aria-expanded="false"
+    >
       <svg
         viewBox="0 0 24 24"
         fill="none"
@@ -163,39 +169,26 @@
       </div>
     </div>
 
-    <aside id="panel" class="hidden" aria-label="Jev readings">
+    <aside id="panel" class="hidden" aria-label="What Jev decided">
       <details class="section" open>
-        <summary>scene</summary>
-        <div id="scene-answers"></div>
+        <summary>this page</summary>
+        <div id="page-steps"></div>
       </details>
       <details class="section" open>
-        <summary>presence</summary>
+        <summary id="step-title">now</summary>
+        <div id="step-answers"></div>
+      </details>
+      <details class="section" open>
+        <summary>who's here</summary>
         <div id="cast"></div>
       </details>
       <details class="section" open>
-        <summary>subjects</summary>
-        <div id="subject-answers"></div>
+        <summary>setting</summary>
+        <div id="scene-answers"></div>
       </details>
       <details class="section" open>
-        <summary>meta</summary>
-        <dl>
-          <dt>latency</dt>
-          <dd id="m-latency">—</dd>
-          <dt>questions</dt>
-          <dd id="m-calls">—</dd>
-          <dt>input tokens</dt>
-          <dd id="m-tokens">—</dd>
-          <dt>requests</dt>
-          <dd id="m-requests">0</dd>
-          <dt>failures</dt>
-          <dd id="m-failures">0</dd>
-          <dt>model</dt>
-          <dd id="m-model">—</dd>
-        </dl>
-        <details class="raw">
-          <summary>raw response JSON</summary>
-          <pre id="raw-json">—</pre>
-        </details>
+        <summary>time</summary>
+        <div id="timing"></div>
       </details>
     </aside>
 

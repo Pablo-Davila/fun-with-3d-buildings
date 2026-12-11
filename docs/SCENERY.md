@@ -8,12 +8,12 @@ Each question's key is `scene.<section>.<control>`. They are written in [shared/
 
 | Question                                          | Answers                                                      | Shows                                                             |
 | ------------------------------------------------- | ------------------------------------------------------------ | ----------------------------------------------------------------- |
-| `place.setting`                                   | A biome, open water, a city street, a room, or none          | The land, its climate and plants. None is blank paper             |
+| `place.setting`                                   | A biome, open water, a room, or none                         | The land, its climate and plants. None is blank paper             |
 | `place.same`                                      | Yes/no, when there are earlier pages                         | Yes keeps the place as built                                      |
 | `place.water`, `place.hills`, `place.mountains`   | None, river or shore; a score; yes/no. Asked for a new place | How the land lies                                                 |
 | `ground.snow`, `ground.puddles`, `ground.current` | Scores                                                       | Snow on the ground, how wet plants look, how fast the river flows |
 
-- The land is a [threejs-biomes](https://www.npmjs.com/package/threejs-biomes) world of one biome, with threejs-water's sea and rivers. A city adds three.js's `CityGenerator`.
+- The land is a [threejs-biomes](https://www.npmjs.com/package/threejs-biomes) world of one biome, with threejs-water's sea and rivers.
 - The plants are the biome's own, grown by threejs-trees and spread by threejs-scatter. They keep off the cast, the paths it walks and the camera's view.
 - A room (`indoors` in shared/catalog/settings.js: the classroom, our lecture hall) is a real room captured as Gaussian splats. `npm run assets` turns the capture's PLY in assets/downloads/ into a compact .spz (scripts/splat-to-spz.js). It is drawn with three.js's `GaussianSplat` into its own picture behind the cast, who stand on its stage; it turns so its seats face the camera.
 
