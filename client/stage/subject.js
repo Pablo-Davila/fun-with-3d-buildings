@@ -114,6 +114,8 @@ function trackPosition(distance, path, radius) {
 
 const LOOP = 4,
   LOOP_MAX = 3.5;
+// How far a flier's loop swells past its radius (followLoop: the widest of three copies, at its widest).
+const LOOP_SWELL = (1 + 2 * 0.25) * (1 + 0.35 + 0.2);
 
 /*
  * One catalog subject on stage: copies that all follow the same plan. Every control eases toward its target,
@@ -174,7 +176,15 @@ export class Subject {
   // its own size, up to LOOP_MAX metres.
   loopRadius(stage) {
     const size = Math.max(this.size.x, this.size.z) * (this.plan.scale ?? 1);
-    return Math.max(stage.circleRadius, 1.2 * size, Math.min(LOOP * size, LOOP_MAX));
+    const radius = Math.max(stage.circleRadius, 1.2 * size, Math.min(LOOP * size, LOOP_MAX));
+    // Inside a room's walls (place.js circleReach).
+    return Math.min(radius, (stage.circleReach ?? Infinity) / LOOP_SWELL);
+  }
+
+  // How far its traveller's track reaches either side of its place (layout.js), kept to where it can walk
+  // (`walkLimit`, from place.js reach).
+  pathLength(stage) {
+    return Math.min(this.layoutPathLength ?? stage.pathLength, this.walkLimit ?? Infinity);
   }
 
   // Scales the model to its real size, turns it to face +Z (the camera) and stands it at the origin.
@@ -437,7 +447,16 @@ export class Subject {
     for (const key of ['swayHeight', 'swayBase', 'burning']) rest[key] = this[key];
     rest.setPlan(this.plan);
     rest.state = { ...this.state, clips: { ...this.state.clips } };
-    for (const key of ['heading', 'formation', 'stated', 'travelled', 'layoutPathLength', 'onWater', 'onSea'])
+    for (const key of [
+      'heading',
+      'formation',
+      'stated',
+      'travelled',
+      'layoutPathLength',
+      'walkLimit',
+      'onWater',
+      'onSea',
+    ])
       rest[key] = this[key];
     rest.home.copy(this.home);
     rest.root.position.copy(this.root.position);
@@ -560,7 +579,7 @@ export class Subject {
     while (!this.leaving && this.instances.length < count) this.addInstance();
     this.easeState(dt, time);
     const footprint = this.footprint;
-    const path = this.layoutPathLength ?? stage.pathLength;
+    const path = this.pathLength(stage);
     this.instances.forEach((instance, i) => {
       instance.grow = damp(instance.grow, i >= count || this.leaving ? 0 : 1, 6, dt);
       this.placeInstance(instance, i, { footprint, path, time, stage, dt });

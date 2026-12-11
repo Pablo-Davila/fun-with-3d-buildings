@@ -15,7 +15,7 @@ Each question's key is `scene.<section>.<control>`. They are written in [shared/
 
 - The land is a [threejs-biomes](https://www.npmjs.com/package/threejs-biomes) world of one biome, with threejs-water's sea and rivers.
 - The plants are the biome's own, grown by threejs-trees and spread by threejs-scatter. They keep off the cast, the paths it walks and the camera's view.
-- A room (`indoors` in shared/catalog/settings.js: the classroom, our lecture hall) is a real room captured as Gaussian splats. `npm run assets` turns the capture's PLY in assets/downloads/ into a compact .spz (scripts/splat-to-spz.js). It is drawn with three.js's `GaussianSplat` into its own picture behind the cast, who stand on its stage; it turns so its seats face the camera. Its file is fetched behind the start screen and the room is built when first chosen, behind the last picture (place.js `prepareRooms`, `building`).
+- A room (`indoors` in shared/catalog/settings.js: the classroom, our lecture hall) is a real room captured as Gaussian splats. `npm run assets` turns the capture's PLY in assets/downloads/ into a compact .spz (scripts/splat-to-spz.js). It is drawn with three.js's `GaussianSplat` into its own picture behind the cast, who stand on its stage; it turns so its seats face the camera. Its file is fetched behind the start screen and the room is built when first chosen, behind the last picture (place.js `prepareRooms`, `building`). Its `bounds` (measured from the capture) keep the camera inside its walls, the cast on its stage clear of the lectern, and the reader's orbit on the audience side (client/world/room-bounds.js).
 
 ## Light and sky
 

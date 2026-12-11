@@ -9,6 +9,7 @@ import { createLand, afterFrame } from './land.js';
 import { createCuller } from './cull.js';
 import { fromView, fromSweep } from './keep-clear.js';
 import { loadLeafLibrary } from './leaf-atlases.js';
+import { createRoomBounds } from './room-bounds.js';
 import { settings } from '../../shared/catalog/index.js';
 
 const damp = THREE.MathUtils.damp;
@@ -308,7 +309,13 @@ export function createPlace(scene, { camera, sun: light, environment, renderer, 
     roomScene = new THREE.Scene(),
     roomSize = new THREE.Vector2();
   let roomShown = null,
-    roomWanted = null;
+    roomWanted = null,
+    // The open space of the room in view, as it is turned now (room-bounds.js); null with none. `bounded`
+    // counts its changes, so placements are redone.
+    bounds = null,
+    boundsFor = null,
+    bounded = 0,
+    roomTurn = 0;
   const roomTarget = new THREE.RenderTarget(1, 1, { type: THREE.HalfFloatType });
   // The picture, laid over the screen as it was drawn (as a plain background it would show upside down).
   const roomPicture = texture(roomTarget.texture, screenUV);
@@ -393,7 +400,21 @@ export function createPlace(scene, { camera, sun: light, environment, renderer, 
     seaAt: (x, z) => (root.visible && land ? land.seaAt(x, z) : false),
     waveAt: (x, z) => (root.visible && land ? land.waveAt(x, z) : 0),
     // Where a model fits nearest local (x, z), or null (land.js `settle`).
-    settle: (x, z, options) => (root.visible && land ? land.settle(x, z, options) : null),
+    settle: (x, z, options) =>
+      bounds ? bounds.settle(x, z) : root.visible && land ? land.settle(x, z, options) : null,
+    // How far one can walk from local (x, z) both ways along `yaw`, a lane `width` wide to its left kept free:
+    // within a room's floor (room-bounds.js), and without end elsewhere.
+    reach: (x, z, yaw, width) => (bounds ? bounds.reach(x, z, yaw, width) : Infinity),
+    // Metres a flier may circle round the local origin: to a room's nearest wall, and without end elsewhere.
+    get circleReach() {
+      return bounds ? bounds.aroundOrigin : Infinity;
+    },
+    // The azimuth a room's seats face the stage from (its audience side), or null with no room.
+    get roomFacing() {
+      return bounds ? roomTurn : null;
+    },
+    // Moves a local point (THREE.Vector3) into the room's space the camera may be in; whether it moved.
+    keepInView: point => Boolean(bounds?.keepInView(point)),
     // Leaves out the plants that neither the picture nor its shadows need (cull.js). Once the camera and lights
     // are set for the frame.
     cullPlants(lights) {
@@ -401,7 +422,7 @@ export function createPlace(scene, { camera, sun: light, environment, renderer, 
     },
     // Changes whenever the land moves or changes shape, so placements are redone.
     get version() {
-      return root.visible && land ? land.version : -1;
+      return root.visible && land ? land.version : -1 - bounded;
     },
     // Whether a new place is still being built: its land (land.js `building`), or its room, for at most
     // ROOM_MOST after it was first chosen.
@@ -445,6 +466,13 @@ export function createPlace(scene, { camera, sun: light, environment, renderer, 
       const room = roomWanted?.splat ?? null;
       // The stage end stays behind the cast: the room turns with the shot's side (not its orbit).
       if (room) room.rotation.y = side;
+      const turned = setting?.splat?.bounds ? `${setting.id} ${side}` : null;
+      if (turned !== boundsFor) {
+        boundsFor = turned;
+        bounds = turned && createRoomBounds(setting.splat.bounds, side);
+        roomTurn = side;
+        bounded++;
+      }
       for (const { splat } of rooms.values()) if (splat) splat.visible = splat === room;
       roomShown = room;
       land?.update(dt, {

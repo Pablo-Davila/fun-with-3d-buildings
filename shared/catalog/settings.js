@@ -94,6 +94,27 @@ export default {
           opacity: 0.3,
           largest: 2.5,
         },
+        // Its open space, in stage metres before it turns (measured from the capture): `view`, where the camera
+        // may be: `plan`, the [x, z] corners of the hall inside its walls (it widens from the stage), between
+        // `low` (above the seats) and `high` (under the ceiling); `floor`, the stage floor the cast stands and
+        // walks on, as [x, z] corners; `blocked`, what stands on that floor (the lectern, people).
+        bounds: {
+          view: {
+            plan: [
+              [-4.5, -1.2],
+              [4.4, -1.2],
+              [10.2, 11.8],
+              [-9.5, 11.8],
+            ],
+            low: 1,
+            high: 3,
+          },
+          floor: { min: [-4.75, -1.6], max: [5, 0.6] },
+          blocked: [
+            { min: [-3.5, -1.3], max: [-2.5, -0.5] },
+            { min: [2.25, -0.75], max: [3.75, 0.75] },
+          ],
+        },
       },
     },
   ],

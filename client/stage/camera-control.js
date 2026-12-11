@@ -13,6 +13,8 @@ const FLY_KEYS = {
 const FLY_SPEED = 4;
 // Metres the camera stays above the ground within CLEARANCE_REACH of it (so the near plane never cuts a
 // slope) and above the waves under it; what it looks at stays TARGET_CLEARANCE above.
+// Radians either side of a room's audience side the camera may orbit to (not behind its stage).
+const ROOM_ORBIT = 1.3;
 const CLEARANCE = 0.3,
   CLEARANCE_REACH = 0.5,
   TARGET_CLEARANCE = 0.05;
@@ -138,10 +140,14 @@ export function createCameraControl(camera, canvas, { place, intro }) {
       if (intro.active && held) hold(null);
     },
     fly,
-    // After the frame's framing: the mouse's moves, then clear of the ground.
+    // After the frame's framing: the mouse's moves, then clear of the ground and inside a room's walls.
     finish() {
+      const facing = place.roomFacing;
+      orbit.minAzimuthAngle = facing == null ? -Infinity : facing - ROOM_ORBIT;
+      orbit.maxAzimuthAngle = facing == null ? Infinity : facing + ROOM_ORBIT;
       orbit.update();
       keepAboveGround();
+      if (place.keepInView?.(camera.position)) camera.lookAt(orbit.target);
     },
   };
 }

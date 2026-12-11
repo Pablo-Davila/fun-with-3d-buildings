@@ -149,7 +149,13 @@ export function createCast({ scene, place, subjects, work, compile }) {
       if (spot) subject.home.set(spot.x, 0, spot.z);
       if (!pinned || subject.formation === undefined) subject.formation = subject.heading;
       subject.root.position.y = spot ? spot.y : place.heightAt(subject.home.x, subject.home.z);
-      subject.onWater = floats && Boolean(spot);
+      subject.onWater = floats && Boolean(spot) && !spot.dry;
+      // A traveller's track stays where it can walk: within a room's floor (place.js reach).
+      const radius = trackRadius(subject.footprint);
+      subject.walkLimit = Math.max(
+        0,
+        (place.reach?.(subject.home.x, subject.home.z, subject.heading, 2 * radius) ?? Infinity) - radius,
+      );
       subject.onSea = subject.onWater && place.seaAt(spot.x, spot.z);
     }
     const present = [...subjects.values()].filter(s => s && !s.leaving);
@@ -164,6 +170,7 @@ export function createCast({ scene, place, subjects, work, compile }) {
       ...present.map(s => s.home.length() + Math.max(s.footprint.width, s.footprint.depth) / 2),
     );
     ground.lanes = present.filter(travels).map(laneOf);
+    ground.circleReach = place.circleReach;
   }
 
   // The ground a traveller walks: x, z (the middle), dx, dz (the heading), length (each way), width (each
@@ -177,7 +184,7 @@ export function createCast({ scene, place, subjects, work, compile }) {
       z: s.home.z - dx * radius,
       dx,
       dz,
-      length: (s.layoutPathLength ?? ground.pathLength) + radius,
+      length: s.pathLength(ground) + radius,
       width: Math.max(s.footprint.width, s.footprint.depth) / 2 + radius,
     };
   }
