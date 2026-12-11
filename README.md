@@ -1,4 +1,4 @@
-# jev-and-3d
+# Storytelling with Jev
 
 Avery Lee, Ethan Waikin Diec, Pablo Davila Herrero, Rishbha Jain, Yu-Ching Lai
 
