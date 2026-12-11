@@ -2,16 +2,13 @@
 
 ## Bugs
 
-- **Replaying a step that changes the place** may show the land being built.
-- **The ground looks blocky, like Minecraft, while the land is being built.** Stepped blocks show until the terrain (threejs-biomes) finishes streaming in.
-- **The LLM that splits pages can invent a step** for someone on stage the page doesn't mention (a rider may get off when something else drives by).
+- **Show replaying a step that changes the place.** Land is now shown only once built (checked on a first page and on forest → beach); replaying such a step hasn't been shown in Chrome yet.
+- **Deleting words leaves their cast on stage.** Recreate: in a new story type "A girl walks in a park and waves to a dog." and let it play (girl + beagle). Delete " to a dog." (Backspace × 10, leaving "…and waves"), let it play, then type ".". The page replays without the dog in its words, yet the beagle stays (walking), and at "The girl waves." a second dog (shiba) is added. Langfuse (2026-12-11): 391e16cd (with the dog), 98fea169 (after deleting), 1b49cc27 (the "."). Cause: a corrected page replays from its start (`pageStart: true`), but Jev is sent the stage's world as it is now (`present: [girl, beagle]`, `roles.beagle: dog`), not the world at the start of the page, so the deleted dog is kept (`sequence.keep.beagle` 0.81) and Jev is torn on dogs (`beagle.present` 0.52, `shiba.present` 0.54).
 
 ## Next
 
 - **Placement in a city.** Everyone is always placed in the middle of the road. Where they stand should depend on what the city holds (sidewalks, shops, benches…) and on the story.
 - **Debug panel.** Update the readings panel (bug button) to show what the pipeline decides now.
-- **Keep the scene and shot between steps unless the step needs a change.** "A girl walks." then "Then she stops." redraws the scene and picks a new camera angle. Deciding again is fine, but the shot should change only when the step calls for it (new subjects or actions to fit, someone starting or stopping moving…).
-- **Ease camera changes.** A camera change between steps or scenes jumps almost at once, like a glitch. It should move smoothly from the old angle and zoom to the new one. Check before and after with a slow-motion Playwright video.
 
 ## At the end
 

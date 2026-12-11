@@ -7,11 +7,11 @@ const LET_PASS = 0.35;
 export const carried = s => s.plan.passenger || s.plan.by?.along || (s.plan.on && (s.plan.clips?.sit ?? 0) > 0.5);
 const onTrack = s => s.def.travel === 'circle' || (s.def.travel === 'line' && s.plan.travel > 0.5);
 
-// Where a subject stands once it has eased to its place: { x, z, yaw }. One on the move is where it is drawn,
-// facing the way it is turning to.
+// Where a subject stands once it has eased to its place: { x, z, yaw }. One on the move, or carried by what it
+// rides, is where it is drawn, facing the way it is turning to.
 export function standing(subject) {
   const pivot = subject.instances[0]?.pivot;
-  if (pivot && (onTrack(subject) || subject.interaction))
+  if (pivot && (onTrack(subject) || subject.interaction || subject.passenger))
     return {
       x: subject.middle.x,
       z: subject.middle.z,

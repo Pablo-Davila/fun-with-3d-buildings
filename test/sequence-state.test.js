@@ -1,7 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { createSequenceState, createPageProgress, extendsSource, sameStoryRevision } from '../shared/sequence-state.js';
+import {
+  createSequenceState,
+  createPageProgress,
+  extendsSource,
+  addedText,
+  sameStoryRevision,
+} from '../shared/sequence-state.js';
 import { pageBeats } from '../shared/beats.js';
 import { createPropAttachments } from '../client/interaction/prop-attachments.js';
 import { createStoryAgent } from '../client/interaction/story-agent.js';
@@ -137,6 +143,20 @@ test('words added to a page keep its completed steps; the same words, however pu
   assert.deepEqual(progress.begin(3, text).completed, []);
 });
 
+test('the words just written are those past the ones already played, from the first new word', () => {
+  assert.equal(addedText('', ' A fox runs. '), 'A fox runs.');
+  assert.equal(
+    addedText('A cook holds a melon', 'A cook holds a melon and gives it to a camel'),
+    'and gives it to a camel',
+  );
+  assert.equal(
+    addedText('A boy skips beside a well.', 'A boy skips beside a well. the goose is near.'),
+    'the goose is near.',
+  );
+  assert.equal(addedText('The bird sings.', 'The bird sings. The bird sings.'), 'The bird sings.');
+  assert.equal(addedText('Elsa runs.', 'Elsa runs!'), '');
+});
+
 test('an interrupted expansion retains completed prerequisites but does not commit its source', () => {
   const progress = createPageProgress();
   progress.begin(1, 'Anna gives the apple. Elsa throws it.');
@@ -144,7 +164,26 @@ test('an interrupted expansion retains completed prerequisites but does not comm
   const retry = progress.begin(1, 'Anna gives the apple. Elsa throws it.');
   assert.equal(retry.source, '');
   assert.deepEqual(retry.completed, ['Anna gives the apple to Elsa.']);
+  assert.deepEqual(retry.since, ['Anna gives the apple to Elsa.'], 'sent as already acted out');
   assert.equal(retry.added, true, 'the whole page is asked about again, with the steps completed');
+});
+
+test('words only tried while typing, which played nothing, do not count as a correction', () => {
+  const progress = createPageProgress();
+  progress.begin(1, 'A boy runs in the park.');
+  progress.complete(1, 'A boy runs in the park.');
+  progress.finish(1, 'A boy runs in the park.');
+  // A pause mid-word: the draft breaks off and plays nothing.
+  assert.equal(progress.begin(1, 'A boy runs in the park. He sits down on a b').restore, null);
+  const next = progress.begin(1, 'A boy runs in the park. He sits down on a bench.');
+  assert.equal(next.restore, null, 'the page goes on; it does not play again from its start');
+  assert.deepEqual(next.completed, ['A boy runs in the park.']);
+  assert.deepEqual(next.since, []);
+  // Once a step of those words has played, changing them is a correction.
+  progress.complete(1, 'A bench stands in the park.');
+  const corrected = progress.begin(1, 'A boy runs in the park. He jumps.', { world: {} });
+  assert.ok(corrected.restore);
+  assert.deepEqual(corrected.completed, []);
 });
 
 test('what someone uses is in their hand, and takes the place of what they held', () => {

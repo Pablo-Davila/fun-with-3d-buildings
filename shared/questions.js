@@ -319,10 +319,11 @@ export function stepQuestions({ pageStart, sceneBreak, before, onStage }) {
     }),
     'sequence.location': noul(
       oneLine`
-        Compared with world.setting, does ONLY this step request a different physical location? A new named setting
-        counts even without a travel verb. A new beach, city, room or forest means yes. Weather, time, camera, a new
-        object, or movement within the current place means no. Earlier story locations are context, not current
-        locations.
+        Compared with world.setting, the place drawn now, is ONLY this step set in a different physical place?
+        world.setting is the scenery drawn for the story's place, so the story's own word for that same place (a
+        garden drawn as grassland) is the same place. A new beach, city, room or forest means yes, even without a
+        travel verb. Weather, time, camera, a new object, or movement within the place means no. Earlier story
+        locations are context, not current locations.
       `,
     ),
     'sequence.environment': noul(

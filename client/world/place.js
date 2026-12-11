@@ -312,6 +312,10 @@ export function createPlace(scene, { camera, sun: light, environment, renderer, 
     get version() {
       return root.visible && land ? land.version : -1;
     },
+    // Whether the land of a new place is still being built (land.js `building`).
+    get building() {
+      return root.visible && Boolean(land?.building);
+    },
     /*
      * Draws the place for this frame; returns whether there is one.
      *

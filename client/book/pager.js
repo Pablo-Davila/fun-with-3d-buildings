@@ -5,7 +5,8 @@
  *
  *   start screen → a page    the camera moves down into the book; blank paper fades in
  *   a page → another page    the book turns, from a still of one picture to the next (or blank paper)
- *   blank paper → its scene  the scene is built behind the paper, which fades once frames run smoothly
+ *   blank paper → its scene  the scene is built behind the paper, which fades once it is drawn (a new
+ *                            place's land fully built) and frames run smoothly
  *
  * Another story is another book: its first page comes in on blank paper.
  */
@@ -127,6 +128,7 @@ export function createPager(stage, { story }) {
     const framed = stage.cutToCast();
     draw();
     await framed;
+    await Promise.race([stage.drawn(), wait(TIMES.build)]);
     await framesSettle();
     if (next) return false; // the paper stays for the next move
     setPaper(false);
@@ -151,7 +153,7 @@ export function createPager(stage, { story }) {
       stage.setHidden(true);
       const framed = stage.cutToCast();
       draw();
-      await Promise.race([framed.then(() => framesSettle()), wait(TIMES.build)]);
+      await Promise.race([framed.then(() => stage.drawn()).then(() => framesSettle()), wait(TIMES.build)]);
       stage.setHidden(false);
       arriving = await hold(true);
     }

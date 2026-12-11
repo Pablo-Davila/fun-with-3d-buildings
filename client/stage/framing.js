@@ -3,6 +3,7 @@ import { arrival, behind, chooseView } from './viewpoint.js';
 import { meetingDistance } from './movement.js';
 import { carried } from './facing.js';
 import { INTRO_VIEW } from '../book/intro.js';
+import { turnBetween } from '../../shared/facing.js';
 
 const { lerp, degToRad } = THREE.MathUtils;
 const UP = new THREE.Vector3(0, 1, 0);
@@ -17,15 +18,21 @@ const CLEAR_OF_COMPOSER = 0.4;
 //   floor      lowest camera height above the ground, metres
 //   fov        vertical field of view, degrees
 const SHOT = { fill: 0.31, least: 0.27, reach: 1.2, elevation: degToRad(9), aim: 0.75, floor: 1, fov: 38 };
-// MAIN_MARGIN: how far another subject must outrank the main one to replace it. CUT: a framing change in one
-// frame larger than this share of the viewing distance is a cut, taken once it has held for SETTLE seconds.
-// CAST_WAIT: longest wait (seconds) for a new page's cast to load.
+// MAIN_MARGIN: how far another subject must outrank the main one to replace it. CUT: in a new scene, a framing
+// change in one frame larger than this share of the viewing distance is a cut, taken once it has held for SETTLE
+// seconds; a scene that goes on glides instead. CAST_WAIT: longest wait (seconds) for a new page's cast to load.
 const MAIN_MARGIN = 0.15,
   CUT = 0.12,
   SETTLE = 0.35,
   CAST_WAIT = 6;
-// The camera eases toward a change of framing at this rate (per second).
+// The camera eases toward a change of framing at this rate (per second), circling what it frames.
 const CAMERA_EASE = 2;
+const from = new THREE.Spherical(),
+  to = new THREE.Spherical();
+const framedAt = new THREE.Vector3(), // where the main subject stood when the goal was set
+  drawnAt = new THREE.Vector3();
+// Where a subject stands now (its first one, in the world), or null.
+const standsAt = (s, out) => s?.instances[0]?.pivot.getWorldPosition(out) ?? null;
 // What each subject counts for when the side is chosen: the main one, those it has to do with, and the rest.
 const WORTH = { main: 1, partner: 0.8, other: 0.25 };
 // The least size (metres) a shot frames, so a tiny subject isn't filled edge to edge.
@@ -54,6 +61,8 @@ export function createFraming({ camera, control, place, intro, subjects, work, c
   let easeUntil = 0, // changes of framing ease, rather than cut, until then
     castFrom = 0, // when the page was shown
     step = 0, // counts the steps shown
+    anchored = false, // whether the goal was set round a main subject that stands somewhere (framedAt)
+    fresh = true, // a new scene is shown, which the camera cuts to; one that goes on, it glides through
     sideFor = null, // the scene the side was last chosen for
     settled = false; // whether a side was chosen with everyone there; another must then be clearly better
   let introPage = null, // the start screen's close view of its page (intro.closeView), as last framed
@@ -251,7 +260,18 @@ export function createFraming({ camera, control, place, intro, subjects, work, c
     if (intro.active) frameIntro();
     else goal.position.y = Math.max(goal.position.y, cameraFloor(goal.position));
     goal.main = main;
+    anchored = Boolean(standsAt(main, framedAt));
     return boxes.castBox;
+  }
+
+  // Everyone moves after the goal is set (cast.update): the shot moves on with its main subject, so it frames
+  // where they are drawn rather than where they were a frame before.
+  function catchUp() {
+    if (intro.active || !anchored || !standsAt(goal.main, drawnAt)) return;
+    const moved = drawnAt.sub(framedAt);
+    goal.anchor.add(moved);
+    goal.position.add(moved);
+    goal.target.add(moved);
   }
 
   function cutToGoal() {
@@ -273,7 +293,7 @@ export function createFraming({ camera, control, place, intro, subjects, work, c
     cut.target.copy(aimed);
     cut.anchor.copy(goal.anchor);
     cut.main = goal.main;
-    if (jump && time > easeUntil) cut.at = time + SETTLE;
+    if (jump && fresh && time > easeUntil) cut.at = time + SETTLE;
     // Cut once to a new page, rather than reframing as each of its models arrives.
     const castReady = cast.loaded || time - castFrom > CAST_WAIT;
     if (!castReady || control.held) return;
@@ -282,11 +302,21 @@ export function createFraming({ camera, control, place, intro, subjects, work, c
       cut.now();
       cut.now = null;
     } else if (cut.at && time >= cut.at) cutToGoal();
-    else if (!cut.at) {
-      const share = 1 - Math.exp(-CAMERA_EASE * dt);
-      camera.position.add(carried).lerp(goal.position, share);
-      orbit.target.add(carried).lerp(goal.target, share);
-    }
+    else if (!cut.at) glide(carried, 1 - Math.exp(-CAMERA_EASE * dt));
+  }
+
+  // Moves a share of the way to the goal round what is framed, the way a camera operator walks round a scene: the
+  // aim, the distance, the height and the side each ease, so a new side is reached by circling, never through it.
+  function glide(carried, share) {
+    camera.position.add(carried);
+    orbit.target.add(carried);
+    from.setFromVector3(camera.position.clone().sub(orbit.target));
+    to.setFromVector3(goal.position.clone().sub(goal.target));
+    orbit.target.lerp(goal.target, share);
+    from.radius = lerp(from.radius, to.radius, share);
+    from.phi = lerp(from.phi, to.phi, share);
+    from.theta += turnBetween(from.theta, to.theta) * share;
+    camera.position.setFromSpherical(from).add(orbit.target);
   }
 
   return {
@@ -295,14 +325,16 @@ export function createFraming({ camera, control, place, intro, subjects, work, c
     offsetView,
     frame,
     // A step is shown. fresh: a new scene, rather than more of the one shown.
-    begin(time, { fresh }) {
+    begin(time, { fresh: isNew }) {
       step++;
-      if (fresh) settled = false;
+      fresh = isNew;
+      if (isNew) settled = false;
       castFrom = time;
     },
     // Moves the camera for this frame, the automatic framing first and then the reader's hand.
     follow(dt, time) {
       control.begin();
+      catchUp();
       moveToGoal(dt, time);
       // The page fills the view well before the eased move ends.
       if (zoomed && introPage && intro.fills(camera, introPage)) {

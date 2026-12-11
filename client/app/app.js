@@ -264,7 +264,8 @@ async function evaluate(next) {
           draft: !pages()[next.index],
           story: recentPages(next.story),
           number: next.index + 1,
-          played: stepsPlayed(run),
+          source: progress.source,
+          since: progress.since,
           // A new scene starts with no place and nobody on stage.
           world:
             next.newScene && !progress.source && !progress.completed.length ? {} : sequenceState.snapshot(run.plan),

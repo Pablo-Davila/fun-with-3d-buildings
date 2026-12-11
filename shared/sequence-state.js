@@ -116,19 +116,37 @@ export function extendsSource(before, after) {
   return a.length > 0 && a.length <= b.length && a.every((word, i) => word === b[i]);
 }
 
+// The text of `after` from its first word past those of `before`, which it goes on from: the words just written.
+export function addedText(before, after) {
+  let skip = words(before).length;
+  if (!skip) return after.trim();
+  for (const part of WORDS.segment(after)) if (part.isWordLike && skip-- === 0) return after.slice(part.index).trim();
+  return '';
+}
+
 // Which steps of a page have played in this session. A correction starts the page afresh.
 export function createPageProgress() {
   const pages = new Map();
   return {
-    // `added`: the text has words its steps were not yet made from.
+    // `added`: the text has words its steps were not yet made from. `since`: steps played after `source`, by a run cut
+    // short. A correction (words whose steps have played, changed rather than added to) starts the page afresh;
+    // words only tried, which played nothing (a draft that broke off), are not held against the next text.
     begin(index, text, checkpoint) {
       let page = pages.get(index);
       const revised = Boolean(
-        page && (!extendsSource(page.request, text) || page.sceneBreak !== checkpoint?.sceneBreak),
+        page && ((page.played && !extendsSource(page.played, text)) || page.sceneBreak !== checkpoint?.sceneBreak),
       );
       const baseline = page?.checkpoint ?? checkpoint;
       if (!page || revised) {
-        page = { request: text, source: '', completed: [], checkpoint: baseline, sceneBreak: checkpoint?.sceneBreak };
+        page = {
+          request: text,
+          played: '',
+          source: '',
+          completed: [],
+          settled: 0,
+          checkpoint: baseline,
+          sceneBreak: checkpoint?.sceneBreak,
+        };
         pages.set(index, page);
       }
       page.request = text;
@@ -136,14 +154,18 @@ export function createPageProgress() {
         restore: revised ? baseline : null,
         added: words(text).length > words(page.source).length,
         source: page.source,
+        since: page.completed.slice(page.settled),
         completed: [...page.completed],
       };
     },
     complete(index, sentence) {
-      pages.get(index).completed.push(sentence);
+      const page = pages.get(index);
+      page.completed.push(sentence);
+      page.played = page.request;
     },
     finish(index, text) {
-      pages.get(index).source = text;
+      const page = pages.get(index);
+      Object.assign(page, { source: text, played: text, settled: page.completed.length });
     },
     clear() {
       pages.clear();

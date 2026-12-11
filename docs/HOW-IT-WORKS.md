@@ -27,7 +27,7 @@
 
 ## From a page to steps
 
-A page often tells several actions, and one scene can't show them all. So a small LLM (`server/expand-page.js`) splits it into short sentences, one action each:
+A page often tells several actions, and one scene can't show them all. So a small LLM (`server/expand-page.js`) splits the words just written into short sentences, one action each:
 
 > A girl sits on a chair in a garden and picks up a pear.
 >
@@ -36,25 +36,25 @@ A page often tells several actions, and one scene can't show them all. So a smal
 > 3. The girl walks to the pear.
 > 4. The girl picks up the pear.
 
-- It is given:
+- It is given the story so far as context, the world now, and only the new text:
 
   ```
-  Earlier pages (already played):
+  Story so far (already acted out):
   Page 1: There was a deer in a forest.
-  World:                                   who is there, and who holds, sits on or rides what
-  {"setting":"forest","present":["deer","girl"],…}
-  Page 2, as written so far:
-  A girl ran towards the deer, then she sat.
-  Its steps (already played):               only when some have played
-  The girl runs to the deer.
-  The steps for the rest of page 2. …
+  Page 2, so far: A girl ran towards the deer.     the start of this page already played, if any
+
+  World now:                                       who is there, and who holds, sits on or rides what
+  {"setting":"deciduousForest","present":["deer","girl"],…}
+
+  New text, on page 2:
+  Then she sat.
   ```
 
-  Each page appears once, as written, and steps only for the page being drawn. The world comes from `shared/sequence-state.js`.
+  World names everyone by catalog id, which can differ from the story's words (the cowboy may be `farmer`); the prompt says so, and steps use the story's words. The world comes from `shared/sequence-state.js`.
 
-- A group stays together, with its number ("six goats").
-- It writes only what the page says. Between two events it adds only what the second can't happen without (standing up before walking away), often nothing. It adds no object, tool or place the page doesn't mention: what an action is done with is Jev's answer.
-- When words are added to a page already drawn (its words so far are the start of the new text, compared word by word, whatever the punctuation), the whole page is sent with the steps already played, and the LLM answers only the rest, so the scene continues. Any other change plays the page again from its start. Text with no new words (a full stop typed) asks nothing.
+- It answers first with one line of reasoning ("Why: The new text mentions …": who and what it mentions, the state they are in, and what must come first), then the steps. The reasoning is kept in the trace and never played.
+- It writes only what the new text says, and only those it mentions act. Before an event it adds only what its doer must do to be ready (be where the event needs them and able to do it: stand up, get off, go to it, put a tool down), often nothing. It adds no object, tool or place the text doesn't mention: what an action is done with is Jev's answer. A group stays together, with its number ("six goats").
+- When words are added to a page already drawn (its words so far are the start of the new text, compared word by word, whatever the punctuation), only the words after them are sent (`addedText`), so the scene continues. Changing words whose steps have played plays the page again from its start; words only tried while typing, which played nothing, don't count. Text with no new words (a full stop typed) asks nothing.
 - A page still being typed waits while its last sentence is unfinished ("the deer is next to the"): Jev answers whether it breaks off (`draftQuestion`, about 70 ms), since the LLM would finish the sentence itself. Words with no step to show ("The end.") change nothing, and are sent again with the words that follow. Enter draws the page as it stands.
 - One page is drawn at a time; others wait. Changing the text cancels the steps left to play.
 
@@ -147,7 +147,7 @@ One set of relations (`shared/facing.js`) covers every sentence: _toward_ someth
 
 - **Contact actions** take theirs from the action's profile: toward the target unless it says otherwise (sitting is _with_ the seat). The actor does it from the side they come from; the target keeps its place (`client/interaction/work-placement.js`).
 - **Everything else** (looks at, talks to, walks beside) takes Jev's `facing` answer, at any distance (`client/stage/facing.js`).
-- **As the story grows,** those on stage keep their place, or go on from where they are if they are moving. Newcomers appear on free ground near them, in the picture as it is seen now, and anyone can turn to them.
+- **As the story grows,** each step starts from where the last one left everyone: one who was walking, or riding, stops or gets off where they are, never back where they started. Newcomers appear on free ground near them, in the picture as it is seen now, and anyone can turn to them.
 - **Going to another,** they start a walk apart: at least a second and a half at their own gait and pace, so a run is seen as well as a walk. Those who move together stay side by side.
 - **Before a contact action,** whoever does it goes to where it starts, round what is in the way (anyone standing still, or who has arrived where they were going), and a person or animal it is done to turns to them if need be. Every walk is the same code (`client/stage/movement.js`), at Jev's `gait` and `pace`.
 
@@ -155,7 +155,7 @@ One set of relations (`shared/facing.js`) covers every sentence: _toward_ someth
 
 **Riding.** A model with `passengers` in the catalog (horses, camels, donkeys, boats and ships) has seats. Whoever boards it, or is simply on it, takes one and goes where it goes (`client/stage/riding.js`). A rider's legs reach round the animal's back, however wide; on a deck they stand. Anything else set on another shares its broadest surface.
 
-The camera frames the main subject with everyone it has to do with. Its side is chosen last (`client/stage/viewpoint.js`), for where the step takes them: every angle is scored by whose faces show, who hides whom, and how near it is to the picture's front. Someone aboard is judged at their seat, going the way it goes. It is chosen again only when a step, the cast or an interaction changes, and moves only for a clearly better view.
+The camera frames the main subject with everyone it has to do with. Its side is chosen last (`client/stage/viewpoint.js`), for where the step takes them: every angle is scored by whose faces show, who hides whom, and how near it is to the picture's front. Someone aboard is judged at their seat, going the way it goes. It is chosen again only when a step, the cast or an interaction changes, and moves only for a clearly better view. Within a scene the camera never cuts: a new side or distance is reached by circling round what it frames. It cuts only to a new scene (a new page, place or layout), where everyone is at their new place at once.
 
 ## Object interactions
 
@@ -214,6 +214,7 @@ The place is in `client/world/`: `land.js` (terrain, water, city), `place.js` (p
 
 - `client/book/pager.js` handles every move between the start screen and pages, one at a time.
 - A new page is blank paper until its scene is ready behind it.
+- A new place's land streams in behind the last picture: the stage keeps that picture, and holds still, until its land is fully built (at most 2 s), so its coarse first pieces rarely show.
 - Turning a page shows a still of each scene on a 3D book (`book.js`, `turn.js`).
 - Replaying a page plays its saved steps, each held 4–9 s. The scene moves on from one to the next live, as when it was first drawn.
 

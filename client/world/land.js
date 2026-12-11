@@ -31,9 +31,10 @@ const COAST = {
   rules: { coastHeight: 4 },
 };
 const VIEW = 300; // metres of land drawn round the camera
-// haze: off, the sky has its own fog. bump: a quarter of the default relief, which the pencil drawing shows
-// as specks.
-const TERRAIN = { viewDistance: VIEW, receiveShadow: true, material: { haze: 0, bump: 0.25 } };
+// minChunkSize: the finest pieces are 4 m (vertices 12 cm apart, smooth at any shot) rather than 1 m, so a new
+// place builds about a second sooner. haze: off, the sky has its own fog. bump: a quarter of the default relief,
+// which the pencil drawing shows as specks.
+const TERRAIN = { viewDistance: VIEW, minChunkSize: 4, receiveShadow: true, material: { haze: 0, bump: 0.25 } };
 // The stage's spot is chosen from a grid of SURVEY.step metres, out to SURVEY.reach round the origin.
 const SURVEY = { reach: 6000, step: 150 };
 const CANDIDATES = 24; // nearest fitting cells refined to an exact spot
@@ -64,6 +65,7 @@ const FOAM = 0.3; // how much of its foam the sea shows (threejs-water's `foam`,
 const SWELL = [0.25, 6]; // metres the sea's longest swell rises (threejs-water `waves.amplitude`, default .25) in still air … a storm
 const CITY = { seed: 94, blocksX: 2, blocksZ: 2, lotsX: 2, lotsZ: 2 }; // the smallest grid round a crossroads; 2 × 2 lots a block (three.js's default is 3 × 2)
 const RIVER = 0.02; // river strength from which water is a river rather than the sea (threejs-water's own)
+const BUILD_MOST = 2000; // ms a new place's land may take to build before it is shown as it stands
 
 const lerp = THREE.MathUtils.lerp;
 // Resolves between frames: just after the next one is drawn.
@@ -93,6 +95,7 @@ export function createLand(scene, { camera, renderer, sun, environment }) {
     foam: '',
     skyLight: 1,
     version: 0,
+    building: 0, // when the land last changed shape (performance.now()), until it is built; 0 once built
   };
   let terrain = null,
     ocean = null,
@@ -396,6 +399,11 @@ export function createLand(scene, { camera, renderer, sun, environment }) {
       state.temperature = world.sample(spot.x, spot.z).temperature;
       moveTo(spot);
       state.version++;
+      state.building = performance.now();
+    },
+    // Whether the land is being built for a new place: its first, coarse pieces still show.
+    get building() {
+      return state.building > 0;
     },
     /*
      * visible     false with no place
@@ -409,6 +417,12 @@ export function createLand(scene, { camera, renderer, sun, environment }) {
     update(dt, { visible, snow, current, wind, light, skyLight, foam }) {
       root.visible = visible && Boolean(terrain);
       if (!terrain || !state.spot) return;
+      // While the stage holds its picture (it draws nothing), the terrain is streamed here instead.
+      if (state.building) {
+        terrain.update();
+        const { queued, building } = terrain.stats;
+        if ((!queued && !building) || performance.now() - state.building > BUILD_MOST) state.building = 0;
+      }
       ocean.object.visible = state.seaNear;
       rivers.object.visible = state.riverNear;
       if (root.visible && state.seaNear) ocean.update(dt);

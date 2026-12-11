@@ -256,9 +256,10 @@ export function createCast({ scene, place, subjects, work, compile }) {
         if (subject === undefined) add(subjectPlan);
         if (!subject) continue;
         subject.leaving = false;
-        // One the action stops on its way stays where it is now.
-        if (preserveLayout && action && [...action.actors, ...action.others].includes(subjectPlan.id))
-          subject.goOnFrom(standing(subject));
+        // A step that continues the scene goes on from where everyone is now: one who was on the move, or whom the
+        // action stops on its way, keeps the spot reached. One still walking up to another keeps going there.
+        const acts = action && [...action.actors, ...action.others].includes(subjectPlan.id);
+        if (preserveLayout && (acts || !subject.interaction)) subject.goOnFrom(standing(subject));
         subject.setPlan(planOf(subjectPlan));
         if (!preserveLayout) {
           subject.navigation = null;
@@ -274,6 +275,15 @@ export function createCast({ scene, place, subjects, work, compile }) {
       }
       for (const [id, subject] of subjects) if (subject && !order.includes(id)) subject.leaving = true;
       layout();
+      // A new layout is a new shot: those who stay are at their new places at once, as the camera cuts to it,
+      // rather than sliding across the scene to them.
+      if (!preserveLayout)
+        for (const id of order) {
+          const subject = subjects.get(id);
+          if (!subject || subject.interaction || subject.plan.on || anchors.has(id)) continue;
+          subject.travelled = 0;
+          subject.arrive();
+        }
     },
     // Those who could not do the interaction (a seat too narrow for them all) stand beside its target.
     standAside(ids, target) {

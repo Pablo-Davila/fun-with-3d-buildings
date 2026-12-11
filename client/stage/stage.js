@@ -83,7 +83,7 @@ export async function createStage(canvas) {
   let paused = false, // nothing moves
     hidden = false, // the scene is covered, so changes take effect at once
     turning = false; // the storybook is drawn in place of the picture
-  const snapshots = []; // canvases waiting for the next picture
+  const snapshots = []; // canvases waiting for the next picture (or, without one, just for it to be drawn)
 
   // The light, weather and effects as drawn now, easing toward the plan's.
   let targetLight = blendPresets(LIGHT_PRESETS, { light: 1 });
@@ -235,6 +235,10 @@ export async function createStage(canvas) {
     if (turning) pageTurn.render(view, STYLE);
     else post.render({ bloom: now.glow * 1.5, style: STYLE });
     for (const { target, resolve } of snapshots.splice(0)) {
+      if (!target) {
+        resolve(true);
+        continue;
+      }
       try {
         target.width = canvas.width;
         target.height = canvas.height;
@@ -251,10 +255,13 @@ export async function createStage(canvas) {
   const adaptResolution = createResolution(renderer);
   function drawFrame() {
     clock.update();
-    const dt = paused ? 0 : Math.min(clock.getDelta(), 0.1),
-      ease = hidden ? 60 : dt,
+    // While a new place's land is built, the last picture stays on screen: nothing moves, and the light,
+    // weather and lens change at once, as behind a cover.
+    const holding = place.building && !turning;
+    const dt = paused || holding ? 0 : Math.min(clock.getDelta(), 0.1),
+      ease = hidden || holding ? 60 : dt,
       time = clock.getElapsed();
-    adaptResolution(dt, time);
+    if (!holding) adaptResolution(dt, time);
     easeLook(dt, ease, time);
     // Gusts: the wind rises and falls, more strongly the windier it is; everything it moves
     // (but the sea's waves) takes its speed, `blowing` m/s.
@@ -281,7 +288,7 @@ export async function createStage(canvas) {
     drawWeather(dt, sources, blowing);
     framing.follow(dt, time);
     place.cullPlants(lighting.shadows);
-    drawPicture();
+    if (!place.building || turning) drawPicture();
   }
   runFrames(renderer, drawFrame);
 
@@ -346,6 +353,10 @@ export async function createStage(canvas) {
     // if the browser would not copy it.
     snapshot(target) {
       return new Promise(resolve => snapshots.push({ target, resolve }));
+    },
+    // Resolves once the next picture is drawn (none is while a new place's land is built).
+    drawn() {
+      return new Promise(resolve => snapshots.push({ target: null, resolve }));
     },
 
     // Turns pages in the storybook (turn.js play), drawn in place of the picture until closeBook. Resolves on

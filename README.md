@@ -19,7 +19,7 @@ Hosted version: https://fun-with-3d-buildings-navigation.vercel.app
 
 [Jev](https://typesafe.ai) is a model that answers typed questions (yes/no, pick one, or a score) with probabilities. It makes the choices about what a scene shows; the code turns its answers into 3D.
 
-1. **Split.** A small LLM splits the page into steps, one action each, adding only what has to happen in between. While a page is typed, Jev first checks that it doesn't stop mid-sentence.
+1. **Split.** A small LLM splits the words just written into steps, one action each, adding only what someone must do first to be ready (stand up, walk over), after a line of reasoning that is kept in the trace. While a page is typed, Jev first checks that it doesn't stop mid-sentence.
 2. **Ask.** For each step, Jev reads the step, the earlier pages (numbered) and the steps of this page already played. It is asked in one to four rounds, each building on the last. Meanwhile the LLM counts how many there are of each, since Jev can only pick from a list.
 3. **Plan.** The answers become a plan, which changes only what the step changes.
 4. **Play.** The characters act it out, and the next step starts when they finish.

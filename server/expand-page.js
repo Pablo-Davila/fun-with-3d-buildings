@@ -1,84 +1,107 @@
-// Splits a page into short ordered steps, one action each, with a small LLM (llm.js). Without a key the page is
-// played as written, in one step.
+// Splits the words just written on a page into short ordered steps, one action each, with a small LLM (llm.js).
+// Without a key the page is played as written, in one step.
 import { PAGE_CHARS, recentPages, numberedPages, draftQuestion } from '../shared/questions.js';
+import { addedText } from '../shared/sequence-state.js';
 import { askJev } from './jev.js';
 import { askLlm, llmKey } from './llm.js';
 
-// What the LLM answers when the words give no step.
-const NOTHING = 'NONE';
+// What the LLM answers when the words give no step, and how its line of reasoning starts.
+const NOTHING = 'NONE',
+  WHY = 'Why:';
 
 export const PROMPT = `\
-Split a storybook page into the steps that act it out: short sentences, one action per line, in order. When some of its steps have already played, answer only the steps for the rest of it.
+Task: act out the NEW TEXT of a children's storybook as steps. Each step plays in order as a short animation in a
+3D scene, so each step is one action you can see.
 
-What happens is only what the words say.
-- Write every event they tell, with its place, time, effects and manner (runs, sneaks, gently).
-- Only those they mention, by name or as he, she or they, do anything.
-- Never make up an action, object, tool, place, description or outcome.
-- Words that only describe give a description, not a movement. Copy simple words unchanged.
-- If they give nothing to show, answer ${NOTHING}.
+Input:
+- Story so far: the pages before, and the start of this page, already acted out. Context only: who is who, where
+  they are, and who "he", "she" or "it" is.
+- World now: who is in the scene, what each holds, and what each sits on or rides. It names everyone by an
+  internal model id, which can differ from the story's words: "the cowboy" may be farmer, "the maid"
+  casual_woman. Always write the story's words, never an id.
+- New text: the words just written. Act out only these.
 
-Between two events, add only what the second cannot happen without. Often that is nothing.
-- Someone who is seated stands up, and a rider dismounts, before walking or picking something up.
-- Whoever acts first goes to what they act on, keeping what they hold. The other one stays.
-- Someone busy stops, and puts down a tool they no longer need, before another task.
-- People board before they sail.
+Output: first one line "${WHY}" that starts "The new text mentions …", listing the characters and things it
+mentions, then says in a sentence or two what state they are in and what, if anything, must come first. Then the
+steps for the new text, one per line, in order. At most 12 steps and 1500 characters. If the new text shows
+nothing, answer ${NOTHING}.
 
-How to write a step.
-- It makes sense alone: say who, what and where, with the page's own names and descriptions, not the ids in world.
-- Bring in someone or something new in its own sentence before another goes to it, and a new place before what happens there.
-- A group is one participant: keep its number.
-- Keep weather effects together. A spell comes before its result.
+A step is either:
+1. An event the new text tells, with its place, time, weather, effects and manner (runs, sneaks, gently). Two
+   actions in one sentence are two steps. Words that only describe, like a feeling, give a description, not a
+   movement.
+2. Something its doer must do first to be ready for the next event, since the animation cannot skip it: be where
+   the event needs them and able to do it. Only for a character the new text mentions doing that event, and only
+   when World or the story says they are not ready. Often nothing is needed.
+   For example: a seated or riding character stands up or gets off before walking or picking something up; a
+   character goes to what they act on, while the one acted on stays put; a busy character stops, and puts down a
+   tool they no longer need, before another task; a character gets on or into what they ride, drive or sail.
 
-The earlier pages, and the steps of this page already played, have been played: never repeat them. World is how things stand before your first step.
-Answer with only the sentences: at most 12 lines and 1500 characters.`;
+Only the characters the new text mentions do anything (by name, or as he, she, it or they). Everyone else stays
+exactly as they are, even when something happens near them. Never repeat anything from the story so far: it has
+already been shown. Never add an action, object, tool, place, description or outcome the new text does not give.
 
-// Worked examples, sent before the request: [request, steps]. `played`: the steps of the page already played.
+Each step plays alone, so it says who, what and where, in the story's words, with a character's name when the
+story gives one. Copy simple sentences as they are. A newcomer or a new place gets its own step before anything
+uses it. A group is one participant: keep its number. Weather effects share a step. A spell comes before its
+result.`;
+
+const W = (setting, present, extra = {}) => ({ setting, present, holding: {}, seated: {}, supported: {}, ...extra });
+
+/*
+ * Worked examples, sent before the request as earlier turns. Each is a request (story: the earlier pages; source:
+ * the start of this page, already played; world; text: the new text) and its answer: the reasoning (why) and the
+ * steps.
+ */
 const EXAMPLE_PAIRS = [
-  [
-    { story: ['A fox stands beside a horse in a meadow.'], page: 'An oak tree is in the background.' },
-    ['An oak tree is in the background.'],
-  ],
-  [
-    { story: [], page: 'Four pears lie on a blanket next to a cook.' },
-    ['Four pears lie on a blanket.', 'The cook stands next to the blanket.'],
-  ],
-  [
-    { story: [], page: 'A shepherd and her six goats dance on a hill.' },
-    ['A shepherd dances on a hill.', 'Six goats dance beside the shepherd.'],
-  ],
-  [
-    { story: ['A farmer is cutting an oak tree.'], page: 'He picks up an apple.' },
-    [
-      'The farmer stops cutting.',
-      'The farmer puts down the axe.',
-      'The farmer walks to the apple.',
-      'The farmer picks up the apple.',
-    ],
-  ],
-  [
-    {
-      story: ['A witch casts a magic spell.'],
-      world: { holding: {}, seated: {} },
-      page: 'and makes a lantern appear.',
-    },
-    ['A lantern appears in front of the witch.'],
-  ],
-  [
-    { story: [], page: 'A girl sits on a chair in a garden and picks up a pear.' },
-    [
+  {
+    text: 'A carpenter repairs a cupboard with a hammer.',
+    why: 'The new text mentions a carpenter, a cupboard and a hammer. One simple action: copied as it is.',
+    steps: ['A carpenter repairs a cupboard with a hammer.'],
+  },
+  {
+    story: ['A fox stands beside a horse in a meadow.'],
+    world: W('grassland', ['fox', 'horse']),
+    text: 'An oak tree is in the background.',
+    why: 'The new text mentions an oak tree. A description, not a movement. The fox and the horse do nothing.',
+    steps: ['An oak tree is in the background.'],
+  },
+  {
+    text: 'Four pears lie on a blanket next to a cook.',
+    why: 'The new text mentions four pears, a blanket and a cook. The pears come in before the cook goes next to them; the group keeps its number.',
+    steps: ['Four pears lie on a blanket.', 'The cook stands next to the blanket.'],
+  },
+  {
+    text: 'A shepherd and her six goats dance on a hill.',
+    why: 'The new text mentions a shepherd and her six goats. The goats are one participant: a group of six.',
+    steps: ['A shepherd dances on a hill.', 'Six goats dance beside the shepherd.'],
+  },
+  {
+    text: 'A girl sits on a chair in a garden and picks up a pear.',
+    why: 'The new text mentions a girl, a chair and a pear. Two actions, two steps. She sits, so she stands up and goes to the pear before picking it up.',
+    steps: [
       'The girl sits on the chair in the garden.',
       'The girl stands up from the chair.',
       'The girl walks to the pear.',
       'The girl picks up the pear.',
     ],
-  ],
-  [
-    {
-      story: [],
-      world: { holding: {}, seated: {} },
-      page: 'Mira, the girl, holds a pear beside a pond in a forest. Lena, the noblewoman, sits on the ground beside the pond. Mira gives the pear to Lena. Lena throws the pear and kicks Mira.',
-    },
-    [
+  },
+  {
+    story: ['A farmer is cutting an oak tree.'],
+    world: W('deciduousForest', ['farmer', 'oak_tree', 'axe'], { holding: { axe: 'farmer' } }),
+    text: 'He picks up an apple.',
+    why: 'The new text mentions he (the farmer) and an apple. He is busy cutting with the axe, so he stops, puts the axe down and goes to the apple first.',
+    steps: [
+      'The farmer stops cutting.',
+      'The farmer puts down the axe.',
+      'The farmer walks to the apple.',
+      'The farmer picks up the apple.',
+    ],
+  },
+  {
+    text: 'Mira, the girl, holds a pear beside a pond in a forest. Lena, the noblewoman, sits on the ground beside the pond. Mira gives the pear to Lena. Lena throws the pear and kicks Mira.',
+    why: 'The new text mentions Mira, a pear, Lena and a pond. Mira goes to Lena, who stays put, before giving. Lena sits, so she stands up before throwing, then goes to Mira to kick her.',
+    steps: [
       'Mira, the girl, holds the pear beside a pond in a forest.',
       'Lena, the noblewoman, sits on the ground beside the pond.',
       'Mira, the girl, approaches Lena, the noblewoman, while holding the pear.',
@@ -88,10 +111,11 @@ const EXAMPLE_PAIRS = [
       'Lena, the noblewoman, approaches Mira, the girl.',
       'Lena, the noblewoman, kicks Mira, the girl.',
     ],
-  ],
-  [
-    { story: [], page: 'A scout finds a farmer chopping a tree in a forest. They mount a horse and ride away.' },
-    [
+  },
+  {
+    text: 'A scout finds a farmer chopping a tree in a forest. They mount a horse and ride away.',
+    why: 'The new text mentions a scout, a farmer, a tree and a horse. The farmer stops and puts down his axe to leave. Each goes to the horse and mounts it before they ride.',
+    steps: [
       'The farmer chops the tree in the forest.',
       'The scout approaches the farmer.',
       'The farmer stops chopping.',
@@ -102,87 +126,124 @@ const EXAMPLE_PAIRS = [
       'The farmer mounts the horse.',
       'The scout and the farmer ride the horse into the forest.',
     ],
-  ],
-  [
-    {
-      story: ['Mira, the girl, holds a pear in the market.'],
-      world: { holding: { pear: 'girl' }, seated: {} },
-      page: 'Mira gives the pear to Lena, a noblewoman sitting by a fire in a snowy cabin. Lena throws the pear and kicks Mira.',
-    },
-    [
-      'Mira, the girl, holds the pear in the snowy cabin.',
-      'Lena, the noblewoman, sits on the ground by the fire.',
-      'Mira, the girl, approaches Lena while holding the pear.',
-      'Mira, the girl, gives the pear to Lena, the noblewoman.',
-      'Lena, the noblewoman, stands up.',
-      'Lena, the noblewoman, throws the pear.',
-      'Lena, the noblewoman, approaches Mira, the girl.',
-      'Lena, the noblewoman, kicks Mira, the girl.',
+  },
+  {
+    story: ['The scout and the farmer ride a horse.'],
+    world: W('grassland', ['scout', 'farmer', 'horse'], { seated: { scout: 'horse', farmer: 'horse' } }),
+    text: 'The scout walks to a witch on a beach.',
+    why: 'The new text mentions the scout and a witch. World says the scout rides, so the scout gets off before walking. The farmer stays on the horse.',
+    steps: ['The scout dismounts the horse.', 'The scout walks to the witch on the beach.'],
+  },
+  {
+    story: ['A nun rides a mule up the hill.', 'A shepherd leans on his staff and watches her.'],
+    world: W('alpineMeadow', ['nun', 'mule', 'shepherd'], { seated: { nun: 'mule' } }),
+    text: 'At dawn, a balloon floats by with its burner roaring.',
+    why: 'The new text mentions a balloon. The nun, the mule and the shepherd stay as they are.',
+    steps: ['At dawn, a balloon floats by with its burner roaring.'],
+  },
+  {
+    story: ['An old gardener waters the roses.', 'His cat naps on the garden wall.'],
+    world: W('grassland', ['farmer', 'watering_can', 'flowers'], { holding: { watering_can: 'farmer' } }),
+    text: 'A butterfly lands on a rose.',
+    why: 'The new text mentions a butterfly and a rose. The gardener (farmer in World) and the cat stay as they are, even though it happens near them.',
+    steps: ['A butterfly lands on a rose.'],
+  },
+  {
+    story: [
+      'Sam, a boy, finds a map in the attic.',
+      'He runs down the stairs with it.',
+      'He shows the map to his grandfather in the kitchen.',
     ],
-  ],
-  [
-    {
-      story: ['The scout and the farmer ride a horse.'],
-      world: { supported: { scout: 'horse', farmer: 'horse' } },
-      page: 'The scout walks to a witch on a beach.',
-    },
-    ['The scout dismounts the horse.', 'The scout walks to the witch on the beach.'],
-  ],
-  [
-    {
-      story: ['A nun rides a mule up the hill.'],
-      world: { supported: { nun: 'mule' } },
-      page: 'At dawn, a balloon floats by with its burner roaring.',
-    },
-    ['At dawn, a balloon floats by with its burner roaring.'],
-  ],
-  [
-    { story: [], page: 'A carpenter repairs a cupboard with a hammer.' },
-    ['A carpenter repairs a cupboard with a hammer.'],
-  ],
-  [
-    { story: [], page: 'A sailor runs to a boat and boards it. She sails into the night.' },
-    ['The sailor runs to the boat.', 'The sailor boards the boat.', 'The sailor sails the boat into the night.'],
-  ],
-  // Words added to a page whose first steps have played.
-  [
-    {
-      story: [],
-      played: ['A boy skips beside a well.'],
-      world: { present: ['boy', 'well'] },
-      page: 'A boy skips beside a well. the goose is near the well as well.',
-    },
-    ['The goose is near the well.'],
-  ],
-  [
-    {
-      story: ['A nurse sits on a bench.'],
-      played: ['A kite lies on the grass.'],
-      world: { present: ['nurse', 'bench', 'kite'], seated: { nurse: 'bench' } },
-      page: 'A kite lies on the grass. She picks it up.',
-    },
-    ['The nurse stands up from the bench.', 'The nurse walks to the kite.', 'The nurse picks up the kite.'],
-  ],
-  [
-    {
-      story: ['A nurse sits on a bench.'],
-      played: ['A kite lies on the grass.'],
-      world: { present: ['nurse', 'bench', 'kite'], seated: { nurse: 'bench' } },
-      page: 'A kite lies on the grass. Suddenly, it starts to snow.',
-    },
-    ['It starts to snow.'],
-  ],
-  [
-    {
-      story: [],
-      played: ['A cook holds a melon.'],
-      world: { present: ['cook', 'melon'], holding: { melon: 'cook' }, seated: {} },
-      page: 'A cook holds a melon and gives it to a camel',
-    },
-    ['The cook walks to the camel.', 'The cook gives the melon to the camel.'],
-  ],
-  [{ story: ['A nurse sits on a bench.'], page: 'And that was that.' }, []],
-  [{ story: [], page: 'There once was an owl' }, ['There once was an owl.']],
+    world: W('none', ['boy', 'casual_man', 'books'], { holding: { books: 'boy' } }),
+    text: 'Grandfather smiles and points at a big red X.',
+    why: 'The new text mentions Grandfather (casual_man in World) and a big red X. The earlier pages are already shown: none is repeated. Two actions, two steps.',
+    steps: ['Grandfather smiles.', 'Grandfather points at a big red X on the map.'],
+  },
+  {
+    story: ['Ana, a girl, reads in her room.'],
+    world: W('none', ['girl', 'books'], { holding: { books: 'girl' } }),
+    text: 'Later, she skates to the park.',
+    why: 'The new text mentions she (Ana) and the park. Nothing says she sits, so she does not stand up first.',
+    steps: ['Ana skates to the park.'],
+  },
+  {
+    story: ['A fisherman sits on the dock.'],
+    world: W('coast', ['fisherman'], { seated: { fisherman: 'ground' } }),
+    text: 'He waves at a passing boat.',
+    why: 'The new text mentions he (the fisherman) and a boat. The boat is new, so it comes in first. Waving needs no feet, so he stays seated.',
+    steps: ['A boat passes the dock.', 'The fisherman waves at the boat.'],
+  },
+  {
+    text: 'A nurse stands by the bed. A doctor hands her a cup of water.',
+    why: 'The new text mentions a nurse, a bed, a doctor and a cup of water. The doctor brings the cup to the nurse, who stays by the bed.',
+    steps: [
+      'A nurse stands by the bed.',
+      'A doctor holds a cup of water.',
+      'The doctor walks to the nurse.',
+      'The doctor hands the cup of water to the nurse.',
+    ],
+  },
+  {
+    text: 'It was a windy autumn evening in the village. Leaves blew across the square. A worried mother called for her son, then climbed onto the well to look around. Far away, the boy was chasing a goose.',
+    why: 'The new text mentions the village, leaves, a mother, her son, the well, the boy and a goose. The time, place and weather are kept. "Worried" describes her. Each action gets its own step.',
+    steps: [
+      'It is a windy autumn evening in the village square.',
+      'Leaves blow across the square.',
+      'A worried mother calls for her son.',
+      'The mother climbs onto the well.',
+      'The mother looks around.',
+      'Far away, a boy chases a goose.',
+    ],
+  },
+  {
+    story: ['A witch casts a magic spell.'],
+    world: W('none', ['witch']),
+    text: 'and makes a lantern appear.',
+    why: 'The new text mentions a lantern. It goes on from the last sentence: the spell, already shown, makes a lantern appear.',
+    steps: ['A lantern appears in front of the witch.'],
+  },
+  {
+    source: 'A boy skips beside a well.',
+    world: W('grassland', ['boy', 'well']),
+    text: 'the goose is near the well as well.',
+    why: 'The new text mentions the goose and the well. The boy skipping is already shown. Only the goose is new.',
+    steps: ['The goose is near the well.'],
+  },
+  {
+    story: ['A nurse sits on a bench.'],
+    source: 'A kite lies on the grass.',
+    world: W('city', ['nurse', 'bench', 'kite'], { seated: { nurse: 'bench' } }),
+    text: 'She picks it up.',
+    why: 'The new text mentions she (the nurse) and it (the kite). World says she sits, so she stands up and goes to the kite first.',
+    steps: ['The nurse stands up from the bench.', 'The nurse walks to the kite.', 'The nurse picks up the kite.'],
+  },
+  {
+    source: 'A cook holds a melon',
+    world: W('grassland', ['chef', 'melon'], { holding: { melon: 'chef' } }),
+    text: 'and gives it to a camel',
+    why: 'The new text mentions it (the melon) and a camel. The cook (chef in World) goes to the camel, who stays put, before giving.',
+    steps: ['The cook walks to the camel.', 'The cook gives the melon to the camel.'],
+  },
+  {
+    story: ['A guard stands at the gate of a castle.'],
+    source: 'A maid climbs the tower stairs and opens the window.',
+    world: W('grassland', ['casual_woman', 'soldier', 'castle']),
+    text: 'She sings to the birds.',
+    why: 'The new text mentions she (the maid, casual_woman in World) and the birds. Climbing and opening the window are already shown. The guard stays as he is.',
+    steps: ['The maid sings to the birds.'],
+  },
+  {
+    story: ['A nurse sits on a bench.'],
+    world: W('city', ['nurse', 'bench'], { seated: { nurse: 'bench' } }),
+    text: 'And that was that.',
+    why: 'The new text mentions nothing to show.',
+    steps: [],
+  },
+  {
+    text: 'There once was an owl',
+    why: 'The new text mentions an owl, who is brought in.',
+    steps: ['There once was an owl.'],
+  },
 ];
 
 const strings = (value, limit) =>
@@ -209,27 +270,42 @@ function validInput(input) {
   return (
     isText(input?.page) &&
     input.page.trim() &&
+    (input.source == null || isText(input.source)) &&
+    (input.since == null || strings(input.since, 48)) &&
     (input.story == null || strings(input.story, Infinity)) &&
-    (input.played == null || strings(input.played, 48)) &&
     (input.number == null || (Number.isInteger(input.number) && input.number >= 1)) &&
     (input.world == null || validWorld(input.world))
   );
 }
 
-// The user message: the earlier pages, numbered, the world now, then the page as written, with its steps already
-// played, if any.
-const requestText = ({ page, story, number = story.length + 1, played = [], world }) => `\
-${story.length ? `Earlier pages (already played):\n${numberedPages(story, number)}\n` : ''}\
-World:
-${JSON.stringify(world ?? {})}
-Page ${number}${played.length ? ', as written so far' : ''}:
-${page.trim()}
-${played.length ? `Its steps (already played):\n${played.join('\n')}\nThe steps for the rest of page ${number}` : `The steps of page ${number}`}. ONLY those it mentions do anything; add no object, tool or place it does not mention.`;
+// The user message: the story so far (the earlier pages, numbered, the start of this page already played, and any
+// steps played since, by a run cut short), the world now, then the new text.
+const requestText = ({ story = [], source = '', since = [], world, text, number = story.length + 1 }) => {
+  const sofar = [
+    numberedPages(story, number),
+    source.trim() && `Page ${number}, so far: ${source.trim()}`,
+    since.length && `Then, already acted out: ${since.join(' ')}`,
+  ]
+    .filter(Boolean)
+    .join('\n');
+  return `\
+Story so far (already acted out):
+${sofar || 'Nothing yet.'}
 
-// The examples look just like a request.
-export const EXAMPLES = EXAMPLE_PAIRS.flatMap(([request, steps]) => [
-  { role: 'user', content: requestText(request) },
-  { role: 'assistant', content: steps.join('\n') || NOTHING },
+World now:
+${JSON.stringify(world ?? {})}
+
+New text, on page ${number}:
+${text.trim()}`;
+};
+
+// The examples look just like a request and its answer.
+export const EXAMPLES = EXAMPLE_PAIRS.flatMap(example => [
+  { role: 'user', content: requestText(example) },
+  {
+    role: 'assistant',
+    content: [`${WHY} ${example.why}`, ...(example.steps.length ? example.steps : [NOTHING])].join('\n'),
+  },
 ]);
 
 // Whether a page still being typed stops in the middle of a sentence. Jev judges it: the LLM would finish the sentence.
@@ -243,37 +319,51 @@ async function breaksOff({ page, story = [] }, key, request = fetch) {
 
 /*
  * page        the page as written so far
+ * source      the start of the page already played, if any: only the words after it are split
+ * since       steps played after it, by a run cut short
  * draft       the page is still being typed: nothing is made of it while it breaks off
  * story       the earlier pages, oldest first, and `number`, this page's number
- * played      the steps of this page already played
  * world       who is there, and who holds, sits on or rides what
  *
- * Resolves to { input, output, model, ms }: output is the steps, one per line ('' when there is nothing to play).
+ * Resolves to { input, output, reason, model, ms }: output is the steps, one per line ('' when there is nothing to
+ * play); reason, the LLM's line of reasoning.
  */
 export async function expandPage(input, { request, key = llmKey(), jevKey = process.env.TYPESAFE_API_KEY } = {}) {
   if (!validInput(input))
     throw Object.assign(Error(`Enter a valid story page of up to ${PAGE_CHARS} characters.`), { status: 400 });
-  const { page, story = [], played = [], draft = false } = input;
+  const { page, story = [], source = '', since = [], draft = false } = input;
   if (draft && jevKey && (await breaksOff(input, jevKey, request))) return { input: page, output: '' };
-  if (!key) return { input: page, output: page };
+  const text = addedText(source, page);
+  if (!text || !key) return { input: page, output: text };
   const content = requestText({
-    ...input,
     story: recentPages(story),
+    source,
+    since,
+    world: input.world,
+    text,
     number: input.number ?? story.length + 1,
-    played,
   });
   const messages = [{ role: 'system', content: PROMPT }, ...EXAMPLES, { role: 'user', content }];
-  const { text, model, ms } = await askLlm('expand-page', messages, {
+  const {
+    text: reply,
+    model,
+    ms,
+  } = await askLlm('expand-page', messages, {
     who: 'Expansion LLM',
     key,
     request,
-    maxTokens: 384,
+    maxTokens: 512,
     timeout: 30000,
   });
-  if (text.length > PAGE_CHARS) throw Error('Expansion LLM returned incomplete or oversized text.');
-  const output = text
+  if (reply.length > PAGE_CHARS + 500) throw Error('Expansion LLM returned incomplete or oversized text.');
+  const lines = reply
     .split('\n')
-    .filter(line => line.trim() && line.trim() !== NOTHING)
-    .join('\n');
-  return { input: page, output, model, ms };
+    .map(line => line.trim())
+    .filter(Boolean);
+  const reason = lines
+    .filter(line => line.startsWith(WHY))
+    .map(line => line.slice(WHY.length).trim())
+    .join(' ');
+  const output = lines.filter(line => !line.startsWith(WHY) && line !== NOTHING).join('\n');
+  return { input: page, output, reason, model, ms };
 }
