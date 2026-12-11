@@ -203,7 +203,7 @@ export function createPanel(root) {
       }),
     );
     if (!plan.subjects.length) cast.append(el('p', 'note', 'No one yet'));
-    if ((answers['cast.unlisted']?.noul ?? 0) >= UNLISTED)
+    if ((plan.unlisted ?? 0) >= UNLISTED)
       cast.append(el('p', 'note', 'The page names something there is no model for.'));
   }
 

@@ -14,12 +14,23 @@ const CLEAR_OF_COMPOSER = 0.4;
 //   least      it comes closer if the main subject, with those it has to do with, would fill less than this
 //   alone      nor does it stand so far off that the main subject alone fills less than this: those far from it
 //              (one chased, a long way ahead) leave the picture rather than shrink it
+//   one        nor that one of a group (a herd, a crowd) fills less than this: a wide group is seen up close
 //   reach      how much farther off than that it stands
 //   elevation  degrees above the point aimed at
 //   aim        that point, as a share of the way up what is framed
 //   floor      lowest camera height above the ground, metres
 //   fov        vertical field of view, degrees
-const SHOT = { fill: 0.31, least: 0.27, alone: 0.2, reach: 1.2, elevation: degToRad(9), aim: 0.75, floor: 1, fov: 38 };
+const SHOT = {
+  fill: 0.31,
+  least: 0.27,
+  alone: 0.2,
+  one: 0.15,
+  reach: 1.2,
+  elevation: degToRad(9),
+  aim: 0.75,
+  floor: 1,
+  fov: 38,
+};
 // MAIN_MARGIN: how far another subject must outrank the main one to replace it. CUT: in a new scene, a framing
 // change in one frame larger than this share of the viewing distance is a cut, taken once it has held for SETTLE
 // seconds; a scene that goes on glides instead. CAST_WAIT: longest wait (seconds) for a new page's cast to load.
@@ -103,7 +114,8 @@ export function createFraming({ camera, control, place, intro, subjects, work, c
     return ranked;
   }
 
-  // The box round everyone, and round the main subject with whoever it has to do with.
+  // The box round everyone, round the main subject with whoever it has to do with, round the main subject
+  // (`ownBox`), and round one of it (`oneBox`).
   function measure(ranked) {
     const castBox = new THREE.Box3();
     for (const s of ranked) {
@@ -113,12 +125,14 @@ export function createFraming({ camera, control, place, intro, subjects, work, c
     if (castBox.isEmpty()) castBox.set(new THREE.Vector3(-1.5, 0, -1), new THREE.Vector3(1.5, 1.8, 1));
     const main = ranked[0],
       ownBox = (main && work.boundsOf(main)) ?? castBox.clone(),
-      mainBox = ownBox.clone();
+      mainBox = ownBox.clone(),
+      copy = main?.instances.length > 1 && !work.hidden.has(main.def.id) && main.instances.find(i => i.grow > 0.05),
+      oneBox = copy ? main.instanceBox(copy, new THREE.Box3(), { full: true }) : ownBox;
     for (const s of ranked) {
       const box = s !== main && s.def.clips && related(s, main) && work.boundsOf(s);
       if (box) mainBox.union(box);
     }
-    return { castBox, mainBox, ownBox };
+    return { castBox, mainBox, ownBox, oneBox };
   }
 
   // Whether two have to do with each other: one faces, stands by, sits on or goes to the other, or they share
@@ -214,7 +228,7 @@ export function createFraming({ camera, control, place, intro, subjects, work, c
   }
 
   // Sets the goal to the shot from the side chosen.
-  function aimShot({ castBox, mainBox, ownBox }) {
+  function aimShot({ castBox, mainBox, ownBox, oneBox }) {
     const away = new THREE.Vector3(
         Math.sin(goal.side) * Math.cos(SHOT.elevation),
         Math.sin(SHOT.elevation),
@@ -228,7 +242,7 @@ export function createFraming({ camera, control, place, intro, subjects, work, c
       goal.target.lerp(aimIn(mainBox), 1 - near / distance);
       distance = near;
     }
-    const alone = distanceToFill(ownBox, SHOT.alone) * SHOT.reach;
+    const alone = Math.min(distanceToFill(ownBox, SHOT.alone), distanceToFill(oneBox, SHOT.one)) * SHOT.reach;
     if (alone < distance) {
       goal.target.lerp(aimIn(ownBox), 1 - alone / distance);
       distance = alone;

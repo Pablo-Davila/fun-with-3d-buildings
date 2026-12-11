@@ -21,10 +21,10 @@ test('the story request opts into work questions', () => {
 test('an omitted carry target binds only to one achieved held item', () => {
   const scene = { subjects: ['girl', 'apple', 'lemon'].map(id => ({ id, count: 1, scale: 1, pace: 1 })) };
   const answers = { 'girl.work': { choice: 'carry' }, 'girl.work_target': { choice: 'none' } };
-  assert.equal(compileWorkPlan(scene, answers).status, 'blocked');
+  assert.equal(compileWorkPlan(scene, answers).missing, true);
   assert.equal(compileWorkPlan(scene, answers, { holding: { apple: 'girl' } }).intent.targetId, 'apple');
   assert.equal(compileWorkPlan(scene, answers, { holding: { apple: 'girl', lemon: 'girl' } }).status, 'blocked');
-  assert.equal(compileWorkPlan(scene, answers, { holding: { apple: 'farmer' } }).status, 'blocked');
+  assert.equal(compileWorkPlan(scene, answers, { holding: { apple: 'farmer' } }).missing, true);
   assert.equal(
     compileWorkPlan(scene, { ...answers, 'girl.work_target': { choice: 'lemon' } }, { holding: { apple: 'girl' } })
       .intent.targetId,
@@ -73,10 +73,10 @@ test('each interaction fixture compiles to one ready profile and names every cat
   assert.deepEqual(workParticipants({ profile: 'world', actorId: 'farmer', targetId: 'oak_tree' }), ['oak_tree']);
 });
 
-test('a selected ground-sitting animation needs no furniture target, but a missing chair still fails', () => {
+test('a selected ground-sitting animation needs no furniture target, and a chair with no model is noted', () => {
   const scene = { subjects: [{ id: 'ice_queen', count: 1, scale: 1, pace: 1, clips: { sit_ground: 0.9 } }] },
     answers = { 'ice_queen.work': { choice: 'sit' }, 'ice_queen.work_target': { choice: 'none' } };
   assert.equal(compileWorkPlan(scene, answers).status, 'none');
   scene.subjects[0].clips = { sit: 1 };
-  assert.equal(compileWorkPlan(scene, answers).status, 'blocked');
+  assert.equal(compileWorkPlan(scene, answers).missing, true);
 });

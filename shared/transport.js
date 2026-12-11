@@ -1,5 +1,10 @@
 import { byId } from './catalog/index.js';
 const actions = new Set(['mount', 'ride', 'dismount']);
+/*
+ * A step whose interaction has nothing on stage to be done to: the page names something with no model (a pear, a
+ * boat). It plays without the interaction, and the reader is told what is missing (client/app/app.js).
+ */
+export const missingTarget = () => ({ status: 'none', missing: true, reason: 'What it is done to has no model yet.' });
 export const isTransport = work => work?.status === 'control' && actions.has(work.intent?.action);
 export function compileTransport(scene, answers, people) {
   const riders = people.filter(p => actions.has(answers[p.id + '.work']?.choice));
@@ -9,7 +14,8 @@ export function compileTransport(scene, answers, people) {
   const target = scene.subjects.find(p => p.id === targetId),
     seats = byId.get(targetId)?.passengers?.seats;
   const blocked = reason => ({ status: 'blocked', reason });
-  if (!target || !seats?.length) return blocked('Mounting requires one catalog model with passenger seats.');
+  if (!target) return missingTarget();
+  if (!seats?.length) return blocked('Mounting requires one catalog model with passenger seats.');
   if (
     riders.some(p => answers[p.id + '.work'].choice !== action || answers[p.id + '.work_target']?.choice !== targetId)
   )

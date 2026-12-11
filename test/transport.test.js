@@ -47,10 +47,10 @@ test('shared riding preserves both actors, validates capacity and records their 
   assert.deepEqual(state.snapshot().supported, {});
   const crowded = { subjects: [...scene.subjects, entity('ice_queen')] };
   assert.equal(compileWorkPlan(crowded, answers('mount', ['princess', 'farmer', 'ice_queen'])).status, 'blocked');
-  assert.equal(
-    compileWorkPlan(scene, { 'princess.work': choice('mount'), 'princess.work_target': choice('apple') }).status,
-    'blocked',
-  );
+  const mount = target => ({ 'princess.work': choice('mount'), 'princess.work_target': choice(target) });
+  // Something with no seats can't be ridden; something with no model is noted as missing.
+  assert.equal(compileWorkPlan({ subjects: [...scene.subjects, entity('apple')] }, mount('apple')).status, 'blocked');
+  assert.equal(compileWorkPlan(scene, mount('apple')).missing, true);
 });
 
 test('real riders mount separate seats, follow a translated and turning horse, survive reflow and dismount', async () => {

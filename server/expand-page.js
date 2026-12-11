@@ -55,7 +55,7 @@ already been shown. Never add an action, object, tool, place, description or out
 Each step plays alone, so it says who, what and where, in the story's words, with a character's name when the
 story gives one. Copy simple sentences as they are. A newcomer or a new place gets its own step before anything
 uses it. A group is one participant: keep its number. Weather effects share a step. A spell comes before its
-result.`;
+result, and the result's step names whose spell it is: "The witch makes a cake appear.", never "A cake appears.".`;
 
 const W = (setting, present, extra = {}) => ({ setting, present, holding: {}, seated: {}, supported: {}, ...extra });
 
@@ -211,7 +211,7 @@ const EXAMPLE_PAIRS = [
     world: W('none', ['witch']),
     text: 'and makes a lantern appear.',
     why: 'The new text mentions a lantern. It goes on from the last sentence: the spell, already shown, makes a lantern appear.',
-    steps: ['A lantern appears in front of the witch.'],
+    steps: ['The witch makes a lantern appear.'],
   },
   {
     source: 'A boy skips beside a well.',

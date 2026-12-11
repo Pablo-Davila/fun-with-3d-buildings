@@ -156,7 +156,7 @@ One set of relations (`shared/facing.js`) covers every sentence: _toward_ someth
 
 **Riding.** A model with `passengers` in the catalog (horses, camels, donkeys, boats and ships) has seats. Whoever boards it, or is simply on it, takes one and goes where it goes (`client/stage/riding.js`). A rider's legs reach round the animal's back, however wide; on a deck they stand. Anything else set on another shares its broadest surface.
 
-The camera frames the main subject with everyone it has to do with. Its side is chosen last (`client/stage/viewpoint.js`), for where the step takes them: every angle is scored by whose faces show, who hides whom, and how near it is to the picture's front. Someone aboard is judged at their seat, going the way it goes. It is chosen again only when a step, the cast or an interaction changes, and moves only for a clearly better view. Within a scene the camera never cuts: a new side or distance is reached by circling round what it frames. It cuts only to a new scene (a new page, place or layout), where everyone is at their new place at once.
+The camera frames the main subject with everyone it has to do with, never so far off that one of a group (a herd, a crowd) looks small. Its side is chosen last (`client/stage/viewpoint.js`), for where the step takes them: every angle is scored by whose faces show, who hides whom, and how near it is to the picture's front. Someone aboard is judged at their seat, going the way it goes. It is chosen again only when a step, the cast or an interaction changes, and moves only for a clearly better view. Within a scene the camera never cuts: a new side or distance is reached by circling round what it frames. It cuts only to a new scene (a new page, place or layout), where everyone is at their new place at once.
 
 ## Object interactions
 
@@ -177,7 +177,9 @@ Jev: work, work_target, …  ──►  compileWorkPlan  ──►  prepareWork 
 - **Using** something brings the tool's far end, or the bare hand, to the nearest surface of the target. With no target, it plays through once where they are. Only trees can be chopped down; a chop at anything else is a use.
 - **Picking up** works for any person and any object. A hand-sized object turns with the hand; a deeper one is held by its near side, upright and in front of the body. If the hand can't reach it, the object comes to the hand.
 - A fitted rig takes over once those taking part are where it starts. While it plays, it stands in for their ordinary models (`client/interaction/mounted-work.js`).
-- If a step can't be played, the page stops there and the status line says why.
+- **Creating** (a spell's result): what is made comes out of the hand the maker holds out (the one furthest from the body, read from the pose), grows in and comes down below it, clear of the maker. The maker casts their spell while it does.
+- **Something with no model** (picking up a pear, riding a boat, when the catalog has neither): the step plays without the action and the page shows that something on it isn't in the model library yet.
+- If a step can't be played for any other reason, the page stops there and the status line says why.
 
 [SIT_MATRIX.md](SIT_MATRIX.md) checks every sitting character on every seat. The experiments behind the fits are in [labs/](../labs/README.md).
 

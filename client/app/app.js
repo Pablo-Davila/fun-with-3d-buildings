@@ -494,6 +494,8 @@ async function decideStep(run, progress, sentence, index) {
     sequenceState.holding[work.intent.targetId] === work.intent.actorId
   )
     work = { status: 'none', reason: 'The movement controller carries the already-held item.' };
+  // Nothing on stage to do the action to: the page names something no model shows.
+  if (work.missing) plan.unlisted = 1;
   run.plan = applyAction(applyTransport(plan, work), work);
   run.step.work = work;
   if (work.status === 'blocked') {
@@ -530,7 +532,7 @@ async function stageStep(run, step) {
   if (work.status === 'control') {
     if (workAgent.intent?.actorId === work.intent.actorId) workAgent.stop(work.intent.actorId);
     if (work.intent.action === 'put_down') stage.releaseTool(work.intent.targetId);
-    if (work.intent.action === 'create') stage.reveal(work.intent.targetId);
+    if (work.intent.action === 'create') stage.reveal(work.intent.targetId, work.intent.actorId);
     if (work.intent.action === 'stand') workAgent.clear();
   } else {
     await showWork(work, version, work.status === 'none' && Boolean(step.retained));

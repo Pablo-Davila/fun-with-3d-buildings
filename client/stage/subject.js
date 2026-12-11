@@ -9,7 +9,7 @@ import { sure } from '../../shared/interpret.js';
 import { turnBetween } from '../../shared/facing.js';
 import { addSway, addFlames, SUBJECT_LIGHT_COLORS } from './effects.js';
 import { restoreRider, poseRider } from './riding.js';
-import { describeRig, describeSubject, retarget } from './retarget.js';
+import { describeRig, describeSubject, retarget, RIGS } from './retarget.js';
 import { easeBack } from './posture.js';
 
 const { damp } = THREE.MathUtils;
@@ -383,6 +383,20 @@ export class Subject {
       if (total > 0) this.lightColor.add(new THREE.Color(SUBJECT_LIGHT_COLORS[kind]).multiplyScalar(w / total));
   }
 
+  // Where the hand held furthest out from the body is, in the world, on the first copy; null without hands.
+  outstretchedHand() {
+    const instance = this.instances[0],
+      names = RIGS[this.def.rig];
+    if (!instance || !names) return null;
+    instance.palms ??= ['leftHand', 'rightHand']
+      .map(name => instance.model.getObjectByName(names[name]))
+      .filter(Boolean);
+    const body = instance.pivot.getWorldPosition(new THREE.Vector3()),
+      out = hand => Math.hypot(hand.x - body.x, hand.z - body.z);
+    const hands = instance.palms.map(hand => hand.getWorldPosition(new THREE.Vector3()));
+    return hands.length ? hands.reduce((a, b) => (out(b) > out(a) ? b : a)) : null;
+  }
+
   // A humanoid is measured in a T-pose; its body, not its arm span, is its width.
   get bodyWidth() {
     return this.def.actions ? Math.min(this.size.x, this.size.y * 0.35) : this.size.x;
@@ -666,6 +680,15 @@ export class Subject {
         THREE.MathUtils.degToRad(def.rock.degrees) *
         Math.sin(((time * Math.PI * 2) / def.rock.period) * s.pace + instance.phase);
     if (def.bob) this.rideWaves(pivot, stage);
+    // Made by someone: it comes out of their outstretched hand as it grows in, and comes down below it
+    // (stage.reveal).
+    const from = instance.grow < 0.99 && instance.source?.();
+    if (from) {
+      const { x, z } = pivot.parent.worldToLocal(from.below.clone());
+      this.home.setX(x).setZ(z);
+      Object.assign(s, { x, z });
+      pivot.position.lerp(pivot.parent.worldToLocal(from.hand.clone()), 1 - instance.grow);
+    } else instance.source = null;
   }
 
   // Walks the track (see trackPosition), setting off from where it stands.

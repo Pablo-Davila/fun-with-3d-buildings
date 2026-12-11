@@ -44,6 +44,20 @@ const SLOW_FRAME = 1 / 45,
  *   camera-control.js  the reader's hand on the camera
  *   mounted-work.js    the fitted interaction rig, and held props
  */
+// Where something `made` by `maker` comes from: the hand the maker holds out, and the ground below it, moved out from
+// the maker so the two don't overlap. Null without a hand.
+function handOut(maker, made) {
+  const hand = maker.outstretchedHand(),
+    body = maker.instances[0]?.pivot.getWorldPosition(new THREE.Vector3());
+  if (!hand || !body) return null;
+  const out = new THREE.Vector3(hand.x - body.x, 0, hand.z - body.z),
+    { width, depth } = made.footprint,
+    clear = maker.bodyWidth * maker.plan.scale * 0.5 + Math.max(width, depth) / 2;
+  if (out.lengthSq() < 1e-6) out.set(Math.sin(maker.heading), 0, Math.cos(maker.heading));
+  const below = body.clone().addScaledVector(out.clone().normalize(), Math.max(out.length(), clear));
+  return { hand, below: below.setY(hand.y) };
+}
+
 export async function createStage(canvas) {
   const renderer = await startRenderer(canvas);
   setupLoader();
@@ -399,11 +413,20 @@ export async function createStage(canvas) {
       return { position: camera.position.toArray(), target: control.orbit.target.toArray(), fov: camera.fov };
     },
 
-    // Grows a subject in from nothing.
-    reveal(id) {
-      for (const instance of subjects.get(id)?.instances ?? []) {
+    // Grows a subject in from nothing. One someone makes comes out of the hand they hold out and comes down
+    // below where it was, clear of them, and stays there.
+    reveal(id, maker) {
+      const made = subjects.get(id),
+        from = subjects.get(maker);
+      if (!made) return;
+      // Where it lands is set as it is made; it comes out of the hand wherever the hand goes meanwhile.
+      const spot = from && handOut(from, made),
+        source = spot && (() => ({ hand: from.outstretchedHand() ?? spot.hand, below: spot.below }));
+      if (source) cast.pin(id);
+      for (const instance of made.instances) {
         instance.grow = 0;
         instance.pivot.scale.setScalar(0);
+        instance.source = source;
       }
     },
     // How long one of a subject's clips takes to play through, at its pace (seconds).

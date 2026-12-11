@@ -157,17 +157,26 @@ test('planner chooses distinct contact profiles and preserves target form', () =
     'support',
   );
 });
-test('unsupported, missing and incompatible plans are blocked before asset loading', () => {
+test('unsupported and incompatible plans are blocked before asset loading', () => {
   for (const [s, a] of [
     [scene('farmer', 'apple'), answers('insert', 'apple')],
     [scene('farmer', 'apple'), answers('__proto__', 'apple')],
     [scene('farmer', 'oak_tree'), answers('sit', 'oak_tree')],
-    [scene('farmer'), answers()],
-    [scene('farmer', 'apple'), answers('pick_up', 'missing')],
     [scene(entity('farmer', { scale: NaN }), 'apple'), answers()],
     [scene('farmer', entity('oak_tree', { form: 'invented' })), answers('chop', 'oak_tree')],
   ])
     assert.equal(compileWorkPlan(s, a).status, 'blocked');
+  // Something with no model: the step plays without its action, and the reader is told.
+  assert.deepEqual(
+    [
+      compileWorkPlan(scene('farmer', 'apple'), answers('pick_up', 'none')),
+      compileWorkPlan(scene('farmer'), answers()),
+    ].map(p => [p.status, p.missing]),
+    [
+      ['none', true],
+      ['none', true],
+    ],
+  );
   assert.equal(compileWorkPlan(scene('farmer', 'crate'), answers('pick_up', 'crate')).status, 'ready');
   assert.equal(
     compileWorkPlan(scene('farmer', 'apple'), answers('pick_up', 'apple', 'crate')).intent.pedestal,
@@ -198,8 +207,8 @@ test('a request that cannot be carried out does not block one that can', () => {
   assert.equal(p.intent.profile, 'give');
   assert.equal(p.intent.destination, 'witch');
   assert.equal(
-    compileWorkPlan(scene('witch'), { 'witch.work': choice('sit'), 'witch.work_target': choice('campfire') }).status,
-    'blocked',
+    compileWorkPlan(scene('witch'), { 'witch.work': choice('sit'), 'witch.work_target': choice('campfire') }).missing,
+    true,
     'alone, the real reason still shows',
   );
 });

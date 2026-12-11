@@ -1,5 +1,5 @@
 import { byId, CONTACT_RIGS } from './catalog/index.js';
-import { compileTransport } from './transport.js';
+import { compileTransport, missingTarget } from './transport.js';
 import { readAssetStates } from './asset-state.js';
 import { INTERACTION_PROFILES } from './interaction-profiles.js';
 
@@ -87,8 +87,7 @@ export function compileWorkPlan(scene, answers, { holding = {}, felled = null } 
     const actor = requests[0],
       action = answers[actor.id + '.work'].choice,
       targetId = answers[actor.id + '.work_target']?.choice;
-    if (action === 'create' && !scene.subjects.some(p => p.id === targetId))
-      return bad('Conjuring requires an identifiable catalog object.');
+    if (action === 'create' && !scene.subjects.some(p => p.id === targetId)) return missingTarget();
     return { status: 'control', intent: { actorId: actor.id, action, targetId } };
   }
   // Sitting on the ground needs no seat; sitting on a chair still fails without one.
@@ -141,6 +140,7 @@ export function compileWorkPlan(scene, answers, { holding = {}, felled = null } 
   // An unnamed item is the one the actor holds, if there is exactly one. Never a guess between several.
   if ((!targetId || targetId === 'none') && ['carry', 'give', 'throw'].includes(profile)) {
     const held = Object.keys(holding).filter(id => holding[id] === actor.id && scene.subjects.some(p => p.id === id));
+    if (held.length > 1) return bad('It is unclear which of the things held is meant.');
     if (held.length === 1) targetId = held[0];
   }
   const target = scene.subjects.find(p => p.id === targetId),
@@ -150,7 +150,8 @@ export function compileWorkPlan(scene, answers, { holding = {}, felled = null } 
     return { status: 'none', reason: 'Done where they are.', uses: { actorId: actor.id, ...hands } };
   // Only a tree is struck with a tool to fell it.
   if (profile === 'strike' && (def?.category !== 'plants/trees' || !hands.tool)) profile = 'use';
-  if (!target || !def || target.id === actor.id) return bad('The requested target is missing or ambiguous.');
+  if (!target || !def) return missingTarget();
+  if (target.id === actor.id) return bad('Someone cannot do this to themselves.');
   // Sitters spread over several copies of the seat (two men on two chairs), as many as there are sitters. Any other
   // action is done by one to one; the rest of a group stay as they are (client/stage/groups.js).
   const seats = sitters.length ? Math.max(1, Math.min(target.count, seated.length)) : 1;
@@ -222,6 +223,7 @@ export function upgradeWork(work) {
  * another of them. What someone uses is held the way they use it (`hold`), until it is moved some other way.
  */
 export function applyAction(scene, work) {
+  if (work?.status === 'control' && work.intent.action === 'create') return conjure(scene, work.intent);
   const { uses } = work ?? {},
     intent = work?.status === 'ready' && work.intent.profile !== 'world' ? work.intent : null;
   if (!uses && !intent) return scene;
@@ -243,6 +245,20 @@ export function applyAction(scene, work) {
       if (p.id === uses?.actorId)
         next.clips = Object.fromEntries(Object.keys(p.clips).map(name => [name, name === uses.clip ? 1 : 0]));
       return next;
+    }),
+  };
+}
+
+// What someone makes appear stands before them: it comes out of the hand they hold out as they cast (stage.reveal).
+function conjure(scene, { actorId, targetId }) {
+  const casts = Boolean(byId.get(actorId)?.clips?.spell);
+  return {
+    ...scene,
+    subjects: scene.subjects.map(p => {
+      if (p.id === targetId) return { ...p, on: undefined, by: { target: actorId, side: 'front' } };
+      if (p.id !== actorId || !casts) return p;
+      const names = new Set([...Object.keys(p.clips ?? {}), 'spell']);
+      return { ...p, clips: Object.fromEntries([...names].map(name => [name, name === 'spell' ? 1 : 0])) };
     }),
   };
 }
