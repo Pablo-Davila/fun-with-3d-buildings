@@ -319,6 +319,7 @@ export async function createStage(canvas) {
         console.error('Could not prepare the scene', error);
       }
       resolve();
+      place.prepareRooms();
     }),
   );
 

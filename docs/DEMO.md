@@ -36,7 +36,15 @@ The words set the time and weather; everything else stays.
 1. Type `A stag drinks from a river in the woods.` Enter. Wait.
 2. Type `Night falls, and it starts to rain.` Enter. Wait: the sky darkens and the rain comes in, around the same stag.
 
-## 5. Counting
+## 5. A real room
+
+Our own lecture hall, captured as Gaussian splats, is a place stories can go to and come back to.
+
+1. Type `A teacher gives a lecture in the lecture hall.` Enter. Wait: the teacher stands on its stage, the seats facing the camera.
+2. Type `After class, the teacher walks along a sunny beach.` Enter. Wait.
+3. Type `The next morning, the teacher is back in the lecture hall, reading a book.` Enter. Wait: the hall returns at once, the book in hand.
+
+## 6. Counting
 
 Numbers carry across pages, and one of a group can act alone.
 
@@ -44,14 +52,14 @@ Numbers carry across pages, and one of a group can act alone.
 2. Type `Two more foxes arrive.` Enter. Wait: five foxes.
 3. Type `One of the foxes lies down to sleep.` Enter. Wait.
 
-## 6. Riding and sailing
+## 7. Riding and sailing
 
 Characters get on what they ride, and ships float and sail through weather.
 
 1. Type `An explorer rides a horse through the desert.` Enter. Wait.
 2. Click **New scene**, then type `A viking ship sails through a storm.` Enter. Wait: a new place, and the desert is gone.
 
-## 7. Hands-on
+## 8. Hands-on
 
 Hands, feet and tools meet the objects they act on. One page each: click **New scene**, type it, Enter, wait.
 
@@ -61,12 +69,12 @@ Hands, feet and tools meet the objects they act on. One page each: click **New s
 - `The boy throws a banana to the bull.`
 - `The princess hugs the soldier.`
 
-## 8. Light in the dark
+## 9. Light in the dark
 
 1. Type `A flock of flamingos flies over the sea at sunset.` Enter. Wait.
 2. Click **New scene**, then type `A tractor drives home at night with its headlights on.` Enter. Wait: its headlights shine in the dark.
 
-## 9. Anything goes
+## 10. Anything goes
 
 Characters, animals and places that never meet, in one scene.
 

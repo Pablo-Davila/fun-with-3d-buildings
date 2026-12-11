@@ -9,8 +9,12 @@ import { createLand, afterFrame } from './land.js';
 import { createCuller } from './cull.js';
 import { fromView, fromSweep } from './keep-clear.js';
 import { loadLeafLibrary } from './leaf-atlases.js';
+import { settings } from '../../shared/catalog/index.js';
 
 const damp = THREE.MathUtils.damp;
+// ms a room may take to build, from when it is first chosen, before the page goes on without it (it appears
+// once built). Its file is fetched ahead (prepareRooms), so this only runs out on a slow connection.
+const ROOM_MOST = 8000;
 // Plants: the biome's scatter table (threejs-biomes), grown by threejs-trees, spread round the camera by
 // threejs-scatter. Farther plants are simplified, then impostors (baked pictures); those distances shrink
 // until the triangles fit TRIANGLE_BUDGET (threejs-trees' default). Each small plant gets an even share; the
@@ -292,35 +296,85 @@ export function createPlace(scene, { camera, sun: light, environment, renderer, 
   root.add(scatter.object);
   const cull = createCuller();
 
-  // Indoor places: a real room captured as Gaussian splats (shared/catalog/settings.js `splat`), fetched the
-  // first time it is chosen. The cast stands at its origin, on its floor, and the room turns so its audience
-  // side (+z) faces the shot's side, as a new outdoor place puts its water opposite the camera. The room is
-  // drawn on its own into one picture that the stage shows as its background (drawRoom): its millions of
-  // see-through splats then blend into one target, not into each of the stage pass's targets (post.js), which
-  // is several times faster, and the cast always stands in front of it.
+  // Indoor places: a real room captured as Gaussian splats (shared/catalog/settings.js `splat`). Its file is
+  // fetched and unzipped behind the start screen (prepareRooms), and the room is built the first time it is
+  // chosen, while the last picture is held (`building`). The cast stands at its origin, on its floor, and the
+  // room turns so its audience side (+z) faces the shot's side, as a new outdoor place puts its water opposite
+  // the camera. The room is drawn on its own into one picture that the stage shows as its background
+  // (drawRoom): its millions of see-through splats then blend into one target, not into each of the stage
+  // pass's targets (post.js), which is several times faster, and the cast always stands in front of it.
   const rooms = new Map(),
+    roomFiles = new Map(),
     roomScene = new THREE.Scene(),
     roomSize = new THREE.Vector2();
-  let roomShown = null;
+  let roomShown = null,
+    roomWanted = null;
   const roomTarget = new THREE.RenderTarget(1, 1, { type: THREE.HalfFloatType });
   // The picture, laid over the screen as it was drawn (as a plain background it would show upside down).
   const roomPicture = texture(roomTarget.texture, screenUV);
+  // A room's file, unzipped by the browser off the main thread; parsed later, when the room is built.
+  function roomFile(setting) {
+    if (!roomFiles.has(setting.id))
+      roomFiles.set(
+        setting.id,
+        fetch(new URL('../../assets/models/' + setting.splat.file, import.meta.url), { priority: 'low' })
+          .then(response => {
+            if (!response.ok) throw new Error(`${response.status} ${response.url}`);
+            return response.arrayBuffer();
+          })
+          .then(async buffer => {
+            const head = new Uint8Array(buffer, 0, 2);
+            // Not gzip: SPZ 4 (SPZLoader reads it whole), or SPZ the server already unzipped.
+            if (head[0] !== 0x1f || head[1] !== 0x8b)
+              return new DataView(buffer).getUint32(4, true) === 4 ? { buffer } : { bytes: new Uint8Array(buffer) };
+            const stream = new Blob([buffer]).stream().pipeThrough(new DecompressionStream('gzip'));
+            return { bytes: new Uint8Array(await new Response(stream).arrayBuffer()) };
+          })
+          .catch(error => {
+            roomFiles.delete(setting.id); // tried again when the room is chosen
+            throw error;
+          }),
+      );
+    return roomFiles.get(setting.id);
+  }
+  // Draws `target` (a scene) for the camera into the room's picture.
+  function drawInto(target) {
+    renderer.getDrawingBufferSize(roomSize);
+    if (roomTarget.width !== roomSize.x || roomTarget.height !== roomSize.y) roomTarget.setSize(roomSize.x, roomSize.y);
+    const previous = { target: renderer.getRenderTarget(), mrt: renderer.getMRT() };
+    renderer.setRenderTarget(roomTarget);
+    renderer.setMRT(null);
+    try {
+      renderer.render(target, camera);
+    } finally {
+      renderer.setRenderTarget(previous.target);
+      renderer.setMRT(previous.mrt);
+    }
+  }
+  // The room's entry: { splat } once built, { failed } if it could not be; builds it on first use.
   function roomFor(setting) {
     if (!rooms.has(setting.id)) {
-      const entry = { splat: null };
+      const entry = { splat: null, failed: false, since: performance.now() };
       rooms.set(setting.id, entry);
-      new SPZLoader()
-        .loadAsync(new URL('../../assets/models/' + setting.splat.file, import.meta.url).href)
-        .then(async geometry => {
-          const splat = new GaussianSplat(geometry);
+      roomFile(setting)
+        .then(async ({ bytes, buffer }) => {
+          roomFiles.delete(setting.id); // the bytes are not needed once parsed
+          const loader = new SPZLoader();
+          const splat = new GaussianSplat(await (bytes ? loader.parseRawSPZ(bytes) : loader.parse(buffer)));
+          // Compiled and drawn once on its own before it is shown, so its first frame doesn't stall.
+          const warm = new THREE.Scene().add(splat);
+          await renderer.compileAsync(warm, camera);
+          drawInto(warm);
           splat.visible = false;
           roomScene.add(splat);
-          await renderer.compileAsync(splat, camera, roomScene);
           entry.splat = splat;
         })
-        .catch(error => console.warn('Room not loaded', setting.id, error));
+        .catch(error => {
+          entry.failed = true;
+          console.warn('Room not loaded', setting.id, error);
+        });
     }
-    return rooms.get(setting.id).splat;
+    return rooms.get(setting.id);
   }
 
   const state = { snow: 0, wet: 0 };
@@ -329,6 +383,10 @@ export function createPlace(scene, { camera, sun: light, environment, renderer, 
     // Makes the land and fetches the leaf atlases ahead, behind the start screen. The land stays hidden until
     // a page has a place.
     prepare: () => Promise.all([makeLand().ready, leaves]),
+    // Fetches and unzips every room's file ahead, after the rest is prepared, so a room is quick to build.
+    prepareRooms() {
+      for (const setting of settings) if (setting.splat) roomFile(setting).catch(() => {});
+    },
     // Height of the ground or water at local (x, z), in metres above the stage (0 with no place).
     heightAt: (x, z) => (root.visible && land ? land.heightAt(x, z) : 0),
     // Whether local (x, z) is open sea, and its waves' height there now (metres above the still sea).
@@ -345,26 +403,18 @@ export function createPlace(scene, { camera, sun: light, environment, renderer, 
     get version() {
       return root.visible && land ? land.version : -1;
     },
-    // Whether the land of a new place is still being built (land.js `building`).
+    // Whether a new place is still being built: its land (land.js `building`), or its room, for at most
+    // ROOM_MOST after it was first chosen.
     get building() {
+      if (roomWanted)
+        return !roomWanted.splat && !roomWanted.failed && performance.now() - roomWanted.since < ROOM_MOST;
       return root.visible && Boolean(land?.building);
     },
     // Draws the room in view (if any) as the camera sees it now, and returns the picture for the stage's
     // background (a node for scene.backgroundNode); null with no room. After the camera has moved this frame.
     drawRoom() {
       if (!roomShown) return null;
-      renderer.getDrawingBufferSize(roomSize);
-      if (roomTarget.width !== roomSize.x || roomTarget.height !== roomSize.y)
-        roomTarget.setSize(roomSize.x, roomSize.y);
-      const previous = { target: renderer.getRenderTarget(), mrt: renderer.getMRT() };
-      renderer.setRenderTarget(roomTarget);
-      renderer.setMRT(null);
-      try {
-        renderer.render(roomScene, camera);
-      } finally {
-        renderer.setRenderTarget(previous.target);
-        renderer.setMRT(previous.mrt);
-      }
+      drawInto(roomScene);
       return roomPicture;
     },
     /*
@@ -391,7 +441,8 @@ export function createPlace(scene, { camera, sun: light, environment, renderer, 
     ) {
       const outdoors = Boolean(setting?.biome);
       root.visible = outdoors;
-      const room = setting?.splat ? roomFor(setting) : null;
+      roomWanted = setting?.splat ? roomFor(setting) : null;
+      const room = roomWanted?.splat ?? null;
       // The stage end stays behind the cast: the room turns with the shot's side (not its orbit).
       if (room) room.rotation.y = side;
       for (const { splat } of rooms.values()) if (splat) splat.visible = splat === room;

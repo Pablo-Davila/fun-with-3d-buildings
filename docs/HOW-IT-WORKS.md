@@ -203,7 +203,7 @@ The place is in `client/world/`: `land.js` (terrain, water), `place.js` (plants)
 
 **Keeping the frame rate**
 
-- The land is built, shaders are compiled and model files are downloaded behind the start screen.
+- The land is built, shaders are compiled and model files are downloaded behind the start screen; then each room's capture is downloaded and unzipped.
 - A model joins once its own shaders have compiled. Plants appear one species at a time.
 - Lights and effects are always in the scene, dark when unused: adding one later would rebuild every shader. A dark light costs nothing: surfaces skip its light and shadow while it is off (`client/stage/shining-lights.js`).
 - The pencil drawing blurs the picture's brightness at both scales in two passes, and looks for strokes only where the picture changes.
@@ -216,6 +216,7 @@ The place is in `client/world/`: `land.js` (terrain, water), `place.js` (plants)
 - `client/book/pager.js` handles every move between the start screen and pages, one at a time.
 - A new page is blank paper until its scene is ready behind it.
 - A new place's land streams in behind the last picture: the stage keeps that picture, and holds still, until its land is fully built (at most 2 s), so its coarse first pieces rarely show.
+- A room is built the first time it is chosen (about 1 s), behind the last picture in the same way (at most 8 s), and drawn once before it is shown; after that it appears at once.
 - Turning a page shows a still of each scene on a 3D book (`book.js`, `turn.js`).
 - Replaying a page plays its saved steps, each held 4–9 s. The scene moves on from one to the next live, as when it was first drawn.
 
