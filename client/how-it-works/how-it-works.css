@@ -1,0 +1,104 @@
+/* The how-it-works page (/how-it-works), on the site's look and its column to read (client/site/site.css). */
+/* The steps of a page: numbers circled in pencil, a dotted line down to the next. */
+.steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+.steps > li {
+  position: relative;
+  padding: 0 0 22px 62px;
+  counter-increment: step;
+}
+.steps > li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  top: -4px;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border: 1.5px solid var(--plum);
+  border-radius: 50%;
+  color: var(--plum);
+  font: 700 21px var(--hand);
+  filter: url(#pencil);
+}
+.steps > li:nth-child(even)::before {
+  filter: url(#pencil-1);
+}
+.steps > li::after {
+  content: '';
+  position: absolute;
+  left: 21px;
+  top: 44px;
+  bottom: 6px;
+  border-left: 1.5px dashed var(--muted);
+  filter: url(#graphite);
+}
+.steps > li:last-child::after {
+  display: none;
+}
+.steps h3 {
+  margin: 2px 0 6px;
+}
+
+/* A page and the steps it became, on the pencil style's paper; the table likewise. */
+.example,
+.ledger {
+  margin: 20px 0 8px;
+  padding: 18px 24px;
+}
+.example::after,
+.ledger::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border: 1.5px solid var(--plum);
+  border-radius: 6px;
+  filter: url(#pencil-2);
+  pointer-events: none;
+}
+.example blockquote {
+  margin: 0 0 12px;
+  font: 22px/1.35 var(--hand);
+}
+.example ol {
+  margin: 0;
+  padding-left: 1.4em;
+  color: #4d4239;
+  font-size: 16px;
+}
+.ledger {
+  padding: 8px 24px 4px;
+}
+.ledger tr:last-child td {
+  border-bottom: 0;
+}
+.ledger td:first-child {
+  font-weight: 600;
+}
+
+.limits {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.limits li {
+  position: relative;
+  margin: 0 0 10px;
+  padding-left: 30px;
+}
+.limits li::before {
+  content: '–';
+  position: absolute;
+  left: 4px;
+  color: var(--plum);
+  font: 700 20px/1.4 var(--hand);
+}
+
+.onward .cta {
+  margin-top: 10px;
+}

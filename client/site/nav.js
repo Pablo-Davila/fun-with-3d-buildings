@@ -1,44 +1,24 @@
-// The labs, in one list: the links at the top of every lab page and the labs home (/labs) both read it.
-export const LABS = [
-  {
-    page: 'interaction-suite.html',
-    name: 'Interaction cases',
-    about: 'Interactions by family: the situations, the assets they use, missing motions and the checks each needs.',
-  },
-  {
-    page: 'contact.html',
-    name: 'Chopping contact',
-    about: 'One chop, played as placed by default and as fitted so the axe meets the tree.',
-  },
-  {
-    page: 'profile.html',
-    name: 'Contact profiles',
-    about: 'Strike, grasp and support contacts, each fitted its own way.',
-  },
-  {
-    page: 'scene-eval.html',
-    name: 'Scene evaluation',
-    about: 'Multi-page stories, checked after each page: who is there, what they hold, what changed.',
-  },
-  {
-    page: 'agent.html',
-    name: 'Live agent',
-    about: 'Type a sentence: Jev picks the interaction, local tools fit and play it. Uses Jev credit.',
-  },
+// The site's menu, at the top of the how-it-works page, the labs' home and every lab: home on the left, the pages in
+// the middle (a lab is reached from the labs' home), the storybook on the right. Load it as a module
+// on any page that uses site.css.
+const PAGES = [
+  { href: '/how-it-works', name: 'How it works' },
+  { href: '/related-work', name: 'Related work' },
+  { href: '/labs', name: 'Labs', also: '/labs/' },
 ];
 
 const link = (href, text, current) => `<a href="${href}"${current ? ' aria-current="page"' : ''}>${text}</a>`;
-const here = location.pathname.split('/').pop();
+const here = location.pathname;
 const nav = document.createElement('nav');
 nav.className = 'site-nav';
-nav.ariaLabel = 'Labs';
+nav.ariaLabel = 'Site';
 nav.innerHTML =
   link('/', '← Home') +
-  `<div>${link('/labs', 'Labs', !here.endsWith('.html'))}${LABS.map(lab => link(`/labs/pages/${lab.page}`, lab.name, lab.page === here)).join('')}</div>` +
+  `<div>${PAGES.map(({ href, name, also }) => link(href, name, here === href || (also && here.startsWith(also)))).join('')}</div>` +
   link('/demo', 'Storybook →');
 document.body.prepend(nav);
 
-// The pencil filters labs.css draws its lines with, as on the landing page (client/landing/index.html): a wobble in
+// The pencil filters site.css draws its lines with, as on the landing page (client/landing/index.html): a wobble in
 // three seeds (#pencil, #pencil-1, #pencil-2, between which a line boils), and #graphite, the wobble broken up by the
 // paper's grain.
 const wobble = seed => `

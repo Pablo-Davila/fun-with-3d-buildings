@@ -11,6 +11,8 @@
   },
   "rewrites": [
     { "source": "/demo", "destination": "/client/index.html" },
+    { "source": "/how-it-works", "destination": "/client/how-it-works/index.html" },
+    { "source": "/related-work", "destination": "/client/related-work/index.html" },
     { "source": "/labs", "destination": "/labs/index.html" },
     { "source": "/credits", "destination": "/assets/CREDITS.md" }
   ],

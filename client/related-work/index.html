@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Related work · Storytelling with Jev</title>
+    <meta
+      name="description"
+      content="How Storytelling with Jev compares with other systems that turn words into pictures."
+    />
+    <meta name="theme-color" content="#f4ecdc" />
+    <link rel="icon" href="data:," />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Kalam:wght@300;400;700&family=Literata:ital,wght@0,400;0,600;1,400&display=swap"
+    />
+    <link rel="stylesheet" href="/client/site/site.css" />
+    <link rel="stylesheet" href="/client/related-work/related-work.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <p class="kicker">related work</p>
+        <h1>Other ways of turning words into pictures</h1>
+        <p>
+          Many systems make pictures from language. A storybook asks something particular of them: you write every word,
+          the pictures keep up as you write, and the girl on page one is still the same girl on page three.
+        </p>
+      </header>
+
+      <article class="read">
+        <section aria-labelledby="glance-title">
+          <h2 id="glance-title">At a glance</h2>
+          <div class="sheet glance">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Kind of system</th>
+                  <th scope="col">What you get</th>
+                  <th scope="col">What a storybook misses</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>
+                    Storybook generators <span class="cite">[<a href="#1">1</a>]</span>
+                  </td>
+                  <td>A whole illustrated book from one prompt</td>
+                  <td>You can’t edit a sentence. Characters may change from page to page</td>
+                </tr>
+                <tr>
+                  <td>
+                    Interactive world models <span class="cite">[<a href="#2">2</a>–<a href="#4">4</a>]</span>
+                  </td>
+                  <td>Video that reacts to what you type</td>
+                  <td>The world drifts within minutes, and there is no scene to return to</td>
+                </tr>
+                <tr>
+                  <td>
+                    3D world generators <span class="cite">[<a href="#5">5</a>, <a href="#6">6</a>]</span>
+                  </td>
+                  <td>Lasting places you can fly through</td>
+                  <td>Minutes to hours per world, and no characters to speak of</td>
+                </tr>
+                <tr>
+                  <td>
+                    Text to 3D scenes
+                    <span class="cite">[<a href="#7">7</a>–<a href="#13">13</a>]</span>
+                  </td>
+                  <td>Scenes built by rules or by code a language model writes</td>
+                  <td>Rules cover only the stories expected. Code can ask for what can’t be drawn.</td>
+                </tr>
+                <tr>
+                  <td>
+                    Model decides, code edits <span class="cite">[<a href="#14">14</a>, <a href="#15">15</a>]</span>
+                  </td>
+                  <td>Edits to a captured 3D scene</td>
+                  <td>A frozen capture, not a story</td>
+                </tr>
+                <tr>
+                  <td>
+                    Typed answers <span class="cite">[<a href="#16">16</a>, <a href="#17">17</a>]</span>
+                  </td>
+                  <td>A face that reacts to a message</td>
+                  <td>One head and one message, not a whole scene</td>
+                </tr>
+                <tr class="ours">
+                  <td>Storytelling with Jev</td>
+                  <td>A live 3D scene for every page you write</td>
+                  <td>Only what the catalog’s models and places can show</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section aria-labelledby="books-title">
+          <h2 id="books-title">Books that write themselves</h2>
+          <p>
+            Gemini Storybook turns a prompt into an illustrated book of 10 to 12 pages in a minute or two
+            <span class="cite">[<a href="#1">1</a>]</span>. Gemini writes the words, paints a still picture for each
+            page in whatever style you ask for, and can read the book aloud
+            <span class="cite">[<a href="#1">1</a>, <a href="#18">18</a>]</span>. Asking for a change (“make it
+            funnier”) makes a new version with new pictures, rather than editing a sentence
+            <span class="cite">[<a href="#1">1</a>]</span>, and Google doesn’t promise that a character looks the same
+            on every page <span class="cite">[<a href="#1">1</a>, <a href="#18">18</a>]</span>.
+          </p>
+          <p>
+            We share the form, a children’s book read page by page, but turn around who writes it. You write every word;
+            the model only decides how to stage it. What you get is a live scene in which the same model stays “the
+            girl” from step to step and page to page.
+          </p>
+        </section>
+
+        <section aria-labelledby="video-title">
+          <h2 id="video-title">Worlds that play like video</h2>
+          <p>
+            Genie 4, Odyssey-2 and Mirage 2 make video that responds while it plays
+            <span class="cite">[<a href="#2">2</a>–<a href="#4">4</a>]</span>. Genie streams 720p at up to 24 frames a
+            second, steered by keyboard, mouse and typed lines that change the weather or add a character
+            <span class="cite">[<a href="#2">2</a>, <a href="#19">19</a>]</span>. Odyssey-2 draws a new frame every 50
+            ms from the frames before it and the text just typed <span class="cite">[<a href="#3">3</a>]</span>. Mirage
+            2 starts from an uploaded sketch or photo and changes the world through chat
+            <span class="cite">[<a href="#4">4</a>]</span>.
+          </p>
+          <p>
+            As in our storybook, words change what you see. But these models make pixels, not a scene. A session lasts
+            from about a minute to a few minutes
+            <span class="cite">[<a href="#2">2</a>, <a href="#3">3</a>, <a href="#19">19</a>]</span>, detail and objects
+            drift as it goes on
+            <span class="cite">[<a href="#2">2</a>, <a href="#4">4</a>, <a href="#19">19</a>]</span>, controlling
+            several characters is still an open problem
+            <span class="cite">[<a href="#2">2</a>, <a href="#19">19</a>]</span>, and a replay can look different
+            <span class="cite">[<a href="#19">19</a>]</span>. With no cast or plan kept anywhere, a later page can’t
+            refer back to an earlier one.
+          </p>
+          <p>
+            We never generate a picture. We place characters from a catalog, keep a plan for each page, and hand the
+            earlier pages to the next one as context.
+          </p>
+        </section>
+
+        <section aria-labelledby="worlds-title">
+          <h2 id="worlds-title">Worlds you can walk through</h2>
+          <p>
+            Marble and Atlas build lasting 3D worlds you can fly through without them changing
+            <span class="cite">[<a href="#5">5</a>, <a href="#6">6</a>]</span>. Marble turns text, images, video or a
+            rough blockout into Gaussian splats and meshes, in about five minutes a world
+            <span class="cite">[<a href="#5">5</a>, <a href="#20">20</a>]</span>. Atlas rebuilds or invents views from
+            posed photos, and a refined splat takes 15 to 30 minutes
+            <span class="cite">[<a href="#6">6</a>, <a href="#21">21</a>]</span>.
+          </p>
+          <p>
+            Both aim at places that stand still: Marble’s guide names people and animals as a weak spot
+            <span class="cite">[<a href="#20">20</a>]</span>, and Atlas calls faces unreliable
+            <span class="cite">[<a href="#21">21</a>]</span>. A story, though, is about who is in it and what they do.
+            We build no new geometry. We place ready-made, rigged characters and have them act, and use a Gaussian-splat
+            capture for one indoor place only, our lecture hall, as a backdrop for the cast.
+          </p>
+        </section>
+
+        <section aria-labelledby="scenes-title">
+          <h2 id="scenes-title">Scenes built from text</h2>
+          <p>
+            WordsEye built scenes from text with hand-written rules that map words to objects, where they stand relative
+            to each other, and poses <span class="cite">[<a href="#7">7</a>]</span>. Later systems have a large language
+            model write a layout <span class="cite">[<a href="#8">8</a>]</span>, a description of an environment
+            <span class="cite">[<a href="#9">9</a>]</span> or a program that builds the scene
+            <span class="cite">[<a href="#10">10</a>]</span>.
+          </p>
+          <p>
+            Open-source three.js projects do the same. Kinetik has a language model add objects, chain character motions
+            and sculpt terrain in an animated scene you can edit live <span class="cite">[<a href="#11">11</a>]</span>.
+            Threepod builds and edits still scenes of procedural objects through conversation
+            <span class="cite">[<a href="#13">13</a>]</span>. VoiceScene adds, changes and removes simple shapes by
+            voice, with animation and camera moves <span class="cite">[<a href="#12">12</a>]</span>.
+          </p>
+          <p>
+            Rules reach only the stories their authors thought of. Free-form output can ask for things the renderer
+            can’t draw, and it changes from one call to the next. We ask a fixed set of typed questions instead, each
+            with answers the renderer can draw, and keep the scene between calls so a story can go on across pages.
+          </p>
+        </section>
+
+        <section aria-labelledby="edits-title">
+          <h2 id="edits-title">A model decides, code does the editing</h2>
+          <p>
+            Two recent editors of Gaussian-splat captures split the work as we do. In REALM, a model that reads images
+            and text answers a roundabout question (“which drink is the teddy bear holding?”) with a box drawn on a
+            picture and a label <span class="cite">[<a href="#14">14</a>]</span>. SAM, a feature field and voting across
+            views then turn the box into a selection in 3D, which code can remove, replace or restyle
+            <span class="cite">[<a href="#14">14</a>]</span>. AgentEditor has Gemini 3 Pro read an edit as a target, an
+            operation and its settings <span class="cite">[<a href="#15">15</a>]</span>. Code then finds the target’s
+            Gaussians with CLIP, moves or deletes them, and fills the holes
+            <span class="cite">[<a href="#15">15</a>]</span>. In neither does the model write scene code
+            <span class="cite">[<a href="#14">14</a>, <a href="#15">15</a>]</span>.
+          </p>
+          <p>
+            We share that principle, but make and animate scenes from a story instead of editing a frozen capture. Our
+            model answers with a choice from a list rather than a box or a transform, and the renderer decides where
+            people stand and which animation plays.
+          </p>
+        </section>
+
+        <section aria-labelledby="answers-title">
+          <h2 id="answers-title">Typed answers driving a picture</h2>
+          <p>
+            The closest thing to our machinery is jev-face <span class="cite">[<a href="#16">16</a>]</span>. It sends a
+            message as it is typed to Jev with two questions: which of eight emotions the person receiving it would
+            feel, and how strongly <span class="cite">[<a href="#16">16</a>]</span>. It then blends hand-made poses for
+            each emotion, weighted by their probability, into the 52 blendshapes of a three.js face
+            <span class="cite">[<a href="#16">16</a>]</span>. A later version asks Jev for each face muscle and head
+            angle directly <span class="cite">[<a href="#17">17</a>]</span>.
+          </p>
+          <p>
+            Our rule that code only defines what an answer looks like (“night” is a dim blue light) comes from the
+            first. Both drive a single head reacting to a single message. We take the idea to a whole scene: a place, a
+            cast of bodies that walk and handle things, and a memory of the pages before.
+          </p>
+        </section>
+
+        <section class="references" aria-labelledby="refs-title">
+          <h2 id="refs-title">References</h2>
+          <ol>
+            <li id="1">
+              Google. <cite>Gemini Storybook</cite>.
+              <a href="https://gemini.google/overview/storybook/">gemini.google/overview/storybook</a>, 2025.
+            </li>
+            <li id="2">
+              Google DeepMind. <cite>Genie 4 and Project Genie</cite>.
+              <a href="https://deepmind.google/models/genie/">deepmind.google/models/genie</a>, 2026.
+            </li>
+            <li id="3">
+              Odyssey. <cite>Introducing Odyssey-2</cite>.
+              <a href="https://odyssey.systems/introducing-odyssey-2">odyssey.systems/introducing-odyssey-2</a>, 2025.
+            </li>
+            <li id="4">
+              Dynamics Lab. <cite>Mirage 2: Generative World Engine</cite>.
+              <a href="https://blog.dynamicslab.ai/">blog.dynamicslab.ai</a>, 2025.
+              <a href="https://web.archive.org/web/20250825121658/https://blog.dynamicslab.ai/">Archived copy</a>.
+            </li>
+            <li id="5">
+              World Labs. <cite>Marble</cite>.
+              <a href="https://worldlabs.ai/blog/marble-world-model">worldlabs.ai/blog/marble-world-model</a>, 2025.
+            </li>
+            <li id="6">
+              World Labs. <cite>Atlas</cite>. <a href="https://worldlabs.ai/blog/atlas">worldlabs.ai/blog/atlas</a>,
+              2026.
+            </li>
+            <li id="7">
+              B. Coyne and R. Sproat. <cite>WordsEye: An Automatic Text-to-Scene Conversion System</cite>. In SIGGRAPH,
+              2001.
+            </li>
+            <li id="8">
+              W. Feng et al.
+              <cite>LayoutGPT: Compositional Visual Planning and Generation with Large Language Models</cite>. In
+              NeurIPS, 2023.
+            </li>
+            <li id="9">
+              Y. Yang et al. <cite>Holodeck: Language Guided Generation of 3D Embodied AI Environments</cite>. In CVPR,
+              2024.
+            </li>
+            <li id="10">
+              Z. Hu et al. <cite>SceneCraft: An LLM Agent for Synthesizing 3D Scenes as Blender Code</cite>. In ICML,
+              2024.
+            </li>
+            <li id="11">
+              <cite>Kinetik</cite>.
+              <a href="https://github.com/EnesYilmazcode/Kinetik">github.com/EnesYilmazcode/Kinetik</a>.
+            </li>
+            <li id="12">
+              <cite>VoiceScene</cite>.
+              <a href="https://github.com/thorOdinson16/VoiceScene">github.com/thorOdinson16/VoiceScene</a>.
+            </li>
+            <li id="13">
+              <cite>Threepod</cite>.
+              <a href="https://github.com/ThreeDpod/ThreeDpod">github.com/ThreeDpod/ThreeDpod</a>.
+            </li>
+            <li id="14">
+              C. Shi et al.
+              <cite
+                >REALM: An MLLM-Agent Framework for Open World 3D Reasoning Segmentation and Editing on Gaussian
+                Splatting</cite
+              >. In CVPR, 2026. <a href="https://arxiv.org/abs/2510.16410">arXiv:2510.16410</a>.
+            </li>
+            <li id="15">
+              <cite>Instructable 3D Scene Editing via LLM-Driven Closed-Loop Gaussian Splatting (AgentEditor)</cite>.
+              Computer Graphics Forum (EGSR), 2026.
+              <a href="https://doi.org/10.1111/cgf.70532">doi:10.1111/cgf.70532</a>.
+            </li>
+            <li id="16">
+              Imjungjuna. <cite>jev-face</cite>.
+              <a href="https://github.com/Imjungjuna/jev-face">github.com/Imjungjuna/jev-face</a>, 2026.
+            </li>
+            <li id="17">
+              yongzhouwangbowen. <cite>jev-face</cite>.
+              <a href="https://github.com/yongzhouwangbowen/jev-face">github.com/yongzhouwangbowen/jev-face</a>, 2026.
+            </li>
+            <li id="18">
+              Google. <cite>Storybooks in the Gemini app</cite>.
+              <a href="https://blog.google/products-and-platforms/products/gemini/storybooks/">blog.google</a>, 2025.
+            </li>
+            <li id="19">
+              Google DeepMind. <cite>Genie 4 now available in Project Genie</cite>.
+              <a
+                href="https://blog.google/innovation-and-ai/models-and-research/google-deepmind/genie-4-now-available-project-genie/"
+                >blog.google</a
+              >, 2026.
+            </li>
+            <li id="20">
+              World Labs. <cite>Marble documentation</cite>. <a href="https://docs.worldlabs.ai/">docs.worldlabs.ai</a>,
+              2025.
+            </li>
+            <li id="21">
+              World Labs. <cite>Atlas API documentation</cite>.
+              <a href="https://docs.atlas.worldlabs.ai/">docs.atlas.worldlabs.ai</a>, 2026.
+            </li>
+          </ol>
+        </section>
+      </article>
+    </main>
+    <script type="module" src="/client/site/nav.js"></script>
+  </body>
+</html>

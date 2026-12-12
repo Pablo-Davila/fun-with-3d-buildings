@@ -17,7 +17,8 @@ The commands run offline on the real models and write to `results/`.
 `npm run lab:pages` is the one evaluation of the whole pipeline: it draws 43 pages (`specs/pages.js`) with the live LLM and Jev, checks who is there and how many, the place, light, weather, actions, what is held and what is lit, and says which pages got better or worse since the last run saved. It uses Jev credit (about 1M tokens) and draws nothing on screen. Add a page to it when one goes wrong in the app.
 
 ```
-pages/    the lab pages (views.js draws their 3D views in the storybook's pencil style)
+pages/    the lab pages (views.js draws their 3D views in the storybook's pencil style; list.js lists them;
+          their look and menu are the site's, client/site/)
 images/   the drawings on the labs' home page
 specs/    the cases and what each expects
 scripts/  the commands above

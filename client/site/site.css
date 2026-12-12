@@ -1,0 +1,345 @@
+/*
+ * The look the site's pages share (how it works, the labs), the landing page's (client/landing/landing.css): cream
+ * paper, dark ink, Kalam by hand and Literata to read, lines drawn in pencil. The pencil filters (#pencil, #pencil-1,
+ * #pencil-2, #graphite) are put in each page by nav.js. Drawings and 3D views sit on the pencil style's own paper
+ * (--print).
+ */
+:root {
+  color-scheme: light;
+  --paper: #f4ecdc;
+  --sheet: #fbf7ee;
+  --print: #f4efe4; /* the paper the pencil style draws on (client/stage/pencil.js) */
+  --ink: #2b2420;
+  --muted: #85796d;
+  --plum: #29101a;
+  --graphite: #5b5a60;
+  --accent: #3f6e9c;
+  --line: #2b24201f;
+  --line-strong: #2b242055;
+  --good: #2c6b45;
+  --bad: #a8352b;
+  --unsure: #8a5a12;
+  --hand: 'Kalam', cursive;
+  --book: 'Literata', Georgia, serif;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .17 0 0 0 0 .14 0 0 0 0 .12 0 0 0 .1 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    radial-gradient(ellipse 120% 90% at 50% 20%, transparent 55%, #e7dabf 100%) fixed,
+    var(--paper);
+  color: var(--ink);
+  font:
+    17px/1.6 var(--book),
+    Georgia,
+    serif;
+  font-variant-numeric: lining-nums;
+  accent-color: var(--ink);
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  padding: 0 0 72px;
+}
+::selection {
+  background: #3f6e9c33;
+}
+main {
+  max-width: 1168px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+a {
+  color: inherit;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+:focus-visible {
+  outline: 2px dashed var(--accent);
+  outline-offset: 4px;
+}
+.pencil-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+/* The menu (nav.js), as the landing page's top line: home, the pages, and the storybook. */
+.site-nav {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px 24px;
+  max-width: 1168px;
+  margin: 0 auto;
+  padding: 22px 24px;
+  font: 18px var(--hand);
+}
+.site-nav div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: end;
+  gap: 4px 22px;
+}
+.site-nav a {
+  color: var(--muted);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.site-nav a:hover,
+.site-nav a[aria-current] {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--plum);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 6px;
+}
+.site-nav a[aria-current] {
+  font-weight: 700;
+}
+
+/* Text */
+main > header {
+  margin: 56px 0 40px;
+  text-align: center;
+}
+main > header p {
+  max-width: 720px;
+  margin: 22px auto 0;
+  color: var(--muted);
+  font-size: 18px;
+  text-wrap: pretty;
+}
+main > header .kicker {
+  margin: 0 auto 10px;
+  font: 21px var(--hand);
+  text-transform: lowercase;
+}
+main > header .summary {
+  color: var(--ink);
+  font: 19px var(--hand);
+}
+h1,
+h2 {
+  font-family: var(--hand), cursive;
+  font-weight: 700;
+  line-height: 1.1;
+}
+h3 {
+  font-weight: 600;
+  line-height: 1.3;
+}
+h1 {
+  max-width: 18ch;
+  margin: 0 auto;
+  font-size: clamp(40px, 5.5vw, 66px);
+  line-height: 1;
+  text-wrap: balance;
+}
+/* A line drawn under the title, as on the landing page. */
+main > header h1::after {
+  content: '';
+  display: block;
+  width: min(60%, 280px);
+  height: 16px;
+  margin: 12px auto 0;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 24' preserveAspectRatio='none'%3E%3Cpath d='M6 15 C 70 7, 150 5, 238 10 S 296 17, 314 9' fill='none' stroke='%2329101a' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E")
+    center / 100% 100% no-repeat;
+  filter: url(#graphite);
+}
+h2 {
+  margin: 0 0 12px;
+  font-size: 27px;
+}
+h3 {
+  margin: 28px 0 10px;
+  font-size: 18px;
+}
+.note {
+  color: var(--muted);
+  font-size: 15.5px;
+}
+.notes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
+  gap: 0 56px;
+}
+/* A sheet of the pencil style's paper, framed in pencil. */
+.tile {
+  position: relative;
+  border-radius: 4px;
+  background: var(--print);
+}
+p.tile {
+  margin: 8px 0 32px;
+  padding: 18px 22px;
+}
+p.tile::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border: 1.5px solid var(--plum);
+  border-radius: 6px;
+  filter: url(#pencil);
+  pointer-events: none;
+}
+@keyframes boil {
+  0% {
+    filter: url(#pencil);
+  }
+  33% {
+    filter: url(#pencil-1);
+  }
+  66% {
+    filter: url(#pencil-2);
+  }
+}
+
+/* Tables and data */
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15.5px;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+th,
+td {
+  padding: 10px 14px 10px 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+th {
+  color: var(--muted);
+  font: 17px var(--hand);
+}
+pre {
+  max-height: 500px;
+  margin: 12px 0;
+  padding: 16px 18px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--sheet);
+  font:
+    13px/1.6 ui-monospace,
+    Menlo,
+    monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+summary {
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* One column to read (how it works, related work), and a sheet of the pencil style's paper framed in pencil. */
+.read {
+  max-width: 740px;
+  margin: 0 auto;
+}
+.read section {
+  margin-top: 76px;
+}
+.read section:first-child {
+  margin-top: 20px;
+}
+.read h2 {
+  margin-bottom: 18px;
+  font-size: 32px;
+}
+.read p {
+  margin: 0 0 1em;
+  text-wrap: pretty;
+}
+.aside {
+  color: var(--muted);
+  font: 19px/1.4 var(--hand);
+}
+
+.sheet {
+  position: relative;
+  margin: 20px 0 8px;
+  padding: 8px 24px 4px;
+  border-radius: 4px;
+  background: var(--print);
+}
+.sheet::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border: 1.5px solid var(--plum);
+  border-radius: 6px;
+  filter: url(#pencil-2);
+  pointer-events: none;
+}
+
+/* Links that act as buttons: ink, with a pencil line round it that boils under the pointer; .ghost, the line alone. */
+.cta {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  gap: 0.45em;
+  padding: 11px 28px 13px;
+  color: var(--sheet);
+  font: 700 21px var(--hand);
+  text-decoration: none;
+  transition: transform 0.2s ease;
+}
+.cta::before,
+.cta::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  border-radius: 999px;
+  pointer-events: none;
+}
+.cta::before {
+  inset: 0;
+  background: var(--ink);
+  filter: url(#pencil);
+}
+.cta::after {
+  inset: -6px -4px -5px -7px;
+  border: 1.5px solid var(--plum);
+  filter: url(#pencil-1);
+}
+.cta:hover {
+  transform: rotate(-1deg);
+}
+.cta:hover::after {
+  animation: boil 0.4s steps(1) infinite;
+}
+.cta.ghost {
+  padding: 8px 22px 10px;
+  color: var(--ink);
+  font-size: 19px;
+}
+.cta.ghost::before {
+  background: none;
+}
+.cta.ghost::after {
+  inset: -2px -1px -1px -3px;
+  filter: url(#pencil-2);
+}
+
+@media (max-width: 800px) {
+  main > header {
+    margin-top: 40px;
+  }
+  .site-nav {
+    flex-direction: column;
+  }
+  .site-nav div {
+    justify-content: start;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cta {
+    transition: none;
+  }
+  .cta:hover::after {
+    animation: none;
+  }
+}
