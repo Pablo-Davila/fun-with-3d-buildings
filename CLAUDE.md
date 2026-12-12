@@ -12,7 +12,7 @@ A children's storybook, page by page: typing a page → Jev checks whether it pl
 - Saved stories store each page's plan (the output of `interpret()`), so a change to the plan's shape must keep older saved plans loadable (`upgradePlan()`).
 - Every step costs Jev credit (up to about 20k input tokens, plus up to ~1.5k of story context; ~$0.001). Keep question text short and put shared guidance in `STATE_TASK`. Write long questions and prompts over several lines: `oneLine` (`shared/one-line.js`) when they are sent as one line, plain templates otherwise; never one long string or `+`.
 - The key lives only in the gitignored `.env`, read by the Node server; never put it in client code or committed files.
-- Two repos hold this code, and both must stay the same: https://github.com/yoonoolee/fun-with-3d-buildings (`origin`) and its fork https://github.com/Pablo-Davila/fun-with-3d-buildings (`pablo`; Vercel deploys its `main`, so it is the hosted app). Pull from both before working, and push `main` to both:
+- Two repos hold this code, and both must stay the same: https://github.com/yoonoolee/storytelling-with-jev (`origin`) and its fork https://github.com/Pablo-Davila/fun-with-3d-buildings (`pablo`; Vercel deploys its `main`, so it is the hosted app). Pull from both before working, and push `main` to both:
   ```
   git remote add pablo https://github.com/Pablo-Davila/fun-with-3d-buildings.git
   git pull origin main && git pull pablo main

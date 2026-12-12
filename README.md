@@ -90,7 +90,7 @@ You need Node 22.12 or later.
 
 - Only the catalog's models can appear. A note says when a page names something it lacks.
 - The only room is our lecture hall (the classroom); a scene in any other room stands on blank paper.
-- One object interaction (chop, give, sit, use…) plays at a time, and a page has at most 12 steps. A page shown again plays its saved steps; to change one, write it again. In a group, one takes part and the rest stay as they are.
+- One object interaction (chop, give, sit, use…) plays at a time, and a page has at most 12 steps. A page shown again plays its saved steps; to change one, write it again. In a group, only as many as the action needs take part (the nearest), and the rest stay as they are.
 - A scene shows at most 40 of one thing.
 - Jev sees the most recent 6,000 characters of earlier pages.
 

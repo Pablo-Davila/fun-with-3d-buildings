@@ -70,8 +70,8 @@ Each step is one `/api/scene` request. The server asks Jev in rounds, each depen
 | 3     | Who each character plays ("the girl" is Anna)                            | Characters without a role, or two of one kind |
 | 4     | Details of newcomers, and how everyone else relates to them              | Someone or something arrives                  |
 
-- A step that brings a new place and cast takes all four: about 180 questions, 19,000 tokens and 0.4 s.
-- **How many** there are of each is counted at the same time as round 4 (`server/count-cast.js`), by the LLM that splits the pages: any whole number from 1 to 40. For "a flock" or "some", it picks what an illustrator would draw. It reads the whole page with the step, so a number counts whichever step it lands in. Newcomers are counted, and those on stage only when Jev says the step changes their number.
+- A step that brings a new place and cast takes all four: about 180 questions, 12,000–20,000 tokens and 0.4 s.
+- **How many** there are of each is counted while Jev answers the last round (`server/count-cast.js`), by the LLM that splits the pages: any whole number from 1 to 40. For "a flock" or "some", it picks what an illustrator would draw. It reads the whole page with the step, so a number counts whichever step it lands in. Newcomers are counted, and those on stage only when Jev says the step changes their number.
 - What Jev is given besides the questions (`jevState`, `storyContext`):
 
   ```
@@ -152,7 +152,7 @@ One set of relations (`shared/facing.js`) covers every sentence: _toward_ someth
 - **Going to another,** they start a walk apart: at least a second and a half at their own gait and pace, so a run is seen as well as a walk. Those who move together stay side by side.
 - **Before a contact action,** whoever does it goes to where it starts, round what is in the way (anyone standing still, or who has arrived where they were going), and a person or animal it is done to turns to them if need be. Every walk is the same code (`client/stage/movement.js`), at Jev's `gait` and `pace`.
 
-**Groups.** Several of one model are one subject, which walks, turns and is walked up to as one (each turns on the spot). When an action needs only one of them, the nearest takes part and the rest go on as they were, until the story has the whole group do something else (`client/stage/groups.js`). Several sitting down take a seat each, or share one.
+**Groups.** Several of one model are one subject, which walks, turns and is walked up to as one (each turns on the spot). When an action needs only some of them (one to feed, one a seat), those nearest take part and the rest go on as they were, until the story has the whole group do something else (`client/stage/groups.js`). Several sitting down take a seat each, or share one.
 
 **Riding.** A model with `passengers` in the catalog (horses, camels, donkeys, boats and ships) has seats. Whoever boards it, or is simply on it, takes one and goes where it goes (`client/stage/riding.js`). A rider's legs reach round the animal's back, however wide; on a deck they stand. Anything else set on another shares its broadest surface.
 

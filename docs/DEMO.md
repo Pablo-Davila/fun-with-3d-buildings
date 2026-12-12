@@ -26,13 +26,14 @@ Without pressing Enter, edit the one sentence to each line below, pausing after 
 
 ## 3. Context management
 
-Each page builds on the ones before: who "he" is, where they are, who is chasing whom, and how many. The chase is an interaction: the T. rex keeps running after him wherever he goes.
+Each page builds on the ones before: who "he" and "they" are, where they are, what they were doing, and how many. The chase is an interaction: the T. rex keeps running after him wherever he goes.
 
 1. Type `A businessman jogs through the desert.` Enter. Wait.
 2. Type `A T. rex chases him.` Enter. Wait: the T. rex runs after the same businessman, in the same desert.
-3. Type `He sprints.` Enter. Wait.
-4. Type `Two more join the chase.` Enter. Wait: three T. rexes.
-5. Type `Night falls.` Enter. Wait: the chase goes on in the dark.
+3. Type `They stop.` Enter. Wait: both stand still.
+4. Type `They start again.` Enter. Wait: the same chase picks up where it left off.
+5. Type `Two more join the chase.` Enter. Wait: three T. rexes.
+6. Type `Night falls.` Enter. Wait: the chase goes on in the dark.
 
 ## 4. Magic, and a new place
 
