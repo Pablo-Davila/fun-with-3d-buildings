@@ -5,6 +5,7 @@
  */
 import { upgradeWork } from '../../shared/work-plan.js';
 
+// Under the project's first name, so stories already saved in a browser stay.
 const KEY = 'jev-and-3d.stories';
 
 // The texts of the earlier pages that page `index` follows on from: those since the latest new scene, that page
@@ -61,7 +62,7 @@ export const newStoryId = () => Date.now().toString(36) + Math.random().toString
 /*
  * A storybook file is JSON: { format: 'jev-and-3d.storybook', version: 1, exported, stories: [{ id, created,
  * updated, pages: [{ text }] }] }. It holds only the pages' text; an imported page is drawn again when
- * opened.
+ * opened. The format keeps the project's first name, so files already exported still open.
  */
 export const FORMAT = 'jev-and-3d.storybook';
 const VERSION = 1;
@@ -137,13 +138,13 @@ export function parseStorybook(text) {
   }
   let list;
   if (isObject(data) && 'format' in data) {
-    if (data.format !== FORMAT) throw new Error('This file is not a jev-and-3d storybook.');
+    if (data.format !== FORMAT) throw new Error('This file is not a Storytelling with Jev storybook.');
     if (!Number.isInteger(data.version) || data.version > VERSION)
       throw new Error('This storybook was made by a newer version of the app.');
     list = data.stories;
   } else if (Array.isArray(data)) list = data;
   else if (isObject(data) && Array.isArray(data.pages)) list = [data];
-  if (!Array.isArray(list)) throw new Error('This file is not a jev-and-3d storybook.');
+  if (!Array.isArray(list)) throw new Error('This file is not a Storytelling with Jev storybook.');
   const stories = [],
     skipped = [];
   list.forEach((raw, i) => {

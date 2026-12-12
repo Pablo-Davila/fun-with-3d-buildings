@@ -72,5 +72,5 @@ const server = http.createServer(async (req, res) => {
   res.writeHead(200, { 'Content-Type': TYPES[file.split('.').pop()], 'Cache-Control': 'no-cache' }).end(content);
 });
 server.listen(Number(process.env.PORT || 4173), '127.0.0.1', () =>
-  console.log('jev-and-3d running on http://127.0.0.1:' + server.address().port),
+  console.log('Storytelling with Jev running on http://127.0.0.1:' + server.address().port),
 );

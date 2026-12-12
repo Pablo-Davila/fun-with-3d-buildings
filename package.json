@@ -1,5 +1,5 @@
 {
-  "name": "jev-and-3d",
+  "name": "storytelling-with-jev",
   "version": "1.0.0",
   "scripts": {
     "test": "node --test test/*.test.js labs/test/*.test.js",

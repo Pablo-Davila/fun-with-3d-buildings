@@ -83,8 +83,8 @@ export default {
       splat: {
         downloaded: 'classroom.ply',
         file: 'scenery/classroom.spz',
-        page: 'captured by the jev-and-3d team',
-        credit: 'Lecture hall captured by the jev-and-3d team (Nerfstudio splatfacto)',
+        page: 'captured by the Storytelling with Jev team',
+        credit: 'Lecture hall captured by the Storytelling with Jev team (Nerfstudio splatfacto)',
         place: {
           x: [0.9978, -0.0264, -0.0613],
           y: [0.041, -0.4827, 0.8748],

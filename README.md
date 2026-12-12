@@ -13,7 +13,7 @@ page ──► Jev: one step a ──► steps ──► for each step: Jev answ
               └── earlier pages, numbered; this page's steps so far; the world now
 ```
 
-Hosted version: https://fun-with-3d-buildings-navigation.vercel.app (the storybook is at `/demo`)
+Hosted version: https://storytelling-with-jev.vercel.app (the storybook is at `/demo`)
 
 ## How Jev is used
 

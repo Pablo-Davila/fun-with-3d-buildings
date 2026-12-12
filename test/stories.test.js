@@ -43,8 +43,11 @@ test('a bare list or a single story is accepted too', () => {
 
 test('files that are not storybooks are refused with a readable reason', () => {
   assert.throws(() => parseStorybook('not json'), /not valid JSON/);
-  assert.throws(() => parseStorybook('{"hello":1}'), /not a jev-and-3d storybook/);
-  assert.throws(() => parseStorybook(JSON.stringify({ format: 'other', stories: [] })), /not a jev-and-3d storybook/);
+  assert.throws(() => parseStorybook('{"hello":1}'), /not a Storytelling with Jev storybook/);
+  assert.throws(
+    () => parseStorybook(JSON.stringify({ format: 'other', stories: [] })),
+    /not a Storytelling with Jev storybook/,
+  );
   assert.throws(() => parseStorybook(JSON.stringify({ format: FORMAT, version: 99, stories: [] })), /newer version/);
   assert.throws(() => parseStorybook(JSON.stringify({ format: FORMAT, version: 1, stories: [] })), /no stories/);
   assert.throws(() => parseStorybook(JSON.stringify([{ pages: [{ text: 5 }] }])), /page 1 of story 1 has no text/);

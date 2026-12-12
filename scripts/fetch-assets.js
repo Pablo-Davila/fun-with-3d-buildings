@@ -33,7 +33,7 @@ import { settings, modelFiles, textures, HUMANOID_ACTIONS, HUMANOID_SOURCES } fr
 
 const root = new URL('../assets/', import.meta.url);
 const force = process.argv.includes('--force');
-const headers = { 'User-Agent': 'jev-and-3d-asset-fetch' };
+const headers = { 'User-Agent': 'storytelling-with-jev-asset-fetch' };
 const exists = path =>
   access(path).then(
     () => true,
@@ -74,7 +74,7 @@ const io = new NodeIO()
 
 // A .gltf with its buffers and images, either listed in `include` or embedded as data URIs.
 async function readGltf(entry) {
-  const dir = await mkdtemp(join(tmpdir(), 'jev-and-3d-'));
+  const dir = await mkdtemp(join(tmpdir(), 'storytelling-with-jev-'));
   try {
     const main = join(dir, 'model.gltf');
     await writeFile(main, await download(entry.url));
