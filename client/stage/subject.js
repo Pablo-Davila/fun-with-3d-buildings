@@ -691,11 +691,12 @@ export class Subject {
     } else instance.source = null;
   }
 
-  // Walks the track (see trackPosition), setting off from where it stands.
+  // Walks the track (see trackPosition), setting off from where it stands. A group's copies are all at one point
+  // of it, each at its own place in the group, so the group keeps together.
   followTrack(instance, footprint, path, stage) {
     const s = this.state,
       pivot = instance.pivot;
-    const distance = this.travelled + instance.phase * 3 + path;
+    const distance = this.travelled + path;
     const { along, side, turn } = trackPosition(distance, path, trackRadius(footprint));
     pivot.position.addScaledVector(new THREE.Vector3(Math.sin(s.yaw), 0, Math.cos(s.yaw)), along * s.travel);
     pivot.position.addScaledVector(new THREE.Vector3(Math.cos(s.yaw), 0, -Math.sin(s.yaw)), side * s.travel);

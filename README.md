@@ -1,4 +1,3 @@
-
 # Storytelling with Jev
 
 Avery Lee, Ethan Waikin Diec, Pablo Davila Herrero, Rishbha Jain, Yu-Ching Lai
@@ -148,7 +147,6 @@ app/trace.js ─ /api/trace ────────► tracing.js ────�
 - `shared/` runs in the browser and on the server: questions, answer meanings, catalog.
 - Keys stay on the server. Saved stories stay in the browser.
 
-
 ## Layout
 
 ```
@@ -171,7 +169,6 @@ labs/           experiments and evaluations, at /labs
 test/           tests, fixtures and helpers
 assets/         models, textures, credits
 docs/           guides
-archive/        earlier projects, unused
 ```
 
 ## Docs

@@ -2,7 +2,7 @@ import js from '@eslint/js';
 import globals from 'globals';
 
 export default [
-  { ignores: ['archive/', 'assets/', 'dist/', 'labs/results/', '.venv/', '.history/'] },
+  { ignores: ['assets/', 'dist/', 'labs/results/', '.history/'] },
   js.configs.recommended,
   { files: ['client/**', 'labs/pages/**'], languageOptions: { globals: globals.browser } },
   {

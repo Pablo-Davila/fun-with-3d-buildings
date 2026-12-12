@@ -250,18 +250,21 @@ const ridesOn = ({ def, plan }, { def: { passengers } }) =>
 
 // Where one is drawn, in another's frame at its catalog size.
 function offsetFrom(other, subject) {
-  const [from, to] = [other, subject].map(s => s.instances[0]?.pivot);
-  if (!from || !to) return null;
-  const { x, z } = to.position
-    .clone()
-    .sub(from.position)
+  const from = other.instances[0]?.pivot;
+  if (!from || !subject.instances[0]?.pivot) return null;
+  const { x, z } = middleOf(subject)
+    .sub(middleOf(other))
     .applyAxisAngle(UP, -from.rotation.y)
     .divideScalar(other.plan.scale);
   return { x, y: 0, z };
 }
 
+// The middle of a subject's group where it is drawn now, in the world.
+const middleOf = subject => subject.root.localToWorld(subject.middle.clone());
+
 // How fast one who joins another on the move comes to its side (per second).
 const COME_OVER = 1.2;
+const ORIGIN = new THREE.Vector3();
 
 // Keeps those on or in another subject on it as it moves. Holders are moved first.
 export function rideAlong(subjects, dt = 1 / 60) {
@@ -291,10 +294,28 @@ export function rideAlong(subjects, dt = 1 / 60) {
     const { aboard } = subject;
     if (aboard.to)
       for (const axis of ['x', 'z']) aboard[axis] = THREE.MathUtils.damp(aboard[axis], aboard.to[axis], COME_OVER, dt);
-    local.set(aboard.x, aboard.y, aboard.z);
     seat.updateWorldMatrix(true, false);
-    seat.localToWorld(local);
     seat.getWorldQuaternion(world);
+    // Beside a group on the move: off its middle, going its way, each copy at its own place in its own group.
+    if (!subject.plan.on) {
+      const middle = middleOf(holder).add(
+        local.set(aboard.x, 0, aboard.z).multiplyScalar(holder.plan.scale).applyQuaternion(world),
+      );
+      for (const instance of subject.instances) {
+        const pivot = instance.pivot;
+        if (!pivot?.parent) continue;
+        pivot.parent.updateWorldMatrix(true, false);
+        local
+          .copy(instance.offset ?? ORIGIN)
+          .applyQuaternion(world)
+          .add(middle);
+        pivot.position.copy(pivot.parent.worldToLocal(local));
+        pivot.quaternion.copy(parent.copy(pivot.parent.getWorldQuaternion(parent)).invert().multiply(world));
+      }
+      continue;
+    }
+    local.set(aboard.x, aboard.y, aboard.z);
+    seat.localToWorld(local);
     if (subject.plan.passenger && subject.plan.on && holder.def?.passengers) {
       movePassenger(subject, local, world, dt);
       continue;

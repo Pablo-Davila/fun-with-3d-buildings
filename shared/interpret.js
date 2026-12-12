@@ -209,9 +209,10 @@ export function circle(ids, ties) {
 /*
  * Placement among the cast: `on` (on top of another subject) and `by` ({ target, side }: beside it). Each
  * subject hangs off one other at most, `on` before `by`. When these and approach/follow run in a circle, a place
- * is dropped before a way there (the walk ends beside them anyway), the least certain first.
+ * is dropped before a way there (the walk ends beside them anyway); among places, that of one already on stage
+ * (`before`) before a newcomer's, since newcomers come to those already there; then the least certain first.
  */
-function place(plans, answers) {
+function place(plans, answers, before = new Set()) {
   const sure = (key, ids) => {
     const answer = answers[key],
       top = answer?.choice;
@@ -250,7 +251,7 @@ function place(plans, answers) {
       link = links.get(id),
       going = plan.interaction;
     return [
-      link && { target: link.target, p: link.p, place: true, drop: () => links.delete(id) },
+      link && { target: link.target, p: link.p, place: true, before: before.has(id), drop: () => links.delete(id) },
       going && {
         target: going.target,
         p: answers[id + '.interaction']?.probabilities?.[going.kind] ?? 1,
@@ -259,7 +260,11 @@ function place(plans, answers) {
       },
     ].filter(Boolean);
   };
-  const weaker = (a, b) => (a.place !== b.place ? (b.place ? b : a) : b.p < a.p ? b : a);
+  const weaker = (a, b) => {
+    if (a.place !== b.place) return b.place ? b : a;
+    if (a.place && a.before !== b.before) return b.before ? b : a;
+    return b.p < a.p ? b : a;
+  };
   for (
     let loop;
     (loop = circle(
@@ -370,7 +375,7 @@ export function interpret(answers, previous = {}) {
     )
       plan.interaction = { kind, target };
   }
-  place(plans, answers);
+  place(plans, answers, previous.active);
   return {
     setting,
     lighting: {

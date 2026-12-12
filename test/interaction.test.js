@@ -70,6 +70,25 @@ test('one is never kept beside, or on, someone who is on their way to it', () =>
   assert.ok(horse.travel > 0.5, 'and runs on its own');
 });
 
+test('newcomers who join travellers go beside them, even when Jev also puts those already there beside them', () => {
+  // "Two horses run in the field." then "Two goats join them."
+  const answer = (value, p) => ({ type: 'choice', choice: value, probabilities: { [value]: p } });
+  const plan = interpret(
+    {
+      ...present('horse', 'goat'),
+      'horse.travel': { type: 'noul', noul: 0.97 },
+      'goat.travel': { type: 'noul', noul: 0.61 },
+      'goat.by': answer('horse', 0.79),
+      'horse.by': answer('goat', 0.85),
+    },
+    { active: new Set(['horse']) },
+  );
+  const [horse, goat] = ['horse', 'goat'].map(id => plan.subjects.find(s => s.id === id));
+  assert.equal(goat.by?.target, 'horse', 'the goats come beside the horses');
+  assert.ok(goat.by.along, 'and go where they go');
+  assert.equal(horse.by, undefined, 'the horses keep their own way');
+});
+
 test('a way there carried from an earlier step gives way to the step that turns it into a circle', () => {
   // "A fox walks to a horse." then "The horse follows the fox."
   const first = interpret(base());

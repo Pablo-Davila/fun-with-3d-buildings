@@ -1,11 +1,9 @@
-archive/
 assets/
 dist/
 labs/results/
 docs/ASSETS.md
 docs/SIT_MATRIX.*
 package-lock.json
-.venv/
 .history/
 
 # Recorded by the snapshot tests

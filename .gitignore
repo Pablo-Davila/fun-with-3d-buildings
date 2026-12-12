@@ -11,23 +11,6 @@ assets/downloads/
 __MACOSX/
 *-debug.log
 
-# archive/ (no longer used): local Python env and large team data
-.venv/
-__pycache__/
-archive/navigation/data/drive_ids.txt
-archive/navigation/data/L1/L1_manifest.json
-archive/navigation/data/L1/dataparser_transforms.json
-archive/**/*.ply
-archive/**/*.bin
-!archive/navigation/data/L1/view_full.ply
-!archive/navigation/data/L1/view_noceiling.ply
-!archive/graffiti/data/*.ply
-!archive/graffiti/data/*.bin
-!archive/graffiti/data/gateway/*.ply
-!archive/graffiti/data/gateway/*.bin
-# third-party code clones used for research
-archive/DeepBrush/repos/
-
 # Local Vercel project link (vercel CLI)
 .vercel
 
