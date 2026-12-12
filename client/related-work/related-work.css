@@ -1,0 +1,86 @@
+/* The related-work page (/related-work), on the site's look and its column to read (client/site/site.css). */
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+/* At a glance: one row a kind of system, ours last. */
+.glance {
+  padding: 8px 22px 4px;
+}
+.glance table {
+  font-size: 15.5px;
+}
+.glance td:first-child {
+  font-weight: 600;
+}
+.glance tr:last-child td {
+  border-bottom: 0;
+}
+.glance .ours td {
+  border-top: 1.5px dashed var(--muted);
+  color: var(--plum);
+  font: 18px/1.35 var(--hand);
+}
+.glance .ours td:first-child {
+  font-weight: 700;
+}
+
+/* Citations: [n] in the text, each number a link to its reference (#n). */
+.cite {
+  color: var(--muted);
+  font-size: 0.85em;
+  white-space: nowrap;
+}
+.cite a {
+  color: var(--accent);
+  text-decoration: none;
+}
+.cite a:hover {
+  text-decoration: underline;
+}
+
+/* References, numbered as cited. The one a link points to (:target) is framed in pencil. */
+.references ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.references li {
+  position: relative;
+  margin: 0 0 4px;
+  padding: 8px 14px 8px 54px;
+  border-radius: 4px;
+  font-size: 15.5px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  scroll-margin-top: 24px;
+}
+.references li::before {
+  content: '[' counter(list-item) ']';
+  position: absolute;
+  left: 10px;
+  top: 7px;
+  color: var(--muted);
+  font: 17px var(--hand);
+}
+.references li:target {
+  background: var(--print);
+}
+.references li:target::before {
+  color: var(--plum);
+  font-weight: 700;
+}
+.references li:target::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border: 1.5px solid var(--plum);
+  border-radius: 6px;
+  filter: url(#pencil);
+  pointer-events: none;
+}
+.references a {
+  color: var(--accent);
+}

@@ -21,6 +21,8 @@ try {
 const PAGES = {
   '/': 'client/landing/index.html',
   '/demo': 'client/index.html',
+  '/how-it-works': 'client/how-it-works/index.html',
+  '/related-work': 'client/related-work/index.html',
   '/labs': 'labs/index.html',
   '/credits': 'assets/CREDITS.md',
 };

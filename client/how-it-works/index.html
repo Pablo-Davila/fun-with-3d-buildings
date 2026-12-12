@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>How it works · Storytelling with Jev</title>
+    <meta name="description" content="How a page of a children's story becomes a 3D scene drawn in pencil." />
+    <meta name="theme-color" content="#f4ecdc" />
+    <link rel="icon" href="data:," />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Kalam:wght@300;400;700&family=Literata:ital,wght@0,400;0,600;1,400&display=swap"
+    />
+    <link rel="stylesheet" href="/client/site/site.css" />
+    <link rel="stylesheet" href="/client/how-it-works/how-it-works.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <p class="kicker">how it works</p>
+        <h1>From a page of words to a scene in pencil</h1>
+        <p>
+          Every choice about what a scene shows is made by Jev, a model that answers typed questions. The code only
+          draws its answers.
+        </p>
+      </header>
+
+      <article class="read">
+        <section aria-labelledby="page-title">
+          <h2 id="page-title">One page, as it is drawn</h2>
+          <ol class="steps">
+            <li>
+              <h3>You write</h3>
+              <p>
+                Type a page, or say it aloud. While you type, Jev checks whether the last sentence breaks off (“the deer
+                is next to the”). Once it doesn’t, the page starts to draw.
+              </p>
+            </li>
+            <li>
+              <h3>It becomes steps</h3>
+              <p>
+                A page often tells several actions, and one scene can’t show them all at once. Jev first checks whether
+                it plays as written, one step a sentence. Most pages do. When one doesn’t, a small language model splits
+                it into steps of one action each, adding only what someone must do first to be ready.
+              </p>
+              <figure class="example tile">
+                <blockquote>A girl sits on a chair in a garden and picks up a pear.</blockquote>
+                <ol>
+                  <li>The girl sits on the chair in the garden.</li>
+                  <li>The girl stands up from the chair.</li>
+                  <li>The girl walks to the pear.</li>
+                  <li>The girl picks up the pear.</li>
+                </ol>
+              </figure>
+            </li>
+            <li>
+              <h3>Jev answers questions about each step</h3>
+              <p>
+                For each step, <a href="https://typesafe.ai">Jev</a> reads the step, the earlier pages and the steps of
+                this page already played. It answers typed questions in one to four rounds, each building on the last:
+                who is here, what each one does, to whom and with what, where, in what light and weather. Jev picks from
+                a list, so a language model counts how many there are of each.
+              </p>
+            </li>
+            <li>
+              <h3>The answers become a plan</h3>
+              <p>
+                The plan changes only what the step changes: who arrives or leaves, where they go, who holds, sits on or
+                rides what. Everything else stays as the last step left it.
+              </p>
+            </li>
+            <li>
+              <h3>The scene acts it out</h3>
+              <p>
+                The stage loads the models, places the cast, fits hands to what they touch and frames the shot. When the
+                characters finish, the next step starts.
+              </p>
+            </li>
+          </ol>
+          <p class="aside">
+            In the storybook, the panel at the top right shows each page’s steps and what Jev decided for them.
+          </p>
+        </section>
+
+        <section aria-labelledby="split-title">
+          <h2 id="split-title">Jev decides, the code works out</h2>
+          <div class="ledger tile">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Jev decides</th>
+                  <th scope="col">The code works out</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Who and what is in the scene, and how big</td>
+                  <td>Which model files to load, and when</td>
+                </tr>
+                <tr>
+                  <td>What each one does, to whom, with what, held how</td>
+                  <td>How hands, feet and objects meet</td>
+                </tr>
+                <tr>
+                  <td>Who faces, follows or stands by whom</td>
+                  <td>Exact spots, clear of each other</td>
+                </tr>
+                <tr>
+                  <td>How they get there (walk, run, sneak…) and how fast</td>
+                  <td>The route, round anything in the way</td>
+                </tr>
+                <tr>
+                  <td>Whom the story is about at this moment</td>
+                  <td>The camera: one medium shot, from the clearest side</td>
+                </tr>
+                <tr>
+                  <td>The place, time of day, weather, light and particles</td>
+                  <td>Drawing the land, plants, sky and weather</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section aria-labelledby="unsaid-title">
+          <h2 id="unsaid-title">What the story doesn’t say</h2>
+          <p>
+            Jev infers it. No code says “if it rains, add puddles” or “a forest has these trees”. A page that never
+            names a place still happens where its characters most likely are, at the likely time of day and in the
+            likely weather, and the land, plants and sky are drawn as that place would look. Only when nothing hints at
+            a place is the page left as blank paper.
+          </p>
+          <p>
+            That is why the same questions work for any story. When a scene comes out wrong, the fix goes into a
+            question, its options or the order they are asked in, never into a special case.
+          </p>
+        </section>
+
+        <section aria-labelledby="picture-title">
+          <h2 id="picture-title">The picture</h2>
+          <p>
+            Places are lands grown with their own plants, seas and rivers. One room, our lecture hall, is a
+            Gaussian-splat capture. The camera frames whoever the story is about together with whoever they deal with,
+            gliding within a scene and cutting to the next.
+          </p>
+          <p>
+            Everything is rendered in the browser with WebGPU and redrawn as pencil on paper: graphite shading, strokes
+            along the edges, scribbles across the surfaces.
+          </p>
+        </section>
+
+        <section aria-labelledby="limits-title">
+          <h2 id="limits-title">What it can’t do yet</h2>
+          <ul class="limits">
+            <li>Only the catalog’s models can appear. A note says when a page names something it lacks.</li>
+            <li>The only room is our lecture hall. A scene in any other room stands on blank paper.</li>
+            <li>One object interaction (chop, give, sit…) plays at a time, and a page has at most 12 steps.</li>
+            <li>A scene shows at most 40 of one thing.</li>
+          </ul>
+        </section>
+
+        <section class="onward" aria-labelledby="related-work-title">
+          <a class="cta ghost" href="/related-work">See related work <span aria-hidden="true">→</span></a>
+        </section>
+      </article>
+    </main>
+    <script type="module" src="/client/site/nav.js"></script>
+  </body>
+</html>

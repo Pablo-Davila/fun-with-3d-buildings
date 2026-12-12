@@ -9,6 +9,7 @@
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Kalam:wght@300;400;700&family=Literata:ital,wght@0,400;0,600;1,400&display=swap"
     />
+    <link rel="stylesheet" href="/client/site/site.css" />
     <link rel="stylesheet" href="/labs/pages/labs.css" />
   </head>
   <body>
@@ -23,7 +24,8 @@
       <ul id="labs" class="labs"></ul>
     </main>
     <script type="module">
-      import { LABS } from '/labs/pages/nav.js';
+      import '/client/site/nav.js';
+      import { LABS } from '/labs/pages/list.js';
       document.getElementById('labs').innerHTML = LABS.map(
         ({ page, name, about }) =>
           `<li><a href="/labs/pages/${page}"><img class="tile" src="/labs/images/${page.replace('.html', '.png')}" alt="" /><strong>${name}</strong><span>${about}</span></a></li>`,

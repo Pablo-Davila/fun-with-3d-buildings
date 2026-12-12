@@ -157,6 +157,9 @@ client/
   world/        land, plants, clouds, rain, particles
   interaction/  fits characters to what they touch (sit, chop, give…)
   landing/      the landing page at / (the storybook is at /demo)
+  how-it-works/ the how-it-works page, at /how-it-works
+  related-work/ the related-work page, at /related-work
+  site/         the look and menu the how-it-works and related-work pages and the labs share
 shared/         questions for Jev, answers → plan, interaction plans
   catalog/      every model and place, by category
 server/         API, requests to Jev and the LLMs, tracing
