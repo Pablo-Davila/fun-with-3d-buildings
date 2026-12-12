@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Storytelling with Jev</title>
+    <meta name="description" content="A storybook that draws itself as you write." />
+    <meta name="theme-color" content="#f4ecdc" />
+    <link rel="icon" href="data:," />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Kalam:wght@300;400;700&family=Literata:ital,wght@0,400;0,600;1,400&display=swap"
+    />
+    <link rel="stylesheet" href="/client/landing/landing.css" />
+  </head>
+  <body>
+    <!-- Pencil: strokes redrawn by hand (a wobble), in three seeds so a line can "boil" between them as hand-drawn
+         animation does. Graphite: the same wobble, broken up by the paper's grain (shading, soft lines). -->
+    <svg class="defs" aria-hidden="true" focusable="false">
+      <filter id="pencil" x="-5%" y="-5%" width="110%" height="110%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="3" result="wobble" />
+        <feDisplacementMap in="SourceGraphic" in2="wobble" scale="3.5" xChannelSelector="R" yChannelSelector="G" />
+      </filter>
+      <filter id="pencil-1" x="-5%" y="-5%" width="110%" height="110%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="11" result="wobble" />
+        <feDisplacementMap in="SourceGraphic" in2="wobble" scale="3.5" xChannelSelector="R" yChannelSelector="G" />
+      </filter>
+      <filter id="pencil-2" x="-5%" y="-5%" width="110%" height="110%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="27" result="wobble" />
+        <feDisplacementMap in="SourceGraphic" in2="wobble" scale="3.5" xChannelSelector="R" yChannelSelector="G" />
+      </filter>
+      <filter id="graphite" x="-5%" y="-5%" width="110%" height="110%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="5" result="wobble" />
+        <feDisplacementMap
+          in="SourceGraphic"
+          in2="wobble"
+          scale="3"
+          xChannelSelector="R"
+          yChannelSelector="G"
+          result="drawn"
+        />
+        <feTurbulence type="fractalNoise" baseFrequency="1.1" numOctaves="1" seed="8" result="grain" />
+        <feColorMatrix
+          in="grain"
+          type="matrix"
+          values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -1.3 0 0 0 1.35"
+          result="speckle"
+        />
+        <feComposite in="drawn" in2="speckle" operator="in" />
+      </filter>
+    </svg>
+
+    <nav class="top" aria-label="Site">
+      <span class="mark"></span>
+      <a href="/labs">How it works <span aria-hidden="true">→</span></a>
+    </nav>
+
+    <header class="hero">
+      <p class="kicker">a storybook that draws itself as you write</p>
+      <h1>
+        <span>Storytelling</span>
+        <span class="with">with Jev</span>
+        <svg class="underline" viewBox="0 0 320 24" preserveAspectRatio="none" aria-hidden="true">
+          <path pathLength="1" d="M6 15 C 70 7, 150 5, 238 10 S 296 17, 314 9" />
+          <path pathLength="1" d="M40 19 C 110 13, 190 13, 270 15" />
+        </svg>
+      </h1>
+      <p class="lede">
+        Write a page of a children’s story and its characters step onto the paper to act it out, in a little 3D world
+        sketched in pencil.
+      </p>
+      <div class="cta-row">
+        <a class="cta" href="/demo">Write a story</a>
+        <p class="aside">
+          <svg class="arrow" viewBox="0 0 80 44" aria-hidden="true">
+            <path d="M76 8 C 58 4, 30 10, 12 30" />
+            <path d="M8 18 L 11 32 L 25 30" />
+          </svg>
+          start with “Once upon a time…”
+        </p>
+      </div>
+    </header>
+
+    <main>
+      <section class="films" aria-labelledby="films-title">
+        <h2 id="films-title" class="hand">See it draw</h2>
+        <figure class="film first">
+          <div class="frame">
+            <iframe
+              src="https://www.youtube-nocookie.com/embed/2yJgwwDcgV8?rel=0"
+              title="Storytelling with Jev: demo one"
+              loading="lazy"
+              allow="
+                accelerometer;
+                autoplay;
+                clipboard-write;
+                encrypted-media;
+                gyroscope;
+                picture-in-picture;
+                web-share;
+              "
+              referrerpolicy="strict-origin-when-cross-origin"
+              allowfullscreen
+            ></iframe>
+          </div>
+          <figcaption><b>fig. 1</b> Lorem ipsum dolor sit amet, consectetur.</figcaption>
+        </figure>
+        <figure class="film second">
+          <div class="frame">
+            <iframe
+              src="https://www.youtube-nocookie.com/embed/tAO7TVZVazc?rel=0"
+              title="Storytelling with Jev: demo two"
+              loading="lazy"
+              allow="
+                accelerometer;
+                autoplay;
+                clipboard-write;
+                encrypted-media;
+                gyroscope;
+                picture-in-picture;
+                web-share;
+              "
+              referrerpolicy="strict-origin-when-cross-origin"
+              allowfullscreen
+            ></iframe>
+          </div>
+          <figcaption><b>fig. 2</b> Sed ut perspiciatis unde omnis iste natus.</figcaption>
+        </figure>
+      </section>
+
+      <section class="spread" aria-label="About the storybook">
+        <article class="page left" aria-labelledby="what-title">
+          <h2 id="what-title" class="hand">What it does</h2>
+          <p class="drop">
+            Write a page of a children’s story and it becomes a small world in 3D, where the characters act it out. Type
+            “A girl sits on a chair in a garden and picks up a pear”, and a girl sits down in a garden, gets up, walks
+            over to the pear and picks it up, drawn in pencil on paper.
+          </p>
+          <p>
+            Nothing in the scene is chosen by hand. Who is there, where, at what time of day, in what weather and doing
+            what: all of it is read from your words. What you leave out is filled in, so a page that never names a place
+            still happens in the one it most likely would.
+          </p>
+          <p>
+            Keep writing and the story remembers. Later pages can say “she” or “the dog”, six goats stay six goats, and
+            each page carries on from where the last one ended. Pause while you type and the page draws itself; press
+            Enter to turn to the next.
+          </p>
+          <span class="folio" aria-hidden="true">1</span>
+        </article>
+        <article class="page right" aria-labelledby="how-title">
+          <h2 id="how-title" class="hand">How it works</h2>
+          <ol class="steps">
+            <li>
+              <h3>You write a page</h3>
+              <p>Type it, or say it aloud. Once its last sentence is complete, it starts to draw.</p>
+            </li>
+            <li>
+              <h3>It becomes steps</h3>
+              <p>
+                One action each. Most sentences already are one; when one tells several things, a language model splits
+                it, adding only what must come first, like standing up before walking over.
+              </p>
+            </li>
+            <li>
+              <h3>Jev answers questions about each step</h3>
+              <p>
+                <a href="https://typesafe.ai">Jev</a> answers typed questions with probabilities: who is here, what are
+                they doing and to whom, where, in what light and weather. Earlier pages are its context.
+              </p>
+            </li>
+            <li>
+              <h3>The scene acts it out</h3>
+              <p>
+                The answers become a plan, and the characters play it: they walk, sit, pick things up, while the camera
+                follows whoever the story is about. Then the next step begins.
+              </p>
+            </li>
+          </ol>
+          <a class="cta ghost" href="/labs">Read more <span aria-hidden="true">→</span></a>
+          <span class="folio" aria-hidden="true">2</span>
+        </article>
+      </section>
+
+      <section class="ending" aria-labelledby="end-title">
+        <h2 id="end-title" class="hand">The end.</h2>
+        <p>Or the beginning of yours.</p>
+        <a class="cta" href="/demo">Write a story <span aria-hidden="true">→</span></a>
+      </section>
+    </main>
+
+    <footer>
+      <a href="/labs">Labs</a>
+      <a href="/credits">Asset credits</a>
+    </footer>
+  </body>
+</html>

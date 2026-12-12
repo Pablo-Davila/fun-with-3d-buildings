@@ -13,7 +13,7 @@ page ──► Jev: one step a ──► steps ──► for each step: Jev answ
               └── earlier pages, numbered; this page's steps so far; the world now
 ```
 
-Hosted version: https://fun-with-3d-buildings-navigation.vercel.app
+Hosted version: https://fun-with-3d-buildings-navigation.vercel.app (the storybook is at `/demo`)
 
 ## How Jev is used
 
@@ -57,7 +57,7 @@ You need Node 22.12 or later.
 
    `.env.example` says where to get them. Only the server reads them. Never commit `.env`.
 
-3. Run `npm start` and open http://127.0.0.1:4173 (`PORT=…` changes the port). The server restarts itself when its code changes; reload the page for client changes.
+3. Run `npm start` and open http://127.0.0.1:4173/demo, the storybook (`/` is the landing page; `PORT=…` changes the port). The server restarts itself when its code changes; reload the page for client changes.
 
 ## Use it
 
@@ -156,6 +156,7 @@ client/
   stage/        renderer, lighting, camera, cast, movement, drawing style
   world/        land, plants, clouds, rain, particles
   interaction/  fits characters to what they touch (sit, chop, give…)
+  landing/      the landing page at / (the storybook is at /demo)
 shared/         questions for Jev, answers → plan, interaction plans
   catalog/      every model and place, by category
 server/         API, requests to Jev and the LLMs, tracing

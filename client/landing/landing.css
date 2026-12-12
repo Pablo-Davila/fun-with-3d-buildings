@@ -1,0 +1,555 @@
+/* The landing page at /: the storybook's paper and ink (client/style.css) and the scene's pencil (client/stage/pencil.js). */
+:root {
+  color-scheme: light;
+  --paper: #f4ecdc;
+  --sheet: #fbf7ee;
+  --ink: #2b2420;
+  --muted: #85796d;
+  --plum: #29101a; /* strokes, as the scene draws them */
+  --graphite: #5b5a60; /* shading */
+  --accent: #3f6e9c;
+  --line: #2b24201f;
+  --hand: 'Kalam', cursive;
+  --book: 'Literata', Georgia, serif;
+  --wide: 1120px;
+  --gutter: clamp(20px, 4vw, 28px);
+}
+* {
+  box-sizing: border-box;
+}
+/* Paper: its grain, a little darker towards the edges. */
+html {
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .17 0 0 0 0 .14 0 0 0 0 .12 0 0 0 .1 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    radial-gradient(ellipse 120% 90% at 50% 20%, transparent 55%, #e7dabf 100%) fixed,
+    var(--paper);
+}
+body {
+  margin: 0;
+  color: var(--ink);
+  font:
+    18px/1.65 var(--book),
+    serif;
+  overflow-x: hidden;
+}
+::selection {
+  background: #3f6e9c33;
+}
+a {
+  color: inherit;
+}
+a:focus-visible {
+  outline: 2px dashed var(--accent);
+  outline-offset: 6px;
+  border-radius: 4px;
+}
+.defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+.hand {
+  margin: 0 0 28px;
+  font:
+    700 clamp(30px, 4vw, 44px) / 1.1 var(--hand),
+    cursive;
+}
+
+/* ——— Top line ——— */
+.top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  max-width: var(--wide);
+  margin: 0 auto;
+  padding: 22px var(--gutter);
+  font: 18px var(--hand);
+}
+.top .mark {
+  color: var(--muted);
+}
+.top a {
+  text-decoration: none;
+}
+.top a:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 5px;
+}
+
+/* ——— Title ——— */
+.hero {
+  max-width: var(--wide);
+  margin: 0 auto;
+  padding: clamp(36px, 9vh, 110px) var(--gutter) 0;
+}
+.kicker {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font: 21px var(--hand);
+}
+h1 {
+  position: relative;
+  display: inline-block;
+  margin: 0;
+  font:
+    700 clamp(58px, 11.5vw, 150px) / 0.92 var(--hand),
+    cursive;
+  letter-spacing: -0.01em;
+}
+h1 span {
+  display: block;
+}
+h1 .with {
+  padding-left: 1em;
+}
+/* Drawn under "with Jev" once the page opens. */
+h1 .underline {
+  position: absolute;
+  left: 1.15em;
+  bottom: -0.16em;
+  width: calc(100% - 1.15em);
+  height: 0.24em;
+  overflow: visible;
+  filter: url(#graphite);
+}
+h1 .underline path {
+  fill: none;
+  stroke: var(--plum);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: draw 0.9s cubic-bezier(0.65, 0, 0.35, 1) 0.4s forwards;
+}
+h1 .underline path + path {
+  stroke-width: 1.6;
+  opacity: 0.7;
+  animation-delay: 1.05s;
+  animation-duration: 0.6s;
+}
+@keyframes draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.lede {
+  max-width: 36ch;
+  margin: clamp(30px, 5vh, 46px) 0 0;
+  font-size: clamp(19px, 2vw, 22px);
+  text-wrap: pretty;
+}
+
+/* ——— The button: ink, with a pencil line round it that boils while the pointer is on it ——— */
+.cta-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 18px 26px;
+  margin-top: 38px;
+}
+.cta {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  gap: 0.45em;
+  padding: 13px 32px 15px;
+  color: var(--sheet);
+  font: 700 23px var(--hand);
+  text-decoration: none;
+  transition: transform 0.2s ease;
+}
+.cta::before,
+.cta::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  border-radius: 999px;
+  pointer-events: none;
+}
+.cta::before {
+  inset: 0;
+  background: var(--ink);
+  filter: url(#pencil);
+}
+.cta::after {
+  inset: -6px -4px -5px -7px;
+  border: 1.5px solid var(--plum);
+  filter: url(#pencil-1);
+  transition: inset 0.2s ease;
+}
+.cta:hover {
+  transform: rotate(-1deg);
+}
+.cta:hover::after {
+  inset: -8px -7px -7px -9px;
+  animation: boil 0.4s steps(1) infinite;
+}
+.cta span {
+  transition: transform 0.2s ease;
+}
+.cta:hover span {
+  transform: translateX(4px);
+}
+/* The quieter one (Read more): a pencil outline, no ink. */
+.cta.ghost {
+  padding: 9px 24px 11px;
+  color: var(--ink);
+  font-size: 20px;
+}
+.cta.ghost::before {
+  background: none;
+}
+.cta.ghost::after {
+  inset: -2px -1px -1px -3px;
+  filter: url(#pencil-2);
+}
+.cta.ghost:hover::after {
+  inset: -4px -3px -3px -5px;
+}
+@keyframes boil {
+  0% {
+    filter: url(#pencil);
+  }
+  33% {
+    filter: url(#pencil-1);
+  }
+  66% {
+    filter: url(#pencil-2);
+  }
+}
+.aside {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  color: var(--muted);
+  font: 20px var(--hand);
+}
+.arrow {
+  flex: none;
+  width: 60px;
+  height: 34px;
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.6px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: url(#graphite);
+}
+
+/* ——— Films: two prints taped in, each with a pencil-hatched shadow ——— */
+.films {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  column-gap: 28px;
+  align-items: start;
+  max-width: 1180px;
+  margin: clamp(80px, 13vh, 140px) auto 0;
+  padding: 0 var(--gutter);
+}
+.films h2 {
+  grid-column: 1 / -1;
+}
+.film {
+  position: relative;
+  margin: 0;
+}
+.film.first {
+  grid-column: 1 / span 7;
+  transform: rotate(-1.1deg);
+}
+.film.second {
+  grid-column: 8 / span 5;
+  margin-top: 96px;
+  transform: rotate(1.4deg);
+}
+.frame {
+  position: relative;
+  padding: 10px;
+  background: var(--sheet);
+}
+.frame iframe {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 0;
+  background: var(--ink);
+}
+.frame::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border: 1.5px solid var(--plum);
+  border-radius: 3px;
+  filter: url(#pencil);
+  pointer-events: none;
+}
+.film::before {
+  content: '';
+  position: absolute;
+  inset: 16px -14px -14px 16px;
+  z-index: -1;
+  background: repeating-linear-gradient(-52deg, var(--graphite) 0 1.2px, transparent 1.2px 7px);
+  opacity: 0.5;
+  filter: url(#graphite);
+}
+.film::after {
+  content: '';
+  position: absolute;
+  top: -15px;
+  left: calc(50% - 56px);
+  width: 112px;
+  height: 30px;
+  background: #e8dbbfc4;
+  box-shadow: 0 1px 2px #2b242014;
+  clip-path: polygon(
+    0 10%,
+    5% 0,
+    30% 6%,
+    62% 0,
+    96% 7%,
+    100% 0,
+    98% 50%,
+    100% 100%,
+    70% 94%,
+    35% 100%,
+    3% 93%,
+    0 100%,
+    2% 50%
+  );
+  transform: rotate(-3deg);
+}
+.film.second::after {
+  left: auto;
+  right: 18%;
+  transform: rotate(5deg);
+}
+figcaption {
+  margin-top: 18px;
+  padding-left: 6px;
+  color: var(--muted);
+  font: 19px/1.4 var(--hand);
+}
+figcaption b {
+  margin-right: 0.4em;
+  color: var(--ink);
+}
+
+/* ——— A spread of the book: what it does (left page), how it works (right) ——— */
+.spread {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  max-width: var(--wide);
+  margin: clamp(100px, 15vh, 170px) auto 0;
+  padding: 0 var(--gutter);
+}
+/* The fold, and a pencil line round the whole book. */
+.spread::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 1px;
+  background: var(--line);
+  z-index: 1;
+}
+.spread::after {
+  content: '';
+  position: absolute;
+  inset: -6px calc(var(--gutter) - 6px);
+  border: 1.5px solid var(--plum);
+  border-radius: 8px;
+  opacity: 0.85;
+  filter: url(#pencil-2);
+  pointer-events: none;
+}
+.page {
+  position: relative;
+  padding: clamp(30px, 5vw, 62px) clamp(24px, 4.5vw, 58px) 76px;
+  background-color: var(--sheet);
+  box-shadow: 0 22px 40px -28px #2b242055;
+}
+.page.left {
+  border-radius: 6px 0 0 6px;
+  background-image: linear-gradient(to left, #2b24201c, transparent 48px);
+}
+.page.right {
+  border-radius: 0 6px 6px 0;
+  background-image: linear-gradient(to right, #2b242024, transparent 48px);
+}
+.page p {
+  margin: 0 0 1em;
+  text-wrap: pretty;
+  hyphens: auto;
+}
+.drop::first-letter {
+  float: left;
+  padding: 0.06em 0.1em 0 0;
+  color: var(--plum);
+  font: 700 4.3em/0.8 var(--hand);
+}
+.folio {
+  position: absolute;
+  bottom: 26px;
+  color: var(--muted);
+  font: 18px var(--hand);
+}
+.left .folio {
+  left: clamp(24px, 4.5vw, 58px);
+}
+.right .folio {
+  right: clamp(24px, 4.5vw, 58px);
+}
+.steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+.steps li {
+  position: relative;
+  padding-left: 60px;
+  padding-bottom: 26px;
+  counter-increment: step;
+}
+/* A number circled in pencil, and a dotted line down to the next. */
+.steps li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  top: -4px;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border: 1.5px solid var(--plum);
+  border-radius: 50%;
+  color: var(--plum);
+  font: 700 21px var(--hand);
+  filter: url(#pencil);
+}
+.steps li:nth-child(even)::before {
+  filter: url(#pencil-1);
+}
+.steps li::after {
+  content: '';
+  position: absolute;
+  left: 21px;
+  top: 44px;
+  bottom: 4px;
+  border-left: 1.5px dashed var(--muted);
+  filter: url(#graphite);
+}
+.steps li:last-child::after {
+  display: none;
+}
+.steps h3 {
+  margin: 2px 0 4px;
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.steps p {
+  margin: 0;
+  color: #4d4239;
+  font-size: 17px;
+}
+.steps a {
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+.steps a:hover {
+  color: var(--accent);
+}
+/* Read more, under the text of the steps. */
+.page .ghost {
+  margin: 8px 0 0 60px;
+}
+
+/* ——— The end ——— */
+.ending {
+  margin: clamp(110px, 17vh, 190px) auto 0;
+  padding: 0 var(--gutter);
+  text-align: center;
+}
+.ending .hand {
+  margin: 0;
+  font-size: clamp(46px, 6vw, 74px);
+}
+.ending p {
+  margin: 2px 0 34px;
+  color: var(--muted);
+  font-style: italic;
+}
+
+footer {
+  display: flex;
+  justify-content: center;
+  gap: 26px;
+  margin-top: clamp(100px, 15vh, 150px);
+  padding: 0 var(--gutter) 40px;
+  color: var(--muted);
+  font: 17px var(--hand);
+}
+footer a {
+  text-decoration: none;
+}
+footer a:hover {
+  color: var(--ink);
+}
+
+@media (max-width: 760px) {
+  body {
+    font-size: 17px;
+  }
+  .top .mark {
+    display: none;
+  }
+  .film.first,
+  .film.second {
+    grid-column: 1 / -1;
+    transform: rotate(-0.6deg);
+  }
+  .film.second {
+    margin-top: 56px;
+    transform: rotate(0.8deg);
+  }
+  .spread {
+    grid-template-columns: 1fr;
+  }
+  .spread::before {
+    display: none;
+  }
+  .page.left,
+  .page.right {
+    border-radius: 6px;
+    background-image: none;
+  }
+  .page.right {
+    border-top: 1px solid var(--line);
+    border-radius: 0 0 6px 6px;
+  }
+  .page.left {
+    border-radius: 6px 6px 0 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  h1 .underline path {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+  .cta,
+  .cta span,
+  .cta::after {
+    transition: none;
+  }
+  .cta:hover::after {
+    animation: none;
+  }
+}

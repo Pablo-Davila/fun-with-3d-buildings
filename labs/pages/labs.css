@@ -1,21 +1,34 @@
-/* The one look every lab page shares: white, Syne, with the pencil drawings on cream (the pencil style's paper). */
+/*
+ * The one look every lab page shares, the landing page's (client/landing/landing.css): cream paper, dark ink, Kalam
+ * by hand and Literata to read, lines drawn in pencil. The pencil filters (#pencil, #pencil-1, #pencil-2, #graphite)
+ * are put in each page by nav.js. The drawings and 3D views sit on the pencil style's own paper (--print).
+ */
 :root {
-  --ink: #141414;
-  --muted: #6b6862;
-  --paper: #f4efe4;
-  --soft: #f2f1ee;
-  --line: #e4e1db;
+  color-scheme: light;
+  --paper: #f4ecdc;
+  --sheet: #fbf7ee;
+  --print: #f4efe4; /* the paper the pencil style draws on (client/stage/pencil.js) */
+  --ink: #2b2420;
+  --muted: #85796d;
+  --plum: #29101a;
+  --graphite: #5b5a60;
+  --accent: #3f6e9c;
+  --line: #2b24201f;
+  --line-strong: #2b242055;
   --good: #2c6b45;
   --bad: #a8352b;
   --unsure: #8a5a12;
-  --shadow: 0 8px 24px #0000001a, 0 2px 6px #0000000f;
-  background: #fff;
+  --hand: 'Kalam', cursive;
+  --book: 'Literata', Georgia, serif;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .17 0 0 0 0 .14 0 0 0 0 .12 0 0 0 .1 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    radial-gradient(ellipse 120% 90% at 50% 20%, transparent 55%, #e7dabf 100%) fixed,
+    var(--paper);
   color: var(--ink);
   font:
-    16px/1.5 Syne,
-    'Helvetica Neue',
-    Arial,
-    sans-serif;
+    17px/1.6 var(--book),
+    Georgia,
+    serif;
   font-variant-numeric: lining-nums;
   accent-color: var(--ink);
 }
@@ -24,7 +37,10 @@
 }
 body {
   margin: 0;
-  padding: 24px 0 72px;
+  padding: 0 0 72px;
+}
+::selection {
+  background: #3f6e9c33;
 }
 main {
   max-width: 1168px;
@@ -33,89 +49,106 @@ main {
 }
 a {
   color: inherit;
+  text-decoration-thickness: 1px;
   text-underline-offset: 3px;
 }
 :focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: 2px;
+  outline: 2px dashed var(--accent);
+  outline-offset: 4px;
+}
+.pencil-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
 }
 
-/* The menu (nav.js): back to the storybook on the left, the labs on the right. */
+/* The menu (nav.js), as the landing page's top line: the book's name home, the labs and the storybook. */
 .site-nav {
   display: flex;
   justify-content: space-between;
-  align-items: start;
-  gap: 2px 16px;
-  width: calc(100% - 48px);
-  max-width: 1120px;
+  align-items: baseline;
+  gap: 4px 24px;
+  max-width: 1168px;
   margin: 0 auto;
-  padding: 6px;
-  border-radius: 12px;
-  box-shadow: var(--shadow);
-  font-size: 15px;
+  padding: 22px 24px;
+  font: 18px var(--hand);
 }
 .site-nav div {
   display: flex;
   flex-wrap: wrap;
   justify-content: end;
-  gap: 2px;
+  gap: 4px 22px;
 }
 .site-nav a {
-  padding: 7px 14px;
-  border-radius: 8px;
   color: var(--muted);
   text-decoration: none;
   white-space: nowrap;
 }
+.site-nav a:hover,
 .site-nav a[aria-current] {
   color: var(--ink);
-  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--plum);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 6px;
 }
-.site-nav a:hover {
-  color: var(--ink);
-  box-shadow: inset 0 0 0 1.5px var(--ink);
+.site-nav a[aria-current] {
+  font-weight: 700;
 }
 
 /* Text */
 main > header {
-  margin: 64px 0 36px;
+  margin: 56px 0 40px;
   text-align: center;
 }
 main > header p {
   max-width: 720px;
-  margin: 18px auto 0;
+  margin: 22px auto 0;
   color: var(--muted);
-  font-size: 17px;
+  font-size: 18px;
+  text-wrap: pretty;
 }
 main > header .kicker {
-  margin: 0 auto 14px;
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0.14em;
+  margin: 0 auto 10px;
+  font: 21px var(--hand);
+  text-transform: lowercase;
 }
 main > header .summary {
   color: var(--ink);
-  font-size: 15px;
-  font-weight: 500;
+  font: 19px var(--hand);
 }
 h1,
-h2,
+h2 {
+  font-family: var(--hand), cursive;
+  font-weight: 700;
+  line-height: 1.1;
+}
 h3 {
   font-weight: 600;
-  line-height: 1.2;
-  letter-spacing: -0.015em;
+  line-height: 1.3;
 }
 h1 {
   max-width: 18ch;
   margin: 0 auto;
-  font-size: clamp(34px, 5vw, 60px);
-  line-height: 1.03;
-  letter-spacing: -0.03em;
+  font-size: clamp(40px, 5.5vw, 66px);
+  line-height: 1;
   text-wrap: balance;
+}
+/* A line drawn under the title, as on the landing page. */
+main > header h1::after {
+  content: '';
+  display: block;
+  width: min(60%, 280px);
+  height: 16px;
+  margin: 12px auto 0;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 24' preserveAspectRatio='none'%3E%3Cpath d='M6 15 C 70 7, 150 5, 238 10 S 296 17, 314 9' fill='none' stroke='%2329101a' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E")
+    center / 100% 100% no-repeat;
+  filter: url(#graphite);
 }
 h2 {
   margin: 0 0 12px;
-  font-size: 23px;
+  font-size: 27px;
 }
 h3 {
   margin: 28px 0 10px;
@@ -123,25 +156,35 @@ h3 {
 }
 .note {
   color: var(--muted);
-  font-size: 14.5px;
+  font-size: 15.5px;
 }
 .notes {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
   gap: 0 56px;
 }
+/* A sheet of the pencil style's paper, framed in pencil. */
 .tile {
-  border-radius: 14px;
-  background: var(--paper);
+  position: relative;
+  border-radius: 4px;
+  background: var(--print);
 }
 p.tile {
-  margin: 0 0 28px;
+  margin: 8px 0 32px;
   padding: 18px 22px;
 }
+p.tile::after,
+.controls::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border: 1.5px solid var(--plum);
+  border-radius: 6px;
+  filter: url(#pencil);
+  pointer-events: none;
+}
 .story {
-  font-size: 23px;
-  font-weight: 500;
-  line-height: 1.35;
+  font: 24px/1.35 var(--hand);
 }
 .good,
 .pass {
@@ -158,7 +201,7 @@ p.tile {
   color: var(--unsure);
 }
 
-/* Controls */
+/* Controls: on paper, edged in faint ink; a pencil line round them under the pointer. Main: filled with ink. */
 button,
 select,
 input,
@@ -171,37 +214,79 @@ select,
 input[type='search'] {
   min-height: 40px;
   border: 0;
-  border-radius: 8px;
-  background: var(--soft);
+  border-radius: 999px;
+  background-color: var(--sheet);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
 }
 button {
-  padding: 8px 18px;
-  font-weight: 500;
+  position: relative;
+  isolation: isolate;
+  padding: 8px 20px;
+  font-weight: 600;
   cursor: pointer;
 }
-button:hover:not(:disabled) {
-  box-shadow: inset 0 0 0 1.5px var(--ink);
+button::after {
+  content: '';
+  position: absolute;
+  inset: -3px -2px -2px -4px;
+  border: 1.5px solid var(--plum);
+  border-radius: inherit;
+  opacity: 0;
+  filter: url(#pencil-1);
+  pointer-events: none;
+  transition: opacity 0.15s ease;
+}
+button:hover:not(:disabled)::after {
+  opacity: 1;
 }
 button:disabled {
   opacity: 0.45;
   cursor: default;
 }
 button.main {
-  background: var(--ink);
-  color: #fff;
+  padding: 9px 26px 10px;
+  background: none;
+  box-shadow: none;
+  color: var(--sheet);
+  font: 700 19px var(--hand);
 }
-button.main:hover:not(:disabled) {
-  background: #3a3a3a;
+button.main::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--ink);
+  filter: url(#pencil);
+}
+button.main::after {
+  opacity: 1;
+  inset: -5px -3px -4px -6px;
+}
+button.main:hover:not(:disabled)::after {
+  animation: boil 0.4s steps(1) infinite;
+}
+@keyframes boil {
+  0% {
+    filter: url(#pencil);
+  }
+  33% {
+    filter: url(#pencil-1);
+  }
+  66% {
+    filter: url(#pencil-2);
+  }
 }
 select,
 input[type='search'] {
   max-width: 100%;
-  padding: 0 12px;
+  padding: 0 14px;
+  border-radius: 10px;
 }
 select {
   appearance: none;
   padding-right: 36px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23141414' stroke-width='1.5'%3E%3Cpath d='m1 1 5 5 5-5'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%232b2420' stroke-width='1.5' stroke-linecap='round'%3E%3Cpath d='m1 1 5 5 5-5'/%3E%3C/svg%3E");
   background-position: right 14px center;
   background-repeat: no-repeat;
   text-overflow: ellipsis;
@@ -211,16 +296,17 @@ input[type='checkbox'] {
   height: 18px;
   margin: 0;
 }
+/* Written by hand, as the storybook's own text box. */
 textarea {
   display: block;
   width: 100%;
   min-height: 104px;
   margin-top: 8px;
-  padding: 16px 18px;
-  border: 0;
+  padding: 14px 18px;
+  border: 1px solid var(--line-strong);
   border-radius: 14px;
-  background: var(--soft);
-  font-size: 18px;
+  background: var(--sheet);
+  font: 19px/1.4 var(--hand);
 }
 .choose {
   display: flex;
@@ -229,19 +315,22 @@ textarea {
   align-items: center;
   gap: 8px 12px;
   margin-top: 28px;
+  font: 19px var(--hand);
 }
 .choose select {
-  border-radius: 10px;
-  background-color: #fff;
-  box-shadow: var(--shadow);
+  font: 17px var(--book);
 }
 .controls {
+  position: relative;
   display: grid;
   gap: 16px;
   margin: 48px 0 36px;
   padding: 20px 24px;
-  border-radius: 14px;
-  box-shadow: var(--shadow);
+  border-radius: 6px;
+  background: var(--sheet);
+}
+.controls::after {
+  filter: url(#pencil-2);
 }
 .row {
   display: flex;
@@ -273,6 +362,15 @@ textarea {
   height: 460px;
   overflow: hidden;
 }
+.viewport::after {
+  content: '';
+  position: absolute;
+  inset: 1px;
+  border: 1.5px solid var(--plum);
+  border-radius: 4px;
+  filter: url(#pencil);
+  pointer-events: none;
+}
 .viewport canvas {
   display: block;
   width: 100%;
@@ -288,10 +386,11 @@ textarea {
   top: 16px;
   left: 16px;
   margin: 0;
-  padding: 8px 14px;
-  border-radius: 8px;
-  background: #fff;
-  font-size: 15px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--sheet);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  font: 17px var(--hand);
 }
 .viewport .ready {
   display: none;
@@ -309,22 +408,22 @@ textarea {
   align-items: baseline;
   gap: 12px;
   margin: 0 0 4px;
+  font-size: 23px;
 }
 .results h2 span {
-  font-size: 16px;
-  letter-spacing: 0;
+  font: 600 16px var(--book);
 }
 .results p {
   margin: 0 0 14px;
   color: var(--muted);
-  font-size: 15px;
+  font-size: 15.5px;
 }
 dl {
   display: grid;
   grid-template-columns: auto 1fr;
   gap: 5px 12px;
   margin: 0;
-  font-size: 15px;
+  font-size: 15.5px;
   font-variant-numeric: lining-nums tabular-nums;
 }
 dt {
@@ -332,7 +431,7 @@ dt {
 }
 dd {
   margin: 0;
-  font-weight: 500;
+  font-weight: 600;
   text-align: right;
 }
 .dot {
@@ -350,7 +449,8 @@ dd {
 table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 15px;
+  font-size: 15.5px;
+  font-variant-numeric: lining-nums tabular-nums;
 }
 th,
 td {
@@ -362,15 +462,16 @@ td {
 }
 th {
   color: var(--muted);
-  font-weight: 500;
+  font: 17px var(--hand);
 }
 pre {
   max-height: 500px;
   margin: 12px 0;
   padding: 16px 18px;
   overflow: auto;
-  border-radius: 12px;
-  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--sheet);
   font:
     13px/1.6 ui-monospace,
     Menlo,
@@ -379,16 +480,16 @@ pre {
   overflow-wrap: anywhere;
 }
 summary {
-  font-weight: 500;
+  font-weight: 600;
   cursor: pointer;
 }
 
-/* Labs home */
+/* Labs home: each drawing a print, framed in pencil over a hatched shadow. */
 .labs {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
-  gap: 48px 28px;
-  margin: 56px 0 0;
+  gap: 60px 36px;
+  margin: 64px 0 0;
   padding: 0;
   list-style: none;
 }
@@ -405,8 +506,49 @@ summary {
   }
 }
 .labs a {
+  position: relative;
   display: block;
   text-decoration: none;
+  transition: transform 0.25s ease;
+}
+.labs li:nth-child(odd) a {
+  transform: rotate(-0.8deg);
+}
+.labs li:nth-child(even) a {
+  transform: rotate(0.9deg);
+}
+.labs a::before {
+  content: '';
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  right: -12px;
+  height: 354px;
+  z-index: -1;
+  background: repeating-linear-gradient(-52deg, var(--graphite) 0 1.2px, transparent 1.2px 7px);
+  opacity: 0.45;
+  filter: url(#graphite);
+}
+.labs a::after {
+  content: '';
+  position: absolute;
+  top: -3px;
+  left: -3px;
+  right: -3px;
+  height: 360px;
+  border: 1.5px solid var(--plum);
+  border-radius: 4px;
+  filter: url(#pencil);
+  pointer-events: none;
+}
+.labs li:nth-child(even) a::after {
+  filter: url(#pencil-1);
+}
+.labs a:hover {
+  transform: rotate(0deg) translateY(-4px);
+}
+.labs a:hover::after {
+  animation: boil 0.4s steps(1) infinite;
 }
 .labs img {
   display: block;
@@ -414,28 +556,16 @@ summary {
   height: 354px;
   padding: 28px;
   object-fit: contain;
-  transition:
-    transform 0.25s ease,
-    box-shadow 0.25s ease;
-}
-.labs a:hover img {
-  transform: translateY(-4px);
-  box-shadow:
-    0 14px 30px #0000001f,
-    0 0 0 2px var(--ink);
 }
 .labs strong {
   display: block;
-  margin: 14px 0 5px;
-  font-size: 23px;
-  font-weight: 600;
-  line-height: 1.2;
-  letter-spacing: -0.015em;
+  margin: 20px 0 4px;
+  font: 700 26px/1.15 var(--hand);
 }
 .labs span {
   display: block;
   color: var(--muted);
-  font-size: 15px;
+  font-size: 15.5px;
 }
 
 /* Scene evaluation */
@@ -451,12 +581,12 @@ summary {
   flex: 1 1 130px;
   gap: 6px;
   color: var(--muted);
-  font-size: 15px;
+  font: 17px var(--hand);
 }
 .toolbar :is(select, input) {
   width: 100%;
   color: var(--ink);
-  font-size: 16px;
+  font: 16px var(--book);
 }
 .choices {
   display: flex;
@@ -464,9 +594,14 @@ summary {
   gap: 10px;
   margin: 14px 0 24px;
 }
-.choices [aria-current='true'] {
-  background: #fff;
-  box-shadow: inset 0 0 0 1.5px currentColor;
+.choices [aria-current='true'],
+#cases [aria-current='true'] {
+  background-color: var(--print);
+  box-shadow: none;
+}
+.choices [aria-current='true']::after,
+#cases [aria-current='true']::after {
+  opacity: 1;
 }
 .columns {
   display: grid;
@@ -474,7 +609,7 @@ summary {
   gap: 0 44px;
 }
 .part {
-  margin-top: 36px;
+  margin-top: 40px;
 }
 
 /* Interaction cases */
@@ -486,16 +621,17 @@ summary {
 #count {
   margin: 0 0 12px;
   color: var(--muted);
-  font-size: 15px;
+  font: 17px var(--hand);
 }
 #cases {
   display: grid;
   gap: 8px;
   max-height: 80vh;
-  padding: 2px;
+  padding: 6px;
   overflow-y: auto;
 }
 #cases button {
+  border-radius: 10px;
   text-align: left;
 }
 #cases small {
@@ -504,17 +640,14 @@ summary {
   font-size: 14px;
   font-weight: 400;
 }
-#cases [aria-current='true'] {
-  background: var(--paper);
-  box-shadow: inset 0 0 0 1.5px var(--ink);
-}
 .tag {
   display: inline-block;
   margin: 0 8px 20px 0;
-  padding: 5px 12px;
-  border-radius: 8px;
-  background: var(--soft);
-  font-size: 14px;
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: var(--sheet);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  font: 16px var(--hand);
 }
 #detail li {
   margin: 6px 0;
@@ -525,7 +658,7 @@ summary {
 
 @media (max-width: 800px) {
   main > header {
-    margin-top: 44px;
+    margin-top: 40px;
   }
   .viewport {
     height: 340px;
@@ -541,9 +674,20 @@ summary {
   #cases {
     max-height: 260px;
   }
+  .site-nav {
+    flex-direction: column;
+  }
+  .site-nav div {
+    justify-content: start;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
-  .labs img {
+  .labs a,
+  button::after {
     transition: none;
+  }
+  .labs a:hover::after,
+  button.main:hover:not(:disabled)::after {
+    animation: none;
   }
 }

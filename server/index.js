@@ -18,7 +18,12 @@ try {
 }
 
 // URL paths mirror the repository layout, so the client also works from a static host.
-const PAGES = { '/': 'client/index.html', '/labs': 'labs/index.html', '/credits': 'assets/CREDITS.md' };
+const PAGES = {
+  '/': 'client/landing/index.html',
+  '/demo': 'client/index.html',
+  '/labs': 'labs/index.html',
+  '/credits': 'assets/CREDITS.md',
+};
 const FOLDERS = { '/client/': 'client/', '/shared/': 'shared/', '/labs/': 'labs/', '/assets/': 'assets/', ...VENDOR };
 const TYPES = {
   html: 'text/html',
