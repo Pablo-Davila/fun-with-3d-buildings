@@ -1,3 +1,4 @@
+
 # Storytelling with Jev
 
 Avery Lee, Ethan Waikin Diec, Pablo Davila Herrero, Rishbha Jain, Yu-Ching Lai
@@ -146,6 +147,7 @@ app/trace.js ─ /api/trace ────────► tracing.js ────�
 - Every choice of what appears and how it looks is a Jev answer; code only draws answers.
 - `shared/` runs in the browser and on the server: questions, answer meanings, catalog.
 - Keys stay on the server. Saved stories stay in the browser.
+
 
 ## Layout
 
