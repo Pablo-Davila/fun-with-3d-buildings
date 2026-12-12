@@ -10,10 +10,14 @@ Each page uses only motions its models have. Try a page before showing it.
 
 The scene is drawn at every pause, while the sentence is still growing: added words continue it, changed words redraw it, and the rest stays.
 
-1. Type `A king dances.` Pause. Wait: a king dances, somewhere Jev thinks likely.
-2. Before the full stop, type ` in the desert`. Pause. Wait: the desert builds around the same king.
-3. Change `dances` to `does a backflip`. Pause. Wait: same king, same desert, new move.
-4. Change `desert` to `snow`, and add ` at night` before the full stop. Pause. Wait: the snow and the night sky come in around him.
+Without pressing Enter, edit the one sentence to each line below, pausing after each.
+
+1. `A king dances.` A king dances, somewhere Jev thinks likely.
+2. `A king and a girl dance.` A girl joins him.
+3. `A king, a girl and Elsa dance.` Elsa, the snow queen, joins them.
+4. `A king, a girl and Elsa dance in the desert.` The desert builds around the same three.
+5. `A king, a girl and Elsa do a backflip in the desert.` Same three, same desert, new move.
+6. `A king, a girl and Elsa do a backflip in the snow at night.` The snow and the night sky come in around them.
 
 ## 2. Counts
 
@@ -22,10 +26,10 @@ The scene is drawn at every pause, while the sentence is still growing: added wo
 
 ## 3. Context management
 
-Each page builds on the ones before: who "he" is, where they are, who is chasing whom, and how many.
+Each page builds on the ones before: who "he" is, where they are, who is chasing whom, and how many. The chase is an interaction: the T. rex keeps running after him wherever he goes.
 
 1. Type `A businessman jogs through the desert.` Enter. Wait.
-2. Type `A T. rex follows him.` Enter. Wait: the T. rex runs after the same businessman, in the same desert.
+2. Type `A T. rex chases him.` Enter. Wait: the T. rex runs after the same businessman, in the same desert.
 3. Type `He sprints.` Enter. Wait.
 4. Type `Two more join the chase.` Enter. Wait: three T. rexes.
 5. Type `Night falls.` Enter. Wait: the chase goes on in the dark.
