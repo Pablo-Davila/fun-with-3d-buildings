@@ -1,4 +1,5 @@
-// Builds dist/ for a static host (vercel.json): the app's folders, the start page at /, and the vendor files
+// Builds dist/ for a static host (vercel.json): the app's folders, the landing page at / (the storybook is at /demo,
+// a rewrite), and the vendor files
 // the pages load, with licences. Those are found by following imports through the import maps, plus any
 // '/vendor/…' path in the code (one ending in '/' copies the folder). An import that doesn't resolve fails
 // the build.
@@ -17,7 +18,7 @@ const skip = new Set(
 await rm(dist, { recursive: true, force: true });
 for (const folder of ['client', 'shared', 'labs', 'assets'])
   await cp(join(root, folder), join(dist, folder), { recursive: true, filter: src => !skip.has(src) });
-await cp(join(root, 'client/index.html'), join(dist, 'index.html'));
+await cp(join(root, 'client/landing/index.html'), join(dist, 'index.html'));
 
 const filesIn = async dir =>
   (await readdir(dir, { recursive: true, withFileTypes: true }))
